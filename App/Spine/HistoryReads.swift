@@ -10,9 +10,31 @@ import Store
 /// What a chart reads beyond the live window: entries from the first day its figures need, and mood and weight as
 /// one value a day.
 struct ChartHistory {
-    var entries: [Entry]
-    var moods: [DayValue]
-    var weights: [DayValue]
+    var entries: [Entry] { didSet { made = MadeBook() } }
+    var moods: [DayValue] { didSet { made = MadeBook() } }
+    var weights: [DayValue] { didSet { made = MadeBook() } }
+    /// The figure book over this read, held with it so a redraw makes nothing again.
+    fileprivate var made = MadeBook()
+
+    init(entries: [Entry], moods: [DayValue], weights: [DayValue]) {
+        self.entries = entries
+        self.moods = moods
+        self.weights = weights
+    }
+}
+
+@MainActor private final class MadeBook {
+    private var book: FigureBook?
+
+    nonisolated init() {}
+
+    /// Made again when the day or a habit has changed since.
+    func book(habits: [FigureHabit], today: DayKey, _ make: () -> FigureBook) -> FigureBook {
+        if let book, book.today == today, book.habits == habits { return book }
+        let made = make()
+        book = made
+        return made
+    }
 }
 
 extension JournalModel {
@@ -24,14 +46,15 @@ extension JournalModel {
     /// The one book every History page, the report and the coach's charts read. It counts evenings
     /// (`DayCounting.evening`), so a drink at 01:00 is on the same day in each of them; Today's tally does not read it.
     func figureBook(history: ChartHistory? = nil, units: MassUnits = .kilograms) -> FigureBook {
-        let entries = history?.entries ?? self.entries
-        return FigureBook(
-            days: JournalDays(
-                dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: entries.map(HabitUse.init(entry:)),
-                counting: .evening),
-            habits: habits.map(FigureHabit.init(habit:)), today: days.day(containing: clock()),
-            moods: history?.moods ?? moodDays(records[.moods] ?? []),
-            weights: history?.weights ?? weightDays(records[.weighIns] ?? [], units: units))
+        guard let history else { return derived.windowBook.value[units] }
+        let habits = derived.figureHabits.value, today = self.today
+        return history.made.book(habits: habits, today: today) {
+            FigureBook(
+                days: JournalDays(
+                    dayModel: days, habits: self.habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:)),
+                    counting: .evening),
+                habits: habits, today: today, moods: history.moods, weights: history.weights)
+        }
     }
 
     /// Everything `spec` reads, the journal before the window included: the range, the span before it, and the four

@@ -42,11 +42,12 @@ struct StripLine: Hashable {
         return nil
     }
 
-    /// The habit furthest from its usual over the last week, when any is outside its usual band.
-    @MainActor static func comparison(_ journal: JournalModel) -> StripLine? {
-        let days = JournalDays(
-            dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)),
-            uses: journal.entries.map(HabitUse.init(entry:)))
+    @MainActor static func comparison(_ journal: JournalModel) -> StripLine? { journal.derived.stripComparison.value }
+
+    /// The habit furthest from its usual over the last week, when any is outside its usual band. It counts evenings, as
+    /// the habit page it opens does.
+    @MainActor static func compare(_ journal: JournalModel) -> StripLine? {
+        let days = journal.derived.eveningDays.value
         let last = journal.today.adding(days: -1)
         let span = last.adding(days: 1 - comparisonDays)...last
         var best: (habit: Habit, comparison: Comparison, gap: Double)?
@@ -74,7 +75,10 @@ struct StripLine: Hashable {
 
 extension JournalModel {
     /// What the Needs and the strip read from this person's patterns (`ModelOutputs`).
-    var modelOutputs: ModelOutputs { modelOutputs(patterns) }
+    var modelOutputs: ModelOutputs {
+        _ = patternsSet
+        return modelOutputs(patterns)
+    }
 
     func modelOutputs(_ patterns: PatternsModel?) -> ModelOutputs {
         guard let patterns else { return ModelOutputs() }

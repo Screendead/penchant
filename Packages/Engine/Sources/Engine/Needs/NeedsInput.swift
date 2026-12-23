@@ -40,6 +40,25 @@ public struct NeedsInput: Sendable {
     public init(habits: [Habit], entries: [Entry]) {
         self.init(habits: habits.map(NeedsHabit.init(habit:)), uses: entries.map(HabitUse.init(entry:)))
     }
+
+    /// The next moment after `now` that a check-in, an urge or a session changes the list by itself. Everything else
+    /// changes on a whole minute.
+    public func nextEdge(after now: Date) -> Date? {
+        var edges: [Date] = []
+        for m in checkIns?.moments ?? [] where !m.answered && !m.withdrawn {
+            edges += [m.at, m.at.addingTimeInterval(Needs.checkInOpenFor)]
+        }
+        for u in urges where u.followUpAccepted && !u.outcomeSaved {
+            edges.append(u.at.addingTimeInterval(Needs.urgeFollowUpAfter))
+        }
+        for s in sessions {
+            if let at = s.at { edges += [at.addingTimeInterval(-Needs.sessionShowsBefore), at] }
+            if let done = s.doneAt {
+                edges += [done.addingTimeInterval(Needs.morningCheckFrom), done.addingTimeInterval(Needs.afterSessionFor)]
+            }
+        }
+        return edges.filter { $0 > now }.min()
+    }
 }
 
 /// A habit as the status line names it.

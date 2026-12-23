@@ -31,66 +31,6 @@ final class Registration: @unchecked Sendable {
     init(_ r: ListenerRegistration) { registration = r }
 }
 
-struct RawDoc: Sendable {
-    let stored: StoredDocument
-    let pending: Bool
-}
-
-enum RawSnapshot: Sendable {
-    case rows([RawDoc], fromCache: Bool)
-    case failed(Int)
-}
-
-/// One query's listener, added again after each failure: 1 s, doubling to a minute, back to 1 s once the server
-/// answers. A re-added listener may answer from the cache before it fails again, so only the server resets it.
-final class RetryingListener: @unchecked Sendable {
-    private let lock = NSLock()
-    private var add: (@Sendable () -> ListenerRegistration)?
-    private var registration: ListenerRegistration?
-    private var stopped = false
-    private var failures = 0
-
-    func begin(_ add: @escaping @Sendable () -> ListenerRegistration) {
-        lock.withLock { self.add = add }
-        attach()
-    }
-
-    private func attach() {
-        guard let add = lock.withLock({ stopped ? nil : add }) else { return }
-        let r = add()
-        let late = lock.withLock { () -> Bool in
-            if stopped { return true }
-            registration = r
-            return false
-        }
-        if late { r.remove() }
-    }
-
-    func failed() {
-        let delay = lock.withLock { () -> Double? in
-            registration?.remove()
-            registration = nil
-            guard !stopped else { return nil }
-            failures += 1
-            return min(60, pow(2, Double(failures - 1)))
-        }
-        guard let delay else { return }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay) { [weak self] in self?.attach() }
-    }
-
-    func heard() { lock.withLock { failures = 0 } }
-
-    func stop() {
-        let r = lock.withLock { () -> ListenerRegistration? in
-            stopped = true
-            add = nil
-            defer { registration = nil }
-            return registration
-        }
-        r?.remove()
-    }
-}
-
 /// Ids a listener has already recorded, so a document that will not open is recorded once per listener.
 final class ReportedOnce: @unchecked Sendable {
     private let lock = NSLock()
@@ -286,7 +226,7 @@ public actor FirestoreStore {
 
     /// A failed listen yields `.failed` and is added again after a backoff, so a query the server refuses for a
     /// while (a missing index, a dropped connection) recovers on its own; the stream ends only when its reader stops,
-    /// the store closes or Auth's user changes. Documents are opened off the callback queue, in arrival order.
+    /// the store closes or Auth's user changes.
     nonisolated func listen<T: Sendable>(
         _ query: Query, _ c: StoreCollection, _ make: @escaping @Sendable (StoredDocument, JSONObject?) -> T,
         cut: @escaping @Sendable ([Row<T>]) -> [Row<T>] = { $0 }
@@ -302,55 +242,27 @@ public actor FirestoreStore {
                 return
             }
             let unopened = ReportedOnce()
-            let failures = ReportedOnce()
-            let (raw, feed) = AsyncStream<RawSnapshot>.makeStream()
-            let opener = Task.detached {
-                for await snapshot in raw {
-                    switch snapshot {
-                    case .failed(let code): continuation.yield(.failed(code: code))
-                    case .rows(let docs, let fromCache):
-                        let rows = docs.map { doc -> Row<T> in
-                            // A born-sealed record opens its own envelope (`SealedRecord`).
-                            let opened =
-                                c.bornSealed ? nil : DocumentContent.open(doc.stored, collection: c.rawValue, sealer: sealer)
-                            let value = make(doc.stored, opened)
-                            let locked = (value as? SealedRecord)?.locked ?? (doc.stored["sealed"] != nil && opened == nil)
-                            if locked, unopened.first(doc.stored.id) {
-                                Diag.event(.sealedOpenFailed, ["collection": .reason(c.rawValue), "id": .id(checking: doc.stored.id)])
-                            }
-                            return Row(id: doc.stored.id, value: value, pending: doc.pending)
-                        }
-                        continuation.yield(.rows(cut(rows), fromCache: fromCache))
+            let live = OpenedListen(
+                c.rawValue, alive: { auth.currentUser?.uid == uid }, ended: { continuation.finish() },
+                add: { query.listenRaw($0) },
+                open: { stored -> T in
+                    // A born-sealed record opens its own envelope (`SealedRecord`).
+                    let opened = c.bornSealed ? nil : DocumentContent.open(stored, collection: c.rawValue, sealer: sealer)
+                    let value = make(stored, opened)
+                    let locked = (value as? SealedRecord)?.locked ?? (stored["sealed"] != nil && opened == nil)
+                    if locked, unopened.first(stored.id) {
+                        Diag.event(.sealedOpenFailed, ["collection": .reason(c.rawValue), "id": .id(checking: stored.id)])
                     }
-                }
-            }
-            let live = RetryingListener()
-            live.begin {
-                query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
-                    guard auth.currentUser?.uid == uid else {
-                        continuation.finish()
-                        return
+                    return value
+                },
+                hear: { state in
+                    switch state {
+                    case .rows(let rows, let fromCache): continuation.yield(.rows(cut(rows), fromCache: fromCache))
+                    case .failed: continuation.yield(state)
                     }
-                    guard let snapshot else {
-                        let code = (error as NSError?)?.code ?? -1
-                        if failures.first("\(code)") {
-                            Diag.event(.readFailed, ["collection": .reason(c.rawValue), "code": .int(code)])
-                        }
-                        feed.yield(.failed(code))
-                        live.failed()
-                        return
-                    }
-                    if !snapshot.metadata.isFromCache { live.heard() }
-                    let docs = snapshot.documents.map {
-                        RawDoc(stored: FirestoreCoding.document($0), pending: $0.metadata.hasPendingWrites)
-                    }
-                    feed.yield(.rows(docs, fromCache: snapshot.metadata.isFromCache))
-                }
-            }
+                })
             continuation.onTermination = { _ in
                 live.stop()
-                feed.finish()
-                opener.cancel()
                 streams.remove(id)
             }
         }
