@@ -18,6 +18,7 @@ struct WeekCard: View {
 
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var picked: DayKey?
 
     private struct Session {
@@ -98,7 +99,7 @@ struct WeekCard: View {
             let ring = of.contains { $0.change != nil }
             ZStack(alignment: .topTrailing) {
                 shape.fill(picked ? look.palette.accent.color.opacity(0.16) : look.palette.surface.color)
-                ExerciseFigure(figure: figure(s), animate: false).padding(Space.xxs).opacity(s.done || s.change?.gone == true ? 0.45 : 1)
+                ExerciseFigure(figure: figure(s), animate: false).padding(Space.xxs).padding(.trailing, of.count > 1 ? Space.s : 0).opacity(s.done || s.change?.gone == true ? 0.45 : 1)
                 if of.count > 1 { Text("\(of.count)").type(TypeScale.label).padding(Space.xxs) }
                 shape.strokeBorder(ring ? look.palette.accent.color : look.palette.line.color, lineWidth: ring ? 2 : 1)
             }
@@ -153,18 +154,22 @@ struct WeekCard: View {
         let dose = StepWords.dose(x, journal: journal)
         let changed = s.lines.first { $0.variant == x.variant && $0.now == dose }
         let renamed = changed != nil && changed?.wasDose == nil
-        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+        let large = textSize.isAccessibilitySize
+        let across = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+        return across {
             VStack(alignment: .leading, spacing: 0) {
                 if let was = changed?.wasName { Text(was).strikethrough().type(TypeScale.body, .muted) }
                 Text(StepWords.name(x)).type(TypeScale.body, renamed ? .accent : .text)
             }
-            Spacer(minLength: Space.s)
-            VStack(alignment: .trailing, spacing: 0) {
+            if !large { Spacer(minLength: Space.s) }
+            VStack(alignment: large ? .leading : .trailing, spacing: 0) {
                 if let was = changed?.wasDose { Text(was).strikethrough().type(TypeScale.body, .muted) }
                 Text(dose).type(TypeScale.body, changed?.wasDose == nil ? .muted : .accent)
             }
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(large ? .leading : .trailing)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(StepWords.name(x)), \(dose)" + ((changed?.wasName ?? changed?.wasDose).map { ", was \($0)" } ?? ""))
     }

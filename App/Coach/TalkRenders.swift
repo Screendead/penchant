@@ -193,11 +193,10 @@ enum TalkRenders {
                 landed[name] = await TalkReply.blocks(reply(journal), heard: "", messageID: "m", context: context)
             }
         ) { _ in
-            VStack {
+            ScrollView {
                 if let last = landed[name]?.last { BlockView(block: last) }
-                Spacer()
             }
-            .padding(Space.gutter)
+            .contentMargins(Space.gutter, for: .scrollContent)
             .ground()
         }
     }
@@ -224,7 +223,7 @@ enum TalkRenders {
             day: journal.today.adding(days: -1).text, time: "22:30", text: "Kebab",
             items: [MealItemInput(name: "Kebab", amount: 1, unit: "serving", nutrients: ["kcal": 900, "proteinG": 40])])
         let entry = EntryLog.Input(habitId: wine.id, quantity: 2, at: journal.time(22 * 60, on: journal.today.adding(days: -1)))
-        let mood = MoodNew.Input(family: "sadness", word: "flat")
+        let mood = MoodNew.Input(family: "sadness", word: "down")
         return [
             FoodCoach.review(.entry(entry), line: "\(wine.name) · \(journal.amountWords(2, of: wine)) · 22:00"),
             FoodCoach.review(.meal(kebab), line: FoodCoach.mealLine(kebab, journal: journal)),
