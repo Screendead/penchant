@@ -189,7 +189,7 @@ struct PlannedSessionFlow: View {
                             : .init(session: ref, step: Int64(i), sets: n))
                 }
             ) {
-                AmountStepper(value: $amount, unit: timed ? "min" : (amount == 1 ? "set" : "sets"), in: timed ? 1...240 : 1...6)
+                AmountStepper(value: $amount, unit: timed ? "min" : (amount == 1 ? "set" : "sets"), in: timed ? 1...240 : 1...6, whole: true)
                     .frame(maxWidth: .infinity)
                     .padding(.top, Space.xxl)
             }
@@ -282,7 +282,7 @@ struct AddSessionFlow: View {
                 "How long?", page: 2, of: 3, back: { page = 1 }, leave: close,
                 primary: FlowAction("Add", enabled: !busy) { add() }
             ) {
-                AmountStepper(value: $minutes, unit: "min", in: 5...240, step: 5)
+                AmountStepper(value: $minutes, unit: "min", in: 5...240, step: 5, whole: true)
                     .frame(maxWidth: .infinity)
                     .padding(.top, Space.xxl)
             }

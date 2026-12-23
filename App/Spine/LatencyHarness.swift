@@ -16,7 +16,9 @@
 
             var body: some View {
                 Group {
-                    if let app {
+                    if ProcessInfo.processInfo.environment["PENCHANT_LATENCY_SCREEN"] == "controls" {
+                        ControlBench().themed(Theme.named(theme))
+                    } else if let app {
                         RootView().environment(app).environment(app.navigator).themed()
                     } else {
                         Color.clear
