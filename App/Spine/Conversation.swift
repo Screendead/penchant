@@ -268,7 +268,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Confirm cards whose action is running, so a second tap does not run it again.
     private(set) var confirming: Set<String> = []
 
-    @ObservationIgnored private let context: PhoneTierContext
+    @ObservationIgnored let context: PhoneTierContext
     @ObservationIgnored var tier: any PhoneAnswering
     /// Consent, allowance, the client and the abilities; nil only before a journal is open.
     @ObservationIgnored var coach: CoachCenter?

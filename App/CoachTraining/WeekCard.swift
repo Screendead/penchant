@@ -28,7 +28,8 @@ struct WeekCard: View {
 
     var body: some View {
         let week = sessions
-        let shown = picked ?? week.keys.sorted().first { $0 >= journal.today } ?? week.keys.min()
+        let days = week.keys.sorted()
+        let shown = picked ?? days.first { week[$0]?.contains(where: \.changed) == true } ?? days.first { $0 >= journal.today } ?? days.first
         VStack(alignment: .leading, spacing: Space.l) {
             Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
             HStack(spacing: Space.xxs) {

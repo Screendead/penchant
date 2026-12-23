@@ -79,7 +79,7 @@ struct BreachDecision: Sendable, Equatable {
     static let needs: Set<CoachArea> = [.training, .health]
 
     private let context: PhoneTierContext
-    private let coach: CoachCenter
+    private weak var coach: CoachCenter?
 
     init(context: PhoneTierContext, coach: CoachCenter) {
         self.context = context
@@ -88,8 +88,12 @@ struct BreachDecision: Sendable, Equatable {
 
     func reachable() -> AsyncStream<Bool> {
         AsyncStream { sink in
-            let task = Task { [coach] in
-                for await _ in coach.reach.changes() { sink.yield(await coach.gate(needs: Self.needs) == .open) }
+            let task = Task { [weak coach] in
+                guard let changes = coach?.reach.changes() else { return sink.finish() }
+                for await _ in changes {
+                    guard let gate = await coach?.gate(needs: Self.needs) else { break }
+                    sink.yield(gate == .open)
+                }
                 sink.finish()
             }
             sink.onTermination = { _ in task.cancel() }
@@ -111,7 +115,7 @@ struct BreachDecision: Sendable, Equatable {
 
     private func decide(_ ask: BreachAsk) async -> BreachDecision? {
         let journal = context.journal
-        guard await coach.gate(needs: Self.needs) == .open, let consent = coach.consent.record else { return nil }
+        guard let coach, await coach.gate(needs: Self.needs) == .open, let consent = coach.consent.record else { return nil }
         let live = TrainingParts.live(ref: ask.ref, step: ask.step, spec: ask.spec)
         let parts: [String: AttachedPart] = [
             "breach": AttachedPart(.health, ask.wire, count: "this set's reading"),

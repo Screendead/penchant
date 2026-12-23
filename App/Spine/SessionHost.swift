@@ -30,7 +30,7 @@ enum SessionRecorder: Equatable, Sendable {
     /// What the coach said about the last bound that broke, for the player to show; nil once the session has moved on.
     private(set) var coachSays: String?
     /// Who is asked when a bound breaks; nil with no conversation open.
-    @ObservationIgnored var coach: (any SessionCoaching)?
+    @ObservationIgnored weak var coach: (any SessionCoaching)?
     /// Set while delete account runs: a session ended from the Watch or the Live Activity must not write a log
     /// after its collection was swept.
     @ObservationIgnored var refusesSaves = false

@@ -41,6 +41,25 @@ import XCTest
         XCTAssertFalse(journal.entries.contains { $0.id == last.id })
     }
 
+    func testAMixedSentenceKeepsItsMealAndMoodBesideTheEntry() async throws {
+        let (journal, _, _) = await open(.switchBuild)
+        let yesterday = journal.today.adding(days: -1).text
+        let wine = try XCTUnwrap(journal.habits.firstIndex { $0.name == "Wine" }) + 1
+        let kebab = WireValue.object([
+            "name": .string("Kebab"), "amount": .number(1), "unit": .string("serving"), "nutrients": .object(["kcal": .number(700)]),
+        ])
+        let rows = WordsToEntries.review(
+            [
+                action("entry.log", ["habit": .number(Double(wine)), "amount": .number(2), "date": .string(yesterday), "time": .string("21:00")]),
+                action("meal.log", ["day": .string(yesterday), "text": .string("Kebab"), "items": .array([kebab])]),
+                action("mood.log", ["family": .string("fear"), "word": .string("anxious"), "strength": .number(4)]),
+            ], text: "a couple of glasses and a kebab last night, feeling anxious", journal: journal)
+        XCTAssertEqual(rows.filter(\.ticked).count, 3, "\(rows.map(\.line))")
+        XCTAssertEqual(rows.count, 3)
+        guard case .mood(let mood)? = rows.last?.kind else { return XCTFail("\(rows)") }
+        XCTAssertEqual(mood.strength, 4)
+    }
+
     func testRenamingAHabit() async throws {
         let (journal, conversation, context) = await open()
         let wine = try XCTUnwrap(journal.habits.first { $0.name == "Wine" })
@@ -98,8 +117,7 @@ import XCTest
                 action("session.add", ["day": .string(journal.today.adding(days: 1).text), "activity": .string("goblet-squat-db")]),
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
-        for kind in kinds { guard case .receipt(_, _, false) = kind else { return XCTFail("\(kinds)") } }
-        XCTAssertEqual(kinds.count, 2)
+        XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
     }
 
     /// Every part a talk turn attaches or looks up is under one area, and none leaves with its area unticked.

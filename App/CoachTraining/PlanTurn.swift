@@ -7,22 +7,21 @@ import Store
 /// has not written is asked for when the app opens, when the switch goes on and when the setup questions are finished.
 /// The week applies at once and lands in the conversation, with Undo.
 @MainActor enum PlanTurn {
-    static func attach(_ conversation: ConversationModel, _ coach: CoachCenter, context: PhoneTierContext) {
-        let journal = context.journal
+    static func attach(_ conversation: ConversationModel, _ coach: CoachCenter) {
         var asked: Set<String> = []
         Task { [weak conversation, weak coach] in
-            await journal.recordsLoaded()
+            await conversation?.journal.recordsLoaded()
             // Every tick of the consent and of the journal that could make a week due is read here.
             follow(settle: .seconds(1)) { [weak conversation, weak coach] in
-                guard conversation != nil, let coach else { return false }
-                _ = (due(journal), coach.consent.record)
+                guard let conversation, let coach else { return false }
+                _ = (due(conversation.journal), coach.consent.record)
                 return true
-            } then: {
-                guard let week = due(journal), let conversation, let coach, !asked.contains(week.text), coach.consent.ticked(.training)
+            } then: { [weak conversation, weak coach] in
+                guard let conversation, let coach, let week = due(conversation.journal), !asked.contains(week.text), coach.consent.ticked(.training)
                 else { return }
                 asked.insert(week.text)
                 Task {
-                    guard let blocks = await write(context: context, coach: coach) else {
+                    guard let blocks = await write(context: conversation.context, coach: coach) else {
                         // Asked again the next time something changes: no connection, or the day's allowance was spent.
                         asked.remove(week.text)
                         return

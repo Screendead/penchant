@@ -287,6 +287,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
     private(set) var kept: [KeptMessage] = []
 
     @ObservationIgnored let client: CoachClient
+    /// The coach as a running session asks it; the session host outlives a journal and holds it weakly.
+    @ObservationIgnored var session: SessionCoach?
     @ObservationIgnored let reach: any Reaching
     @ObservationIgnored var router: any CoachRouting = CoachRouter()
     @ObservationIgnored private let journal: JournalModel

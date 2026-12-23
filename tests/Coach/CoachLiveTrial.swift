@@ -71,14 +71,15 @@ import XCTest
 
         await journal.run(CoachSetRunsPlan.self, .init(on: true), confirmed: true)
         for _ in 0..<40 where !journal.coachState.runsPlan { try? await Task.sleep(for: .milliseconds(50)) }
-        PlanTurn.attach(conversation, coach, context: context)
+        PlanTurn.attach(conversation, coach)
         await timed("the coach runs the plan") {
             for _ in 0..<240 where !conversation.unseenReply { try? await Task.sleep(for: .milliseconds(500)) }
             return conversation.messages.flatMap(\.blocks).map { "   " + show($0) }.joined(separator: "\n") + "\n   due now: \(PlanTurn.due(journal)?.text ?? "nothing")"
         }
 
         let host = SessionHost()
-        host.coach = SessionCoach(context: context, coach: coach)
+        let asked = SessionCoach(context: context, coach: coach)
+        host.coach = asked
         host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
         let strength = try XCTUnwrap(journal.scheduled(count: 14).first { $0.plan.kind == .strength })
         try host.start(strength.plan, ref: SessionRef.parse(strength.ref.map(JSONValue.string)), from: .phone)
