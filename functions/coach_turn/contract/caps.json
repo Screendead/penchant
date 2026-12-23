@@ -52,6 +52,7 @@
   "route.foods",
   "route.food.goals",
   "route.food.answers",
+  "route.food.trends",
   "route.training",
   "route.training.progress",
   "route.training.plan",
