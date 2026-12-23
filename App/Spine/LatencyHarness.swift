@@ -230,6 +230,10 @@
             }
         }
 
+        #if !arch(arm64)
+            /// The walk reads an Apple chip's registers.
+            private func take() {}
+        #else
         private func take() {
             guard running, thread_suspend(main) == KERN_SUCCESS else { return }
             var state = arm_thread_state64_t()
@@ -257,6 +261,7 @@
             counts[taken] = n
             taken += 1
         }
+        #endif
 
         func stop() -> [String] {
             lock.withLock {
