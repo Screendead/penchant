@@ -10,6 +10,8 @@ import SwiftUI
 struct MealFlow: View {
     enum Step: Hashable {
         case what, label, much, check
+        /// The coach is reading the typed line for its figures.
+        case asking
         /// One thing of the draft at `draft`, or something to add to it.
         case item(draft: Int, item: Int)
         case add(draft: Int)
@@ -33,11 +35,17 @@ struct MealFlow: View {
     /// The thing on its own page as it was when the page opened: every amount scales from it, so none is rounded twice.
     @State private var base: MealItemInput?
     @State private var adding = ""
+    /// What else the typed line held, saved with the meals: a coffee that is a habit's.
+    @State private var others: [ReviewItem] = []
+    @State private var asking: Task<Void, Never>?
+    @State private var trouble: String?
     @FocusState private var typing: Bool
     @State private var loaded = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
+    @Environment(AppModel.self) private var app: AppModel?
+    @Environment(CoachCenter.self) private var coach: CoachCenter?
 
     init(day: DayKey) {
         self.day = day
@@ -78,6 +86,7 @@ struct MealFlow: View {
             case .label: LabelFlow(target: .meal(day: theDay), back: { self.step = .what }, done: { take($0) })
             case .much: muchPage
             case .check: checkPage
+            case .asking: askingPage
             case .item(let d, let i): itemPage(d, i)
             case .add(let d): addPage(d)
             }
@@ -120,20 +129,25 @@ struct MealFlow: View {
 
     private var whatPage: some View {
         let line = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let next = {
+            picked = nil
+            fromLabel = false
+            others = []
+            drafts = matcher.drafts(line)
+            guard drafts.contains(where: { !$0.unmatched.isEmpty }) else { return step = .check }
+            ask(line) { rows in
+                drafts = rows.compactMap(CoachMeal.meal).enumerated().map { n, meal in
+                    FoodMatcher.Draft(id: n, text: meal.text, time: meal.time, items: meal.items, unmatched: [])
+                }
+                others = rows.compactMap { CoachMeal.other($0, journal: journal) }
+            }
+        }
         return FlowPage(
-            "What did you eat?", page: 0, of: 3, leave: leave,
-            primary: line.isEmpty
-                ? nil
-                : FlowAction("Next") {
-                    picked = nil
-                    fromLabel = false
-                    drafts = matcher.drafts(line)
-                    step = .check
-                },
+            "What did you eat?", page: 0, of: 3, leave: leave, primary: line.isEmpty ? nil : FlowAction("Next", action: next),
             secondary: FlowAction("Read a label") { step = .label }
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
-                KitField("Porridge at 8, soup at 1", text: $typed).submitLabel(.next)
+                KitField("Porridge at 8, soup at 1", text: $typed).submitLabel(.next).onSubmit { if !line.isEmpty { next() } }
                 if line.isEmpty, !recent.isEmpty {
                     VStack(spacing: ChoiceRow.gap) {
                         ForEach(recent) { r in
@@ -146,6 +160,41 @@ struct MealFlow: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Asks the coach for what this phone has no figures for, where it may; the check page follows either way.
+    private func ask(_ line: String, then take: @escaping ([ReviewItem]) -> Void) {
+        trouble = nil
+        guard let coach, coach.consent.record != nil, let settings = app?.settings else { return step = .check }
+        step = .asking
+        asking = Task {
+            let read = await CoachMeal.read(
+                line, coach: coach, context: PhoneTierContext(journal: journal, settings: settings, navigator: navigator))
+            guard !Task.isCancelled else { return }
+            switch read {
+            case .success(let rows): take(rows)
+            case .failure(let failure): trouble = CoachMeal.words(failure)
+            }
+            step = .check
+        }
+    }
+
+    /// A meal saved in words alone gets its figures.
+    private func workOut(_ n: Int) {
+        ask(drafts[n].text) { rows in
+            if drafts.indices.contains(n) { drafts[n].items = rows.compactMap(CoachMeal.meal).flatMap(\.items) }
+        }
+    }
+
+    private var askingPage: some View {
+        FlowPage(
+            "What did you eat?", lead: !adding.isEmpty ? adding : !typed.isEmpty ? typed : drafts.first?.text, page: 1, of: 3, leave: leave
+        ) {
+            LensWorking(word: "Reading") {
+                asking?.cancel()
+                step = .check
             }
         }
     }
@@ -258,7 +307,10 @@ struct MealFlow: View {
             ) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     ForEach(Array($drafts.enumerated()), id: \.element.id) { n, $d in
-                        MealCheckRow(draft: $d, day: theDay, titled: editing == nil, single: drafts.count == 1) {
+                        MealCheckRow(
+                            draft: $d, day: theDay, titled: editing == nil, single: drafts.count == 1,
+                            workOut: d.items.isEmpty && coach?.consent.record != nil && trouble == nil ? { workOut(n) } : nil
+                        ) {
                             adding = ""
                             step = .add(draft: n)
                         } open: { i in
@@ -266,6 +318,13 @@ struct MealFlow: View {
                             step = .item(draft: n, item: i)
                         }
                     }
+                    ForEach(others) { row in
+                        HStack(spacing: Space.s) {
+                            if case .entry(let entry) = row.kind { HabitDot(slot: journal.slot(of: entry.habitId), diameter: 12) }
+                            Text(row.line).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let trouble { Text(trouble).type(TypeScale.body, .muted) }
                     if fromLabel { labelAmount.onChange(of: servings) { scale() } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -311,17 +370,22 @@ struct MealFlow: View {
             if drafts.indices.contains(d) { drafts[d].items += items }
             step = .check
         }
+        let typedOne = {
+            let found = matcher.drafts(line).flatMap(\.items)
+            guard found.isEmpty else { return add(found) }
+            let plain = [MealItemInput(name: String(line.prefix(60)), amount: 1, unit: "serving")]
+            add(plain)
+            ask(line) { rows in
+                guard drafts.indices.contains(d) else { return }
+                drafts[d].items.removeLast()
+                drafts[d].items += rows.compactMap(CoachMeal.meal).flatMap(\.items)
+            }
+        }
         return FlowPage(
-            "Add what?", back: { step = .check },
-            primary: line.isEmpty
-                ? nil
-                : FlowAction("Add") {
-                    let found = matcher.drafts(line).flatMap(\.items)
-                    add(found.isEmpty ? [MealItemInput(name: String(line.prefix(60)), amount: 1, unit: "serving")] : found)
-                }
+            "Add what?", back: { step = .check }, primary: line.isEmpty ? nil : FlowAction("Add", action: typedOne)
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
-                KitField("A yoghurt", text: $adding).submitLabel(.done).focused($typing)
+                KitField("A yoghurt", text: $adding).submitLabel(.done).focused($typing).onSubmit { if !line.isEmpty { typedOne() } }
                     // With nothing to pick from, typing is all there is to do.
                     .onAppear { typing = matcher.known.isEmpty }
                 if line.isEmpty {
@@ -352,6 +416,10 @@ struct MealFlow: View {
                 day: theDay.text, time: d.time ?? journal.timeWords(pickedTime), text: d.text, items: d.items)
             if await journal.run(MealLog.self, input)?.outcome != .applied { left.append(d) }
         }
+        if !others.isEmpty {
+            _ = await PhoneTier.save(others, spoken: false, journal: journal)
+            others = []
+        }
         // A refused meal stays on the page, its refusal in the bar; the rest are saved.
         drafts = left
         if left.isEmpty { navigator.endFlow() }
@@ -375,6 +443,8 @@ private struct MealCheckRow: View {
     let titled: Bool
     /// The only meal on the page shows its things; several show their figures alone.
     let single: Bool
+    /// Nil where the figures are known, or nobody can be asked for them.
+    let workOut: (() -> Void)?
     let add: () -> Void
     let open: (Int) -> Void
     @Environment(JournalModel.self) private var journal
@@ -390,6 +460,7 @@ private struct MealCheckRow: View {
                     .tint(look.palette.accent.color)
             }
             if titled { Text(MealWords.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
+            if let workOut { QuietButton("Work out the figures", ink: .text, action: workOut) }
             if single {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(draft.items.enumerated()), id: \.offset) { i, item in
@@ -419,16 +490,15 @@ private struct MealCheckRow: View {
 }
 
 enum MealWords {
-    /// "520 kcal · 31 g protein", or that the figures are not known.
+    /// "520 kcal · 31 g protein", "~" before a figure with an estimate in it, or that the figures are not known.
     @MainActor static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
-        func total(_ n: Nutrient) -> Double? {
-            let given = items.compactMap { $0.nutrients?[n.rawValue] }
-            return given.isEmpty ? nil : given.reduce(0, +)
+        func total(_ n: Nutrient) -> String? {
+            let given = items.filter { $0.nutrients?[n.rawValue] != nil }
+            guard !given.isEmpty else { return nil }
+            let sum = given.reduce(0) { $0 + ($1.nutrients?[n.rawValue] ?? 0) }
+            return (given.contains { $0.est != false } ? "~" : "") + journal.number(sum.rounded())
         }
-        let parts = [
-            total(.kcal).map { "\(journal.number($0.rounded())) kcal" },
-            total(.proteinG).map { "\(journal.number($0.rounded())) g protein" },
-        ].compactMap { $0 }
+        let parts = [total(.kcal).map { "\($0) kcal" }, total(.proteinG).map { "\($0) g protein" }].compactMap { $0 }
         return parts.isEmpty ? "Figures not known" : parts.joined(separator: " · ")
     }
 }

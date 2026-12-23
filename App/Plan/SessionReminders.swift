@@ -25,11 +25,14 @@ import SwiftUI
         let now = journal.clock()
         var out: [PlannedNotification] = []
         if settings.isOn(.sessionReminders), profile.notify {
-            for session in journal.scheduled() where session.at > now && session.plan.kind != .snack {
-                guard let ref = session.ref else { continue }
+            let coming = journal.scheduled().filter { $0.at > now && $0.plan.kind != .snack && $0.ref != nil }
+            // Two sessions at one time are one reminder.
+            for (at, sessions) in Dictionary(grouping: coming, by: \.at) {
+                let minutes = sessions.reduce(0) { $0 + $1.plan.minutes }
                 out.append(
                     PlannedNotification(
-                        id: ref, kind: .sessionDue, fireAt: session.at, title: "Training", body: "\(session.plan.minutes) minutes"))
+                        id: sessions[0].ref!, kind: .sessionDue, fireAt: at, title: "Training",
+                        body: (sessions.count > 1 ? "\(sessions.count) sessions, " : "") + "\(minutes) minutes"))
             }
         }
         if settings.isOn(.morningChecks) {
@@ -42,7 +45,8 @@ import SwiftUI
                         id: log.id, kind: .morningCheck, fireAt: at, title: "How do you feel today?", body: "After yesterday's session"))
             }
         }
-        return out
+        // In one order, so the same reminders compare equal.
+        return out.sorted { $0.fireAt < $1.fireAt }
     }
 }
 
