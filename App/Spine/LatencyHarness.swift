@@ -1,4 +1,5 @@
 #if DEBUG
+    import Darwin
     import Kit
     import OSLog
     import QuartzCore
@@ -57,9 +58,17 @@
 
         private let log = Logger(subsystem: "com.screendead.penchant.latency", category: "tap")
         private weak var window: UIWindow?
+        private let sampler = ProcessInfo.processInfo.environment["PENCHANT_LATENCY_PROFILE"] == nil ? nil : MainThreadSampler()
         private var link: CADisplayLink?
         private var upAt: CFTimeInterval = 0
         private var firstFrame: Double?
+        /// The main thread's processor time at the lift and at the first frame: what the tap cost whatever else the Mac
+        /// was doing.
+        private var cpuAtLift: Double = 0
+        private var cpuFirst: Double = 0
+        private var cpuAtTick: Double = 0
+        /// The most processor time one frame took, and when: a hitch that is the app's own.
+        private var cpuWorst: (ms: Double, at: Double) = (0, 0)
         /// Each transition the tap set off, in order, with when it started; a flow opening another can dismiss and
         /// present.
         private var chain: [(kind: String, ms: Double)] = []
@@ -91,6 +100,10 @@
             upAt = at
             self.label = label
             firstFrame = nil
+            cpuAtLift = Self.mainThreadCPU()
+            cpuAtTick = cpuAtLift
+            cpuWorst = (0, 0)
+            sampler?.start()
             chain = []
             running = nil
             long = 0
@@ -104,7 +117,13 @@
         @objc private func tick(_ link: CADisplayLink) {
             let now = CACurrentMediaTime()
             let ms = (now - upAt) * 1000
-            if firstFrame == nil { firstFrame = ms }
+            let cpuNow = Self.mainThreadCPU()
+            if cpuNow - cpuAtTick > cpuWorst.ms { cpuWorst = (cpuNow - cpuAtTick, ms) }
+            cpuAtTick = cpuNow
+            if firstFrame == nil {
+                firstFrame = ms
+                cpuFirst = Self.mainThreadCPU() - cpuAtLift
+            }
             if lastTick > 0, ms - (chain.last?.ms ?? 0) < 600 {
                 let gap = (link.timestamp - lastTick) * 1000
                 let frame = (link.targetTimestamp - link.timestamp) * 1000
@@ -125,11 +144,15 @@
             guard let link else { return }
             link.invalidate()
             self.link = nil
+            for line in sampler?.stop() ?? [] { log.notice("prof \(line, privacy: .public)") }
             let first = String(format: "%.0f", firstFrame ?? -1)
             let held = String(format: "%.0f", (upAt - downAt) * 1000)
             let press = pressedAt.map { String(format: "%.0f", ($0 - downAt) * 1000) } ?? "none"
             let head = "tap \(label) held_ms=\(held) pressed_ms=\(press) frame_ms=\(first)"
-            let frames = "long_frames=\(long) worst_ms=\(String(format: "%.0f", worst))"
+            let cpu = String(
+                format: "first_cpu_ms=%.0f all_cpu_ms=%.0f frame_cpu_ms=%.0f@%.0f", cpuFirst, Self.mainThreadCPU() - cpuAtLift,
+                cpuWorst.ms, cpuWorst.at)
+            let frames = "\(cpu) long_frames=\(long) worst_ms=\(String(format: "%.0f", worst))"
             if let last = chain.last {
                 let steps = chain.map { "\($0.kind)@\(String(format: "%.0f", $0.ms))" }.joined(separator: ",")
                 let tail = "screen_ms=\(String(format: "%.0f", last.ms)) chain=\(steps) \(frames)"
@@ -137,6 +160,20 @@
             } else {
                 log.notice("\(head, privacy: .public) no_transition \(frames, privacy: .public)")
             }
+        }
+
+        private static func mainThreadCPU() -> Double {
+            var info = thread_basic_info()
+            var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+            let thread = mach_thread_self()
+            defer { mach_port_deallocate(mach_task_self_, thread) }
+            _ = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+                }
+            }
+            func ms(_ t: time_value_t) -> Double { Double(t.seconds) * 1000 + Double(t.microseconds) / 1000 }
+            return ms(info.user_time) + ms(info.system_time)
         }
 
         /// The kind of the transition running anywhere under `controller`, if one is.
@@ -156,6 +193,105 @@
             return transitioning(controller.presentedViewController)
         }
     }
+
+    /// Where the main thread's time goes while a tap is timed: every 2 ms its stack, then the heaviest of the app's own
+    /// functions, with everything they called. In the process because `sample` and Instruments stop a Simulator app for
+    /// so long on a busy Mac that its taps wait until they have finished.
+    private final class MainThreadSampler: @unchecked Sendable {
+        private static let depth = 400, most = 1500
+        /// `PENCHANT_LATENCY_PROFILE=all` lists the system's functions too.
+        private static let everyone = ProcessInfo.processInfo.environment["PENCHANT_LATENCY_PROFILE"] == "all"
+        private let main = pthread_mach_thread_np(pthread_self())
+        /// Filled while the main thread is suspended, which may hold any lock, so nothing here may allocate.
+        private let frames = UnsafeMutablePointer<UInt>.allocate(capacity: depth * most)
+        private let counts = UnsafeMutablePointer<Int>.allocate(capacity: most)
+        private let lock = NSLock()
+        private var taken = 0
+        private var running = false
+
+        func start() {
+            lock.withLock {
+                taken = 0
+                running = true
+            }
+            Thread.detachNewThread { [self] in
+                while lock.withLock({ running && taken < Self.most }) {
+                    lock.withLock { take() }
+                    usleep(2000)
+                }
+            }
+        }
+
+        private func take() {
+            guard running, thread_suspend(main) == KERN_SUCCESS else { return }
+            var state = arm_thread_state64_t()
+            var size = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
+            let read = withUnsafeMutablePointer(to: &state) {
+                $0.withMemoryRebound(to: natural_t.self, capacity: Int(size)) {
+                    thread_get_state(main, ARM_THREAD_STATE64, $0, &size)
+                }
+            }
+            var n = 0
+            if read == KERN_SUCCESS {
+                let into = frames + taken * Self.depth
+                into[0] = UInt(state.__pc)
+                n = 1
+                var fp = UInt(state.__fp)
+                while n < Self.depth, fp > 4096, fp % 8 == 0 {
+                    let at = UnsafePointer<UInt>(bitPattern: fp)!
+                    into[n] = at[1]
+                    n += 1
+                    guard at[0] > fp else { break }
+                    fp = at[0]
+                }
+            }
+            thread_resume(main)
+            counts[taken] = n
+            taken += 1
+        }
+
+        func stop() -> [String] {
+            lock.withLock {
+                running = false
+                var own: [String: Int] = [:], top: [String: Int] = [:]
+                var names: [UInt: (String, Bool)] = [:]
+                var busy = 0
+                for i in 0..<taken {
+                    var seen: Set<String> = []
+                    for f in 0..<counts[i] {
+                        let address = frames[i * Self.depth + f]
+                        let (name, ours) = names[address] ?? Self.name(address)
+                        names[address] = (name, ours)
+                        if f == 0 {
+                            if name.contains("mach_msg") { break }
+                            busy += 1
+                            top[name, default: 0] += 1
+                        }
+                        if ours || Self.everyone, seen.insert(name).inserted { own[name, default: 0] += 1 }
+                    }
+                }
+                func list(_ of: [String: Int], _ n: Int) -> [String] {
+                    of.sorted { $0.value > $1.value }.prefix(n).filter { $0.value > 1 }.map { "\($0.value) \($0.key.prefix(170))" }
+                }
+                return ["\(busy) busy of \(taken)"] + list(own, Self.everyone ? 140 : 45) + ["-- top"] + list(top, 12)
+            }
+        }
+
+        private static func name(_ address: UInt) -> (String, Bool) {
+            var info = Dl_info()
+            guard dladdr(UnsafeRawPointer(bitPattern: address), &info) != 0, let raw = info.dli_sname else { return ("?", false) }
+            let ours = info.dli_fname.map { String(cString: $0).contains("Penchant.app/") && !String(cString: $0).contains("Frameworks") } ?? false
+            let mangled = String(cString: raw)
+            guard let plain = demangle(mangled, UInt(mangled.utf8.count), nil, nil, 0) else { return (mangled, ours) }
+            defer { free(plain) }
+            return (String(cString: plain), ours)
+        }
+    }
+
+    @_silgen_name("swift_demangle")
+    private func demangle(
+        _ name: UnsafePointer<CChar>, _ length: UInt, _ out: UnsafeMutablePointer<CChar>?, _ size: UnsafeMutablePointer<UInt>?, _ flags: UInt32
+    ) -> UnsafeMutablePointer<CChar>?
 
     /// Sees every touch lift in the window and never takes part: it fails at once and delays nothing.
     private final class TouchWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {

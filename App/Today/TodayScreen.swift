@@ -143,10 +143,25 @@ struct TodayColumn: Layout {
     /// The most empty space the dial keeps above and below when few habits leave a lot of it.
     private static let slack: CGFloat = Space.xl
 
-    private func plan(_ width: CGFloat, _ subviews: Subviews) -> (heights: [CGFloat], side: CGFloat, slack: CGFloat) {
-        var heights = subviews.map {
-            $0[PartKey.self] == .dial ? 0 : $0.sizeThatFits(.init(width: width, height: nil)).height
+    /// The parts' heights at `width`: a page is measured several times for each change, and its cards are most of the cost.
+    struct Measured {
+        var width: CGFloat?
+        var heights: [CGFloat] = []
+    }
+
+    func makeCache(subviews: Subviews) -> Measured { Measured() }
+
+    private func plan(_ width: CGFloat, _ subviews: Subviews, _ cache: inout Measured)
+        -> (heights: [CGFloat], side: CGFloat, slack: CGFloat)
+    {
+        if cache.width != width {
+            cache = Measured(
+                width: width,
+                heights: subviews.map {
+                    $0[PartKey.self] == .dial ? 0 : $0.sizeThatFits(.init(width: width, height: nil)).height
+                })
         }
+        var heights = cache.heights
         func total(_ parts: Set<Part>) -> CGFloat {
             zip(subviews, heights).filter { parts.contains($0.0[PartKey.self]) }.reduce(0) { $0 + $1.1 + Self.gap }
         }
@@ -159,15 +174,15 @@ struct TodayColumn: Layout {
         return (heights, side, slack)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) -> CGSize {
         let width = proposal.width ?? 0
-        let plan = plan(width, subviews)
+        let plan = plan(width, subviews, &cache)
         let height = plan.heights.reduce(0, +) + Self.gap * CGFloat(max(subviews.count - 1, 0)) + 2 * plan.slack + 2 * Self.edge
         return CGSize(width: width, height: height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let plan = plan(bounds.width, subviews)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
+        let plan = plan(bounds.width, subviews, &cache)
         var y = bounds.minY + Self.edge
         for (view, height) in zip(subviews, plan.heights) {
             if view[PartKey.self] == .dial {

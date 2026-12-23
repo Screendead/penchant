@@ -183,6 +183,11 @@ extension View {
     public func skinAnchor(_ role: SkinAnchorRole) -> some View {
         anchorPreference(key: SkinAnchorKey.self, value: .bounds) { [role: $0] }
     }
+
+    /// False for a view kept out of sight: a moment never plays where its parts are.
+    public func skinAnchors(live: Bool) -> some View {
+        transformPreference(SkinAnchorKey.self) { if !live { $0 = [:] } }
+    }
 }
 
 // MARK: Call sites

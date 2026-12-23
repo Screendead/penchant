@@ -25,19 +25,38 @@ struct HabitTiles: View {
     }
 }
 
-/// One habit on Today: mark, name, the day's count with its unit, +1. The tile opens the habit; holding +1 opens
-/// the amount and time.
+/// One habit on Today, reading the journal for its face: every entry logged tells all the tiles, and only the one whose
+/// figures changed is drawn and measured again.
 struct HabitTile: View {
     let habit: Habit
     let roomy: Bool
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        TileFace(
+            habit: habit, count: journal.count(of: habit.id, on: journal.day), slot: journal.slot(of: habit.id), roomy: roomy,
+            flash: journal.flash.flatMap { $0.habitID == habit.id ? $0 : nil }
+        ).equatable()
+    }
+}
+
+/// Mark, name, the day's count with its unit, +1. The tile opens the habit; holding +1 opens the amount and time.
+private struct TileFace: View, Equatable {
+    let habit: Habit
+    let count: Double
+    let slot: Int
+    let roomy: Bool
+    let flash: Flash?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
     @State private var lit = false
 
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.habit == b.habit && a.count == b.count && a.slot == b.slot && a.roomy == b.roomy && a.flash == b.flash
+    }
+
     var body: some View {
-        let count = journal.count(of: habit.id, on: journal.day)
-        let slot = journal.slot(of: habit.id)
         let none = count == 0
         // Siblings, not nested: the +1 keeps a hit area apart from the tile's.
         HStack(spacing: Space.xxs) {
@@ -45,7 +64,7 @@ struct HabitTile: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: Space.xs) {
                         HabitDot(slot: slot, diameter: 10).opacity(none ? 0.4 : 1)
-                        name(none ? .muted : .text)
+                        TileName(name: habit.name, ink: none ? .muted : .text)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs - 2) {
                         Text(journal.number((count * 100).rounded() / 100))
@@ -82,8 +101,8 @@ struct HabitTile: View {
         .background(look.habitFill(slot: slot).opacity(lit ? 0.22 : 0), in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         .card(.tile)
         .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
-        .onChange(of: journal.flash) { _, flash in
-            guard flash?.habitID == habit.id else { return }
+        .onChange(of: flash) { _, flash in
+            guard flash != nil else { return }
             withAnimation(look.change(milliseconds: 120)) { lit = true }
             Task {
                 try? await Task.sleep(for: .milliseconds(Durations.tallyRoll))
@@ -91,15 +110,22 @@ struct HabitTile: View {
             }
         }
     }
+}
 
-    /// One line at the row size while it fits, else smaller: two lines for several words, one for one.
-    private func name(_ ink: Ink) -> some View {
+/// One line at the row size while it fits, else smaller: two lines for several words, one for one. Its own view: trying
+/// the sizes costs more than the rest of the tile, and a new count changes none of them.
+private struct TileName: View {
+    let name: String
+    let ink: Ink
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
-            Text(habit.name).type(TypeScale.rowTitle, ink).lineLimit(1).fixedSize()
-            Text(habit.name).type(TypeScale.label, ink).lineLimit(1).fixedSize()
-            Text(habit.name).type(TypeScale.bodyS, ink).fontWeight(.semibold).lineLimit(habit.name.contains(" ") ? 2 : 1)
+            Text(name).type(TypeScale.rowTitle, ink).lineLimit(1).fixedSize()
+            Text(name).type(TypeScale.label, ink).lineLimit(1).fixedSize()
+            Text(name).type(TypeScale.bodyS, ink).fontWeight(.semibold).lineLimit(name.contains(" ") ? 2 : 1)
                 .minimumScaleFactor(0.7).multilineTextAlignment(.leading)
         }
+        .measuredOnce()
     }
 }
 

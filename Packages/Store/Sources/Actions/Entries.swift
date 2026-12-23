@@ -115,7 +115,7 @@ public enum EntryLog: Action {
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         let h = try await journal.habit(id: i.habitId)
-        return "Logged \(Wording.amount(i.quantity, of: h, ctx: ctx)) of \(Wording.name(h))"
+        return "Logged \(Wording.logged(i.quantity, of: h, ctx: ctx))"
             + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
     }
 
@@ -247,7 +247,7 @@ public enum EntryDelete: Action {
         guard let e = try await journal.entry(id: i.entryId) else { return "Deleted the entry." }
         let h = try await journal.habit(id: e.viceID)
         let amount = Measure(quantity: Int(e.quantity), amount: e.amount).value
-        return "Deleted \(Wording.amount(amount, of: h, ctx: ctx)) of \(Wording.name(h))"
+        return "Deleted \(Wording.logged(amount, of: h, ctx: ctx))"
             + Wording.when(e.createdAt.date, ctx: ctx) + "."
     }
 
