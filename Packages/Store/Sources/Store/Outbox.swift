@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// One write the store has issued and not yet seen settled. The write itself waits in Firestore's own queue, which
@@ -9,6 +10,47 @@ public struct LedgerLine: Equatable, Sendable {
     public let op: WriteOp
     /// The action that made the write, so a refusal can be named in words.
     public let action: String
+    /// For an update of a document this phone was showing: what it replaced. Nil: nothing can be told from the server.
+    public var replaced: Replaced? = nil
+
+    /// The fields an update writes and a fingerprint of what they held before it. A server that still holds exactly
+    /// that never took the update.
+    public struct Replaced: Equatable, Sendable {
+        public let fields: [String]
+        public let was: String
+
+        public init(fields: [String], was: String) {
+            self.fields = fields
+            self.was = was
+        }
+
+        /// Nil when the update writes back what is already there, which nothing on the server could tell apart.
+        public init?(_ write: DocumentWrite, over document: StoredDocument) {
+            guard write.op == .update else { return nil }
+            var after = document
+            var fields: [String] = []
+            for f in write.fields {
+                switch f.value {
+                case .serverTime: continue
+                case .value(let v):
+                    after.data.removeAll { $0.key == f.name }
+                    after.data.append((f.name, v))
+                case .delete: after.data.removeAll { $0.key == f.name }
+                }
+                fields.append(f.name)
+            }
+            let was = Self.fingerprint(document, fields)
+            guard !fields.isEmpty, was != Self.fingerprint(after, fields) else { return nil }
+            self.init(fields: fields, was: was)
+        }
+
+        public func stillThere(in document: StoredDocument) -> Bool { Self.fingerprint(document, fields) == was }
+
+        static func fingerprint(_ document: StoredDocument, _ fields: [String]) -> String {
+            let values = JSONObject(entries: fields.sorted().map { ($0, document[$0].map(BackupTags.encode) ?? .null) })
+            return SHA256.hash(data: JSON.encode(values)).map { String(format: "%02x", $0) }.joined()
+        }
+    }
 
     public var path: String { "\(collection.rawValue)/\(id)" }
 }
@@ -18,7 +60,7 @@ public enum RefusalCode: String, Sendable, Equatable {
     case refusedByServer
     /// The document an update or delete names is not on the server.
     case missing
-    /// After the queue drained, a created document is not on the server: refused while this app was not running.
+    /// After the queue drained, the server does not hold what the write left: refused while this app was not running.
     case notLanded
     /// A coach state change waited while another device changed the state first.
     case conflict
@@ -59,18 +101,22 @@ public final class Outbox: @unchecked Sendable {
     func context(_ sequence: Int64) -> String { SealContext.deviceFile(uid: uid, name: "outbox/\(sequence)") }
 
     @discardableResult
-    public func append(_ w: DocumentWrite, action: String) throws -> LedgerLine {
+    public func append(_ w: DocumentWrite, action: String, replacing document: StoredDocument? = nil) throws -> LedgerLine {
         let sequence = lock.withLock { () -> Int64 in
             defer { next += 1 }
             return next
         }
-        let line = LedgerLine(sequence: sequence, collection: w.collection, id: w.id, op: w.op, action: action)
-        let body = JSON.encode(
-            JSONObject([
-                "v": .int(1), "collection": .string(w.collection.rawValue), "id": .string(w.id),
-                "op": .string(w.op.rawValue), "action": .string(action),
-            ]))
-        try writeWhole(sealer.sealFile(body, context: context(sequence)), name: String(sequence))
+        var line = LedgerLine(sequence: sequence, collection: w.collection, id: w.id, op: w.op, action: action)
+        line.replaced = document.flatMap { LedgerLine.Replaced(w, over: $0) }
+        var body = JSONObject([
+            "v": .int(1), "collection": .string(w.collection.rawValue), "id": .string(w.id),
+            "op": .string(w.op.rawValue), "action": .string(action),
+        ])
+        if let replaced = line.replaced {
+            body["fields"] = .array(replaced.fields.map(JSONValue.string))
+            body["was"] = .string(replaced.was)
+        }
+        try writeWhole(sealer.sealFile(JSON.encode(body), context: context(sequence)), name: String(sequence))
         return line
     }
 
@@ -102,7 +148,11 @@ public final class Outbox: @unchecked Sendable {
                 let c = o["collection"]?.string.flatMap(StoreCollection.init(rawValue:)), let id = o["id"]?.string,
                 let op = o["op"]?.string.flatMap(WriteOp.init(rawValue:))
             else { return nil }
-            return LedgerLine(sequence: sequence, collection: c, id: id, op: op, action: o["action"]?.string ?? "")
+            var line = LedgerLine(sequence: sequence, collection: c, id: id, op: op, action: o["action"]?.string ?? "")
+            if let fields = o["fields"]?.array?.compactMap(\.string), let was = o["was"]?.string {
+                line.replaced = LedgerLine.Replaced(fields: fields, was: was)
+            }
+            return line
         }
     }
 
