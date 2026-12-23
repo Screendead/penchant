@@ -7,9 +7,9 @@ extension ActionArea {
     /// pause, resume, next, set done, decide) store nothing; the app's session host applies them.
     static var sessions: ActionArea {
         ActionArea(
-            actions: [SessionEnd.self, SessionFeedbackSave.self, SessionMorningCheck.self],
+            actions: [SessionEnd.self, SessionFillHeart.self, SessionFeedbackSave.self, SessionMorningCheck.self],
             what: [
-                (SessionEnd.id, "A finished session"), (SessionFeedbackSave.id, "How a session went"),
+                (SessionEnd.id, "A finished session"), (SessionFillHeart.id, "A session's heart rate"), (SessionFeedbackSave.id, "How a session went"),
                 (SessionMorningCheck.id, "How you felt the morning after"),
             ])
     }
@@ -88,6 +88,70 @@ public enum SessionEnd: Action {
     public static func words(_ code: RefusalCode) -> String? {
         switch code {
         case .already: "That session is already saved."
+        default: RecordRules.words(code, thing: "session")
+        }
+    }
+}
+
+/// `session.fillHeart`: the Watch's own average and peak, given to a log saved before they arrived. They cover readings
+/// that never reached the phone, so they stand over its own; the minutes against the range stay the phone's.
+public enum SessionFillHeart: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var logID: String
+        public var minutes: Int64
+        public var avgBpm: Int64
+        public var maxBpm: Int64
+        public init(logID: String, minutes: Int64, avgBpm: Int64, maxBpm: Int64) {
+            self.logID = logID
+            self.minutes = minutes
+            self.avgBpm = avgBpm
+            self.maxBpm = maxBpm
+        }
+    }
+
+    public static let id = ActionID("session.fillHeart")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("player")]
+    public static let schema = Schema.object(
+        properties: [
+            ("logID", SessionRules.logID), ("minutes", .integer(minimum: 0, maximum: 1440)),
+            ("avgBpm", .integer(minimum: 0, maximum: 400)), ("maxBpm", .integer(minimum: 0, maximum: 400)),
+        ], required: ["logID", "minutes", "avgBpm", "maxBpm"])
+    public static let codes: [RefusalCode] = [.shape, .already, .gone, .locked]
+
+    static func filled(_ log: SessionLog, _ i: Input) -> SessionHeart? {
+        var heart = log.heart ?? SessionHeart(minutes: 1, avgBpm: 0, maxBpm: 0)
+        heart.minutes = min(max(heart.minutes, Int(i.minutes)), 600)
+        heart.avgBpm = Int(i.avgBpm)
+        heart.maxBpm = max(heart.maxBpm, Int(i.maxBpm))
+        return SessionHeart.read(.object(heart.json))
+    }
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard let record = try await journal.record(.trainingSessions, id: i.logID) else { return [.gone] }
+        guard let log = record.sessionLog else { return [record.locked ? .locked : .gone] }
+        guard let heart = filled(log, i) else { return [.shape] }
+        return heart == log.heart ? [.already] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let (record, stored) = try await SessionRules.stored(i.logID, in: journal) else {
+            throw WriteRefusal.badShape
+        }
+        var log = stored
+        log.heart = filled(stored, i)
+        return try SessionRules.update(log, record: record, sealer: sealer)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        "Added the heart rate."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        switch code {
+        case .already: "That session already has its heart rate."
         default: RecordRules.words(code, thing: "session")
         }
     }

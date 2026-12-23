@@ -23,6 +23,8 @@ protocol WatchSending: Sendable {
     private(set) var extras = WatchExtras()
     /// Logs made here that the phone's context does not list as received, oldest first.
     private(set) var uncounted: [WatchMessage] = [] { didSet { if uncounted != oldValue { keep?(uncounted) } } }
+    /// The last log made here, which Undo takes back whether or not the phone has counted it.
+    private var last: WatchMessage?
     /// Saves `uncounted`, which the complication adds to the phone's total and the next launch starts from.
     @ObservationIgnored var keep: (([WatchMessage]) -> Void)?
     /// The habit a complication was tapped for, so the list can scroll to it.
@@ -65,6 +67,7 @@ protocol WatchSending: Sendable {
         context = next
         extras = WatchExtras(dictionary: dictionary)
         uncounted.removeAll { next.received.contains($0.id) || $0.uid != next.uid }
+        if last?.uid != next.uid { last = nil }
         if extras.checkIn?.id != answeredCheckIn { answeredCheckIn = nil }
         scheduleEdge()
     }
@@ -116,9 +119,7 @@ protocol WatchSending: Sendable {
 
     /// The log Undo would take back, while its 8 s last.
     var undoable: WatchMessage? {
-        guard let last = uncounted.last(where: { $0.op == .log }),
-            clock().timeIntervalSince1970 - last.at < Self.undoSeconds
-        else { return nil }
+        guard let last, clock().timeIntervalSince1970 - last.at < Self.undoSeconds else { return nil }
         return last
     }
 
@@ -127,12 +128,14 @@ protocol WatchSending: Sendable {
         let message = WatchMessage(
             op: .log, id: ActionRequest.mintID(), uid: uid, viceID: habit.id, at: clock().timeIntervalSince1970)
         uncounted.append(message)
+        last = message
         sender.send(message)
     }
 
     /// Cancels the transfer if it has not gone, else sends an undo.
     func undo() {
         guard let last = undoable else { return }
+        self.last = nil
         uncounted.removeAll { $0.id == last.id }
         if !sender.cancel(id: last.id) {
             sender.send(WatchMessage(op: .undo, id: last.id, uid: last.uid, viceID: last.viceID, at: clock().timeIntervalSince1970))

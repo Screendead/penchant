@@ -44,6 +44,8 @@ public struct Block: Equatable, Sendable {
     public var kg: Double?
     public var load: LoadKind?
     public var moves: [BlockMove] = []
+    /// The coach's own limits for this step; nil leaves it the defaults.
+    public var bounds: StepBounds?
 }
 
 public struct BlockGroup: Equatable, Sendable {

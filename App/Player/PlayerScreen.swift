@@ -29,10 +29,13 @@ struct PlayerScreen: View {
         }
         // A step that ends by its clock, or on the wrist, takes the player back to where the session is.
         .onChange(of: host.run?.step) { page = .step }
-        .onChange(of: host.endedOnWrist) { _, id in
-            guard let id else { return }
-            host.seenWristEnd()
-            navigator.start(.sessionFeedback(logID: id))
+        .onChange(of: host.closed) { _, closed in
+            guard let closed else { return }
+            host.seenClose()
+            switch closed {
+            case .saved(let id): navigator.start(.sessionFeedback(logID: id))
+            case .dropped: navigator.endFlow()
+            }
         }
         .modifier(StaysAwake(on: host.run?.finished == false))
     }
@@ -55,8 +58,9 @@ private struct StepPage: View {
             VStack(spacing: 0) {
                 top(now)
                 SessionBar(run: run, now: now).padding(.top, Space.xs)
+                if let notice = host.notice, !run.finished { Text(notice).type(TypeScale.bodyS, .muted).padding(.top, Space.xs) }
                 if run.finished {
-                    SessionDone(run: run, now: now, finish: finish)
+                    if host.unsaved { SessionDone(run: run, now: now, finish: finish) } else { Spacer(minLength: 0) }
                 } else if size.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: Space.m) {
@@ -312,13 +316,7 @@ private struct StepPage: View {
         GlyphButton(says: says, diameter: size, action: action) { AppIcon(glyph, size: size * 0.44) }
     }
 
-    private func finish(save: Bool) {
-        let id = run.id
-        Task {
-            let saved = await host.end(save: save)
-            if saved { navigator.start(.sessionFeedback(logID: id)) } else { navigator.endFlow() }
-        }
-    }
+    private func finish(save: Bool) { Task { await host.end(save: save) } }
 }
 
 /// A limit broken: what broke, who is deciding, and the person's own say at once.
@@ -423,7 +421,7 @@ private struct HowToPage: View {
     }
 }
 
-/// The session done: its time and heart, and each lift against last time.
+/// A session that is over and whose log would not save: its time and heart, each lift against last time, and Save again.
 private struct SessionDone: View {
     let run: SessionRun
     let now: Date
@@ -456,43 +454,36 @@ private struct SessionDone: View {
     }
 
     var body: some View {
-        if run.worthSaving(at: now) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    Text(run.outcome == .done ? "Done" : "Ended early").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                    AdaptiveRow(spacing: Space.s) {
-                        tile(playerClock(run.elapsed(at: now)), "time")
-                        if !run.sets.isEmpty { tile("\(run.sets.count)", run.sets.count == 1 ? "set" : "sets") }
-                        if let heart = run.heart.summary { tile("\(heart.avgBpm)", "average bpm") }
-                    }
-                    if !lifts.isEmpty {
-                        VStack(spacing: Space.m) {
-                            ForEach(lifts) { lift in
-                                AdaptiveRow {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Text(lift.name).type(TypeScale.rowTitle)
-                                        Text(lift.sets).type(TypeScale.body, .muted)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    if let gain = lift.gain { Text(gain).type(TypeScale.label, .accent) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                Text(run.outcome == .done ? "Done" : "Ended early").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+                AdaptiveRow(spacing: Space.s) {
+                    tile(playerClock(run.elapsed(at: now)), "time")
+                    if !run.sets.isEmpty { tile("\(run.sets.count)", run.sets.count == 1 ? "set" : "sets") }
+                    if let heart = run.heart.summary { tile("\(heart.avgBpm)", "average bpm") }
+                }
+                if !lifts.isEmpty {
+                    VStack(spacing: Space.m) {
+                        ForEach(lifts) { lift in
+                            AdaptiveRow {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(lift.name).type(TypeScale.rowTitle)
+                                    Text(lift.sets).type(TypeScale.body, .muted)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                if let gain = lift.gain { Text(gain).type(TypeScale.label, .accent) }
                             }
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, Space.xxl)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Space.xs) {
-                PrimaryButton("Save") { finish(true) }
-                QuietButton("Discard", ink: .danger) { finish(false) }
-            }
-        } else {
-            Spacer()
-            Text("Under a minute, so there is nothing to save.").type(TypeScale.displayM).multilineTextAlignment(.center)
-            Spacer()
-            PrimaryButton("Close") { finish(false) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Space.xxl)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        VStack(spacing: Space.xs) {
+            PrimaryButton("Save") { finish(true) }
+            QuietButton("Discard", ink: .danger) { finish(false) }
         }
     }
 

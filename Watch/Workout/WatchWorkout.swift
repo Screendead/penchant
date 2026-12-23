@@ -9,7 +9,7 @@ import Wire
 /// player follows. The Watch owns the workout: it records and saves it to Health, checks the stop ceiling itself and
 /// sends the heart rate every few seconds; the iPhone sends the step to show and may pause, resume or end it. Every
 /// message is a `LiveMessage`, handed to `sendToRemoteWorkoutSession` without waiting: the link drops and comes back
-/// and the workout never depends on it. The frozen Watch's behaviour and wire, kept so either app may meet the other.
+/// and the workout never depends on it. How a workout ended is kept here until the iPhone says it is logged.
 @MainActor final class WatchWorkout: NSObject, WatchWorkoutDriving {
     static let shared = WatchWorkout()
 
@@ -27,6 +27,12 @@ import Wire
     private var lastSent = Date.distantPast
     private var tries = 0
     private var finishing = false
+    /// A workout is being started: until it runs it cannot be ended, so an end asked for meanwhile waits in `endAsked`.
+    private var beginning = false
+    private var endAsked: EndAsked?
+    private struct EndAsked { let save: Bool? }
+    /// The iPhone asked for another workout while the last one was being saved.
+    private var queued: HKWorkoutConfiguration?
     /// The step the wrist last felt begin, and the one it was last warned of.
     private var felt: String?
     private var warned: String?
@@ -57,7 +63,7 @@ import Wire
         let activity = TrainActivity(kind: planned.kind, activity: planned.activity)
         let meta = TrainActive(
             id: planned.id, title: planned.title, kind: planned.kind, ceiling: planned.stop, max: model?.today?.max,
-            by: "watch")
+            by: "watch", run: UUID().uuidString, uid: WatchFiles.load().context?.uid)
         Task { await begin(HKWorkoutConfiguration(activity), meta) }
     }
 
@@ -65,7 +71,7 @@ import Wire
     /// message; until then it is the one of today's that runs as this activity, when there is exactly one.
     func start(_ configuration: HKWorkoutConfiguration) {
         guard face == nil else {
-            sendState()
+            finishing ? queued = configuration : sendState()
             return
         }
         let today = TrainFiles.today
@@ -77,7 +83,8 @@ import Wire
         let strength = configuration.activityType == .traditionalStrengthTraining
         let meta = TrainActive(
             id: guess?.id, title: guess?.title ?? (strength ? "Strength" : "Workout"),
-            kind: guess?.kind ?? (strength ? "strength" : "easy"), ceiling: guess?.stop, max: today?.max, by: "phone")
+            kind: guess?.kind ?? (strength ? "strength" : "easy"), ceiling: guess?.stop, max: today?.max, by: "phone",
+            run: UUID().uuidString, uid: WatchFiles.load().context?.uid)
         Task { await begin(configuration, meta) }
     }
 
@@ -118,7 +125,15 @@ import Wire
         model?.summary = nil
         model?.problem = nil
         face = TrainFace(phase: .starting, title: meta.title, kind: meta.kind, max: meta.max, ceiling: meta.ceiling)
-        guard await authorised() else {
+        beginning = true
+        endAsked = nil
+        defer { beginning = false }
+        let allowed = await authorised()
+        guard endAsked == nil else {
+            face = nil
+            return
+        }
+        guard allowed else {
             face = nil
             model?.problem = .health
             failed("health", meta)
@@ -144,6 +159,8 @@ import Wire
             face?.started = start
             if face?.phase == .starting { face?.phase = .running }
             WKInterfaceDevice.current().play(.start)
+            beginning = false
+            if let endAsked { return await finish(save: endAsked.save) }
             sendState()
         } catch {
             session?.end()
@@ -162,6 +179,7 @@ import Wire
         guard meta.by == "phone", WCSession.isSupported() else { return }
         var message = LiveMessage(.failed)
         message.id = meta.id
+        message.by = meta.by
         message.why = why
         message.at = Date().timeIntervalSince1970
         let payload = message.data
@@ -192,7 +210,7 @@ import Wire
             TrainFiles.active
             ?? TrainActive(
                 id: nil, title: strength ? "Strength" : "Workout", kind: strength ? "strength" : "easy", ceiling: nil,
-                max: TrainFiles.today?.max, by: "watch")
+                max: TrainFiles.today?.max, by: "watch", run: UUID().uuidString, uid: WatchFiles.load().context?.uid)
         hold(session, builder, meta)
         var face = TrainFace(phase: .running, title: meta.title, kind: meta.kind, max: meta.max, ceiling: meta.ceiling)
         if session.state == .paused {
@@ -267,8 +285,15 @@ import Wire
     private func send(_ message: LiveMessage) {
         guard let session, session.state != .notStarted, tries > 0 else { return }
         var message = message
-        message.id = active?.id
+        name(&message)
         session.sendToRemoteWorkoutSession(data: message.data) { _, _ in }
+    }
+
+    /// Whose workout every word is about.
+    private func name(_ message: inout LiveMessage) {
+        message.id = active?.id
+        message.run = active?.run
+        message.uid = active?.uid
     }
 
     private func stateWord() -> String {
@@ -300,25 +325,34 @@ import Wire
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable
         else { return }
         var message = message
-        message.id = active?.id
+        name(&message)
         WCSession.default.sendMessage([key: message.data], replyHandler: nil, errorHandler: nil)
     }
 
+    /// A tap: by both roads, since a mirror that has just dropped takes it without a word. The iPhone acts on it once.
     private func say(_ command: LiveMessage.Command) {
+        let now = Date()
         var message = LiveMessage(.command)
+        stamp(&message)
         message.c = command.rawValue
-        message.at = Date().timeIntervalSince1970
+        message.at = now.timeIntervalSince1970
+        message.s = face?.shown(now)?.s
         send(message)
+        relay(message, LiveMessage.commandKey)
     }
 
     private func took(_ message: LiveMessage) {
-        face?.linked = true
         switch message.kindRead {
         case .hello:
             sendState()
         case .begin:
             guard var meta = active else { return }
             meta.id = message.id ?? meta.id
+            if let run = message.run, run != meta.run {
+                // The iPhone's session has this workout now, whoever began it, and its log is the iPhone's to write.
+                meta.run = run
+                meta.by = "phone"
+            }
             meta.title = message.title ?? meta.title
             meta.kind = message.kind ?? meta.kind
             meta.ceiling = message.ceiling
@@ -337,6 +371,10 @@ import Wire
             Task { await finish(save: message.save) }
         case .clear:
             face?.stopped = nil
+        case .command:
+            message.command == .pause ? session?.pause() : session?.resume()
+        case .logged:
+            TrainFiles.ends.removeAll { $0.run == message.run }
         default:
             break
         }
@@ -351,9 +389,23 @@ import Wire
         feel(Date())
     }
 
+    /// A word by WatchConnectivity. One queued there may come long after its workout.
     func took(linked message: LiveMessage) {
-        guard message.kindRead == .cue, message.id == nil || message.id == active?.id else { return }
-        take(cue: message.cue)
+        switch message.kindRead {
+        case .cue, .begin, .logged: took(message)
+        case .end, .clear, .command: if message.run != nil, message.run == active?.run { took(message) }
+        default: break
+        }
+    }
+
+    /// Says again how each workout ended that the iPhone has not said is logged, for the account it now has open.
+    func sayEnds(to uid: String?) {
+        guard let uid, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let going = WCSession.default.outstandingUserInfoTransfers.compactMap { $0.userInfo[LiveMessage.endedKey] as? Data }
+            .compactMap { LiveMessage(data: $0)?.run }
+        for end in TrainFiles.ends where (end.uid ?? uid) == uid && !going.contains(end.run ?? "") {
+            WCSession.default.transferUserInfo([LiveMessage.endedKey: end.data])
+        }
     }
 
     /// Twice a second and at each cue: the wrist feels each step begin and, a few seconds before a timed one ends, a
@@ -482,7 +534,9 @@ import Wire
         message.bpm = bpm
         message.at = at.timeIntervalSince1970
         message.ceiling = judge.bounds.ceiling
+        stamp(&message)
         send(message)
+        relay(message, LiveMessage.commandKey)
         Task {
             // Three strong taps, then one every 10 s while the rate stays over the ceiling and the screen is unanswered.
             for _ in 0..<3 {
@@ -501,6 +555,10 @@ import Wire
 
     /// Apple's order: stop the activity, end the collection once the session has stopped, save, then end the session.
     private func finish(save wanted: Bool?) async {
+        if beginning {
+            endAsked = EndAsked(save: wanted)
+            return
+        }
         guard let session, let builder, !finishing else { return }
         finishing = true
         face?.held = builder.elapsedTime
@@ -536,7 +594,8 @@ import Wire
             var finished = false
             if ended {
                 finished = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-                    builder.finishWorkout { workout, _ in c.resume(returning: workout != nil) }
+                    // No workout and no error is a save made while the Watch is locked.
+                    builder.finishWorkout { workout, error in c.resume(returning: workout != nil || error == nil) }
                 }
             }
             outcome = finished ? .saved : .failed
@@ -553,7 +612,12 @@ import Wire
         message.peak = peak.map { Int32($0) }
         message.kcal = kcal.map { ($0 * 10).rounded() / 10 }
         message.st = "ended"
-        message.id = active?.id
+        if wanted == false { message.why = LiveMessage.discarded }
+        // For a session the plan no longer has when the iPhone hears.
+        message.title = active?.title
+        message.kind = active?.kind
+        name(&message)
+        TrainFiles.ends.append(message)
         send(message)
         // And by the slower road that always arrives: the mirror may be down.
         if WCSession.isSupported(), WCSession.default.activationState == .activated {
@@ -566,6 +630,10 @@ import Wire
         model?.summary = TrainSummary(
             title: title, outcome: outcome, seconds: seconds, avg: message.avg, peak: message.peak, kcal: kcal)
         WKInterfaceDevice.current().play(saved ? .success : .stop)
+        if let queued {
+            self.queued = nil
+            start(queued)
+        }
     }
 
     fileprivate func changed(_ id: ObjectIdentifier, to state: HKWorkoutSessionState) {
@@ -605,6 +673,7 @@ import Wire
 
     fileprivate func received(_ messages: [LiveMessage], from id: ObjectIdentifier) {
         guard isCurrent(id) else { return }
+        face?.linked = true
         for message in messages { took(message) }
     }
 
@@ -695,11 +764,21 @@ enum TrainTaps {
 enum TrainFiles {
     private static let todayKey = "watch.train"
     private static let activeKey = "watch.train.active"
+    private static let endsKey = "watch.train.ends"
     private static var defaults: UserDefaults { .standard }
 
     static var today: TrainToday? {
         get { defaults.data(forKey: todayKey).flatMap(TrainToday.init(data:)) }
         set { defaults.set(newValue?.data, forKey: todayKey) }
+    }
+
+    /// How workouts ended, until the iPhone says each is logged or a week has passed.
+    static var ends: [LiveMessage] {
+        get {
+            let week = Date().timeIntervalSince1970 - 7 * 86_400
+            return (defaults.array(forKey: endsKey) as? [Data] ?? []).compactMap(LiveMessage.init(data:)).filter { ($0.at ?? 0) > week }
+        }
+        set { defaults.set(newValue.suffix(12).map(\.data), forKey: endsKey) }
     }
 
     static var active: TrainActive? {

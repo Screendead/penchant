@@ -267,6 +267,7 @@ extension SessionRun {
                 bpmLow: low, bpmHigh: high, next: next, paused: paused, step: "\(step).0", sayNow: spoken(step).now)
         }
         let move = move(at: now)
+        let holds = s.boundsKind == .recovery && phase == .running && !paused && watch.judge.restHeld
         let left = move?.left ?? (phase == .leadIn ? s.seconds.map(Double.init) : remaining(at: now))
         let ends: Date? =
             if let move, phase == .running { now.addingTimeInterval(move.left) } else {
@@ -278,7 +279,8 @@ extension SessionRun {
             endsAtMs: paused ? nil : ends.map(ms), secondsLeft: paused ? left.map { Int32($0.rounded(.up)) } : nil,
             totalSeconds: (move?.seconds ?? s.seconds).map { Int32($0) }, bpmLow: s.kind == .rest ? nil : low,
             bpmHigh: s.kind == .rest ? nil : high, next: move?.next ?? next, paused: paused, step: "\(step).\(move?.index ?? 0)",
-            sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more)
+            sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more,
+            hold: holds ? Int32(Bounds.restExtensionSec) : nil)
     }
 
     public static func words(_ kind: BreachKind) -> String { breachTitle(kind) }

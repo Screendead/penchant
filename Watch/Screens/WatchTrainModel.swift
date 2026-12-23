@@ -102,6 +102,9 @@ struct TrainActive: Codable, Equatable, Sendable {
     var max: Int32?
     /// watch or phone.
     var by: String
+    /// The workout's own id and the account it was started for (`LiveMessage`); absent from a build before them.
+    var run: String?
+    var uid: String?
 }
 
 /// A finished workout, for the screen that says so.
@@ -167,9 +170,9 @@ extension TrainCue {
     /// the step the clock has moved on to through `ahead`. Stops at a set, which waits for Done, and at the last step
     /// sent, whose end shows as over time.
     func shown(at moment: Date) -> TrainCue {
-        guard paused != true, var end = ends, let ahead, !ahead.isEmpty, moment.timeIntervalSince1970 >= end else {
-            return self
-        }
+        guard paused != true, var end = ends.map({ $0 + Double(hold ?? 0) }), let ahead, !ahead.isEmpty,
+            moment.timeIntervalSince1970 >= end
+        else { return self }
         let t = moment.timeIntervalSince1970
         for (i, step) in ahead.enumerated() {
             let rest = Array(ahead.dropFirst(i + 1))
