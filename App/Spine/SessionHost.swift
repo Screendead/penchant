@@ -157,8 +157,12 @@ enum SessionClose: Equatable, Sendable {
             guard let journal, stillAsking(run) else { return }
             guard await watchPresent() else { return stillAsking(run) ? record(run, from: run.startedAt) : () }
             onWatch = true
-            if await watch.open(runtime.beginning(run, journal)), stillAsking(run) { try? await Task.sleep(for: watchPatience) }
-            if stillAsking(run) { recordInstead(run) }
+            Diag.event(.watchStartAsked)
+            let opened = await watch.open(runtime.beginning(run, journal))
+            if opened, stillAsking(run) { try? await Task.sleep(for: watchPatience) }
+            guard stillAsking(run) else { return }
+            Diag.event(opened ? .watchStartTimeout : .watchStartRefused)
+            recordInstead(run)
         }
     }
 
@@ -444,6 +448,7 @@ enum SessionClose: Equatable, Sendable {
     /// The Watch's workout runs: it alone records from here, and it is told the step and any pause made without it.
     private func watchRecords() {
         guard recorder != .watch else { return }
+        Diag.event(.watchStarted, ["from": .reason(recorder.rawValue)])
         asking?.cancel()
         recording?.cancel()
         recording = nil
@@ -474,7 +479,7 @@ enum SessionClose: Equatable, Sendable {
         guard let run else { return await unplaced(message, name, journal) }
         // Late word of an earlier workout says nothing about this one.
         guard at >= run.startedAt.addingTimeInterval(-5) else { return }
-        if message.kindRead == .failed { return recorder == .asking ? failed(run) : () }
+        if message.kindRead == .failed { return recorder == .asking ? failed(run, why: message.why) : () }
         if message.st == "running" || message.st == "paused" { take(message, name, for: run, journal) }
         switch message.kindRead {
         case .vitals:
@@ -499,7 +504,8 @@ enum SessionClose: Equatable, Sendable {
         held = (held + [message]).suffix(32)
     }
 
-    private func failed(_ run: SessionRun) {
+    private func failed(_ run: SessionRun, why: String?) {
+        Diag.event(.watchFailed, ["reason": .reason(checking: why ?? "ended")])
         asking?.cancel()
         recordInstead(run)
     }
@@ -552,6 +558,7 @@ enum SessionClose: Equatable, Sendable {
 
     private func state(_ message: LiveMessage, at: Date) async {
         guard let run, message.workout.map({ $0 == run.id || $0 == wrist }) ?? true else { return }
+        Diag.event(.watchState, ["state": .reason(checking: message.st ?? "none"), "named": .bool(message.run == run.id)])
         switch message.st {
         case "running":
             if run.paused, run.breach == nil {
@@ -580,12 +587,19 @@ enum SessionClose: Equatable, Sendable {
     /// says it again.
     private func ended(_ message: LiveMessage, _ name: String?, at: Date, _ journal: JournalModel) async {
         let named = name.flatMap { past($0) }
+        Diag.event(
+            .watchEnd,
+            [
+                "by": .reason(checking: message.by ?? "none"), "running": .bool(run != nil), "closed": .bool(named != nil),
+                "discarded": .bool(message.why == LiveMessage.discarded), "health": .bool(message.save == true),
+                "heart": .bool(message.avg != nil),
+            ])
         if named == nil, let run, name == run.id || name == wrist || message.by != "watch",
             at >= run.startedAt.addingTimeInterval(-5)
         {
             // Before it ever ran: it could not start.
             guard recorder == .watch else {
-                if recorder == .asking { failed(run) }
+                if recorder == .asking { failed(run, why: nil) }
                 return settled(message)
             }
             apply(.heartEnded(avg: message.avg.map(Int.init), peak: message.peak.map(Int.init)), at: at, by: .workout)
