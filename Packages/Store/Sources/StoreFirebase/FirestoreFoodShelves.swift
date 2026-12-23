@@ -507,7 +507,7 @@ final class ShelvesListen: @unchecked Sendable {
                     .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: since))
                     .ordered(.mealPlans)
             }
-            nonisolated(unsafe) let query = q
+            let query = q
             listen.listen(shelf, g, alive: alive, add: { query.listenRaw($0) }) { ShelfOpen.own(shelf, $0, sealer: sealer) }
         }
     }
@@ -525,7 +525,7 @@ final class ShelvesListen: @unchecked Sendable {
             guard let (collection, fixed) = shelf.path(in: home) else { continue }
             let open: @Sendable (StoredDocument) -> ShelfDoc? = { ShelfOpen.household(shelf, $0, opened) }
             if let fixed {
-                nonisolated(unsafe) let doc = base.collection(collection).document(fixed)
+                let doc = base.collection(collection).document(fixed)
                 listen.listen(shelf, g, alive: alive, add: { doc.listenRaw($0) }, open: open)
                 continue
             }
@@ -533,10 +533,10 @@ final class ShelvesListen: @unchecked Sendable {
             if shelf == .mealPlans || shelf == .mealExtras {
                 q = q.order(by: FieldPath.documentID()).start(at: [sinceWeek])
             }
-            nonisolated(unsafe) let query = q
+            let query = q
             listen.listen(shelf, g, alive: alive, add: { query.listenRaw($0) }, open: open)
         }
-        nonisolated(unsafe) let spend = db.collection(StoreCollection.foodSpend.rawValue).whereField("ownerID", isEqualTo: uid)
+        let spend = db.collection(StoreCollection.foodSpend.rawValue).whereField("ownerID", isEqualTo: uid)
         listen.listen(.foodSpend, g, alive: alive, add: { spend.listenRaw($0) }) {
             ShelfOpen.own(.foodSpend, $0, sealer: sealer)
         }

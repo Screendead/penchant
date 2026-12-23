@@ -178,6 +178,7 @@ struct SessionFeedbackFlow: View {
     let logID: String
     var done: (() -> Void)? = nil
     @Environment(Navigator.self) private var navigator
+    @Environment(\.walkThroughStep) private var step
     @Environment(JournalModel.self) private var journal
 
     private static let choices: [(Felt, String)] = [
@@ -186,7 +187,8 @@ struct SessionFeedbackFlow: View {
 
     var body: some View {
         FlowPage(
-            "How was it?", leave: FlowAction("Close") { close() },
+            "How was it?", page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
+            leave: WalkThroughStep.leave(step, done: close),
             secondary: FlowAction("Nothing to report") { save(.init(logID: logID)) }
         ) {
             VStack(spacing: ChoiceRow.gap) {
@@ -212,6 +214,7 @@ struct MorningCheckFlow: View {
     let logID: String
     var done: (() -> Void)? = nil
     @Environment(Navigator.self) private var navigator
+    @Environment(\.walkThroughStep) private var step
     @Environment(JournalModel.self) private var journal
 
     private static let choices: [(Felt, String)] = [
@@ -219,7 +222,10 @@ struct MorningCheckFlow: View {
     ]
 
     var body: some View {
-        FlowPage("How do you feel today?", leave: FlowAction("Close") { close() }) {
+        FlowPage(
+            "How do you feel today?", page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
+            leave: WalkThroughStep.leave(step, done: close)
+        ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(Self.choices, id: \.0) { felt, words in
                     ChoiceRow(words) {

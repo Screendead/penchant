@@ -234,7 +234,6 @@ public actor FirestoreStore {
         let uid = uid
         let sealer = sealer
         nonisolated(unsafe) let auth = auth
-        nonisolated(unsafe) let query = query
         let streams = streams
         return AsyncStream { continuation in
             guard let id = streams.add({ continuation.finish() }) else {

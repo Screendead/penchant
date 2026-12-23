@@ -156,7 +156,7 @@ extension FirestoreStore {
             case .failed(let code): listen.refused(g, name, code)
             }
         }
-        nonisolated(unsafe) let summaries = home.collection("summaries")
+        let summaries = home.collection("summaries")
         listen.keep(
             OpenedListen(
                 "summaries", alive: alive, add: { summaries.listenRaw($0) },
@@ -167,7 +167,7 @@ extension FirestoreStore {
                         view.ownSummaryExists = rows.contains { $0.id == uid }
                     }
                 }), g)
-        nonisolated(unsafe) let plans = home.collection(HouseholdShelfName.mealPlans.rawValue)
+        let plans = home.collection(HouseholdShelfName.mealPlans.rawValue)
             .order(by: FieldPath.documentID()).start(at: [sinceWeek])
         listen.keep(
             OpenedListen(
@@ -176,7 +176,7 @@ extension FirestoreStore {
                     d["sealed"]?.bytes.flatMap { opened.open($0, shelf: .mealPlans, id: d.id) }.flatMap(MealPlan.read)
                 },
                 hear: { state in hear("plans", state) { $0.plans = $1.compactMap(\.value) } }), g)
-        nonisolated(unsafe) let food = home.collection(HouseholdShelfName.settings.rawValue).document(HouseholdFood.doc)
+        let food = home.collection(HouseholdShelfName.settings.rawValue).document(HouseholdFood.doc)
         listen.keep(
             OpenedListen(
                 "food", alive: alive, add: { food.listenRaw($0) },

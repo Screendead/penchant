@@ -18,7 +18,7 @@ extension Query {
     func listenRaw(_ hear: @escaping @Sendable (RawSnapshot) -> Void) -> ListenerRegistration {
         addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             guard let snapshot else { return hear(.failed((error as NSError?)?.code ?? -1)) }
-            nonisolated(unsafe) let docs = snapshot.documents
+            let docs = snapshot.documents
             hear(
                 .rows(
                     { docs.map { RawDoc(stored: FirestoreCoding.document($0), pending: $0.metadata.hasPendingWrites) } },
@@ -32,10 +32,9 @@ extension DocumentReference {
     func listenRaw(_ hear: @escaping @Sendable (RawSnapshot) -> Void) -> ListenerRegistration {
         addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             guard let snapshot else { return hear(.failed((error as NSError?)?.code ?? -1)) }
-            nonisolated(unsafe) let doc = snapshot
             hear(
                 .rows(
-                    { doc.exists ? [RawDoc(stored: FirestoreCoding.document(doc), pending: doc.metadata.hasPendingWrites)] : [] },
+                    { snapshot.exists ? [RawDoc(stored: FirestoreCoding.document(snapshot), pending: snapshot.metadata.hasPendingWrites)] : [] },
                     fromCache: snapshot.metadata.isFromCache))
         }
     }
