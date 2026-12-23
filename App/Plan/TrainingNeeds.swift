@@ -23,7 +23,7 @@ import Store
             out.append(
                 SessionFact(
                     id: log.id, title: log.served?.spec.title ?? "Session", minutes: log.served?.minutes ?? 0, day: day,
-                    doneAt: doneAt, feedbackSaved: log.feedback != nil, morningCheckAnswered: log.feltNextDay != nil))
+                    doneAt: doneAt, feedbackSaved: log.feedback != nil || log.feltAfter != nil, morningCheckAnswered: log.feltNextDay != nil))
         }
         return out
     }
