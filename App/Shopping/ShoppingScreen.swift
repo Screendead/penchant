@@ -21,10 +21,8 @@ struct ShoppingScreen: View {
         Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
             Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             HStack(spacing: Space.s) {
-                KitField("Add an item", text: $newLine)
-                    .submitLabel(.done)
-                    .onSubmit { Task { await add() } }
-                if !newLine.isEmpty { QuietButton("Add", ink: .text) { Task { await add() } } }
+                KitField("Add an item", text: $newLine).keepsTyping(add)
+                if !newLine.isEmpty { QuietButton("Add", ink: .text) { _ = add() } }
             }
             .padding(.top, Space.xl)
             if list.isEmpty, plan != nil { Text("Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l) }
@@ -88,14 +86,17 @@ struct ShoppingScreen: View {
         }
     }
 
-    private func add() async {
+    private func add() -> Bool {
         let name = newLine.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else { return false }
         newLine = ""
         let id = ActionContext.firestoreID()
-        if await applied(ShoppingAdd.self, .init(name: name, id: id)) {
-            offerUndo("Added \(name).") { await applied(ShoppingRemove.self, .init(id: id)) }
+        Task {
+            if await applied(ShoppingAdd.self, .init(name: name, id: id)) {
+                offerUndo("Added \(name).") { await applied(ShoppingRemove.self, .init(id: id)) }
+            }
         }
+        return true
     }
 
     private func remove(_ line: ShoppingLine) async {
@@ -132,9 +133,9 @@ private struct ShopLineRow: View {
                     Spacer(minLength: Space.xs)
                     if let amount { Text(amount).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
                 }
-                Circle()
+                look.dot
                     .fill(ticked ? look.palette.accent.color : .clear)
-                    .overlay(Circle().strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
+                    .overlay(look.dot.strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
                     .overlay {
                         if ticked {
                             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(look.palette.onAccent.color)

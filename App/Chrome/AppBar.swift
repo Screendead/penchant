@@ -93,7 +93,7 @@ private struct CoachField: View {
             Button { navigator.openCoach(.typing) } label: {
                 HStack(spacing: Space.xs) {
                     if conversation.unseenReply {
-                        Circle().fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
+                        look.dot.fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
                     }
                     Text(Self.prompt).type(TypeScale.body, .muted).lineLimit(1).minimumScaleFactor(0.7)
                 }

@@ -120,9 +120,9 @@ struct ProteinRangeBar: View {
                         }
                         .offset(x: low)
                     if day.protein != nil {
-                        Circle()
+                        look.dot
                             .fill(look.palette.text.color)
-                            .overlay(Circle().strokeBorder(look.palette.bg.color, lineWidth: 2))
+                            .overlay(look.dot.strokeBorder(look.palette.bg.color, lineWidth: 2))
                             .frame(width: Self.point, height: Self.point)
                             .offset(x: min(max(x(eaten) - Self.point / 2, 0), bar.size.width - Self.point))
                     }

@@ -375,8 +375,8 @@ struct SetupWhenPage: View {
                             Text(day.1)
                                 .type(TypeScale.rowTitle, on ? .onAccent : .text)
                                 .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
-                                .background(on ? look.palette.accent.color : look.palette.surface.color, in: Circle())
-                                .overlay(Circle().strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
+                                .background(on ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
+                                .overlay(look.dot.strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(day.2)
@@ -638,7 +638,7 @@ struct LoadsPage: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Dumbbells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 5, 7.5, 10", text: $dumbbells).keyboardType(.decimalPad)
+                    KitField("For example 5, 7.5, 10", text: $dumbbells).keyboardType(.numbersAndPunctuation)
                     if stored("db")?["t"] == .string("plates") && dumbbells.isEmpty {
                         Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
                     }
@@ -646,7 +646,7 @@ struct LoadsPage: View {
                 SwitchRow("In pairs", on: $pairs)
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Kettlebells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 8, 12, 16", text: $kettlebells).keyboardType(.decimalPad)
+                    KitField("For example 8, 12, 16", text: $kettlebells).keyboardType(.numbersAndPunctuation)
                     if stored("kb")?["t"] == .string("plates") && kettlebells.isEmpty {
                         Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
                     }

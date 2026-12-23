@@ -200,7 +200,7 @@ struct WeekStrip: View {
         let isToday = d.day == journal.today
         return VStack(spacing: Space.xs) {
             Text(letter(d.day)).type(TypeScale.label, isToday ? .text : .muted)
-            let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
+            let shape = look.dot
             ZStack {
                 switch d.mark {
                 case .done: shape.fill(look.palette.accent.color)

@@ -247,9 +247,7 @@ struct ChildEditFlow: View {
                 ForEach(Self.common + typed, id: \.self) { word in
                     ChoiceRow(word, selected: allergies.contains { $0.name.lowercased() == word.lowercased() }) { toggle(word) }
                 }
-                KitField("Another", text: $other)
-                    .submitLabel(.done)
-                    .onSubmit(addOther)
+                KitField("Another", text: $other).keepsTyping(addOther)
                     .padding(.top, Space.s)
             }
         }
@@ -260,12 +258,13 @@ struct ChildEditFlow: View {
         allergies.map(\.name).filter { n in !Self.common.contains { $0.lowercased() == n.lowercased() } }
     }
 
-    private func addOther() {
+    private func addOther() -> Bool {
         let t = other.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty, !allergies.contains(where: { $0.name.lowercased() == t.lowercased() }) {
             allergies.append(.init(name: t, kind: "unknown"))
         }
         other = ""
+        return !t.isEmpty
     }
 
     private func toggle(_ word: String) {
@@ -340,11 +339,11 @@ struct ChildEditFlow: View {
                     ChoiceRow(item, selected: true) { checked.removeAll { $0 == item } }
                 }
                 KitField("A product, by name", text: $checkedInput)
-                    .submitLabel(.done)
-                    .onSubmit {
+                    .keepsTyping {
                         let t = checkedInput.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !t.isEmpty, !checked.contains(t), checked.count < DependentBounds.checked { checked.append(t) }
                         checkedInput = ""
+                        return !t.isEmpty
                     }
                     .padding(.top, Space.s)
             }
@@ -357,7 +356,7 @@ struct ChildEditFlow: View {
             primary: FlowAction(dislikes.trimmingCharacters(in: .whitespaces).isEmpty ? "None" : "Next", action: next),
             secondary: saveNow
         ) {
-            KitField("Mushrooms, peas", text: $dislikes)
+            KitField("Mushrooms, peas", text: $dislikes).startsTyping()
         }
     }
 

@@ -435,7 +435,7 @@ struct LineHandle: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let shape = RoundOrSquare(square: look.theme.square)
+        let shape = look.dot
         shape.fill(look.palette.bg.color)
             .overlay(shape.strokeBorder(look.palette.text.color, lineWidth: 3))
             .frame(width: diameter, height: diameter)

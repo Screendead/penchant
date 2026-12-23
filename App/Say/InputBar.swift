@@ -78,8 +78,8 @@ struct InputBar: View {
             mark()
                 .foregroundStyle(filled ? look.palette.onAccent.color : look.palette.text.color)
                 .frame(width: Sizes.pillHeight, height: Sizes.pillHeight)
-                .background(filled ? look.palette.accent.color : look.palette.surface.color, in: Circle())
-                .overlay(Circle().strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5))
+                .background(filled ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
+                .overlay(look.dot.strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(says)

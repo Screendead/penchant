@@ -18,7 +18,7 @@ public struct GlyphButton<Mark: View>: View {
     }
 
     public var body: some View {
-        let ring = RoundOrSquare(square: look.theme.square)
+        let ring = look.dot
         Button(action: action) {
             mark
                 .foregroundStyle(look.color(.text))

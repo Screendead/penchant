@@ -149,7 +149,7 @@ struct MiniLine: View {
             }
             .stroke(ink, style: StrokeStyle(lineWidth: look.chartLook.lineWidth, lineCap: .round, lineJoin: .round))
             if let last = values.indices.last {
-                (look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())).fill(ink).frame(width: 8, height: 8).position(at(last))
+                look.dot.fill(ink).frame(width: 8, height: 8).position(at(last))
             }
         }
         .frame(height: height)
@@ -188,7 +188,7 @@ struct DayMark: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
+        let shape = look.dot
         ZStack {
             switch mark {
             case .done: shape.fill(look.palette.accent.color)

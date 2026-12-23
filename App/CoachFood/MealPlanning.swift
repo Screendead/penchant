@@ -39,10 +39,14 @@ import SwiftUI
             || journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue).map { $0.refused == nil } == true
     }
 
-    /// The days left to plan this week, today included: the Week page's "Plan with the coach".
-    static func restOfWeek(_ journal: JournalModel) -> [DayKey] {
+    /// The days of `weeks` (their Mondays) with no dinner yet: the Week page's "Plan with the coach". Tonight is one
+    /// until something is eaten after 17:00, or 21:00 has gone.
+    static func open(_ weeks: [DayKey], journal: JournalModel) -> [DayKey] {
         let today = journal.today
-        return (0..<7).map { today.monday.adding(days: $0) }.filter { $0 >= today && !planned($0, journal: journal) }
+        let eaten = journal.meals.contains { $0.meal.day == today.text && ($0.meal.time ?? "") >= "17:00" }
+        let first = eaten || journal.clock() >= journal.days.instant(today, minute: 21 * 60) ? today.adding(days: 1) : today
+        return weeks.flatMap { monday in (0..<7).map { monday.adding(days: $0) } }
+            .filter { $0 >= first && !planned($0, journal: journal) }
     }
 
     static func slotWords(_ slots: [String]) -> String {
@@ -52,7 +56,7 @@ import SwiftUI
 
     /// The words of the turn that asks for one day: what the thread shows and what the coach reads.
     static func ask(_ day: DayKey, slots: [String], another: Bool, journal: JournalModel) -> String {
-        let when = "\(journal.longDayWords(day)) (\(day.text))"
+        let when = journal.longDayWords(day)
         return another ? "Another idea for \(slotWords(slots)) on \(when)." : "Plan \(slotWords(slots)) for \(when)."
     }
 
