@@ -43,10 +43,14 @@ public struct Comparison: Hashable, Sendable {
         return short.map { "\($0) \(line)" } ?? line
     }
 
-    /// Within 15% or within 0.5 a day is about usual; 15% to 50% away a bit; more than 50% well.
+    /// Within 15%, or within a small count, is about usual; 15% to 50% away a bit; more than 50% well. The small count
+    /// is one a week for a habit that is rare in both, where half a one a day could hide it tripling, and grows to half a
+    /// one a day by 2 a day.
     public static func band(perDay: Double, usual: Double) -> Band {
         let gap = abs(perDay - usual)
-        if gap <= 0.5 || gap <= 0.15 * usual { return .aboutUsual }
+        let slack = min(0.5, max(1.0 / 7, max(perDay, usual) / 4))
+        // A little over, so one a week more is one whatever the division left.
+        if gap <= slack + 1e-9 || gap <= 0.15 * usual { return .aboutUsual }
         let above = perDay > usual
         if usual > 0, gap <= 0.5 * usual { return above ? .bitAbove : .bitBelow }
         return above ? .wellAbove : .wellBelow

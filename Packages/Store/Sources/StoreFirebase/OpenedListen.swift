@@ -99,6 +99,7 @@ final class RetryingListener: @unchecked Sendable {
 /// only says the server has a write opens nothing. The iOS SDK gives a document no update time to go by.
 struct OpenedDocs<T: Sendable> {
     private var held: [String: (stored: StoredDocument, value: T)] = [:]
+    var stored: [String: StoredDocument] { held.mapValues(\.stored) }
 
     mutating func rows(_ docs: [RawDoc], open: (StoredDocument) -> T) -> [Row<T>] {
         var next: [String: (stored: StoredDocument, value: T)] = [:]
@@ -126,7 +127,8 @@ final class OpenedListen: Sendable {
         _ name: String, alive: @escaping @Sendable () -> Bool, ended: @escaping @Sendable () -> Void = {},
         retry: RetryingListener = RetryingListener(),
         add: @escaping @Sendable (@escaping @Sendable (RawSnapshot) -> Void) -> ListenerRegistration,
-        open: @escaping @Sendable (StoredDocument) -> T, hear: @escaping @Sendable (ReadState<T>) -> Void
+        open: @escaping @Sendable (StoredDocument) -> T, holds: (@Sendable ([String: StoredDocument]) -> Void)? = nil,
+        hear: @escaping @Sendable (ReadState<T>) -> Void
     ) {
         let (raw, feed) = AsyncStream<RawSnapshot>.makeStream()
         self.feed = feed
@@ -136,7 +138,10 @@ final class OpenedListen: Sendable {
             for await snapshot in raw {
                 switch snapshot {
                 case .failed(let code): hear(.failed(code: code))
-                case .rows(let docs, let fromCache): hear(.rows(held.rows(docs(), open: open), fromCache: fromCache))
+                case .rows(let docs, let fromCache):
+                    let rows = held.rows(docs(), open: open)
+                    holds?(held.stored)
+                    hear(.rows(rows, fromCache: fromCache))
                 }
             }
         }

@@ -22,11 +22,6 @@ struct StripLine: Hashable {
     static let comparisonDays = 7
 
     @MainActor static func choose(_ journal: JournalModel, _ models: ModelOutputs) -> StripLine? {
-        let name = { (id: String) in journal.habit(id)?.name ?? "" }
-        if let new = models.report?.patterns.first(where: \.isNew) {
-            return StripLine(words: "New: " + PatternWords.sentence(new.link, name: name), label: nil,
-                             opens: .patterns(habitID: new.habitIDs.first))
-        }
         if let week = models.weeklyCardReady {
             return StripLine(words: "Your week is ready", label: nil, opens: .week(week))
         }
@@ -36,9 +31,6 @@ struct StripLine: Hashable {
             return StripLine(words: "Your \(year) is ready", label: nil, opens: .year(year))
         }
         if let line = description(journal, models.report) { return line }
-        if let waiting = models.waitingFor.first {
-            return StripLine(words: waiting.line, label: nil, opens: .patterns(habitID: nil))
-        }
         return nil
     }
 
@@ -61,7 +53,7 @@ struct StripLine: Hashable {
         return StripLine(words: "\(best.habit.name), the last 7 days: \(best.comparison.line)", label: nil, opens: .habit(best.habit.id))
     }
 
-    /// One labelled description, a different one each day, when no habit is outside its usual band.
+    /// One description, a different one each day, when no habit is outside its usual band.
     @MainActor static func description(_ journal: JournalModel, _ report: InsightsReport?) -> StripLine? {
         guard let report else { return nil }
         let live = Set(journal.activeHabits.filter { !$0.locked }.map(\.id))
@@ -69,7 +61,7 @@ struct StripLine: Hashable {
         guard !shown.isEmpty else { return nil }
         let pick = shown[DayKey(year: 2000, month: 1, day: 1)!.days(to: journal.today) % shown.count]
         let name = journal.habit(pick.habitID)?.name ?? ""
-        return StripLine(words: "\(name): \(pick.text)", label: Description.label, opens: .patterns(habitID: pick.habitID))
+        return StripLine(words: "\(name): \(pick.text)", label: nil, opens: .patterns(habitID: pick.habitID))
     }
 }
 
@@ -85,14 +77,10 @@ extension JournalModel {
         let monday = today.monday
         let guessed = patterns.calls.contains { $0.week == monday.text && !$0.guesses.isEmpty }
         let report = patterns.report
-        let days = report?.modelDays ?? 0
-        // Counting toward a threshold that brings nothing is a promise; the line waits for the model.
-        let waiting: [ModelProgress] = LinkModel.passedItsGates && report != nil && days < LinkModel.showsFromDays
-            ? [ModelProgress(unit: .days, needs: LinkModel.showsFromDays, has: days)] : []
         let year = Year.inSeason(today).flatMap { y in entries.isEmpty && report == nil ? nil : y }
         return ModelOutputs(
             callItOpen: !activeHabits.isEmpty && CallIt.open(monday, today: today) && !guessed, report: report,
-            weeklyCardReady: patterns.weekWaiting, yearReady: year, sourceWanted: nil, waitingFor: waiting)
+            weeklyCardReady: patterns.weekWaiting, yearReady: year)
     }
 }
 

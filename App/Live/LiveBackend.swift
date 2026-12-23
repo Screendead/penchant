@@ -16,7 +16,9 @@ struct LiveBackend: Backend {
 
     var handles: FirebaseHandles { firebase.handles }
     var resolver: KeyResolver {
-        KeyResolver(store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore))
+        KeyResolver(
+            store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore),
+            unpublished: DefaultsUnpublishedKeys())
     }
 
     static func forThisBuild() -> LiveBackend? {

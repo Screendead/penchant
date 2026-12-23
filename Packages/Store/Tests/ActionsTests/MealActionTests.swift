@@ -91,3 +91,32 @@ private func meal(_ j: MemoryJournal, _ id: String) async throws -> JSONObject? 
     applied(try await run.undo(deleteUndo, ctx: World.ctx()))
     #expect(try await meal(j, "m-1") == content)
 }
+
+/// A meal counted as a drink writes an entry and the meal: both in one batch, so neither lands without the other.
+@Test func anActionsWritesGoTogether() async throws {
+    let journal = BatchingJournal(sealer: World.sealer)
+    let run = ActionRunner(journal: journal, sealer: World.sealer)
+    let ref = { RecordRef(.checkIns, $0) }
+    let one = try Writes.createRecord(.checkIns, id: "a", ownerID: "u", createdAt: Date(), content: JSONObject(), sealer: World.sealer)
+    let two = try Writes.createRecord(.checkIns, id: "b", ownerID: "u", createdAt: Date(), content: JSONObject(), sealer: World.sealer)
+    try await run.write([one, two], action: "test")
+    #expect(await journal.batches == [[ref("a"), ref("b")]])
+    // One document twice (an answer replaced) goes one write at a time: a batch's rules judge both against the first.
+    try await run.write([Writes.delete(.checkIns, id: "a"), one], action: "test")
+    #expect(await journal.batches == [[ref("a"), ref("b")], [ref("a")], [ref("a")]])
+}
+
+private actor BatchingJournal: Journal {
+    let inner: MemoryJournal
+    var batches: [[RecordRef]] = []
+    init(sealer: Sealer) { inner = MemoryJournal(sealer: sealer, now: Date()) }
+    func habits() async throws -> [Habit] { [] }
+    func entry(id: String) async throws -> Entry? { nil }
+    func hasEntries(habitID: String) async throws -> Bool { false }
+    func dayNote(id: String) async throws -> DayNote? { nil }
+    func record(_ c: StoreCollection, id: String) async throws -> SealedRecord? { nil }
+    func apply(_ write: DocumentWrite, action: String) async throws { batches.append([RecordRef(write.collection, write.id)]) }
+    func apply(_ writes: [DocumentWrite], action: String) async throws {
+        batches.append(writes.map { RecordRef($0.collection, $0.id) })
+    }
+}

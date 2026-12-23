@@ -383,7 +383,7 @@ import Store
         guard let habit else { return nil }
         let n = journal.count(of: habit.id, on: day)
         return [
-            CoachBlock(.stat("\(journal.amountWords(n, of: habit)) of \(habit.name) \(when).")),
+            CoachBlock(.stat("\(amountPhrase(journal.number(n), unit: journal.unitWord(n, of: habit), name: habit.name)) \(when).")),
             CoachBlock(.link(label: habit.name, target: .route(.habit(id: habit.id)), button: false)),
         ]
     }

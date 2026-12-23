@@ -85,7 +85,7 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     func ticked(_ area: CoachArea) -> Bool { record?.areas.contains(area) ?? false }
 
     /// Enable: every area.
-    func enable() { save(Set(CoachArea.allCases)) }
+    func enable() { save(Set(ConsentWords.asked)) }
 
     /// "Choose what" then Save, and each switch on the Privacy page.
     func save(_ areas: Set<CoachArea>) {

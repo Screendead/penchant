@@ -30,7 +30,9 @@ public struct QueryShape: Hashable, Sendable {
         .activities, equality: ["viceID", "ownerID"], range: "createdAt", order: "createdAt", descending: true)
 
     /// The born-sealed collections read from a day on, newest first; the others are read whole by owner.
-    public static let newestFirst: [StoreCollection] = [.urges, .moods, .trainingSessions, .meals, .coachThread, .screenDays]
+    public static let newestFirst: [StoreCollection] = [
+        .urges, .moods, .trainingSessions, .meals, .coachThread, .screenDays, .checkIns, .weighIns, .dayStates,
+    ]
 
     /// A collection's records from a day on, newest first.
     public static func since(_ c: StoreCollection) -> QueryShape {

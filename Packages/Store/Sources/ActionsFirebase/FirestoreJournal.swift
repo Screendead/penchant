@@ -31,6 +31,10 @@ public struct FirestoreJournal: Journal {
         try await store.apply(write, action: action)
     }
 
+    public func apply(_ writes: [DocumentWrite], action: String) async throws {
+        try await store.apply(writes, action: action)
+    }
+
     public func coachState() async throws -> CoachStateCopy? {
         try await store.coachState().map { CoachStateCopy(plaintext: $0.plaintext, rev: $0.rev) }
     }

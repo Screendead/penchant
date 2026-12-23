@@ -198,12 +198,6 @@ public struct ShoppingList: Equatable, Sendable {
         return list
     }
 
-    /// The coach's estimates of what is to buy, added up; nil with none.
-    public var estimatedCost: Double? {
-        let prices = buy.compactMap(\.price)
-        return prices.isEmpty ? nil : prices.reduce(0, +)
-    }
-
     /// The list as plain text for the share sheet, less the lines already ticked: "Shopping for meals from 16 Dec",
     /// the lines to buy, then those to check. `weekStart` is the first day counted (`from`).
     public func shareText(from weekStart: DayKey, locale: Locale) -> String {

@@ -5,17 +5,18 @@ import Store
 enum Wording {
     /// "2 drinks", "1 cup", "1.5 glasses". English plural rules whatever the region, as the Flutter app.
     static func amount(_ count: Double, of habit: Habit?, ctx: ActionContext) -> String {
-        let one: String
-        let other: String
-        if let custom = habit?.unitLabel {
-            one = habit?.unitSingular ?? custom
-            other = custom
-        } else {
-            let unit = habit?.unit ?? .item
-            one = unit.rawValue
-            other = unit.rawValue + "s"
-        }
-        return "\(number(count, ctx: ctx)) \(count == 1 ? one : other)"
+        "\(number(count, ctx: ctx)) \(unit(count, of: habit))"
+    }
+
+    /// "2 glasses of Wine", "3 vapes", "Cannabis": an amount with the habit it is of.
+    static func logged(_ count: Double, of habit: Habit?, ctx: ActionContext) -> String {
+        amountPhrase(number(count, ctx: ctx), unit: unit(count, of: habit), name: name(habit))
+    }
+
+    private static func unit(_ count: Double, of habit: Habit?) -> String {
+        if let custom = habit?.unitLabel { return count == 1 ? habit?.unitSingular ?? custom : custom }
+        let unit = (habit?.unit ?? .item).rawValue
+        return count == 1 ? unit : unit + "s"
     }
 
     static func number(_ x: Double, ctx: ActionContext) -> String {

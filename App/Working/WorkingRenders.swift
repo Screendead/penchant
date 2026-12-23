@@ -1,4 +1,5 @@
 import CoachPhone
+import Kit
 import SwiftUI
 
 enum WorkingRenders {
@@ -22,6 +23,7 @@ enum WorkingRenders {
                     working: WorkingTurn(messageID: "")
                 ) { CoachShell() }
             },
+            RenderCase("working-still-neon", seed: .longHistory, theme: .neon) { _ in LensStill() },
             RenderCase("working-prose") { _ in
                 Threaded(
                     [.person("I keep skipping leg day, help")],
@@ -43,5 +45,15 @@ enum WorkingRenders {
                 Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.verify))]) { CoachShell() }
             },
         ]
+    }
+}
+
+/// The lens under Reduce Motion.
+private struct LensStill: View {
+    @Environment(\.look) private var look
+
+    var body: some View {
+        LensWorking(word: "Counting") {}.padding(Space.gutter).frame(maxHeight: .infinity)
+            .environment(\.look, Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: true))
     }
 }

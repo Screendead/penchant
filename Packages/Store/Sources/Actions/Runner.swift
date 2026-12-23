@@ -72,7 +72,7 @@ public actor ActionRunner {
         } catch let r as PlanRefusal {
             return refused(a, [r.code])
         }
-        for w in change.writes { try await journal.apply(w, action: A.id.rawValue) }
+        try await write(change.writes, action: A.id.rawValue)
         var token: UndoToken?
         if let steps = change.undo, let window = A.policy.undoWindow, window > 0 {
             var expect: [RecordRef: String?] = [:]
@@ -86,6 +86,17 @@ public actor ActionRunner {
         }
         return ActionReceipt(
             id: ctx.newID(), action: A.id, outcome: .applied, refs: change.refs, words: summary, undo: token)
+    }
+
+    /// All together, so that a change never lands in part. A document written twice (an answer replaced: delete, then
+    /// create) goes one write at a time.
+    func write(_ writes: [DocumentWrite], action: String) async throws {
+        guard !writes.isEmpty else { return }
+        if Set(writes.map { RecordRef($0.collection, $0.id) }).count == writes.count {
+            try await journal.apply(writes, action: action)
+        } else {
+            for w in writes { try await journal.apply(w, action: action) }
+        }
     }
 
     /// Takes back the change `token` names.

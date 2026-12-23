@@ -190,7 +190,7 @@ struct EntryPages: View {
 
     private var confirmTitle: String {
         guard let habit else { return "" }
-        return "Log \(journal.amountWords(amount, of: habit)) of \(habit.name)?"
+        return "Log \(amountPhrase(journal.number(amount), unit: journal.unitWord(amount, of: habit), name: habit.name))?"
     }
 
     // MARK: Amount

@@ -100,15 +100,13 @@ struct TypedDinner: Codable, Equatable, Identifiable, Sendable {
     }
 
     private func track() {
-        guard let journal, let coach else { return }
-        withObservationTracking {
-            _ = journal.loaded
-            _ = journal.typedDinners.all
-            _ = coach.consent.record
-        } onChange: { [self] in
-            Task { @MainActor in self.track() }
+        follow {
+            guard let journal = self.journal, let coach = self.coach else { return false }
+            _ = (journal.loaded, journal.typedDinners.all, coach.consent.record)
+            return true
+        } then: {
+            self.fillWaiting()
         }
-        fillWaiting()
     }
 
     private func fillWaiting() {

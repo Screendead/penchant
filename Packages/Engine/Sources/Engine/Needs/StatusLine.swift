@@ -41,22 +41,15 @@ public enum StatusLine {
         return pick.usual.map { counted + " Usually \(number($0)) by now." } ?? counted
     }
 
-    /// The receipt's words (`Logged 2 glasses of Wine`): "2 glasses of Wine", or "3 vapes" when the unit words
-    /// already name the habit. A habit counted in plain items reads "Coffee: 3", since "3 items" names nothing.
+    /// The receipt's words (`amountPhrase`): "2 glasses of Wine", "3 vapes", "Cannabis 3 times".
     static func amount(_ count: Double, of habit: NeedsHabit) -> String {
         let shown = number(count)
         let one = shown == "1"
-        let unit: String
-        if let label = habit.unitLabel {
-            unit = one ? habit.unitSingular ?? label : label
-        } else if habit.unit != .item {
-            unit = one ? habit.unit.rawValue : habit.unit.rawValue + "s"
-        } else {
-            return "\(habit.name): \(shown)"
-        }
-        let name = habit.name.lowercased()
-        let named = !name.isEmpty && (unit.lowercased().contains(name) || name.contains(unit.lowercased()))
-        return named ? "\(shown) \(unit)" : "\(shown) \(unit) of \(habit.name)"
+        let unit = habit.unitLabel.map { one ? habit.unitSingular ?? $0 : $0 }
+            ?? (one ? habit.unit.rawValue : habit.unit.rawValue + "s")
+        if habit.unitLabel == nil, habit.unit == .item { return "\(habit.name): \(shown)" }
+        if one, unit.lowercased() == "time" { return "\(habit.name) once" }
+        return amountPhrase(shown, unit: unit, name: habit.name)
     }
 
     /// At most one decimal, no grouping, the same in every region: "4", "3.5".

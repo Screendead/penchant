@@ -43,11 +43,14 @@ import Store
                 "day": .string(journal.days.day(containing: s.at).text), "minutes": .number(Double(s.plan.minutes)),
             ])
         }
+        // The logs on the phone reach back eight weeks; an owed session older than this might only be missing its log.
+        let from = journal.today.adding(days: -logDays).text
+        let owed = journal.record(journal.sessionLogs).owed.filter { $0.ref.day >= from }.count
         let value = WireValue.object([
             "setUp": .bool(true), "weekdays": .array(profile.weekdays.map { .number(Double($0)) }),
             "trainAt": .string(String(format: "%02d:%02d", at / 60, at % 60)),
             "equipment": .array(profile.equipment.map { .string($0.rawValue) }), "runsPlan": .bool(journal.coachState.runsPlan),
-            "next": .array(next), "owed": .number(Double(journal.owedSessions.count)),
+            "next": .array(next), "owed": .number(Double(owed)),
         ])
         return AttachedPart(.training, value, count: "your training at a glance")
     }

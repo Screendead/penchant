@@ -13,6 +13,7 @@ public struct AmountStepper: View {
     let range: ClosedRange<Double>
     let step: Double
     let whole: Bool
+    let compact: Bool
     let text: (Double) -> String
     @State private var line = AmountLine()
     @State private var typed: String?
@@ -21,8 +22,10 @@ public struct AmountStepper: View {
 
     /// `text` words the figure ("2", "1.5") in the person's number format. `whole` keeps a typed figure to whole
     /// numbers, for sets and items; otherwise any figure in `range` can be typed, on a step or not.
+    /// `compact` is for one of several in a card.
     public init(
         value: Binding<Double>, unit: String, in range: ClosedRange<Double> = 1...99, step: Double = 1, whole: Bool = false,
+        compact: Bool = false,
         text: @escaping (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...3))) }
     ) {
         _value = value
@@ -30,13 +33,15 @@ public struct AmountStepper: View {
         self.range = range
         self.step = step
         self.whole = whole
+        self.compact = compact
         self.text = text
     }
 
+    private var style: TypeStyle { compact ? TypeScale.monoL : TypeScale.stepperFigure }
     private var scale: AmountScale { AmountScale(range: range, step: step) }
 
     public var body: some View {
-        VStack(spacing: Space.l) {
+        VStack(spacing: compact ? Space.xs : Space.l) {
             VStack(spacing: Space.xxs) {
                 figure
                 if !unit.isEmpty { Text(unit).type(TypeScale.bodyL, .muted).lineLimit(1).minimumScaleFactor(0.6).accessibilityHidden(true) }
@@ -56,8 +61,8 @@ public struct AmountStepper: View {
         if typed != nil {
             TextField("", text: Binding(get: { typed ?? "" }, set: take), prompt: Text(text(value)))
                 .textFieldStyle(.plain)
-                .font(look.font(TypeScale.stepperFigure))
-                .tracking(TypeScale.stepperFigure.tracking)
+                .font(look.font(style))
+                .tracking(style.tracking)
                 .multilineTextAlignment(.center)
                 .focused($typing)
                 #if os(iOS)
@@ -67,7 +72,7 @@ public struct AmountStepper: View {
                 .onChange(of: typing) { _, on in if !on { typed = nil } }
         } else {
             Text(text(value))
-                .type(TypeScale.stepperFigure)
+                .type(style)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 // Rolling digits smear at the speed of a drag.

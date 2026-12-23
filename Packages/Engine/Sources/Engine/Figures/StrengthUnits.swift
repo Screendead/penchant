@@ -45,22 +45,3 @@ public struct FigureStrength: Hashable, Sendable {
         perServing(abv: use.abv, caffeineMg: use.caffeineMg).map { $0 * use.measure }
     }
 }
-
-public struct UnitTotals: Hashable, Sendable {
-    public let totals: [Double]
-    /// Uses in the range with no strength to count.
-    public let without: Int
-}
-
-extension Figures {
-    /// Each bucket's total in the strength's unit (Dart's `bucketUnits`).
-    public func bucketUnits(_ range: UsageRange, _ uses: [HabitUse], _ strength: FigureStrength) -> UnitTotals {
-        var totals = [Double](repeating: 0, count: range.bucketCount)
-        var without = 0
-        for use in uses {
-            guard let bucket = range.bucket(of: dayModel.day(containing: use.at)) else { continue }
-            if let units = strength.of(use) { totals[bucket] += units } else { without += 1 }
-        }
-        return UnitTotals(totals: totals, without: without)
-    }
-}

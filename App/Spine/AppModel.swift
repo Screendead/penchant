@@ -246,6 +246,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     func finishFirstRun(areas: Set<TrackArea>) {
         guard let person else { return }
         defaults.set(areas.map(\.rawValue).sorted(), forKey: Self.areasKey(person.uid))
+        journal?.picked = areas
         finishFirstRun()
     }
 
@@ -320,21 +321,9 @@ enum TrackArea: String, CaseIterable, Sendable {
             return
         }
         keyTask?.cancel()
-        surfaces?.stop()
-        surfaces = nil
-        midnights?.cancel()
-        midnights = nil
-        journal?.close()
-        journal = nil
-        settings = nil
-        conversation = nil
-        coach = nil
-        accountFeed = nil
-        patterns = PatternsModel(calendar: LiveCalendar())
-        source = nil
+        closeJournal()
         record = nil
         person = next
-        navigator.home()
         guard let next else {
             // Sign-out and deletion both forget the event log.
             let diagnostics = services.diagnostics
@@ -356,6 +345,24 @@ enum TrackArea: String, CaseIterable, Sendable {
         watchKey(uid: next.uid, confirmed: false)
     }
 
+    /// Lets go of the open journal and everything reading or writing it.
+    private func closeJournal() {
+        surfaces?.stop()
+        surfaces = nil
+        midnights?.cancel()
+        midnights = nil
+        journal?.close()
+        journal = nil
+        settings = nil
+        conversation?.stop()
+        conversation = nil
+        coach = nil
+        accountFeed = nil
+        patterns = PatternsModel(calendar: LiveCalendar())
+        source = nil
+        navigator.home()
+    }
+
     private func watchKey(uid: String, confirmed: Bool) {
         keyTask?.cancel()
         keyTask = Task { [weak self, backend] in
@@ -370,6 +377,9 @@ enum TrackArea: String, CaseIterable, Sendable {
         switch state {
         case .ready(let key): open(uid: uid, key: key)
         case .needsRecovery(let record, let otherKeyHere):
+            // The journal opened on the key that was here; the server names another. Nothing more may be sealed under
+            // the wrong one.
+            if journal != nil { closeJournal() }
             self.record = record
             phase = .needsRecoveryKey(otherKeyHere: otherKeyHere)
         case .secondAccount: phase = .secondAccount
@@ -414,6 +424,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
+        model.picked = trackedAreas
         model.notifier = services.notifier
         services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)

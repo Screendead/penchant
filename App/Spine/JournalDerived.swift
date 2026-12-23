@@ -115,7 +115,11 @@ struct EntryIndex {
 
         urges = Derived { (j.records[.urges] ?? []).compactMap(\.urge) }
         moods = Derived { (j.records[.moods] ?? []).compactMap(\.mood) }
-        weighIns = Derived { (j.records[.weighIns] ?? []).compactMap { r in r.weighIn.map { (r.id, $0) } } }
+        weighIns = Derived {
+            let from = j.days.start(of: j.windowStart)
+            let rows = j.weighInsBeforeWindow.filter { $0.createdAt.date < from } + (j.records[.weighIns] ?? [])
+            return rows.compactMap { r in r.weighIn.map { (r.id, $0) } }
+        }
         sessionLogs = Derived { (j.records[.trainingSessions] ?? []).compactMap(\.sessionLog) }
         dayStates = Derived { (j.records[.dayStates] ?? []).compactMap(\.dayState) }
         meals = Derived {
@@ -180,8 +184,14 @@ struct EntryIndex {
             return (made, JournalModel.nextMinute(after: now))
         }
         ledgerStatus = Derived {
-            let index = LogIndex(j.sessionLogs.compactMap(\.fact))
-            return Dictionary(j.coachState.ledger.map { ($0.ref, entryStatus($0, index)) }, uniquingKeysWith: { _, b in b })
+            let state = j.coachState, days = j.days, today = j.today, from = j.windowStart.text
+            let live = j.sessionLogs, ids = Set(live.map(\.id))
+            let logs = (j.logsBeforeWindow ?? []).filter { !ids.contains($0.id) } + live
+            let index = LogIndex(logs.map { logFact($0, days: days, today: today) } + creditFacts(state, days: days))
+            let read = j.logsBeforeWindow != nil
+            return Dictionary(
+                state.ledger.filter { read || $0.ref.day >= from }.map { ($0.ref, entryStatus($0, index)) },
+                uniquingKeysWith: { _, b in b })
         }
 
         kitchen = Derived { j.makeKitchen() }

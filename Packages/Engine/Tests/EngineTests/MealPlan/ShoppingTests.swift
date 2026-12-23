@@ -60,10 +60,10 @@ private func lineJSON(_ l: ShoppingLine) -> JSONValue {
             JSONObject(entries: [
                 ("buy", .array(list.buy.map(lineJSON))), ("check", .array(list.check.map(lineJSON))),
                 ("covered", .int(Int64(list.covered))), ("from", .string(list.from!.text)), ("to", .string(list.to!.text)),
-                ("currency", optional(list.currency)), ("estimatedCost", optional(list.estimatedCost)),
+                ("currency", optional(list.currency)),
             ]))
         var trimmed = want
-        for k in ["shareText", "shareTextTicked"] { trimmed[k] = nil }
+        for k in ["shareText", "shareTextTicked", "estimatedCost"] { trimmed[k] = nil }
         let d = numericDifference(got, .object(trimmed))
         #expect(d == nil, "\(name)\(d ?? "")")
 

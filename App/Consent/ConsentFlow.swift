@@ -21,13 +21,13 @@ struct ConsentFlow: View {
     var body: some View {
         FlowSteps(choosing) { choosing in
             if choosing {
-                let picked = areas ?? coach.consent.record?.areas ?? Set(CoachArea.allCases)
+                let picked = areas ?? coach.consent.record?.areas ?? Set(ConsentWords.asked)
                 FlowPage(
                     "Choose what", page: 1, of: 2, back: { self.choosing = false }, leave: FlowAction("Close") { navigator.endFlow() },
                     primary: FlowAction("Save", enabled: !picked.isEmpty) { finish(picked) }
                 ) {
                     VStack(spacing: 0) {
-                        ForEach(CoachArea.allCases, id: \.self) { area in
+                        ForEach(ConsentWords.asked, id: \.self) { area in
                             SwitchRow(
                                 ConsentWords.row(area), value: open == area ? ConsentWords.example(area) : nil,
                                 on: Binding(
@@ -54,7 +54,7 @@ struct ConsentFlow: View {
                         coach.consent.notNow()
                         navigator.endFlow()
                     },
-                    primary: FlowAction("Enable") { finish(Set(CoachArea.allCases)) },
+                    primary: FlowAction("Enable") { finish(Set(ConsentWords.asked)) },
                     secondary: FlowAction("Choose what") { self.choosing = true })
             }
         }

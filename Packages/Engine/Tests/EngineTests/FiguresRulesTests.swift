@@ -63,7 +63,14 @@ private func use(_ day: DayKey, _ hour: Int, _ measure: Double = 1, triggers: [S
     #expect(Comparison.band(perDay: 6, usual: 10) == .bitBelow)
     #expect(Comparison.band(perDay: 4.9, usual: 10) == .wellBelow)
     #expect(Comparison.band(perDay: 0, usual: 0) == .aboutUsual)
-    #expect(Comparison.band(perDay: 0.4, usual: 0) == .aboutUsual)
+    #expect(Comparison.band(perDay: 0.4, usual: 0) == .wellAbove)
+    // A rare habit is judged by the week: one more is about the same, one a week turning four is not.
+    #expect(Comparison.band(perDay: 2.0 / 7, usual: 1.0 / 7) == .aboutUsual)
+    #expect(Comparison.band(perDay: 4.0 / 7, usual: 1.0 / 7) == .wellAbove)
+    #expect(Comparison.band(perDay: 1.0 / 7, usual: 4.0 / 7) == .wellBelow)
+    // Both sides of 2 a day read alike.
+    #expect(Comparison.band(perDay: 1.99, usual: 1.5) == .aboutUsual && Comparison.band(perDay: 2.01, usual: 1.52) == .aboutUsual)
+    #expect(Comparison.band(perDay: 1.99, usual: 1.4) == .bitAbove && Comparison.band(perDay: 2.01, usual: 1.4) == .bitAbove)
     #expect(Comparison.band(perDay: 1, usual: 0) == .wellAbove)
 }
 
@@ -107,6 +114,9 @@ private func use(_ day: DayKey, _ hour: Int, _ measure: Double = 1, triggers: [S
     #expect(d[0].text == "Most entries fall on Saturdays: 12 of 30 in the last 90 days.")
     #expect(d[1].text == "Most entries fall in the hour from 20:00: 20 of 30 in the last 90 days.")
     #expect(d[2].text == "Stressed comes with 40% of entries: 12 of 30 in the last 90 days.")
+
+    // A caller holding fewer days says so.
+    #expect(journal(uses).descriptions("h", today: today, span: 28)[0].text.hasSuffix("in the last 28 days."))
 
     // Nine stressed entries is under the slice floor.
     let nine = (0..<20).map { use(today.adding(days: -$0), 20, triggers: $0 < 9 ? ["feeling/stressed"] : []) }

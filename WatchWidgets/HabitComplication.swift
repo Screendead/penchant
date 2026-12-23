@@ -35,7 +35,7 @@ struct WatchContextProvider: AppIntentTimelineProvider {
         let saved = WatchFiles.load()
         let habits = saved.context?.uid == nil ? [] : saved.context?.habits ?? []
         let habit = habits.first { $0.id == habitID } ?? habits.first
-        return WatchContextEntry(date: date, context: saved.context, extras: saved.extras, habit: habit)
+        return WatchContextEntry(date: date, context: saved.context, extras: saved.extras, habit: habit, uncounted: WatchFiles.uncounted)
     }
 
     func placeholder(in context: Context) -> WatchContextEntry { Self.entry(nil, at: Date()) }

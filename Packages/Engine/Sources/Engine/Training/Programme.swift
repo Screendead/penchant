@@ -26,12 +26,6 @@ public func weekSessions(_ week: Int, equipment: Set<Equipment>, cardio: CardioA
 /// The day's minimum count of two-minute walks.
 public func snacksPerDay(_ week: Int) -> Int { weekSpec(max(week, 1)).snacksPerDay }
 
-/// The week's stair-snack goal, or nil in weeks without one.
-public func stairSnacks(_ week: Int) -> (perDay: Int, daysPerWeek: Int)? {
-    let spec = weekSpec(max(week, 1))
-    return spec.stairSnacksPerDay == 0 ? nil : (spec.stairSnacksPerDay, spec.stairSnackDays)
-}
-
 /// A lighter week (8, 12, 16 and every fourth week after): a checkpoint with less work, which a drop-back repeats
 /// rather than leaves (§1.4).
 public func isLighterWeek(_ week: Int) -> Bool { weekSpec(max(week, 1)).stage == .lighter }
