@@ -52,11 +52,12 @@ import XCTest
         XCTAssertTrue(intake.isEmpty)
     }
 
-    func testAnotherAccountsLogIsDropped() {
+    func testAnotherAccountsLogWaitsAWeekForIt() {
         let intake = WatchIntake(defaults)
-        _ = intake.receive(log(1, uid: "someone-else"))
+        _ = intake.signedIn(as: nil)
+        XCTAssertTrue(intake.receive(log(1, uid: "someone-else")).isEmpty)
         XCTAssertTrue(intake.signedIn(as: PreviewJournal.uid).isEmpty)
-        XCTAssertTrue(intake.isEmpty)
+        XCTAssertEqual(intake.signedIn(as: "someone-else").map(\.requestId), [log(1).id])
     }
 
     func testTheWatchHearsOfItsLogAgainAfterARelaunch() async throws {
