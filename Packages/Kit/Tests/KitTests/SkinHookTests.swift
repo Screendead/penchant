@@ -122,7 +122,7 @@ private let probe = Theme(
         still("pane-card", CGSize(width: 320, height: 160)) {
             VStack(spacing: Space.s) {
                 Pane { Text("A pane").type(TypeScale.body) }
-                Text("A Need").type(TypeScale.body).padding(Space.l).frame(maxWidth: .infinity).skinCard(.needCard)
+                Text("A Need").type(TypeScale.body).padding(Space.l).frame(maxWidth: .infinity).card(.needCard)
             }
             .padding(Space.m)
         }

@@ -48,17 +48,14 @@ struct MealFlow: View {
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
-        ZStack {
+        FlowSteps(step) { step in
             switch step {
-            case .what: whatPage.transition(look.transition(.move(edge: .leading)))
-            case .label:
-                LabelFlow(target: .meal(day: theDay), back: { step = .what }, done: { take($0) })
-                    .transition(look.transition(.move(edge: .trailing)))
-            case .much: muchPage.transition(look.transition(.move(edge: .trailing)))
-            case .check: checkPage.transition(look.transition(.move(edge: .trailing)))
+            case .what: whatPage
+            case .label: LabelFlow(target: .meal(day: theDay), back: { self.step = .what }, done: { take($0) })
+            case .much: muchPage
+            case .check: checkPage
             }
         }
-        .changes(on: step)
         .onAppear(perform: load)
     }
 

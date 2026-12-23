@@ -197,7 +197,6 @@ struct FoodPlaceContent: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .ground()
     }
 
     private var mealWords: String? {

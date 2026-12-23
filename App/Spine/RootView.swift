@@ -63,7 +63,6 @@ private struct FlowSwap: View {
     let navigator: Navigator
     /// The flow drawn: the navigator's, held through the cover's own dismissal after it goes nil.
     @State private var shown: FlowRoute?
-    @Environment(\.look) private var look
 
     init(app: AppModel, navigator: Navigator) {
         self.app = app
@@ -73,16 +72,13 @@ private struct FlowSwap: View {
 
     var body: some View {
         ZStack {
-            if let flow = shown, let journal = app.journal {
-                flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
-                    .id(flow)
-                    .transition(look.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))))
+            if let shown, let journal = app.journal {
+                FlowSteps(shown) { flow in
+                    flow.page.undoHost().session(app, journal).environment(\.weekWords, WeekRead.source(app))
+                }
             }
         }
-        .onChange(of: navigator.flow) { old, new in
-            guard let new else { return }
-            if old == nil { shown = new } else { withAnimation(look.change()) { shown = new } }
-        }
+        .onChange(of: navigator.flow) { _, new in if let new { shown = new } }
     }
 }
 
@@ -128,6 +124,8 @@ struct Shell: View {
                 // Here, not on Today: the report and Needs need it whichever place is shown.
                 .patternsUpkeep()
                 .skinTransition(.placeSwitched, on: navigator.place)
+                // Once, under every place, so none can miss it.
+                .ground()
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Route.self) { route in
                     route.page.toolbar(.hidden, for: .navigationBar)

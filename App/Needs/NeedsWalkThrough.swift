@@ -140,9 +140,7 @@ struct NeedsCard: View {
             }
             .padding(Space.xl)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.card)))
-            .overlay(
-                RoundedRectangle(cornerRadius: look.corner(Radius.card)).strokeBorder(look.palette.line.color, lineWidth: 1))
+            .card(.needCard)
         }
     }
 

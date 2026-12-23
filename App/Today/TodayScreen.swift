@@ -23,7 +23,7 @@ struct TodayScreen: View {
                 DayHeader()
                 VStack(alignment: .leading, spacing: Space.xl) {
                     if (appLockShown ?? app.appLock).turnedItselfOff { AppLockTurnedOffLine() }
-                    if today, !journal.walkThrough.isEmpty { NeedsCard().skinCard(.needCard) }
+                    if today, !journal.walkThrough.isEmpty { NeedsCard() }
                     if today { TodayStrip() }
                     dial
                     if journal.activeHabits.isEmpty { noHabits } else { rows }
@@ -38,7 +38,6 @@ struct TodayScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(scrolledToEnd ? .bottom : .top)
         .simultaneousGesture(swipe)
-        .ground()
     }
 
     /// Gutter to gutter: the numerals outside the rim reach the frame's edge.
