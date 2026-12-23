@@ -60,14 +60,20 @@ private final class PhoneStandIn: WorkoutRunning, @unchecked Sendable {
     private var starts = 0
     private var ends: [Bool] = []
     private var sink: AsyncStream<WorkoutEvent>.Continuation?
+    /// iOS's Health question is up until it is answered.
+    private var question = false
+    func ask(_ on: Bool) { lock.withLock { question = on } }
 
     var started: Int { lock.withLock { starts } }
     /// Whether a workout runs now, and each finished one's fate.
     var running: Bool { lock.withLock { sink != nil } }
     var ended: [Bool] { lock.withLock { ends } }
 
-    func willAsk() async -> Bool { false }
-    func connect() async -> Bool { true }
+    func willAsk() async -> Bool { lock.withLock { question } }
+    func connect() async -> Bool {
+        while await willAsk() { try? await Task.sleep(for: .milliseconds(10)) }
+        return true
+    }
     func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
         let (stream, sink) = AsyncStream.makeStream(of: WorkoutEvent.self)
         lock.withLock {
@@ -473,6 +479,18 @@ private final class HandClock: @unchecked Sendable {
         }
         try await settle()
         XCTAssertEqual(host.run?.paused, true)
+        await host.end(save: false)
+    }
+
+    func testTheHealthQuestionUsesUpNoneOfTheWatchsTime() async throws {
+        let wrist = WristStandIn()
+        let (host, _) = await host(wrist)
+        phone.ask(true)
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the clock waits for the answer") { host.run?.paused == true }
+        XCTAssertTrue(wrist.told(.begin).isEmpty, "the Watch is asked only after it")
+        phone.ask(false)
+        try await until("the Watch records and the clock goes on") { host.recorder == .watch && host.run?.paused == false }
         await host.end(save: false)
     }
 

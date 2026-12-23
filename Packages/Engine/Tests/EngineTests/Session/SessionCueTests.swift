@@ -80,6 +80,23 @@ import Wire
         #expect(tally.reading(at: t0 + 180) == 150 && tally.reading(at: t0 + 400) == nil)
     }
 
+    /// The wrist is told to wait while a recovery would be held for the heart, and not once it has come down.
+    @Test func aHeldRecoveryIsHeldOnTheWristToo() throws {
+        var hard = Block(name: "Hard")
+        hard.seconds = 30
+        var easy = Block(name: "Easy")
+        easy.seconds = 60
+        let plan = SessionPlan(key: "i", kind: .intervals, title: "Intervals", minutes: 4, groups: [BlockGroup(blocks: [hard, easy], iterations: 2)])
+        var run = SessionRun(id: "a", ref: nil, plan: plan, startedAt: t0, hrMax: 180)
+        run.apply(.heart(bpm: 160), at: t0 + 50)
+        #expect(run.current?.boundsKind == .recovery)
+        #expect(run.cue(at: t0 + 50)?.hold == 60)
+        run.apply(.heart(bpm: 160), at: t0 + 97)
+        #expect(run.current?.boundsKind == .recovery, "past its end, the phone is still on it")
+        run.apply(.heart(bpm: 110), at: t0 + 110)
+        #expect(run.current?.boundsKind != .recovery && run.cue(at: t0 + 110)?.hold == nil)
+    }
+
     /// The coach's own ceiling on a step holds, on a heart-rate medicine too, where the defaults ask nothing.
     @Test func aStepIsHeldToTheCoachsOwnLimits() throws {
         func breach(_ bounds: Store.StepBounds?, bpm: Int, hrMeds: Bool = false) -> BreachKind? {
