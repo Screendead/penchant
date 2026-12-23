@@ -9,7 +9,7 @@ struct WatchTrainList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
-            Text("Train").type(TypeScale.label, .muted)
+            Text("Training").type(TypeScale.label, .muted)
             if let problem = train.problem {
                 Text(problem == .health ? "Penchant isn't allowed to record workouts. Turn it on in Health settings."
                     : "The workout didn't start.")
@@ -74,6 +74,7 @@ struct WatchWorkoutScreen: View {
                         }
                         controls(now)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }

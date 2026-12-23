@@ -527,7 +527,7 @@ struct TrainingSettingsScreen: View {
                 }
                 LinkRow("Loads", value: loadsValue(profile)) { open(.loads, profile) }
                 LinkRow("Schedule", value: scheduleValue(profile)) { open(.when, profile) }
-                LinkRow("Programme", value: profile.startWeek.map { "From week \($0)" }) { navigator.start(.startWeek) }
+                LinkRow("Starting point", value: StartWeekFlow.levels.last { $0.week <= profile.startWeek ?? 0 }?.title) { navigator.start(.startWeek) }
                 SwitchRow(
                     "Let the coach run my plan", value: heldBack,
                     on: Binding(

@@ -56,13 +56,9 @@ struct TrainingHero: View {
                 PrimaryButton("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xl)
             } else if let next, onToday {
                 figure(Fig.id(for: next.plan), moving: true)
-                opening(next) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                        title("\(next.plan.title), \(next.plan.minutes) min")
-                    }
-                }
-                .padding(.top, Space.l)
+                Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                    .padding(.top, Space.l)
+                opening(next) { title("\(next.plan.title), \(next.plan.minutes) min") }
                 if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
                 ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in

@@ -171,11 +171,19 @@ extension SessionRun {
             switch s.kind {
             case .rest: [next.map { n in Self.stepName(n.block) + (n.set.map { ", set \($0) of \(n.sets ?? $0)" } ?? "") }]
             case .set: [s.section, target(i)]
-            case .timed: [s.section == Self.stepName(s.block) ? nil : s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" }, s.side.map { "Side \($0) of 2" },
-                s.block.target.type == .rpe ? "Effort \(Int(s.block.target.low))–\(Int(s.block.target.high))" : nil]
+            case .timed:
+                [Self.stepName(s.block).hasPrefix(s.section) ? nil : s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" },
+                    s.side.map { "Side \($0) of 2" }, effort(s)]
             }
         let words = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
         return words.isEmpty ? nil : words
+    }
+
+    /// How hard, where neither the step's name nor its part of the session says so.
+    private func effort(_ s: PlayerStep) -> String? {
+        guard s.block.target.type == .rpe else { return nil }
+        let word = EffortWord(borg: Int((s.block.target.low + s.block.target.high) / 2)).rawValue
+        return "\(Self.stepName(s.block)) \(s.section)".lowercased().contains(word) ? nil : word
     }
 
     /// What the voice says a few seconds before step `i` and as it begins.
