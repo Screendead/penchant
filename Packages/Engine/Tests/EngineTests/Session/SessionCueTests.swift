@@ -80,6 +80,26 @@ import Wire
         #expect(tally.reading(at: t0 + 180) == 150 && tally.reading(at: t0 + 400) == nil)
     }
 
+    /// The coach's own ceiling on a step holds, on a heart-rate medicine too, where the defaults ask nothing.
+    @Test func aStepIsHeldToTheCoachsOwnLimits() throws {
+        func breach(_ bounds: Store.StepBounds?, bpm: Int, hrMeds: Bool = false) -> BreachKind? {
+            let step = StepSpec(variant: "walk", seconds: 1200, bounds: bounds)
+            let plan = planFromSnapshot(
+                SessionSnapshot(key: "c", spec: SessionSpec(kind: .easy, title: "Walk", groups: [GroupSpec(steps: [step])]), minutes: 20))
+            // As a session's device file keeps it.
+            let kept = planFromSnapshot(SessionSnapshot.read(.object(snapshotOf(plan)!.json))!)
+            var run = SessionRun(id: "a", ref: nil, plan: kept, startedAt: t0, hrMax: 180, hrMeds: hrMeds)
+            for i in stride(from: 5, through: 600, by: 5) where run.breaches.isEmpty { run.apply(.heart(bpm: bpm), at: t0 + Double(i)) }
+            return run.breaches.first?.kind
+        }
+        let low = Store.StepBounds(hr: BoundsRange(high: 55))
+        // 110 of 180 is 61 %: inside an easy step's own 57 to 70.
+        #expect(breach(low, bpm: 110) == .hrHigh)
+        #expect(breach(low, bpm: 110, hrMeds: true) == .hrHigh)
+        #expect(breach(nil, bpm: 110) == nil)
+        #expect(breach(nil, bpm: 135) == .hrHigh)
+    }
+
     /// The stop ceiling goes to a wrist that judges beats, not the percentage a session stores.
     @Test func aPersonsAnswerStandsOverTheCeiling() {
         var hot = run()

@@ -26,6 +26,8 @@ import Wire
     /// The step or the move inside it that the Lock Screen and the alerts were last told of.
     private var told: String?
     private let sounds = StepSounds()
+    /// When the run was last seen to move: a longer gap than the ticker's is the app catching up after sleep.
+    private var seenAt: Date?
     private var alerts: SessionAlerts?
 
     /// The run its device file holds, replayed by the wall clock; nil when there is none or it will not read.
@@ -55,27 +57,42 @@ import Wire
         alerts = SessionAlerts(notifier)
         write(journal)
         let now = journal.clock()
+        seenAt = now
         if let cue = run.cue(at: now) { sounds.play(cue.s, .now, cue.now) }
         tell(run, at: now)
     }
 
     /// `op` nil: the clock moved the run on by itself, which a replay works out again.
     func changed(from before: SessionRun, to run: SessionRun, by op: SessionOp?, at now: Date, journal: JournalModel) {
+        defer { seenAt = now }
         if let op {
             tape?.ops.append(TapeOp(op, at: now))
             if case .heart = op, now.timeIntervalSince(lastWrite) < Self.heartWriteGap {} else { write(journal) }
         }
         guard before.step != run.step || before.phase != run.phase || before.paused != run.paused || before.breach != run.breach
         else { return }
-        if run.breach != nil, before.breach == nil { sounds.alarm() }
+        if run.breach != nil, before.breach == nil {
+            sounds.alarm()
+            buzz(.heavy, at: now)
+        } else if run.step != before.step {
+            buzz(.heavy, at: now)
+        }
         if run.finished, !before.finished { sounds.play("end", .now, "Session done") }
         tell(run, at: now)
     }
 
     /// A move that ends inside a step, as a warm-up's do, changes nothing in the run, only what its clock shows.
     func moved(_ run: SessionRun, at now: Date) {
+        defer { seenAt = now }
         guard let shown = run.cue(at: now)?.s, shown != told else { return }
+        if run.breach == nil { buzz(.light, at: now) }
         tell(run, at: now)
+    }
+
+    /// Felt only with the app in front, as iOS allows; a Watch that records taps the wrist instead.
+    private func buzz(_ style: UIImpactFeedbackGenerator.FeedbackStyle, at now: Date) {
+        guard let seenAt, now.timeIntervalSince(seenAt) < 3, tape?.by != SessionRecorder.watch.rawValue else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
     }
 
     private func tell(_ run: SessionRun, at now: Date) {
@@ -161,6 +178,7 @@ import Wire
         tape = nil
         sentCue = nil
         activityShown = nil
+        seenAt = nil
         journal.deviceFile(.sessionRun)?.delete()
         let alerts = alerts
         self.alerts = nil

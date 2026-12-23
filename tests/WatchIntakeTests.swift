@@ -24,22 +24,22 @@ import XCTest
     }
 
     func testALogThatArrivesBeforeTheAppIsOpenOutlivesTheProcess() {
-        XCTAssertTrue(WatchIntake(defaults).receive(log(1)).isEmpty)
+        XCTAssertTrue(WatchIntake(defaults, now: PreviewJournal.now).receive(log(1)).isEmpty)
         // The process ends; the next one says who is signed in.
-        let next = WatchIntake(defaults)
+        let next = WatchIntake(defaults, now: PreviewJournal.now)
         let handed = next.signedIn(as: PreviewJournal.uid)
         XCTAssertEqual(handed.map(\.requestId), [log(1).id])
         XCTAssertTrue(next.signedIn(as: PreviewJournal.uid).isEmpty, "handed on once in a run")
         // It ends again before the journal had it.
-        let third = WatchIntake(defaults)
+        let third = WatchIntake(defaults, now: PreviewJournal.now)
         XCTAssertEqual(third.signedIn(as: PreviewJournal.uid).count, 1)
         third.finished(handed[0])
-        XCTAssertTrue(WatchIntake(defaults).signedIn(as: PreviewJournal.uid).isEmpty)
+        XCTAssertTrue(WatchIntake(defaults, now: PreviewJournal.now).signedIn(as: PreviewJournal.uid).isEmpty)
         XCTAssertTrue(third.receive(log(1)).isEmpty, "a second delivery of a finished log")
     }
 
     func testAnUndoRunsOnlyForALogThatArrived() {
-        let intake = WatchIntake(defaults)
+        let intake = WatchIntake(defaults, now: PreviewJournal.now)
         _ = intake.signedIn(as: PreviewJournal.uid)
         XCTAssertTrue(intake.receive(log(2, op: .undo)).isEmpty)
         let logged = intake.receive(log(1))
@@ -53,11 +53,13 @@ import XCTest
     }
 
     func testAnotherAccountsLogWaitsAWeekForIt() {
-        let intake = WatchIntake(defaults)
+        let intake = WatchIntake(defaults, now: PreviewJournal.now)
         _ = intake.signedIn(as: nil)
         XCTAssertTrue(intake.receive(log(1, uid: "someone-else")).isEmpty)
         XCTAssertTrue(intake.signedIn(as: PreviewJournal.uid).isEmpty)
         XCTAssertEqual(intake.signedIn(as: "someone-else").map(\.requestId), [log(1).id])
+        let late = WatchIntake(defaults, now: PreviewJournal.now.addingTimeInterval(8 * 86_400))
+        XCTAssertTrue(late.signedIn(as: "someone-else").isEmpty)
     }
 
     func testTheWatchHearsOfItsLogAgainAfterARelaunch() async throws {

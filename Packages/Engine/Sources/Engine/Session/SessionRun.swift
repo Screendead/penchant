@@ -420,7 +420,7 @@ public struct SessionRun: Equatable, Sendable {
     }
 
     func live(_ s: PlayerStep) -> LiveBounds {
-        Bounds.live(s.block, s.boundsKind, hrMax: hrMax, cardio: s.cardio, pregnant: pregnant, hrMeds: hrMeds)
+        Bounds.live(s.block, s.boundsKind, coach: s.block.bounds, hrMax: hrMax, cardio: s.cardio, pregnant: pregnant, hrMeds: hrMeds)
     }
 
     mutating func sync(_ now: Date) {
