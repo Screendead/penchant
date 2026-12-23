@@ -102,7 +102,16 @@ struct Flash: Equatable {
     /// The day Today shows. The Log flow starts on it.
     var day: DayKey { didSet { widen() } }
 
-    @ObservationIgnored private var windowStart: DayKey
+    private(set) var windowStart: DayKey
+    /// The session logs from before the window, read once the ledger reaches back past it; nil until the server has
+    /// given them.
+    private(set) var logsBeforeWindow: [SessionLog]?
+    /// The weigh-ins from before the window, read once: the last one may be older than it, and the meal guide's aim, the
+    /// weigh-in's starting weight and Weight all go by it.
+    private(set) var weighInsBeforeWindow: [SealedRecord] = []
+    @ObservationIgnored private var readingWeighIns = false
+    @ObservationIgnored private var readingLogs = false
+    @ObservationIgnored private var logsWaiting = false
     @ObservationIgnored private var heardFromServer: Set<StoreCollection> = []
     @ObservationIgnored private var areasRecorded = false
     @ObservationIgnored private var intakeCopyStarted = false
@@ -157,7 +166,12 @@ struct Flash: Equatable {
     @ObservationIgnored private var recordReaders: [StoreCollection: WholeReader<SealedRecord>] = [:]
     @ObservationIgnored private var recordsUnconfirmed: Set<StoreCollection> = []
     /// Moves each time a write patches a whole-journal read, so a page holding one reads again.
-    private(set) var wholeRevision = 0
+    private(set) var wholeRevision = 0 {
+        didSet {
+            if logsWaiting || logsBeforeWindow != nil { readLedgerLogs() }
+            if heardFromServer.contains(.weighIns) { readWeighIns() }
+        }
+    }
     /// The latest patch of the whole-journal reads; nil before the first write.
     @ObservationIgnored private(set) var patching: Task<Void, Never>?
 
@@ -253,8 +267,11 @@ struct Flash: Equatable {
                     for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
                         guard self.heard(collection.rawValue, snapshot) else { continue }
+                        let first = self.records[collection] == nil
                         self.records.hear(collection, snapshot.rows)
                         if collection == .appState { self.heardFoodSwitch() }
+                        if collection == .weighIns, first { self.readWeighIns() }
+                        if collection == .coachState, self.logsBeforeWindow == nil { self.readLedgerLogs() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
                         if !snapshot.fromCache {
                             self.heardFromServer.insert(collection)
@@ -719,6 +736,15 @@ struct Flash: Equatable {
                     self?.tick()
                 }
             })
+        tasks.append(
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.protectedDataDidBecomeAvailableNotification)
+                    .map({ _ in })
+                {
+                    guard let self else { return }
+                    self.readWhatTheLockHeld()
+                }
+            })
         for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
             tasks.append(
                 Task { [weak self] in
@@ -728,6 +754,12 @@ struct Flash: Equatable {
                     }
                 })
         }
+    }
+
+    /// A journal opened on a locked phone (the Watch, Health) read these as absent.
+    private func readWhatTheLockHeld() {
+        if needStateFile?.missed == true, let saved = needStateFile?.read(NeedStateFile.self) { needState = saved.state }
+        if let file = deviceFile(.heldLadder), file.missed, let held = file.read(HeldLowerings.self) { heldLowerings = held }
     }
 
     /// Announces a new minute and a new day. Today left open past midnight moves on with it, so a +1 lands on the day
@@ -829,6 +861,32 @@ struct Flash: Equatable {
         let live = records[collection] ?? []
         let ids = Set(live.map(\.id))
         return read.rows.filter { !ids.contains($0.id) } + live
+    }
+
+    private func readWeighIns() {
+        guard !readingWeighIns else { return }
+        readingWeighIns = true
+        Task { [weak self] in
+            guard let self else { return }
+            let all = await allRecords(.weighIns)
+            readingWeighIns = false
+            if weighInsBeforeWindow != all { weighInsBeforeWindow = all }
+        }
+    }
+
+    private func readLedgerLogs() {
+        guard !readingLogs, let first = coachState.ledger.map(\.ref.day).min(), first < windowStart.text else { return }
+        readingLogs = true
+        Task { [weak self] in
+            guard let self else { return }
+            let all = await allRecords(.trainingSessions)
+            readingLogs = false
+            // Read from the cache alone, a missing log would read as a session owed; the server's rows move
+            // `wholeRevision` and this reads again.
+            if recordsUnconfirmed.contains(.trainingSessions) { return logsWaiting = true }
+            logsWaiting = false
+            logsBeforeWindow = all.compactMap(\.sessionLog)
+        }
     }
 
     private func readOlder() -> Task<WholeRead<Entry>, Never> {

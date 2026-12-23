@@ -86,21 +86,8 @@ extension JournalModel {
         return total
     }
 
-    /// Closed sessions still owed: not kept, made up, excused or written off.
-    var owedSessions: [LedgerEntry] {
-        let index = LogIndex(sessionLogs.compactMap(\.fact))
-        return coachState.ledger.filter { entryStatus($0, index) == .owed }
-    }
-
-    /// The ledger's verdict on each closed session, by ref.
+    /// The ledger's verdict on each closed session, by ref, from every log and the outside workouts the coach counted,
+    /// as Progress reads it. A session from before the window is left out until its logs have been read: with no log it
+    /// would read as owed.
     var ledgerStatus: [SessionRef: EntryStatus] { derived.ledgerStatus.value }
-}
-
-extension SessionLog {
-    var fact: LogFact? {
-        guard let day = DayKey(parsing: plannedFor) else { return nil }
-        return LogFact(
-            day: day, key: sessionKey, outcome: outcome, ref: SessionRef.parse(ref.map(JSONValue.string)),
-            makesUp: SessionRef.parse(makesUp.map(JSONValue.string)))
-    }
 }
