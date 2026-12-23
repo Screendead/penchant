@@ -321,7 +321,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
         case .tags: TagTidy()
         case .names: HabitNames()
         case .talk, nil: TalkCoach()
-        case .look, .letter, .week, .some(.none): GeneralCoach()
+        case .look, .letter, .week, .label, .some(.none): GeneralCoach()
         }
     }
 

@@ -22,7 +22,7 @@ import Foundation
         case .note, .olderNotes: .notes
         case .tidyTags: .tags
         case .habitNames: .names
-        case .planDay: .talk
+        case .planDay, .breach, .weekStart, .intakeDone: .talk
         case .escalate: .look
         case .weekReady: .week
         case .message, .retry, .notWhatIMeant: nil
