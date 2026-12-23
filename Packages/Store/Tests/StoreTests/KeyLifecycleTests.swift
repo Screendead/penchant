@@ -40,11 +40,11 @@ func states(_ stream: AsyncStream<KeyState>, count: Int, driving ticks: Ticks? =
     @Test func lockedWaitsForTheKeychainToDeliverTheKey() async throws {
         let directory = MemoryDirectory()
         let first = MemoryJournalKeyStore()
-        guard case .ready(let original) = try await KeyResolver(store: first, directory: directory).resolve(uid: "u")
+        guard case .ready(let original) = try await KeyResolver(store: first, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
         else { throw KeyStoreError.unreadable }
         let second = MemoryJournalKeyStore()
         let ticks = Ticks()
-        let stream = KeyResolver(store: second, directory: directory).watch(uid: "u", rechecks: ticks.source)
+        let stream = KeyResolver(store: second, directory: directory, unpublished: MemoryUnpublishedKeys()).watch(uid: "u", rechecks: ticks.source)
         var it = stream.makeAsyncIterator()
         guard case .needsRecovery = await it.next() else { throw KeyStoreError.unreadable }
         // iCloud Keychain delivers the key; the next recheck finds it without asking the server.
@@ -67,7 +67,7 @@ func states(_ stream: AsyncStream<KeyState>, count: Int, driving ticks: Ticks? =
         directory.offline = true
         let store = MemoryJournalKeyStore()
         let ticks = Ticks()
-        let stream = KeyResolver(store: store, directory: directory).watch(uid: "u", rechecks: ticks.source)
+        let stream = KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).watch(uid: "u", rechecks: ticks.source)
         var it = stream.makeAsyncIterator()
         #expect(await it.next() == .unknown)
         #expect(try store.read(uid: "u") == nil)
@@ -87,8 +87,8 @@ func states(_ stream: AsyncStream<KeyState>, count: Int, driving ticks: Ticks? =
     @Test func theKeychainsKeyComesFirstAndAReadyStateIsNotRepeated() async throws {
         let directory = MemoryDirectory()
         let store = MemoryJournalKeyStore()
-        _ = try await KeyResolver(store: store, directory: directory).resolve(uid: "u")
-        let got = await states(KeyResolver(store: store, directory: directory).watch(uid: "u", rechecks: Ticks().source), count: 9)
+        _ = try await KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
+        let got = await states(KeyResolver(store: store, directory: directory, unpublished: MemoryUnpublishedKeys()).watch(uid: "u", rechecks: Ticks().source), count: 9)
         #expect(got.count == 1)
         guard case .ready = got.first else { throw KeyStoreError.unreadable }
     }
@@ -107,11 +107,11 @@ func states(_ stream: AsyncStream<KeyState>, count: Int, driving ticks: Ticks? =
     @Test func replacesTheKeyHereAndOnTheServerAndNothingElse() async throws {
         let directory = MemoryDirectory()
         let first = MemoryJournalKeyStore()
-        guard case .ready(let old) = try await KeyResolver(store: first, directory: directory).resolve(uid: "u")
+        guard case .ready(let old) = try await KeyResolver(store: first, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
         else { throw KeyStoreError.unreadable }
         let here = MemoryJournalKeyStore()
         let other = try here.save(uid: "someone-else", journalKey: .generate(), recoveryKey: .generate())
-        let resolver = KeyResolver(store: here, directory: directory)
+        let resolver = KeyResolver(store: here, directory: directory, unpublished: MemoryUnpublishedKeys())
         guard case .needsRecovery(let locked, _) = try await resolver.resolve(uid: "u") else { throw KeyStoreError.unreadable }
 
         let made = try await resolver.startNewJournal(uid: "u", replacing: locked)
@@ -127,8 +127,8 @@ func states(_ stream: AsyncStream<KeyState>, count: Int, driving ticks: Ticks? =
     @Test func refusesWhenTheServerNoLongerHoldsTheLockedRecord() async throws {
         let directory = MemoryDirectory()
         let first = MemoryJournalKeyStore()
-        _ = try await KeyResolver(store: first, directory: directory).resolve(uid: "u")
-        let resolver = KeyResolver(store: MemoryJournalKeyStore(), directory: directory)
+        _ = try await KeyResolver(store: first, directory: directory, unpublished: MemoryUnpublishedKeys()).resolve(uid: "u")
+        let resolver = KeyResolver(store: MemoryJournalKeyStore(), directory: directory, unpublished: MemoryUnpublishedKeys())
         guard case .needsRecovery(let locked, _) = try await resolver.resolve(uid: "u") else { throw KeyStoreError.unreadable }
         let elsewhere = KeyRecord(journalKey: .generate(), recoveryKey: .generate(), uid: "u", now: Date())
         directory.records["u"] = elsewhere

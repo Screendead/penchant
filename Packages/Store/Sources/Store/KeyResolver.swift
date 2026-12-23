@@ -18,6 +18,31 @@ public enum KeyDirectoryError: Error, Equatable, Sendable {
     case changed
 }
 
+/// The id of a journal key this phone made that no server record is known to name yet. Not a secret: the record holds
+/// the id in the clear.
+public protocol UnpublishedKeys: Sendable {
+    func keyID(uid: String) -> String?
+    /// Nil once the server has the key's record.
+    func set(_ keyID: String?, uid: String)
+}
+
+public struct DefaultsUnpublishedKeys: UnpublishedKeys, @unchecked Sendable {
+    let defaults: UserDefaults
+    public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private func name(_ uid: String) -> String { "journalKeyUnpublished.\(uid)" }
+    public func keyID(uid: String) -> String? { defaults.string(forKey: name(uid)) }
+    public func set(_ keyID: String?, uid: String) { defaults.set(keyID, forKey: name(uid)) }
+}
+
+/// For tests.
+public final class MemoryUnpublishedKeys: UnpublishedKeys, @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: [String: String] = [:]
+    public init() {}
+    public func keyID(uid: String) -> String? { lock.withLock { ids[uid] } }
+    public func set(_ keyID: String?, uid: String) { lock.withLock { ids[uid] = keyID } }
+}
+
 public enum KeyState: Equatable, Sendable {
     case ready(StoredKey)
     /// The server holds a key this device does not have: wait for iCloud Keychain, or the recovery key.
@@ -29,44 +54,70 @@ public enum KeyState: Equatable, Sendable {
 }
 
 /// The contract's resolution order: keychain first; then the server's record; a matching id is ready, another is
-/// recovery; no record makes keys, saved to the keychain before the server.
+/// recovery; no record makes keys, saved to the keychain before the server. A key made here opens nothing until the
+/// server has its record: until then another phone's key may still become the journal's.
 public struct KeyResolver: Sendable {
     public let store: any JournalKeyStore
     public let directory: any KeyDirectory
+    public let unpublished: any UnpublishedKeys
     public let now: @Sendable () -> Date
 
-    public init(store: any JournalKeyStore, directory: any KeyDirectory, now: @escaping @Sendable () -> Date = Date.init) {
+    public init(
+        store: any JournalKeyStore, directory: any KeyDirectory, unpublished: any UnpublishedKeys,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) {
         self.store = store
         self.directory = directory
+        self.unpublished = unpublished
         self.now = now
     }
 
     /// One pass. `newJournalConfirmed` is the person's answer to the second-account warning.
     public func resolve(uid: String, newJournalConfirmed: Bool = false) async throws -> KeyState {
         let stored = try store.read(uid: uid)
+        let unanswered = usable(stored, uid: uid).map(KeyState.ready) ?? .unknown
         let record: KeyRecord?
         do {
             record = try await directory.fetch(uid: uid)
         } catch KeyDirectoryError.unavailable {
-            return stored.map(KeyState.ready) ?? .unknown
+            return unanswered
         }
-        if let record { return against(stored, record) }
+        if let record { return answered(stored, record, uid: uid) }
         if stored == nil, !newJournalConfirmed {
             let others = try store.otherJournals(than: uid)
             if !others.isEmpty { return .secondAccount(others: others) }
         }
-        var local = try stored ?? store.save(uid: uid, journalKey: .generate(), recoveryKey: .generate())
+        var local: StoredKey
+        if let stored {
+            local = stored
+        } else {
+            let made = JournalKey.generate()
+            // Marked before it is saved, so a kill between the two never leaves a key that looks published.
+            unpublished.set(made.keyID, uid: uid)
+            local = try store.save(uid: uid, journalKey: made, recoveryKey: .generate())
+        }
         if local.recoveryKey == nil {
             local = try store.save(uid: uid, journalKey: local.journalKey, recoveryKey: .generate())
         }
         let mine = KeyRecord(journalKey: local.journalKey, recoveryKey: local.recoveryKey!, uid: uid, now: now())
         do {
-            return against(local, try await directory.createIfAbsent(uid: uid, mine))
+            return answered(local, try await directory.createIfAbsent(uid: uid, mine), uid: uid)
         } catch KeyDirectoryError.unavailable {
-            // As the Flutter app: a key made in this pass is not used until the server has its record; the next
-            // pass finds it in the keychain and publishes it.
-            return stored.map(KeyState.ready) ?? .unknown
+            // The next pass finds the key in the keychain and publishes it.
+            return unanswered
         }
+    }
+
+    /// The key here, unless this phone made it and the server has never been seen to have it.
+    func usable(_ stored: StoredKey?, uid: String) -> StoredKey? {
+        stored.flatMap { unpublished.keyID(uid: uid) == $0.journalKey.keyID ? nil : $0 }
+    }
+
+    /// The server's record against the key here.
+    func answered(_ stored: StoredKey?, _ record: KeyRecord, uid: String) -> KeyState {
+        let state = against(stored, record)
+        if case .ready = state { unpublished.set(nil, uid: uid) }
+        return state
     }
 
     /// Every 5 seconds and on each `resumes` event (iOS suspends timers in the background), for as long as it is
@@ -91,7 +142,8 @@ public struct KeyResolver: Sendable {
     }
 
     /// The key state now and as it changes: the keychain's key first, so sealing never waits on the network, then
-    /// the server's answer. After `unknown` each recheck reads the keychain and asks the server again; after
+    /// the server's answer. No answer never takes back a `ready`; a record that names another key does, and the reader
+    /// must then close what it opened. After `unknown` each recheck reads the keychain and asks the server again; after
     /// `needsRecovery` each recheck reads the keychain alone, until iCloud Keychain delivers the key the record
     /// names. Ends at `ready` or `secondAccount`; cancelling the iteration stops the rechecks.
     public func watch(
@@ -102,10 +154,11 @@ public struct KeyResolver: Sendable {
         let task = Task {
             var last: KeyState?
             func publish(_ s: KeyState) {
+                if s == .unknown, case .ready = last { return }
                 if s != last { continuation.yield(s) }
                 last = s
             }
-            if let here = try? store.read(uid: uid) { publish(.ready(here)) }
+            if let here = usable(try? store.read(uid: uid), uid: uid) { publish(.ready(here)) }
             var state = (try? await resolve(uid: uid, newJournalConfirmed: newJournalConfirmed)) ?? .unknown
             publish(state)
             if case .unknown = state {
@@ -133,15 +186,24 @@ public struct KeyResolver: Sendable {
     }
 
     /// "Start a new journal", reached only from the unlock page: `locked` is the record `needsRecovery` named. Makes
-    /// a new journal key and recovery key, saved to the keychain before the server, then puts their record in place
-    /// of `locked` only if the server still holds it. It never touches the documents sealed under the old key (they
+    /// a new journal key and recovery key and puts their record in place of `locked` only if the server still holds it;
+    /// only then does the new key take the place of any key here, so a refusal or a lost connection leaves this phone's
+    /// key where it was. It never touches the documents sealed under the old key (they
     /// stay on the server, unreadable), another sign-in's keychain item, the outbox or any backup file.
     public func startNewJournal(uid: String, replacing locked: KeyRecord) async throws -> StoredKey {
-        try store.delete(uid: uid)
-        let stored = try store.save(uid: uid, journalKey: .generate(), recoveryKey: .generate())
-        let record = KeyRecord(journalKey: stored.journalKey, recoveryKey: stored.recoveryKey!, uid: uid, now: now())
+        let (journalKey, recoveryKey) = (JournalKey.generate(), RecoveryKey.generate())
+        let record = KeyRecord(journalKey: journalKey, recoveryKey: recoveryKey, uid: uid, now: now())
+        let before = try store.read(uid: uid)
         try await directory.replace(uid: uid, record, ifKeyID: locked.keyID)
-        return stored
+        try store.delete(uid: uid)
+        do {
+            let stored = try store.save(uid: uid, journalKey: journalKey, recoveryKey: recoveryKey)
+            unpublished.set(nil, uid: uid)
+            return stored
+        } catch {
+            if let before { try? store.save(uid: uid, journalKey: before.journalKey, recoveryKey: before.recoveryKey) }
+            throw error
+        }
     }
 
     func against(_ stored: StoredKey?, _ record: KeyRecord) -> KeyState {
