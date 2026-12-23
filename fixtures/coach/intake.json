@@ -1,10 +1,5 @@
 [
   {
-    "id" : "goals.main",
-    "kind" : "text",
-    "text" : "What do you want training to get you? Say it the way you would to a friend, not a form."
-  },
-  {
     "choices" : [
       "Lose fat",
       "Build muscle",
@@ -21,192 +16,20 @@
   },
   {
     "choices" : [
-      "An event or a race",
-      "Moving without pain",
-      "Better health overall",
-      "Getting back to it after a baby",
-      "Something else"
-    ],
-    "id" : "goals.more",
-    "kind" : "multi",
-    "text" : "Any of these as well?"
-  },
-  {
-    "choices" : [
-      "How I look",
-      "What I can do",
-      "How I feel day to day",
-      "Long-term health"
-    ],
-    "id" : "goals.first",
-    "kind" : "choice",
-    "text" : "When those pull against each other, which wins?"
-  },
-  {
-    "choices" : [
-      "Running",
-      "Cycling",
-      "Swimming",
-      "Walking or hiking",
-      "A team sport",
-      "A racket sport",
-      "Something else",
-      "None of these"
-    ],
-    "id" : "goals.sport",
-    "kind" : "multi",
-    "text" : "Is there a sport you want to get better at?"
-  },
-  {
-    "id" : "goals.number",
-    "kind" : "text",
-    "text" : "One number you want to hit, and by when: a weight, a 5 km time, a lift, a waist size."
-  },
-  {
-    "id" : "goals.date",
-    "kind" : "text",
-    "text" : "Is there a date that matters? A race, an event, a holiday, a birthday. Say what and when, and for a race or a ride, how far."
-  },
-  {
-    "id" : "goals.win",
-    "kind" : "text",
-    "text" : "What would make the next four weeks count as a win?"
-  },
-  {
-    "id" : "history.peak",
-    "kind" : "text",
-    "text" : "When were you fittest, and what were you doing then? Training, sport, work, anything."
-  },
-  {
-    "choices" : [
-      "Running",
-      "Cycling",
-      "Swimming",
-      "Gym or weights",
-      "A team sport",
-      "Martial arts or boxing",
-      "Climbing or hiking",
-      "Yoga or Pilates"
-    ],
-    "id" : "history.sports",
-    "kind" : "multi",
-    "text" : "What have you done seriously at some point?"
-  },
-  {
-    "high" : 60,
-    "id" : "history.yearsOff",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "How many years since you last trained most weeks for three months or more?"
-  },
-  {
-    "choices" : [
-      "Under a month",
-      "One to three months",
-      "Three to six months",
-      "Six months to a year",
-      "Over a year"
-    ],
-    "id" : "history.longest",
-    "kind" : "choice",
-    "text" : "The longest you have ever kept training without stopping?"
-  },
-  {
-    "id" : "history.tried",
-    "kind" : "text",
-    "text" : "Which programmes, apps, classes or coaches have you tried, and what happened with each?"
-  },
-  {
-    "id" : "history.liked",
-    "kind" : "text",
-    "text" : "What exercise have you actually enjoyed, even once?"
-  },
-  {
-    "id" : "health.conditions",
-    "kind" : "text",
-    "text" : "Any conditions the coach should plan around? Heart, blood pressure, asthma, diabetes, joints, anything. Share what you choose to."
-  },
-  {
-    "id" : "health.injuries",
-    "kind" : "text",
-    "text" : "Injuries, past or current: where, when, and what still bothers you."
-  },
-  {
-    "choices" : [
-      "Lower back",
-      "Knees",
-      "Shoulders",
-      "Neck",
-      "Hips",
-      "Ankles or feet",
-      "Wrists or elbows",
-      "Nowhere"
-    ],
-    "id" : "health.pain",
-    "kind" : "multi",
-    "text" : "Where do you ache or hurt these days?"
-  },
-  {
-    "id" : "health.painMoves",
-    "kind" : "text",
-    "text" : "Which movements make it worse, and which feel fine?"
-  },
-  {
-    "id" : "health.meds",
-    "kind" : "text",
-    "text" : "Medication or supplements that touch training, heart rate or appetite?"
-  },
-  {
-    "id" : "health.hrMeds",
-    "kind" : "yesNo",
-    "text" : "Do you take a medicine that holds your heart rate down, such as a beta blocker? Heart-rate zones worked out from age don’t fit then, so the coach plans around it."
-  },
-  {
-    "choices" : [
-      "Fine",
-      "A bit out of breath",
-      "Needing a moment at the top",
-      "Stopping on the way up"
-    ],
-    "id" : "health.stairs",
-    "kind" : "choice",
-    "text" : "Three flights of stairs at a normal pace leave you…"
-  },
-  {
-    "high" : 120,
-    "id" : "health.restingHr",
-    "kind" : "number",
-    "low" : 30,
-    "text" : "Your resting heart rate, if you know it: first thing, before you get up."
-  },
-  {
-    "high" : 10,
-    "id" : "health.energy",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "Your energy on most days?"
-  },
-  {
-    "high" : 10,
-    "id" : "health.mood",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "Your mood over the last month?"
-  },
-  {
-    "id" : "health.other",
-    "kind" : "text",
-    "text" : "Anything else about your health the coach should know?"
-  },
-  {
-    "choices" : [
       "Female",
       "Male",
       "Neither of these fits me"
     ],
     "id" : "body.sex",
     "kind" : "choice",
-    "text" : "Your sex? It changes a few of the coach’s numbers, such as how much you burn in a day."
+    "text" : "Your sex"
+  },
+  {
+    "high" : 230,
+    "id" : "body.height",
+    "kind" : "number",
+    "low" : 120,
+    "text" : "How tall are you?"
   },
   {
     "choices" : [
@@ -228,7 +51,14 @@
     ],
     "id" : "body.feeding",
     "kind" : "choice",
-    "text" : "Are you feeding your baby breast milk? It changes how much you need to eat and what is worth taking."
+    "text" : "Are you feeding your baby breast milk?"
+  },
+  {
+    "high" : 12,
+    "id" : "body.babyMonths",
+    "kind" : "number",
+    "low" : 0,
+    "text" : "How old is your baby, in months?"
   },
   {
     "choices" : [
@@ -238,13 +68,6 @@
     "id" : "body.dairyFree",
     "kind" : "choice",
     "text" : "Are you cutting out dairy because of your baby?"
-  },
-  {
-    "high" : 12,
-    "id" : "body.babyMonths",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "How old is your baby, in months?"
   },
   {
     "choices" : [
@@ -257,6 +80,114 @@
     "text" : "The menopause: where are you with it?"
   },
   {
+    "id" : "health.hrMeds",
+    "kind" : "yesNo",
+    "text" : "Do you take a medicine that holds your heart rate down, such as a beta blocker?"
+  },
+  {
+    "high" : 8,
+    "id" : "diet.meals",
+    "kind" : "number",
+    "low" : 1,
+    "text" : "Meals a day, usually?"
+  },
+  {
+    "choices" : [
+      "Anything",
+      "Vegetarian",
+      "Vegan",
+      "Pescatarian",
+      "Halal",
+      "Kosher",
+      "Low-carb",
+      "Something else"
+    ],
+    "id" : "diet.way",
+    "kind" : "choice",
+    "text" : "Do you eat a particular way?"
+  },
+  {
+    "id" : "diet.avoid",
+    "kind" : "text",
+    "text" : "Foods you won’t eat, can’t eat or are allergic to"
+  },
+  {
+    "choices" : [
+      "Let it go, and help me get back to it",
+      "Ask what happened first",
+      "Let it go once, never twice",
+      "Call it out and move on",
+      "Make me owe it"
+    ],
+    "id" : "style.skip",
+    "kind" : "choice",
+    "text" : "You skip a session for no good reason. The coach should…"
+  },
+  {
+    "id" : "goals.main",
+    "kind" : "text",
+    "text" : "What do you want training to get you?"
+  },
+  {
+    "choices" : [
+      "An event or a race",
+      "Moving without pain",
+      "Better health overall",
+      "Getting back to it after a baby",
+      "Something else"
+    ],
+    "id" : "goals.more",
+    "kind" : "multi",
+    "text" : "Any of these as well?"
+  },
+  {
+    "choices" : [
+      "Running",
+      "Cycling",
+      "Swimming",
+      "Walking or hiking",
+      "A team sport",
+      "A racket sport",
+      "Something else",
+      "None of these"
+    ],
+    "id" : "goals.sport",
+    "kind" : "multi",
+    "text" : "Is there a sport you want to get better at?"
+  },
+  {
+    "id" : "goals.number",
+    "kind" : "text",
+    "text" : "One number you want to hit, and by when."
+  },
+  {
+    "id" : "goals.date",
+    "kind" : "text",
+    "text" : "Is there a date that matters: a race, an event, a holiday? What and when, and for a race how far."
+  },
+  {
+    "id" : "health.conditions",
+    "kind" : "text",
+    "text" : "Any conditions the plan should fit around?"
+  },
+  {
+    "id" : "health.injuries",
+    "kind" : "text",
+    "text" : "Injuries, past or current: where, when, and what still bothers you."
+  },
+  {
+    "id" : "health.meds",
+    "kind" : "text",
+    "text" : "Medication or supplements that touch training, heart rate or appetite?"
+  },
+  {
+    "high" : 120,
+    "id" : "health.restingHr",
+    "kind" : "number",
+    "low" : 30,
+    "text" : "Your resting heart rate, if you know it: first thing, before you get up."
+  },
+  {
     "choices" : [
       "Regular",
       "Irregular",
@@ -265,28 +196,7 @@
     ],
     "id" : "body.cycle",
     "kind" : "choice",
-    "text" : "Your periods, these days? The coach never plans by the phase of your cycle; it asks how you are on the day."
-  },
-  {
-    "high" : 300,
-    "id" : "body.weight",
-    "kind" : "number",
-    "low" : 30,
-    "text" : "What do you weigh?"
-  },
-  {
-    "high" : 230,
-    "id" : "body.height",
-    "kind" : "number",
-    "low" : 120,
-    "text" : "How tall are you?"
-  },
-  {
-    "high" : 200,
-    "id" : "body.waist",
-    "kind" : "number",
-    "low" : 50,
-    "text" : "Your waist at the navel, relaxed, not sucked in."
+    "text" : "Your periods, these days?"
   },
   {
     "high" : 300,
@@ -294,135 +204,6 @@
     "kind" : "number",
     "low" : 30,
     "text" : "The weight you would like to be, if you have a number."
-  },
-  {
-    "choices" : [
-      "Happy with it",
-      "Mostly fine",
-      "Want to change it",
-      "Can’t stand it"
-    ],
-    "id" : "body.feel",
-    "kind" : "choice",
-    "text" : "How do you feel about your body right now?"
-  },
-  {
-    "id" : "activity.now",
-    "kind" : "text",
-    "text" : "What exercise do you do in a normal week now? Be honest: none is an answer."
-  },
-  {
-    "choices" : [
-      "Under 3,000 steps",
-      "3,000 to 6,000",
-      "6,000 to 10,000",
-      "Over 10,000",
-      "No idea"
-    ],
-    "id" : "activity.steps",
-    "kind" : "choice",
-    "text" : "On a normal day, how much do you walk?"
-  },
-  {
-    "choices" : [
-      "Sitting",
-      "Standing",
-      "On my feet and moving",
-      "Doing heavy physical work",
-      "Not working right now"
-    ],
-    "id" : "activity.job",
-    "kind" : "choice",
-    "text" : "Your work keeps you…"
-  },
-  {
-    "high" : 20,
-    "id" : "activity.sitting",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Hours sitting on a normal day, all in: desk, car, sofa."
-  },
-  {
-    "choices" : [
-      "Car",
-      "Public transport",
-      "On foot",
-      "By bike",
-      "I work from home"
-    ],
-    "id" : "activity.around",
-    "kind" : "choice",
-    "text" : "How do you get around, mostly?"
-  },
-  {
-    "id" : "activity.weekend",
-    "kind" : "text",
-    "text" : "What does a normal weekend look like, for moving about?"
-  },
-  {
-    "id" : "activity.best",
-    "kind" : "text",
-    "text" : "Your best recent walk, run or ride: distance and time, e.g. 5 km in 31 minutes."
-  },
-  {
-    "high" : 200,
-    "id" : "strength.pushUps",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Most full push-ups in one go, chest to a fist off the floor. Zero is an answer."
-  },
-  {
-    "high" : 500,
-    "id" : "strength.squats",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Most bodyweight squats in a row, thighs to level, without stopping."
-  },
-  {
-    "high" : 900,
-    "id" : "strength.plank",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Longest plank on your forearms."
-  },
-  {
-    "high" : 100,
-    "id" : "strength.pullUps",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Pull-ups from a dead hang, if you have a bar. Zero is an answer."
-  },
-  {
-    "id" : "strength.lifts",
-    "kind" : "text",
-    "text" : "Any recent bests with weights? Lift, weight and reps, e.g. squat 80 kg × 5."
-  },
-  {
-    "choices" : [
-      "Pushing",
-      "Pulling",
-      "Legs",
-      "Core",
-      "Grip",
-      "Balance",
-      "Flexibility",
-      "Stamina"
-    ],
-    "id" : "strength.weak",
-    "kind" : "multi",
-    "text" : "Where are you weakest?"
-  },
-  {
-    "id" : "diet.yesterday",
-    "kind" : "text",
-    "text" : "Walk the coach through yesterday’s food and drink, first thing to bed, with rough amounts."
-  },
-  {
-    "high" : 8,
-    "id" : "diet.meals",
-    "kind" : "number",
-    "low" : 1,
-    "text" : "Meals a day, usually?"
   },
   {
     "choices" : [
@@ -435,25 +216,6 @@
     "id" : "diet.pattern",
     "kind" : "choice",
     "text" : "Do you eat to a pattern?"
-  },
-  {
-    "choices" : [
-      "At every meal",
-      "Once a day",
-      "Now and then",
-      "Rarely",
-      "No idea"
-    ],
-    "id" : "diet.protein",
-    "kind" : "choice",
-    "text" : "Protein: meat, fish, eggs, dairy, tofu, beans. How often?"
-  },
-  {
-    "high" : 5,
-    "id" : "diet.cook",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "How much of your food do you cook yourself?"
   },
   {
     "choices" : [
@@ -538,160 +300,6 @@
   },
   {
     "choices" : [
-      "Late at night",
-      "Weekends",
-      "When stressed",
-      "When bored",
-      "Takeaways",
-      "Portions",
-      "Sugary drinks",
-      "Skipping meals"
-    ],
-    "id" : "diet.wrong",
-    "kind" : "multi",
-    "text" : "Where does your eating go wrong?"
-  },
-  {
-    "high" : 150,
-    "id" : "diet.alcohol",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Alcoholic drinks in a normal week."
-  },
-  {
-    "high" : 20,
-    "id" : "diet.caffeine",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Coffees, strong teas or energy drinks a day."
-  },
-  {
-    "choices" : [
-      "Under a litre",
-      "One to two litres",
-      "Over two litres",
-      "No idea"
-    ],
-    "id" : "diet.water",
-    "kind" : "choice",
-    "text" : "Water a day, roughly?"
-  },
-  {
-    "choices" : [
-      "Anything",
-      "Vegetarian",
-      "Vegan",
-      "Pescatarian",
-      "Halal",
-      "Kosher",
-      "Low-carb",
-      "Something else"
-    ],
-    "id" : "diet.way",
-    "kind" : "choice",
-    "text" : "Do you eat a particular way?"
-  },
-  {
-    "id" : "diet.avoid",
-    "kind" : "text",
-    "text" : "Foods you won’t eat, can’t eat or are allergic to."
-  },
-  {
-    "choices" : [
-      "Not yet",
-      "Small tweaks",
-      "A proper overhaul",
-      "Whatever it takes"
-    ],
-    "id" : "diet.change",
-    "kind" : "choice",
-    "text" : "How far will you change how you eat?"
-  },
-  {
-    "high" : 14,
-    "id" : "sleep.hours",
-    "kind" : "number",
-    "low" : 2,
-    "text" : "Hours of actual sleep on a work night."
-  },
-  {
-    "high" : 10,
-    "id" : "sleep.quality",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "How well do you sleep?"
-  },
-  {
-    "id" : "sleep.times",
-    "kind" : "text",
-    "text" : "When do you usually go to bed and get up, weekdays and weekends?"
-  },
-  {
-    "choices" : [
-      "Before the alarm",
-      "With the alarm",
-      "After a few snoozes",
-      "Dragged out of bed"
-    ],
-    "id" : "sleep.wake",
-    "kind" : "choice",
-    "text" : "Most mornings you wake…"
-  },
-  {
-    "choices" : [
-      "Phone or screens",
-      "Working late",
-      "Children",
-      "Noise or a partner",
-      "Alcohol",
-      "Caffeine",
-      "A racing mind",
-      "Shifts"
-    ],
-    "id" : "sleep.wreckers",
-    "kind" : "multi",
-    "text" : "What gets in the way of sleep?"
-  },
-  {
-    "id" : "habits.share",
-    "kind" : "yesNo",
-    "text" : "Let the coach see each habit’s name, 28 days of totals and what Insights found? Not notes, tags, times or urges. Food and drink you tap goes with your meals, with its time, and has its own switches."
-  },
-  {
-    "id" : "habits.worst",
-    "kind" : "text",
-    "text" : "Which habit hurts your training most, and how?"
-  },
-  {
-    "choices" : [
-      "Never",
-      "Used to",
-      "Sometimes",
-      "Every day"
-    ],
-    "id" : "habits.smoke",
-    "kind" : "choice",
-    "text" : "Smoking or vaping?"
-  },
-  {
-    "high" : 18,
-    "id" : "habits.screens",
-    "kind" : "number",
-    "low" : 0,
-    "text" : "Hours on a phone or screen outside work, a day."
-  },
-  {
-    "id" : "habits.cut",
-    "kind" : "text",
-    "text" : "What would you cut back on if the coach told you to?"
-  },
-  {
-    "id" : "habits.keep",
-    "kind" : "text",
-    "text" : "What won’t you give up, whatever the coach says?"
-  },
-  {
-    "choices" : [
       "Monday",
       "Tuesday",
       "Wednesday",
@@ -731,22 +339,6 @@
     "kind" : "number",
     "low" : 1,
     "text" : "Sessions a week you will actually do, not would like to."
-  },
-  {
-    "id" : "schedule.busy",
-    "kind" : "text",
-    "text" : "When is life busiest: days, weeks of the month, seasons?"
-  },
-  {
-    "choices" : [
-      "Rarely",
-      "A night or two a month",
-      "Most weeks",
-      "More than I’m home"
-    ],
-    "id" : "schedule.away",
-    "kind" : "choice",
-    "text" : "How often are you away from home overnight?"
   },
   {
     "choices" : [
@@ -792,28 +384,6 @@
     "id" : "kit.gymKind",
     "kind" : "choice",
     "text" : "What kind of gym is it, or would it be?"
-  },
-  {
-    "choices" : [
-      "Room to lie down and jump",
-      "A small corner",
-      "Hardly any",
-      "A garden or yard"
-    ],
-    "id" : "kit.space",
-    "kind" : "choice",
-    "text" : "Room to train at home?"
-  },
-  {
-    "choices" : [
-      "Roads only",
-      "Parks or paths",
-      "Hills or trails",
-      "Nowhere I’d want to"
-    ],
-    "id" : "kit.outside",
-    "kind" : "choice",
-    "text" : "Where can you walk, run or ride from your door?"
   },
   {
     "choices" : [
@@ -903,18 +473,6 @@
   },
   {
     "choices" : [
-      "Let it go, and help me get back to it",
-      "Ask what happened first",
-      "Let it go once, never twice",
-      "Call it out and move on",
-      "Make me owe it"
-    ],
-    "id" : "style.skip",
-    "kind" : "choice",
-    "text" : "You skip a session for no good reason. The coach should…"
-  },
-  {
-    "choices" : [
       "Take my word for it",
       "Ask whether it’s real",
       "Tell me it’s an excuse"
@@ -933,116 +491,5 @@
     "id" : "style.praise",
     "kind" : "choice",
     "text" : "Praise?"
-  },
-  {
-    "choices" : [
-      "The same day",
-      "After a couple of days",
-      "After a week",
-      "Only after a missed session"
-    ],
-    "id" : "style.quiet",
-    "kind" : "choice",
-    "text" : "When you go quiet, the coach should chase you…"
-  },
-  {
-    "id" : "motivation.why",
-    "kind" : "text",
-    "text" : "Why now? What has changed that makes this time different?"
-  },
-  {
-    "id" : "motivation.quit",
-    "kind" : "text",
-    "text" : "The last time you stopped training, what made you stop? Be specific."
-  },
-  {
-    "id" : "motivation.kept",
-    "kind" : "text",
-    "text" : "When you did stick at something, what kept you going?"
-  },
-  {
-    "id" : "motivation.stakes",
-    "kind" : "text",
-    "text" : "What happens if you don’t do this? What does it cost you?"
-  },
-  {
-    "choices" : [
-      "Numbers going up",
-      "Streaks",
-      "Medals and records",
-      "Being told I did well",
-      "Not letting the coach down",
-      "How I feel after",
-      "How I look",
-      "Beating someone"
-    ],
-    "id" : "motivation.fuel",
-    "kind" : "multi",
-    "text" : "What keeps you coming back?"
-  },
-  {
-    "choices" : [
-      "The same sessions: I like knowing",
-      "Mostly routine, a little change",
-      "Mix it up a lot",
-      "Surprise me"
-    ],
-    "id" : "motivation.variety",
-    "kind" : "choice",
-    "text" : "Variety or routine?"
-  },
-  {
-    "choices" : [
-      "Nobody",
-      "A partner or family",
-      "Friends",
-      "Everyone"
-    ],
-    "id" : "motivation.told",
-    "kind" : "choice",
-    "text" : "Who knows you are doing this?"
-  },
-  {
-    "high" : 10,
-    "id" : "now.feel",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "How do you feel about your fitness right now?"
-  },
-  {
-    "high" : 10,
-    "id" : "now.stress",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "Stress over the last two weeks."
-  },
-  {
-    "choices" : [
-      "Quiet",
-      "Normal",
-      "Busy",
-      "Overwhelming",
-      "Not working"
-    ],
-    "id" : "now.work",
-    "kind" : "choice",
-    "text" : "Work right now is…"
-  },
-  {
-    "id" : "now.week",
-    "kind" : "text",
-    "text" : "How has the last week gone: training, food, sleep, the rest?"
-  },
-  {
-    "id" : "now.barrier",
-    "kind" : "text",
-    "text" : "What is the biggest thing in your way right now?"
-  },
-  {
-    "high" : 10,
-    "id" : "now.ready",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "How ready are you to be pushed?"
   }
 ]

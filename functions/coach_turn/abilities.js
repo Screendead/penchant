@@ -495,8 +495,9 @@ function deskTools(desk) {
 const ALL_ACTIONS = [...new Map(Object.values(DESKS).flat().map((t) => [t.name, t])).values()];
 const DESK_NAMES = { journal: 'general', food: 'food', training: 'train' };
 
+// A desk's words are not streamed: what the model writes beside a call is often only part of the reply, or no part of it.
 const desk = (name, more) => ({
-  ...SPECIALISTS.talk, system: [COACH_SYSTEM, DESK_SYSTEM[name]], tools: deskTools(name), actionTools: ALL_ACTIONS, ...more,
+  ...SPECIALISTS.talk, streams: false, system: [COACH_SYSTEM, DESK_SYSTEM[name]], tools: deskTools(name), actionTools: ALL_ACTIONS, ...more,
 });
 
 // Talk's variants, for a phone that applies every action (ACTS_CAP): the router's domain or the phone's picks a desk; the
@@ -518,7 +519,7 @@ const VARIANTS = {
     area: 'training',
     limitMs: 25000,
   },
-  plan: desk('train', { model: OPUS, maxTokens: 16000, streams: false, area: 'training' }),
+  plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
 };
 
 // The ability's consent areas, beyond whatever the parts carry.
