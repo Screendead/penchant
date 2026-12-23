@@ -100,8 +100,8 @@ import XCTest
                 action("entry.delete", ["entryId": .string("nope")]),
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
-        XCTAssertEqual(kinds.count, 3)
-        guard case .receipt(_, _?, false) = kinds[1], case .receipt(_, nil, true) = kinds[2] else { return XCTFail("\(kinds)") }
+        XCTAssertEqual(kinds.count, 2, "words written before the refusal are dropped")
+        guard case .receipt(_, _?, false)? = kinds.first, case .receipt(_, nil, true)? = kinds.last else { return XCTFail("\(kinds)") }
         await until { journal.dayNote(on: journal.today)?.text == "Slept badly" }
         XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
     }
