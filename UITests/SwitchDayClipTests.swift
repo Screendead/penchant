@@ -24,8 +24,7 @@ import XCTest
         signIn(address, password)
         firstRun()
 
-        let coach = app.buttons["bar.coach"]
-        see(coach)
+        see(app.buttons["bar.today"])
         dismissWalkThrough()
 
         // 1. Today: the habits, one Coffee with +1, the Undo bar.
@@ -96,8 +95,10 @@ import XCTest
 
         // 5. Coach: one food question, answered live when the emulator has a key. A failed reply is recorded and the
         // clip goes on to Settings; the test fails at the end.
-        tap(coach)
+        tap(app.buttons["bar.training"])
+        tap(app.buttons["coach.open"])
         let replied = ask("how much protein have I had today?")
+        tap(app.buttons["coach.close"])
 
         // 6. Settings › What you track, with the Food switch.
         tap(app.buttons["bar.today"])

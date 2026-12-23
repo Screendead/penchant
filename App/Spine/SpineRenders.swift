@@ -16,8 +16,8 @@ enum SpineRenders {
             RenderCase("spine-undo-bar", prepare: { journal in
                 if let coffee = journal.activeHabits.first { await journal.logOne(coffee) }
             }) { _ in Placed(.today) { RootView() } },
-            // The launch with nothing due: the conversation, Coach first in the bar.
-            RenderCase("spine-shell-coach") { _ in RootView() },
+            // The conversation open over Today.
+            RenderCase("spine-shell-coach") { _ in Coached { RootView() } },
             RenderCase("spine-shell-today") { _ in Placed(.today) { RootView() } },
             RenderCase("spine-shell-food", prepare: chooseFood) { _ in Placed(.today) { RootView() } },
             // The engine's list for the needs-due seed: what the walk-through opens with.
@@ -46,7 +46,7 @@ enum SpineRenders {
                             keptUntil: journal.clock().addingTimeInterval(5 * 3600)),
                         .coach(.gate(.spent(returns: journal.clock().addingTimeInterval(5 * 3600), messageID: ""))),
                     ], band: AllowanceBand(.spent, returnsAt: journal.clock().addingTimeInterval(5 * 3600))
-                ) { Shell() }
+                ) { CoachShell() }
             },
             // Today's Need slot with a put-off walk-through, in each theme.
             RenderCase("spine-today-need", seed: .needsDue) { _ in Placed(.today) { RootView() } },
@@ -105,4 +105,25 @@ struct Placed<Content: View>: View {
     }
 
     var body: some View { content.onAppear { navigator.show(place) } }
+}
+
+/// Shows `content` with the conversation already open over it, for renders of the thread.
+struct Coached<Content: View>: View {
+    let content: Content
+    @Environment(Navigator.self) private var navigator
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        content.onAppear {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { navigator.openCoach() }
+        }
+    }
+}
+
+/// The shell with the conversation open: what a render of a thread draws.
+struct CoachShell: View {
+    var body: some View { Coached { Shell() } }
 }

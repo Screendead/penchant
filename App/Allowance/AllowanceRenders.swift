@@ -6,15 +6,15 @@ enum AllowanceRenders {
         [
             RenderCase("allowance-low") { _ in
                 Threaded([.person("how many coffees this week?"), .claude("9.", read: ReadLine(areas: [.habits]))], band: AllowanceBand(.low)) {
-                    Shell()
+                    CoachShell()
                 }
             },
             RenderCase("allowance-spent") { journal in
-                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600)) { Shell() }
+                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600)) { CoachShell() }
             },
-            RenderCase("allowance-spent-untimed") { _ in SpentThread(returns: nil) { Shell() } },
+            RenderCase("allowance-spent-untimed") { _ in SpentThread(returns: nil) { CoachShell() } },
             RenderCase("allowance-kept") { journal in
-                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600), kept: true) { Shell() }
+                SpentThread(returns: journal.clock().addingTimeInterval(4 * 3600), kept: true) { CoachShell() }
             },
             RenderCase("allowance-settings") { _ in Consented { PrivacySettingsScreen() } },
             RenderCase("allowance-settings-spent") { journal in

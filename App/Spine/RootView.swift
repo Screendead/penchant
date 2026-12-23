@@ -52,11 +52,19 @@ extension View {
     /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
-        environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
+        modifier(NavDirectionSource()).environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
             .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
             .services(app.services)
     }
+}
+
+/// Puts the navigator's direction in the environment for Kit's pages. Its own view, so a push or a pop redraws only
+/// what reads the direction, never the window.
+private struct NavDirectionSource: ViewModifier {
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View { content.environment(\.navDirection, navigator.direction) }
 }
 
 /// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.
@@ -69,25 +77,34 @@ struct Shell: View {
 
     var body: some View {
         @Bindable var navigator = navigator
-        NavigationStack(path: $navigator.path) {
-            ZStack {
-                switch navigator.place {
-                case .coach: ConversationScreen()
-                case .today: TodayScreen()
-                case .history: TrendsScreen()
-                case .training: TrainingScreen()
-                case .food: FoodScreen()
+        ZStack {
+            NavigationStack(path: $navigator.path) {
+                ZStack {
+                    switch navigator.place {
+                    case .today: TodayScreen()
+                    case .history: TrendsScreen()
+                    case .training: TrainingScreen()
+                    case .food: FoodScreen()
+                    }
+                }
+                // Here, not on Today: the report and Needs need it whichever place is shown.
+                .patternsUpkeep()
+                .skinTransition(.placeSwitched, on: navigator.place)
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Route.self) { route in
+                    route.page.toolbar(.hidden, for: .navigationBar)
                 }
             }
-            // Here, not on Today: the app opens on Coach and the report and Needs still need it.
-            .patternsUpkeep()
-            .skinTransition(.placeSwitched, on: navigator.place)
-            .barInset()
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self) { route in
-                route.page.barInset().toolbar(.hidden, for: .navigationBar)
+            // On the stack, not on each page: the bar stays put while pages slide over it.
+            .safeAreaInset(edge: .bottom, spacing: 0) { BottomChrome() }
+            .accessibilityHidden(navigator.coach != nil)
+            if let entry = navigator.coach {
+                ConversationScreen(entry: entry)
+                    .transition(look.transition(.move(edge: .bottom)))
+                    .zIndex(1)
             }
         }
+        .animation(look.change(), value: navigator.coach != nil)
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }
@@ -127,7 +144,7 @@ struct Shell: View {
     private func open(_ tap: NotificationTap) async {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
-        case .replyReady: navigator.show(.coach)
+        case .replyReady: navigator.openCoach()
         case .sessionDue: navigator.start(.sessionPreview(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
@@ -143,102 +160,10 @@ struct Shell: View {
     }
 }
 
-extension View {
-    /// The Undo slot and the bar under a place or a pushed page, so its foot sits above them.
-    fileprivate func barInset() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Space.xs) {
-                UndoSlot()
-                AppBar()
-            }
-        }
-    }
-}
-
-/// The bar: Coach, Today, History, Training and Food for people who chose them, and the Log button.
-struct AppBar: View {
-    @Environment(AppModel.self) private var app
-    @Environment(Navigator.self) private var navigator
-    @Environment(JournalModel.self) private var journal
-    @Environment(\.look) private var look
-
-    /// The sizes the places' names step down through, together, until they fit beside the Log button.
-    private static let fits: [CGFloat] = [1, 0.92, 0.85, 0.78, 0.71, 0.64, 0.57, 0.5]
-
-    var body: some View {
-        let crowded = journal.chosen.count > 0
-        let spacing = journal.chosen.count > 1 ? Space.xs : crowded ? Space.s : Space.l
-        return HStack(spacing: spacing) {
-            // One size for every name: shrinking each alone left the longest words smaller than the rest.
-            ViewThatFits(in: .horizontal) {
-                ForEach(Self.fits, id: \.self) { factor in places(spacing: spacing, scale: factor) }
-                places(spacing: spacing, scale: nil)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 0)
-            LogButton { navigator.start(.log(day: journal.day)) }
-        }
-        .padding(.horizontal, journal.chosen.count > 1 ? Space.gutter : Space.xl)
-        .padding(.top, Space.xs)
-        .padding(.bottom, Space.xxs)
-        .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { look.palette.line.color.frame(height: 1) }
-        .skinned(.bar)
-        // Three names fit to the first accessibility size, four to the largest ordinary one and five to the one
-        // above the default; like the system's tab bar, the bar stops growing there.
-        .dynamicTypeSize(
-            ...(journal.chosen.count > 1 ? DynamicTypeSize.xLarge : crowded ? .xxLarge : .accessibility1))
-    }
-
-    /// `scale` nil lets each name shrink alone, for a bar too narrow for the smallest shared size.
-    private func places(spacing: CGFloat, scale: CGFloat?) -> some View {
-        HStack(spacing: spacing) {
-            place("Coach", .coach, index: 0, scale: scale) { navigator.show(.coach) }
-            place("Today", .today, index: 1, scale: scale) { app.home() }
-            place("History", .history, index: 2, scale: scale) { navigator.show(.history) }
-            if journal.chosen.contains(.training) {
-                place("Training", .training, index: 3, scale: scale) { navigator.show(.training) }
-            }
-            if journal.chosen.contains(.food) {
-                place("Food", .food, index: journal.chosen.contains(.training) ? 4 : 3, scale: scale) {
-                    navigator.show(.food)
-                }
-            }
-        }
-    }
-
-    private func place(
-        _ name: String, _ place: Place, index: Int, scale: CGFloat?, action: @escaping () -> Void
-    ) -> some View {
-        let here = navigator.place == place
-        let skinned = (look.skin as? PlaceLabelSkin)?.placeLabel(name, index: index, here: here, look: look)
-        return Button(action: action) {
-            Group {
-                if let skinned {
-                    skinned
-                } else if let scale {
-                    Text(name).type(TypeScale.label.scaled(scale), here ? .text : .muted)
-                        .lineLimit(1)
-                        .fixedSize()
-                } else {
-                    // One line at every text size: a narrower word rather than "Coac/h".
-                    Text(name).type(TypeScale.label, here ? .text : .muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                }
-            }
-            .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
-        }
-        .buttonStyle(.plain)
-        .layoutPriority(1)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(here ? .isSelected : [])
-        .accessibilityIdentifier("bar.\(place.rawValue)")
-    }
-}
-
 /// The one Undo bar, wherever the journal has something to say.
 struct UndoSlot: View {
+    /// Room under the bar while it shows.
+    var gap: CGFloat = 0
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -247,6 +172,7 @@ struct UndoSlot: View {
             if let offer = journal.offer {
                 UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
                     .padding(.horizontal, Space.gutter)
+                    .padding(.bottom, gap)
                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
                     .id(offer.id)
             }
@@ -261,7 +187,7 @@ struct UndoSlot: View {
 extension View {
     /// Shows the Undo bar at the foot of a full-window screen. The shell and every flow already have it.
     func undoHost() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot().padding(.bottom, Space.xs) }
+        safeAreaInset(edge: .bottom, spacing: 0) { UndoSlot(gap: Space.xs) }
     }
 }
 

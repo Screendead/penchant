@@ -16,8 +16,9 @@ one step away. The prototype (`prototype/index.html`) shows this section's shape
 morning check, the check-in's urge, its mood field at `/3` and words at `/4`, the recovery key at `/5`), each page
 with Not now; `#today/*` is Today.
 
-**Where the app opens** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"): on Today, with
-the coach's text input at the bottom of the screen; Coach is not a tab.
+**Where the app opens** (Jack, 2026-12-21, superseding option C, "the app opens in the conversation"): on Today, the
+walk-through over it when something is needed. The conversation opens from the coach row above the bar; Coach is not a
+tab.
 
 - **When something is needed**, the app opens with the **walk-through** already open, so nothing is put off by
   default: a full-window flow, one Need per page, Closing first, each a flow page (`themes-and-design.md` 4a). With

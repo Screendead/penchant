@@ -183,7 +183,7 @@ enum AppGuide {
                 body: "The day's dial, a row per habit and the trends strip.", target: .place(.today)),
             GuideEntry(
                 title: "Coach", asks: ["coach", "chat"],
-                body: "Type or say what you had, ask a count, or change a setting.", target: .place(.coach)),
+                body: "Type or say what you had, ask a count, or change a setting.", target: .coach),
         ] + SwitchGuide.places() + HistoryGuide.places()
     }
 
@@ -277,7 +277,7 @@ enum AppGuide {
     static func wireRoute(_ target: BlockTarget) -> String? {
         switch target {
         case .place(.today): "today"
-        case .place(.coach): "coach"
+        case .coach: "coach"
         case .place(.training): "training"
         case .place(.food): "food"
         case .place(.history): "history"
@@ -372,7 +372,7 @@ enum AppGuide {
     /// A wire route back to where it goes. `habit` needs its habit, so the caller resolves it.
     static func target(named name: String, today: DayKey) -> BlockTarget? {
         let candidates: [BlockTarget] =
-            [.place(.today), .place(.coach), .place(.history), .place(.training), .place(.food), .flow(.log(day: today)),
+            [.place(.today), .coach, .place(.history), .place(.training), .place(.food), .flow(.log(day: today)),
                 .flow(.consent), .flow(.tagTidy)] + (SwitchGuide.flows(today: today) + HistoryGuide.flows + MealPlanGuide.flows(today: today) + AccountGuide.flows + PatternsGuide.flows(today: today)).map { .flow($0) }
             + (routes + SwitchGuide.dayRoutes(today: today)).filter { if case .habit = $0 { false } else { true } }
                 .map { .route($0) }

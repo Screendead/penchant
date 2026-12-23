@@ -93,15 +93,22 @@ struct RoundOrSquare: InsettableShape {
     func inset(by amount: CGFloat) -> RoundOrSquare { RoundOrSquare(square: square, inset: inset + amount) }
 }
 
-/// Back at a page's top left: a bare chevron.
+/// Back at a page's top left: a bare chevron, the theme's where the app supplies one.
 public struct BackButton: View {
     let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.kitGlyph) private var glyph
 
     public init(action: @escaping () -> Void) { self.action = action }
 
     public var body: some View {
         Button(action: action) {
-            Text("\u{2039}").type(TypeScale.monoL, .muted).frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
+            Group {
+                if let glyph { glyph(.back, Sizes.tabIcon) } else { Text("\u{2039}").type(TypeScale.monoL, .muted) }
+            }
+            .foregroundStyle(look.palette.muted.color)
+            .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Back")
@@ -127,13 +134,19 @@ struct CircleFit: Layout {
 public struct LogButton: View {
     let action: () -> Void
     @Environment(\.look) private var look
+    @Environment(\.kitGlyph) private var glyph
 
     public init(action: @escaping () -> Void) { self.action = action }
 
     public var body: some View {
         Button(action: action) {
-            Image(systemName: "plus")
-                .font(.system(size: 22, weight: .semibold))
+            Group {
+                if let glyph {
+                    glyph(.log, Sizes.tabIcon)
+                } else {
+                    Image(systemName: "plus").font(.system(size: 22, weight: .semibold))
+                }
+            }
                 .foregroundStyle(look.palette.onAccent.color)
                 .frame(width: Sizes.logButton, height: Sizes.logButton)
                 .background(look.palette.accent.color, in: Circle())

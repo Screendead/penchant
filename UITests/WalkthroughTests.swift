@@ -62,11 +62,11 @@ import XCTest
         see(app.staticTexts["You\u{2019}re all set!"])
         tap(app.buttons["Start"])
 
-        // The app opens in the conversation; the walk-through follows when a Need is due (a new email account has its
-        // email to verify), within the launch rule's patience.
-        let coach = app.buttons["bar.coach"]
-        see(coach)
-        XCTAssertTrue(coach.isSelected)
+        // The app opens on Today; the walk-through follows when a Need is due (a new email account has its email to
+        // verify), within the launch rule's patience.
+        let today = app.buttons["bar.today"]
+        see(today)
+        XCTAssertTrue(today.isSelected)
         let notNow = app.buttons["Not now"]
         if notNow.waitForExistence(timeout: 8) {
             pause(2 * readable)
@@ -74,6 +74,7 @@ import XCTest
         }
 
         // The phone tier: one sentence, the coffees saved, the 7 picked on the wheel, and the mood taken back.
+        tap(app.buttons["coach.open"])
         let input = app.textFields["coach.input"]
         tap(input)
         input.typeText("two coffees and a 7 for mood")
@@ -93,6 +94,7 @@ import XCTest
         gone(moodUndo)
         XCTAssertTrue(coffeeUndo.exists)
         pause(2 * readable)
+        tap(app.buttons["coach.close"])
 
         // A mood on the wheel: a family, a feeling, a word, then its strength.
         tap(app.buttons["Log"])
@@ -121,7 +123,6 @@ import XCTest
         gone(app.staticTexts["Did it pass?"])
 
         // Today: the dial and the counts the sentence logged.
-        tap(app.buttons["bar.today"])
         let coffeeRow = app.buttons["today.row.Coffee"]
         see(coffeeRow)
         XCTAssertTrue(coffeeRow.label.hasPrefix("Coffee, 2"), coffeeRow.label)
@@ -133,7 +134,14 @@ import XCTest
         tap(app.buttons["Reminders"])
         see(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn off all reminders'")).firstMatch)
         pause(2 * readable)
-        tap(app.buttons["bar.coach"])
+        // A swipe in from the left edge goes back a page.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        gone(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn off all reminders'")).firstMatch)
+        see(app.buttons["Reminders"])
+        pause()
+        tap(app.buttons["bar.today"])
+        tap(app.buttons["coach.open"])
         see(input)
         pause(2 * readable)
     }

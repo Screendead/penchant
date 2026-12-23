@@ -31,8 +31,25 @@ extension EnvironmentValues {
 // MARK: Transitions
 
 /// A page or place changing, for skins that dress it: Terminal's typed-in page and torn frame, Neon's VHS swipe and
-/// scan line.
-public enum SkinTransition: String, Sendable, Hashable, CaseIterable { case pagePushed, pageTurned, placeSwitched }
+/// scan line. `pagePopped` plays on the page a Back reveals, `pageTurnedBack` on a flow stepping to an earlier page.
+public enum SkinTransition: String, Sendable, Hashable, CaseIterable {
+    case pagePushed, pagePopped, pageTurned, pageTurnedBack, placeSwitched
+}
+
+/// Which way the last move went: `.forward` when a page was pushed or a flow opened, `.back` when one closed.
+public enum NavDirection: String, Sendable, Hashable { case forward, back }
+
+extension EnvironmentValues {
+    @Entry public var navDirection: NavDirection = .forward
+}
+
+/// The glyphs Kit's own controls draw; the app supplies each theme's drawing through `\.kitGlyph`.
+public enum KitGlyph: String, Sendable, Hashable { case back, log }
+
+extension EnvironmentValues {
+    /// A glyph at `size` points square, in the foreground style. Nil: Kit's plain mark.
+    @Entry public var kitGlyph: (@MainActor @Sendable (KitGlyph, CGFloat) -> AnyView)? = nil
+}
 
 // MARK: Cards
 
@@ -237,24 +254,34 @@ struct SkinCardChrome: ViewModifier {
     }
 }
 
-/// Plays the skin's dress of `transition` when `trigger` changes, for the skin's span: its wrap of the view and its
-/// layer over it. A skin with a span always wraps through the same timeline, paused at progress 1 between
-/// transitions, so a page keeps its scroll and focus. Under Reduce Motion nothing plays: the screen's own 150 ms fade
-/// is the change.
+/// Plays the skin's dress of a transition for the skin's span: its wrap of the view and its layer over it. A skin
+/// with a span always wraps through the same timeline, paused at progress 1 between transitions, so a page keeps its
+/// scroll and focus. Under Reduce Motion nothing plays: the screen's own 150 ms fade is the change.
+///
+/// When `trigger` changes it plays `back` if `wentBack(old, new)`, else `forward`. With `onAppear`, the first
+/// appearance plays `forward` and every later one `back`: a pushed page appears again only when a pop reveals it,
+/// and an edge swipe shows it before the path shrinks, so the path's direction cannot tell the two apart in time.
 struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
-    let transition: SkinTransition
+    let forward: SkinTransition
+    let back: SkinTransition
     let trigger: T
+    let wentBack: (T, T) -> Bool
     let onAppear: Bool
     @Environment(\.look) private var look
+    @Environment(\.navDirection) private var direction
+    @State private var playing: SkinTransition?
     @State private var startedAt: Date?
+    @State private var appeared = false
 
     func body(content: Content) -> some View {
         let skin = look.skin
+        let wraps = max(skin.transitionSpan(forward, look: look), skin.transitionSpan(back, look: look)) > 0
+        let transition = playing ?? forward
         let span = skin.transitionSpan(transition, look: look)
         Group {
-            if span > 0, !look.reduceMotion {
+            if wraps, !look.reduceMotion {
                 TimelineView(.animation(paused: startedAt == nil)) { context in
-                    let progress = startedAt.map { min(1, context.date.timeIntervalSince($0) / span) } ?? 1
+                    let progress = startedAt.map { span > 0 ? min(1, context.date.timeIntervalSince($0) / span) : 1 } ?? 1
                     skin.transitionWrap(transition, progress: progress, look: look, content: AnyView(content))
                         .overlay { if startedAt != nil { SkinTransitionLayer(transition: transition, progress: progress) } }
                 }
@@ -262,18 +289,27 @@ struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
                 content
             }
         }
-            .onChange(of: trigger) { start(span) }
-            .onAppear { if onAppear { start(span) } }
+            .onChange(of: trigger) { old, new in start(wentBack(old, new) ? back : forward) }
+            .onAppear {
+                guard onAppear else { return }
+                if appeared {
+                    start(back)
+                } else {
+                    appeared = true
+                    if direction == .forward { start(forward) }
+                }
+            }
             .task(id: startedAt) {
-                guard let startedAt, span > 0 else { return }
+                guard let startedAt else { return }
                 try? await Task.sleep(for: .seconds(max(0, span - Date().timeIntervalSince(startedAt))))
                 if !Task.isCancelled { self.startedAt = nil }
             }
     }
 
-    private func start(_ span: TimeInterval) {
-        guard span > 0, !look.reduceMotion else { return }
+    private func start(_ transition: SkinTransition) {
+        guard look.skin.transitionSpan(transition, look: look) > 0, !look.reduceMotion else { return }
         AmbientClock.shared.touch()
+        playing = transition
         startedAt = Date()
     }
 }
@@ -330,12 +366,23 @@ extension View {
 
     /// Plays the skin's `transition` each time `trigger` changes.
     public func skinTransition<T: Equatable>(_ transition: SkinTransition, on trigger: T) -> some View {
-        modifier(SkinTransitionPlayer(transition: transition, trigger: trigger, onAppear: false))
+        modifier(
+            SkinTransitionPlayer(
+                forward: transition, back: transition, trigger: trigger, wentBack: { _, _ in false }, onAppear: false))
     }
 
-    /// Plays the skin's `transition` once, when this view appears.
-    public func skinTransitionOnAppear(_ transition: SkinTransition) -> some View {
-        modifier(SkinTransitionPlayer(transition: transition, trigger: 0, onAppear: true))
+    /// Plays `transition` each time `trigger` rises and `back` each time it falls: a flow's page number.
+    public func skinTransition<T: Comparable>(_ transition: SkinTransition, back: SkinTransition, on trigger: T) -> some View {
+        modifier(
+            SkinTransitionPlayer(
+                forward: transition, back: back, trigger: trigger, wentBack: { old, new in new < old }, onAppear: false))
+    }
+
+    /// Plays `transition` when this view first appears after a move forward, and `back` each time it appears again:
+    /// a pushed page, and the same page when a Back reveals it.
+    public func skinTransitionOnAppear(_ transition: SkinTransition, back: SkinTransition) -> some View {
+        modifier(
+            SkinTransitionPlayer(forward: transition, back: back, trigger: 0, wentBack: { _, _ in false }, onAppear: true))
     }
 
     /// One frame of the skin's `transition` at `progress`, 0 to 1: for renders.

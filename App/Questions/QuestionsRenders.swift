@@ -53,7 +53,7 @@ enum QuestionsRenders {
             Threaded([
                 .person(question),
                 ThreadLine(from: .coach, blocks: drawn[name] ?? [], read: ReadLine(areas: [.habits])),
-            ]) { Shell() }
+            ]) { CoachShell() }
         }
     }
 }

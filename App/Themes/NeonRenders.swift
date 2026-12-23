@@ -11,7 +11,7 @@ enum NeonRenders {
         let neonState = { (logged: Bool) in SurfacePreview.state(theme: Theme.neon.id, justLogged: logged) }
         var cases = [
             RenderCase("neon-today", theme: .neon, time: 2.3) { _ in Placed(.today) { RootView() } },
-            RenderCase("neon-coach", theme: .neon, time: 2.3) { _ in RootView() },
+            RenderCase("neon-coach", theme: .neon, time: 2.3) { _ in Coached { RootView() } },
             RenderCase("neon-flow-page", theme: .neon, time: 2.3) { _ in SpineRenders.flowPage },
             RenderCase("neon-ground-a", theme: .neon, time: 0) { _ in NeonBareGround() },
             RenderCase("neon-ground-b", theme: .neon, time: 0.8) { _ in NeonBareGround() },

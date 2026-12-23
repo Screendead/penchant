@@ -376,7 +376,7 @@ struct NeonTransitionWrap: View {
             Canvas { context, size in
                 let pad = Self.reach
                 let all = CGRect(origin: .zero, size: size)
-                guard k < 1, transition == .pagePushed else {
+                guard k < 1, transition == .pagePushed || transition == .pagePopped else {
                     context.fill(Path(all), with: .color(.black))
                     return
                 }
@@ -391,6 +391,8 @@ struct NeonTransitionWrap: View {
                 }
             }
             .padding(-Self.reach)
+            // A pop is the push's swipe mirrored: the page comes back from the leading edge.
+            .scaleEffect(x: transition == .pagePopped ? -1 : 1)
         }
     }
 
@@ -411,7 +413,7 @@ struct NeonTransitionLayer: View {
         Canvas { context, size in
             guard k < 1 else { return }
             switch transition {
-            case .pagePushed:
+            case .pagePushed, .pagePopped:
                 let bands = NeonTransition.edges(width: size.width, height: size.height, progress: k)
                 let e = NeonTransition.eased(k)
                 for band in bands {
@@ -446,9 +448,10 @@ struct NeonTransitionLayer: View {
                 var core = context
                 core.blendMode = .plusLighter
                 core.stroke(beam, with: .color(.white.opacity(0.8 * fade)), lineWidth: 1.2)
-            case .pageTurned:
+            case .pageTurned, .pageTurnedBack:
                 break
             }
         }
+        .scaleEffect(x: transition == .pagePopped ? -1 : 1)
     }
 }

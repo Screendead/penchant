@@ -26,14 +26,14 @@ enum CoachTrainingRenders {
                                 fields: .object(["weekStart": .string(monday.text)]))
                         ]),
                     done: [.applied(words: "This week rewritten", undo: "undo-week", week: monday)]
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-train-confirm", seed: .switchBuild) { _ in
                 TrainReplied(
                     "move tomorrow's session to Friday",
                     Reply(text: "Friday works. Tomorrow is free."),
                     done: [.confirm(week: nil, ref: "\(PreviewJournal.today.adding(days: 1).text)/1")]
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-train-progress", seed: .switchBuild) { _ in
                 TrainReplied(
@@ -42,14 +42,14 @@ enum CoachTrainingRenders {
                         text: "Four weeks without a miss.",
                         blocks: [WireBlock(type: "progress", id: "b1", alt: "Your progress", fields: .object([:]))]),
                     done: []
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-train-refused", seed: .switchBuild) { _ in
                 TrainReplied(
                     "skip today",
                     Reply(text: ""),
                     done: [.refused("That isn't something Penchant can do yet.")]
-                ) { Shell() }
+                ) { CoachShell() }
             },
         ]
     }

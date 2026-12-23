@@ -16,7 +16,7 @@ enum WordsRenders {
                             entry(journal, "Wine", 2, daysAgo: 1, time: "19:40", note: "with dinner"),
                             ProposedAction(tool: "mood.log", input: .object(["family": .string("flat"), "word": .string("drained")])),
                         ])], read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("words-claude-left-out") { journal in
                 let said = "3 vapes on the walk home and a nicotine pouch, weighed 81.4 this morning"
@@ -30,7 +30,7 @@ enum WordsRenders {
                             entry(journal, "Vape", 1, minutesAgo: 25, note: "stressed at work"),
                             ProposedAction(tool: "weight.log", input: .object(["value": .number(81.4), "unit": .string("kg")])),
                         ])], read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("words-claude-review-block") { journal in
                 let said = "had 2 coffees about an hour ago"
@@ -53,7 +53,7 @@ enum WordsRenders {
                 return Threaded([
                     .person(said),
                     .claude("", blocks: [review(said, journal, WordsToEntries.proposals(reply))], read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
         ]
     }

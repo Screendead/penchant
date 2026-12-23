@@ -264,17 +264,18 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// How long the launch rule waits for the records and the account to answer before deciding without them.
     static let launchPatience: Duration = .seconds(3)
 
-    /// The launch rule (`today-and-needs.md` section 4): the walk-through when a Need is due, else the
-    /// conversation. Runs once each time the shell appears for a sign-in. The conversation shows at once; the
-    /// walk-through follows once the urges, check-ins and account have loaded, unless the person has moved on.
+    /// The launch rule (Jack, 2026-12-21): Today, with the walk-through over it when a Need is due. Runs once each
+    /// time the shell appears for a sign-in. Today shows at once; the walk-through follows once the urges, check-ins
+    /// and account have loaded, unless the person has moved on.
     private func enterShell() {
-        navigator.show(.coach)
+        navigator.show(.today)
         guard let model = journal else { return }
         let feed = accountFeed
         Task { [weak self] in
             await Self.settled(model, feed)
             guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
-                self.navigator.path.isEmpty, self.navigator.place == .coach, model.opensInWalkThrough
+                self.navigator.path.isEmpty, self.navigator.place == .today, self.navigator.coach == nil,
+                model.opensInWalkThrough
             else { return }
             self.navigator.start(.needs)
         }

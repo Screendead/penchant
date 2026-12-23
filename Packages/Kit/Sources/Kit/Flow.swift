@@ -106,7 +106,8 @@ public struct FlowPage<Content: View>: View {
             .ignoresSafeArea(.container, edges: .top)
         }
         .ground()
-        .skinTransition(.pageTurned, on: page)
+        .edgeBack(back)
+        .skinTransition(.pageTurned, back: .pageTurnedBack, on: page)
         .haptic(.pageTurn, trigger: page)
     }
 
@@ -201,6 +202,37 @@ public struct Page<Trailing: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .ground()
-        .skinTransitionOnAppear(.pagePushed)
+        .skinTransitionOnAppear(.pagePushed, back: .pagePopped)
     }
+}
+
+/// A drag in from the leading edge goes back, as a pushed page's does: for full-window pages with their own Back.
+struct EdgeBack: ViewModifier {
+    let back: (() -> Void)?
+    @Environment(\.layoutDirection) private var layout
+
+    static let strip: CGFloat = Space.l
+    static let pull: CGFloat = 60
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) {
+            if let back {
+                Color.clear
+                    .frame(width: Self.strip)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: Space.s).onEnded { drag in
+                            let dx = layout == .rightToLeft ? -drag.translation.width : drag.translation.width
+                            if dx > Self.pull, dx > abs(drag.translation.height) { back() }
+                        }
+                    )
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Lets a drag in from the leading edge call `back`; nil adds nothing.
+    public func edgeBack(_ back: (() -> Void)?) -> some View { modifier(EdgeBack(back: back)) }
 }

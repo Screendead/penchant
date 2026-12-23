@@ -32,13 +32,6 @@ struct ThemeVeil: View {
     }
 }
 
-/// What a skin may draw for one of the bar's places instead of its name, such as Terminal's tmux windows. The bar
-/// keeps the button, its hit target, its selected trait and its identifier; the skin draws only the label.
-@MainActor protocol PlaceLabelSkin {
-    /// `index` counts from 0 in the bar's order; `name` is the place's word as the bar writes it.
-    func placeLabel(_ name: String, index: Int, here: Bool, look: Look) -> AnyView?
-}
-
 /// A full-window backdrop drawn by one of the theme shaders, each `(size, scale, t)`.
 struct ShaderBackdrop: View {
     let shader: (Shader.Argument, Shader.Argument, Shader.Argument) -> Shader

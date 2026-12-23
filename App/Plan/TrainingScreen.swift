@@ -15,14 +15,7 @@ struct TrainingScreen: View {
         let next = upcoming.first
         let today = journal.today
         VStack(spacing: 0) {
-            HStack {
-                Text("Training")
-                    .type(TypeScale.label, .muted)
-                Spacer()
-            }
-            .frame(minHeight: Sizes.hitTarget)
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
+            PlaceHeader("Training")
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if journal.trainingProfile == nil {
@@ -137,7 +130,7 @@ struct PlanScreen: View {
             TimelineView(.everyMinute) { t in ChangedToday(minute: t.date) }
             VStack(spacing: 0) {
                 LinkRow("Add a session") { navigator.start(.addSession) }
-                LinkRow("Change something") { navigator.show(.coach) }
+                LinkRow("Change something") { navigator.openCoach(.typing) }
             }
             .padding(.top, Space.xl)
         }
