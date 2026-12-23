@@ -1,7 +1,7 @@
 import XCTest
 
-/// Walks each theme through its launch, a press, a pushed page and back, a flow's pages, an entry saved and a change of
-/// place, at a pace a recording can be read at. Record it with `xcrun simctl io <udid> recordVideo`.
+/// Walks each theme through its launch, a press, a pushed page and back, a flow's pages, an entry saved, a change of
+/// place and a change of theme, at a pace a recording can be read at. Record it with `xcrun simctl io <udid> recordVideo`.
 @MainActor final class ThemeClipTests: XCTestCase {
     private let app = XCUIApplication()
 
@@ -29,6 +29,12 @@ import XCTest
         pause(2.5)
         tap("bar.history")
         tap("bar.today")
+        tap("place.settings")
+        tap("Appearance")
+        for other in ["Terminal", "Neon", "Paper"] where other.lowercased() != theme {
+            tap(other)
+            pause(3)
+        }
     }
 
     private func button(_ name: String) -> XCUIElement {
