@@ -5,7 +5,7 @@ import SwiftUI
     import UIKit
 #endif
 
-/// Settings › Reminders: "Turn off all reminders", then check-ins (pace, window, bedtime), weigh-in and mood
+/// Settings › Reminders: "Allow reminders", then check-ins (pace, window, bedtime), weigh-in and mood
 /// prompts, then the "Still there?" switch. Every change is offered in the Undo bar.
 struct RemindersScreen: View {
     @Environment(Navigator.self) private var navigator
@@ -34,7 +34,7 @@ struct RemindersScreen: View {
         Page("Settings", back: { navigator.back() }) {
             Text("Reminders").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             RowGroup {
-                SwitchRow("Turn off all reminders", on: Binding(get: { allOff }, set: { turnOffAll($0) }))
+                SwitchRow("Allow reminders", on: Binding(get: { !allOff }, set: { turnOffAll(!$0) }))
                 if permission == .denied && !allOff {
                     LinkRow("Notifications are off for Penchant", value: "iPhone Settings") { openSystemSettings() }
                 }

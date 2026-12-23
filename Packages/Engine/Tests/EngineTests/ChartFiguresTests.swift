@@ -120,6 +120,7 @@ private let book: FigureBook = {
         ChartSpec(series: [.init(.habit, id: "Wine")], rangeDays: 28, compare: .init(.habit, id: "Coffee")), book: book)
     #expect(mixed.label == "Last 28 days" && mixed.figure.isEmpty && mixed.comparison == nil)
     #expect(mixed.series.map(\.name) == ["Wine", "Coffee"])
+    #expect(mixed.summary.hasPrefix("Last 28 days: Wine ") && mixed.summary.contains(", Coffee "))
     let spread = ChartFigures(
         ChartSpec(series: [.init(.habit, id: "Wine"), .init(.habit, id: "Tea")], rangeDays: 1),
         book: FigureBook(days: book.days, habits: habits + [habit("Tea", "caffeine")], today: today))

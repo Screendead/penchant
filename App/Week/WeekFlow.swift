@@ -5,13 +5,13 @@ import SwiftUI
 
 /// The weekly card: the week, training when there was any, how last week's guess went when there was one, and this
 /// week's guess, which ends it. Opened from the strip's "Your week is ready", from Look back, and at `.guess` from
-/// Call it's Need. The figures are made on this phone and stand without the coach; the coach's paragraph is a row one
-/// step in, and its grade is on the training page, when it has written them.
+/// Call it's Need. The figures are made on this phone and stand without the coach; the coach's sentence or two comes
+/// under them, and its grade on the training page, when it has written them.
 struct WeekFlow: View {
     enum Step: Int, Hashable, CaseIterable { case week, training, lastGuess, guess }
 
     /// A page one step in from the week or training page; Back returns to it.
-    enum Detail: Hashable { case triggers, mood, words }
+    enum Detail: Hashable { case triggers, mood }
 
     let week: DayKey
     @State var step: Step
@@ -82,7 +82,7 @@ struct WeekFlow: View {
         FlowSteps(Shown(step: steps.contains(step) ? step : .week, detail: detail)) { shown in
             let index = steps.firstIndex(of: shown.step) ?? 0
             if let detail = shown.detail {
-                WeekDetailPage(detail: detail, card: card, words: words, week: week, page: index, of: steps.count) {
+                WeekDetailPage(detail: detail, card: card, week: week, page: index, of: steps.count) {
                     self.detail = nil
                 }
             } else {
@@ -167,11 +167,15 @@ private struct WeekPage: View {
                         .padding(.top, Space.l)
                 }
                 VStack(alignment: .leading, spacing: 0) {
+                    if let said = words?.paragraph {
+                        Text(said).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, Space.l).transition(.opacity)
+                    }
                     if hasTriggers { LinkRow("What was going on") { open(.triggers) } }
                     if !card.moods.isEmpty { LinkRow("Mood", value: WeekWords.moodLead(card.moods)) { open(.mood) } }
-                    if words?.paragraph != nil { LinkRow("Your coach") { open(.words) } }
                 }
                 .padding(.top, Space.l)
+                .changes(on: words)
             }
         }
     }
@@ -270,11 +274,10 @@ private struct TrainingWeekPage: View {
     }
 }
 
-/// A page one step in: what was going on by habit, the week's mood words, or the coach's paragraph.
+/// A page one step in: what was going on by habit, or the week's mood words.
 private struct WeekDetailPage: View {
     let detail: WeekFlow.Detail
     let card: WeeklyCard
-    let words: WeekCoachWords?
     let week: DayKey
     let page: Int
     let of: Int
@@ -307,10 +310,6 @@ private struct WeekDetailPage: View {
                     let most = Double(max(card.moods.map(\.logs).max() ?? 1, 1))
                     ForEach(card.moods, id: \.word) { m in WeekFigureRow(m.word, WeekWords.times(m.logs), share: Double(m.logs) / most) }
                 }
-            }
-        case .words:
-            FlowPage("Your coach", eyebrow: span, page: page, of: of, back: back) {
-                Text(words?.paragraph ?? "").type(TypeScale.bodyL)
             }
         }
     }

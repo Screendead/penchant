@@ -26,11 +26,18 @@ extension PatternsModel {
     /// The week finished with no open before the next one did, so it has no grade.
     func skipped(week: DayKey) -> Bool { weeksSkipped.contains(week) }
 
+    func words(for week: DayKey, _ journal: JournalModel) -> String? { weekState(journal).words[week] }
+
+    func keep(words: String, for week: DayKey, _ journal: JournalModel) {
+        var state = weekState(journal)
+        state.words[week] = words
+        keep(state, journal)
+    }
 
     /// The file's state, else what this model holds: renders, and a source that keeps no files.
     private func weekState(_ journal: JournalModel) -> WeekState {
         journal.deviceFile(.weeks)?.read(WeekState.self)
-            ?? WeekState(lastBuilt: lastWeekBuilt, opened: weeksOpened, skipped: weeksSkipped)
+            ?? WeekState(lastBuilt: lastWeekBuilt, opened: weeksOpened, skipped: weeksSkipped, words: weekWords)
     }
 
     private func keep(_ state: WeekState, _ journal: JournalModel) {
@@ -38,5 +45,6 @@ extension PatternsModel {
         lastWeekBuilt = state.lastBuilt
         weeksOpened = state.opened
         weeksSkipped = state.skipped
+        weekWords = state.words
     }
 }

@@ -107,25 +107,28 @@ enum WeekRead {
         return reply
     }
 
-    /// What the weekly card sets as `\.weekWords`: the read for the latest finished week only, held for the rest of
-    /// the launch. The grade stays nil: the read's verdict is a habits line, not the coach's training grade.
+    /// What the weekly card sets as `\.weekWords`: the read kept with the week, or for the latest finished week a new
+    /// one. Words written before a change to the week's figures no longer pass and are asked for again. The grade stays
+    /// nil: the read's verdict is a habits line, not the coach's training grade.
     @MainActor static func source(_ app: AppModel) -> @MainActor @Sendable (WeeklyCard) async -> WeekCoachWords? {
         { [weak app] card in
             guard let app, let journal = app.journal, let coach = app.coach, let settings = app.settings else { return nil }
             let patterns = app.patterns
-            guard card.week == patterns.lastWeekBuilt else { return nil }
-            if let held = patterns.weekReads[card.week] { return held }
             let entries = await journal.entries(from: card.week)
             let days = WeekReads.days(entries, journal: journal)
             guard let figures = WeekFiguresSent(card, journal: journal, days: days, skipped: patterns.weeksSkipped) else {
                 return nil
             }
+            if let kept = patterns.words(for: card.week, journal), WeekReply.passes(kept, sent: figures.sent) {
+                return WeekCoachWords(paragraph: kept, grade: nil)
+            }
+            guard card.week == patterns.lastWeekBuilt else { return nil }
             let context = PhoneTierContext(journal: journal, settings: settings, navigator: app.navigator)
             let id = turnID(uid: journal.uid, week: card.week)
             guard let reply = await words(for: figures, coach: coach, context: context, turnId: id) else { return nil }
-            let made = WeekCoachWords(paragraph: "\(reply.verdict)\n\n\(reply.text)", grade: nil)
-            patterns.weekReads[card.week] = made
-            return made
+            // Its verdict is the card's own headline again.
+            patterns.keep(words: reply.text, for: card.week, journal)
+            return WeekCoachWords(paragraph: reply.text, grade: nil)
         }
     }
 
@@ -149,7 +152,7 @@ extension WeekFiguresSent {
             let urges = line.urges.map { (total: String($0.total), passed: String($0.passed)) }
             rows.append(
                 Habit(
-                    n: index + 1, total: Self.amount(line.total), usual: line.usual.map(Self.amount),
+                    n: index + 1, total: Self.amount(line.total), usual: line.usual.map(WeekWords.usual),
                     entries: String(line.entries), days: String(logged), urges: urges))
         }
         guard !rows.isEmpty else { return nil }

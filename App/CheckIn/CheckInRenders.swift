@@ -15,7 +15,7 @@ enum CheckInRenders {
         ]
     }
 
-    /// Reminders after "Turn off all reminders".
+    /// Reminders with "Allow reminders" off.
     private struct AllOff: View {
         @Environment(SettingsModel.self) private var settings
         var body: some View { RemindersScreen().onAppear { settings.turnOffAllReminders() } }
