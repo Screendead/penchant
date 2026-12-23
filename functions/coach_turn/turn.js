@@ -359,7 +359,7 @@ const ONLY_AMOUNT = /^(had |drank |ate )?(a|an|one|two|three|four|five|six|\d+|s
 
 const MEAL_RULE = [
   'Also give meals: each meal or snack they say they ate, one per time they name, with day from the dates listed,',
-  'time HH:mm or null when they name none, text their words for that meal (at most 300 characters), and items: each',
+  'time HH:mm or null when they name none, text what it was in a few words ("Kebab", "Whey and a banana"), and items: each',
   'food with name, amount, unit (g, ml, serving or pack) and nutrients, your estimate for that whole amount.',
   'Habit entries stay entries as before; meals [] when none.',
 ].join(' ');
@@ -692,7 +692,8 @@ async function runTools(ctx, req, ability, short) {
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them.
       const planned = actions.some((a) => /^(plan|session|training)\./.test(a.tool));
-      const silent = text === '' && variant !== 'breach' && (planned || (ability === 'ask' && blocks.length === 0));
+      // "Now next week." beside a call is not yet the message.
+      const silent = variant !== 'breach' && (planned ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
       if (!ends || silent || (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek'))) continue;
     }
     if (variant === 'breach') {
@@ -729,6 +730,8 @@ async function runTools(ctx, req, ability, short) {
         b.alt = !numeralsFromSent(b.alt, sent) || (alt === '' && b.alt !== '') ? 'Your results.' : alt;
       }
     }
+    // The journal's changes speak for themselves; beside them the model only says what it looked at.
+    if (variant === 'general' && ability === 'talk' && actions.length > 0 && blocks.length === 0 && !text.includes('?')) text = '';
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && actions.length === 0) return { reason: 'other' };
     return finish(text);

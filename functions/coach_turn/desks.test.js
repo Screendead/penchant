@@ -131,14 +131,14 @@ test('training: the menu, the kit and the loads hold a week, and a kit changed i
   const train = (replies, extra) => run(replies, data({ domain: 'train', ...extra }));
   const r = await train([
     uses(['a', 'set_week', week('goblet-squat-db', 18)], ['b', 'set_week', week('kettlebell-swing')], ['c', 'swap_exercise', { session: '2026-12-20/1', from: 'goblet-squat-db', to: 'goblet-squat-kb' }], ['d', 'move_session', { session: '2026-12-22/4', to: '2026-12-23' }]),
-    uses('Squats at 16.', ['e', 'set_week', week('goblet-squat-db', 16)]),
+    uses('Squats stay at 16 until you own something nearer.', ['e', 'set_week', week('goblet-squat-db', 16)]),
   ]);
   const said = answers(r).map((x) => x.content);
   assert.match(said[0], /^refused: load/);
   assert.match(said[1], /^refused: off_menu/);
   assert.match(said[3], /^refused: no_session/);
   assert.deepEqual(r.reply.actions.map((a) => a.tool), ['plan.setWeek']);
-  assert.equal(r.reply.text, 'Squats at 16.');
+  assert.equal(r.reply.text, 'Squats stay at 16 until you own something nearer.');
 
   const kettlebell = VARIANTS.train.actionTools.length && require('./contract/menu.json').find((m) => m.needs.join() === 'kettlebell');
   if (kettlebell) {

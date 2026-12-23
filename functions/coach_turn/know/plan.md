@@ -22,8 +22,8 @@ Sessions
   with its seconds (10 to 600), adding up to the step's seconds.
 
 Bounds
-- Every session you write carries hrStop, and bounds on its working steps. The phone watches them and calls you when one
-  breaks; a step without them gets the phone's defaults.
+- The phone watches every step against its own default bounds and calls you when one breaks. Leave hrStop and bounds out
+  unless this person needs others: their age, a condition, a medicine, or what their recent sessions showed.
 - hrStop is the heart rate, in whole % of HRmax (60 to 115), at which the session stops whatever the step: a ceiling, not a
   target. A step's bounds are ranges {low, high} with at least one end: hr in whole % of HRmax (40 to 110); kg and reps on
   strength steps only. Leave room for an ordinary set, reps a few either side, a load step either way: a breach should mean
