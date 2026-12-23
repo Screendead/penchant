@@ -5,7 +5,7 @@ import Store
 /// habit's page and both coach tiers read this one report, and nothing else computes either.
 public struct InsightsReport: Hashable, Sendable {
     /// Rises on any change to these types; a kept report of another format reads as absent.
-    public static let currentFormat = 5
+    public static let currentFormat = 6
 
     public let asOf: DayKey
     public let format: Int
@@ -82,8 +82,8 @@ public enum KeptReport {
         init(_ d: Description) {
             habitID = d.habitID
             switch d.kind {
-            case .busiestWeekday(let w): kind = "weekday:\(w)"
-            case .busiestHour(let h): kind = "hour:\(h)"
+            case .weekdays(let days): kind = "weekdays:\(days.map(String.init).joined(separator: ","))"
+            case .hours(let from): kind = "hours:\(from)"
             case .triggerShare(let path): kind = "trigger:\(path)"
             case .sessionDays: kind = "sessionDays"
             case .busyEvenings: kind = "busyEvenings"
@@ -103,10 +103,10 @@ public enum KeptReport {
                 made = .sessionDays
             } else if kind == "busyEvenings" {
                 made = .busyEvenings
-            } else if kind.hasPrefix("weekday:"), let w = Int(kind.dropFirst(8)) {
-                made = .busiestWeekday(w)
-            } else if kind.hasPrefix("hour:"), let h = Int(kind.dropFirst(5)) {
-                made = .busiestHour(h)
+            } else if kind.hasPrefix("weekdays:") {
+                made = .weekdays(kind.dropFirst(9).split(separator: ",").compactMap { Int($0) })
+            } else if kind.hasPrefix("hours:"), let h = Int(kind.dropFirst(6)) {
+                made = .hours(from: h)
             } else if kind.hasPrefix("trigger:") {
                 made = .triggerShare(String(kind.dropFirst(8)))
             } else if kind.hasPrefix("withHabit:") {

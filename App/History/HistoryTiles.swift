@@ -17,7 +17,7 @@ struct HistoryTiles: View {
         VStack(spacing: Space.xs) {
             if let drawing {
                 TilePair {
-                    PlaceTile("When it happens", says: hourWords(drawing.hours), action: { navigator.open(.trendsWhen) }) {
+                    PlaceTile("When it happens", says: Self.hourWords(drawing.hours), action: { navigator.open(.trendsWhen) }) {
                         HourStrip(values: drawing.hours, ink: ink, height: SmallDrawing.height - Space.m)
                     }
                     PlaceTile(
@@ -47,10 +47,9 @@ struct HistoryTiles: View {
         return id.map { look.habitInk(slot: journal.slot(of: $0)) }
     }
 
-    /// "Mostly from 20:00".
-    private func hourWords(_ hours: [Double]) -> String? {
-        guard let top = hours.indices.max(by: { hours[$0] < hours[$1] }), hours[top] > 0 else { return nil }
-        return String(format: "Mostly from %02d:00", top)
+    /// "Busiest 20:00 to 23:00", as the report says it.
+    static func hourWords(_ hours: [Double]) -> String? {
+        hours.contains { $0 > 0 } ? "Busiest \(Description.hourWords(Figures.busiestStart(hours), "to"))" : nil
     }
 }
 

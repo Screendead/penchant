@@ -110,9 +110,9 @@ private func use(_ day: DayKey, _ hour: Int, _ measure: Double = 1, triggers: [S
     var uses = (0..<20).map { use(today.adding(days: -$0), 20, triggers: $0 < 12 ? ["feeling/stressed"] : []) }
     uses += (1...10).map { use(today.adding(days: -$0 * 7 + 1), 21) }  // ten more on Saturdays, two of them days above
     let d = journal(uses).descriptions("h", today: today)
-    #expect(d.map(\.kind) == [.busiestWeekday(5), .busiestHour(20), .triggerShare("feeling/stressed")])
-    #expect(d[0].text == "Most entries fall on Saturdays: 12 of 30 in the last 90 days.")
-    #expect(d[1].text == "Most entries fall in the hour from 20:00: 20 of 30 in the last 90 days.")
+    #expect(d.map(\.kind) == [.weekdays([5]), .hours(from: 19), .triggerShare("feeling/stressed")])
+    #expect(d[0].text == "Saturdays hold 12 of 30 entries in the last 90 days.")
+    #expect(d[1].text == "30 of 30 entries fall between 19:00 and 22:00 in the last 90 days.")
     #expect(d[2].text == "Stressed comes with 40% of entries: 12 of 30 in the last 90 days.")
 
     // A caller holding fewer days says so.

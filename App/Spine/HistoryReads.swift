@@ -159,12 +159,13 @@ extension JournalModel {
             var read: WholeRead<Entry>?
             if marked, let cache = await cacheCoverage() {
                 read = await firstWithin(Self.markedRangeGrace, whole)
-                if read == nil, let cached = await cache.cachedEntries(from: from, to: .distantFuture) {
+                // Only what lies before the window: scanned whole, Firestore's cache still gives entries deleted since.
+                if read == nil, let older = await cache.cachedEntries(from: from, to: days.start(of: windowStart)) {
                     let live = entries
                     let ids = Set(live.map(\.id))
-                    let older = cached.filter { !ids.contains($0.id) }
-                    read = WholeRead(
-                        rows: (older + live).sorted { $0.createdAt.date < $1.createdAt.date }, confirmed: false)
+                    let copy = WholeRead(rows: older.filter { !ids.contains($0.id) } + live, confirmed: false)
+                    read = copy
+                    correct(copy, from: from, by: whole)
                 }
             }
             let answer: WholeRead<Entry>
@@ -185,6 +186,20 @@ extension JournalModel {
                 entries: rows, moods: moods ? moodDays(await allRecords(.moods)) : [],
                 weights: weights ? weightDays(await allRecords(.weighIns), units: units) : []),
             coverage: coverage)
+    }
+
+    /// The server's answer to a range already read from this phone's copy: what another device changed moves
+    /// `wholeRevision`, and the page reads again.
+    private func correct(_ copy: WholeRead<Entry>, from: Date, by whole: Task<WholeRead<Entry>, Never>) {
+        Task { [weak self] in
+            let answer = await whole.value
+            // An unconfirmed answer is followed by its own correction (`readOlder`).
+            guard let self, answer.confirmed else { return }
+            func byID(_ rows: [Entry]) -> [String: Entry] {
+                Dictionary(rows.filter { $0.createdAt.date >= from }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            }
+            if byID(copy.rows) != byID(answer.rows) { self.wholeRevision += 1 }
+        }
     }
 
     /// The range a Trends selection or a report reads: its days, the span before and the four weeks the comparison

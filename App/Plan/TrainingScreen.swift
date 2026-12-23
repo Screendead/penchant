@@ -71,7 +71,7 @@ struct TrainingHero: View {
                 let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
                 figure(next.map { Fig.id(for: $0.plan) } ?? "breathe", moving: false).opacity(0.55)
                 Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
-                title(done.map { "\(journal.sessionTitle($0)) done" } ?? "Rest day")
+                title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
                 if let next {
                     Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted)
                         .padding(.top, Space.xs)

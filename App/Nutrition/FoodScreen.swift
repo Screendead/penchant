@@ -96,10 +96,10 @@ extension JournalModel {
             let start = Date(timeIntervalSince1970: Double(ms) / 1000)
             let parts = calendar.dateComponents([.hour, .minute], from: start)
             let minute = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-            let minutes = log.heart?.minutes ?? 30
+            let minutes = max(countedMinutes(log), 1)
             out.append(RimMark(
                 id: "session-\(log.id)", minute: minute, minutes: minutes, done: log.outcome == .done,
-                label: "Session at \(timeWords(start)), \(minutes) minutes, \(log.outcome == .done ? "done" : "partly done")"))
+                label: "Session at \(timeWords(start)), \(minutes) minute\(minutes == 1 ? "" : "s"), \(log.outcome == .done ? "done" : "partly done")"))
         }
         return out
     }

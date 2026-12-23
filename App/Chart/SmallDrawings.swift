@@ -1,3 +1,4 @@
+import Engine
 import Kit
 import SwiftUI
 
@@ -105,16 +106,15 @@ struct MiniBars: View {
     static let weekdays = ["M", "T", "W", "T", "F", "S", "S"]
 }
 
-/// The 24 hours as bars over a line marked 00, 06, 12 and 18.
+/// The 24 hours as bars over a line marked 00, 06, 12 and 18, the three in a row that hold the most lit.
 struct HourStrip: View {
     let values: [Double]
     var ink: Color?
     var height: CGFloat = SmallDrawing.height
 
     var body: some View {
-        let top = values.indices.max { values[$0] < values[$1] }
         VStack(spacing: Space.xxs) {
-            MiniBars(values: values, ink: ink, lit: top.map { [$0] } ?? [], height: height)
+            MiniBars(values: values, ink: ink, lit: Description.hours(from: Figures.busiestStart(values)), height: height)
             HStack(spacing: 0) {
                 ForEach(["00", "06", "12", "18"], id: \.self) {
                     Text($0).type(TypeScale.monoS, .muted).fixedSize().frame(maxWidth: .infinity, alignment: .leading)

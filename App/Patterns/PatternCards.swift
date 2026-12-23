@@ -63,7 +63,9 @@ struct PatternCard: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             PatternDrawing(description: pattern)
             if case .strip? = pattern.drawn {
-                Text(PatternWords.strip(pattern)).type(TypeScale.label).fixedSize(horizontal: false, vertical: true)
+                Text(PatternWords.slice(pattern)).type(TypeScale.label).fixedSize(horizontal: false, vertical: true)
+                Text("\(pattern.sliceEntries) of \(pattern.entries) in \(Description.lookbackDays) days")
+                    .type(TypeScale.bodyS, .muted).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +74,7 @@ struct PatternCard: View {
     }
 }
 
-/// A pattern's picture: the week or the day as bars with the top one lit, or the two sides of a comparison as bars.
+/// A pattern's picture: the week or the day as bars with those it names lit, or the two sides of a comparison as bars.
 struct PatternDrawing: View {
     let description: Description
     var height: CGFloat = 56
@@ -85,9 +87,7 @@ struct PatternDrawing: View {
         let ink = look.habitInk(slot: journal.slot(of: description.habitID))
         switch description.drawn {
         case .strip(let counts)? where counts.count == 7:
-            MiniBars(
-                values: counts.map(Double.init), ink: ink, lit: counts.indices.max { counts[$0] < counts[$1] }.map { [$0] }, height: height,
-                letters: MiniBars.weekdays)
+            MiniBars(values: counts.map(Double.init), ink: ink, lit: description.named, height: height, letters: MiniBars.weekdays)
         case .strip(let counts)?:
             HourStrip(values: counts.map(Double.init), ink: ink, height: height)
         case .share(let n, let of, let m, let rest)?:
@@ -131,25 +131,24 @@ struct PatternDrawing: View {
 }
 
 enum PatternWords {
-    private static let days = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"]
-
-    /// "Fridays, 13 of 44"; "From 08:00, 58 of 59".
-    static func strip(_ d: Description) -> String { "\(slice(d)), \(d.sliceEntries) of \(d.entries)" }
-
-    private static func slice(_ d: Description) -> String {
+    /// "Fridays and Saturdays"; "20:00 to 23:00".
+    static func slice(_ d: Description) -> String {
         switch d.kind {
-        case .busiestWeekday(let w): days[w]
-        case .busiestHour(let h): String(format: "From %02d:00", h)
+        case .weekdays(let days): Description.weekdayWords(days)
+        case .hours(let from): Description.hourWords(from, "to")
         default: ""
         }
     }
 
-    /// On a tile: "Wine on Fridays".
+    /// On a tile: "Wine on Fridays"; "Wine, Fri and Sat".
     @MainActor static func short(_ d: Description, journal: JournalModel) -> String {
         let habit = journal.habit(d.habitID)?.name ?? ""
         switch d.kind {
-        case .busiestWeekday: return "\(habit) on \(slice(d))"
-        case .busiestHour(let h): return String(format: "\(habit) from %02d:00", h)
+        case .weekdays(let days):
+            return days.count == 1
+                ? "\(habit) on \(slice(d))"
+                : "\(habit), " + ListFormatter.localizedString(byJoining: days.map { MealWeekWords.weekdays[$0] })
+        case .hours: return "\(habit), \(slice(d))"
         case .triggerShare: return "\(habit), \(tag(d).lowercased())"
         case .withHabit(let id): return "\(habit) with \((journal.habit(id)?.name ?? "").lowercased())"
         case .mealKind(let food): return "\(habit) with \(food)"
