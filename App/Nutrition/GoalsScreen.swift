@@ -114,10 +114,12 @@ struct GoalRow<Under: View>: View {
 struct GoalBar: View {
     let value: Double
     let goal: NutrientGoal
+    /// In a list of many: a thinner bar.
+    var small = false
     @Environment(\.look) private var look
 
-    static let track: CGFloat = Space.s
-    static let window: CGFloat = Space.l + 2
+    private var track: CGFloat { small ? Space.xs - 2 : Space.s }
+    private var window: CGFloat { small ? Space.s : Space.l + 2 }
 
     var body: some View {
         let top = max((goal.high ?? goal.low ?? 1) * 1.2, value * 1.04, .ulpOfOne)
@@ -125,20 +127,20 @@ struct GoalBar: View {
         let over = goal.standing(value) == .over
         GeometryReader { bar in
             let x: (Double) -> CGFloat = { bar.size.width * CGFloat(min(max($0 / top, 0), 1)) }
-            let window = max(x(high) - x(low), Space.xs)
+            let span = max(x(high) - x(low), Space.xs)
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: look.corner(Self.track / 2)).fill(look.palette.line.color).frame(height: Self.track)
-                RoundedRectangle(cornerRadius: look.corner(Self.track / 2))
+                RoundedRectangle(cornerRadius: look.corner(track / 2)).fill(look.palette.line.color).frame(height: track)
+                RoundedRectangle(cornerRadius: look.corner(track / 2))
                     .fill(over ? look.palette.danger.color : look.palette.text.color)
-                    .frame(width: value > 0 ? max(x(value), Self.track) : 0, height: Self.track)
-                RoundedRectangle(cornerRadius: look.corner(Space.xs))
+                    .frame(width: value > 0 ? max(x(value), track) : 0, height: track)
+                RoundedRectangle(cornerRadius: look.corner(small ? Space.xxs : Space.xs))
                     .strokeBorder(look.palette.outline.color, lineWidth: 1.5)
-                    .frame(width: window, height: Self.window)
-                    .offset(x: min(x(low), bar.size.width - window))
+                    .frame(width: span, height: window)
+                    .offset(x: min(x(low), bar.size.width - span))
             }
-            .frame(height: Self.window)
+            .frame(height: window)
         }
-        .frame(height: Self.window)
+        .frame(height: window)
         .changes(on: value)
         .accessibilityHidden(true)
     }

@@ -37,6 +37,11 @@ extension JournalModel {
             planKcal: HouseholdSummary.planKcal(mealPlans.map(\.value), uid: uid).map(Int.init))
     }
 
+    /// The guide's goal, else the reference intake for a vitamin or mineral.
+    func nutrientGoal(_ n: Nutrient) -> NutrientGoal? {
+        mealGuide.goals.first { $0.nutrient == n } ?? NutrientGoal.reference(n, for: foodAnswers)
+    }
+
     /// The day's caffeine from its meals and from the habits that have a caffeine strength; nil with neither.
     func caffeineMg(on day: DayKey) -> Double? {
         withHabits(.caffeineMg, food: foodDay(day).totals[.caffeineMg], entries: entries(on: day))
@@ -99,88 +104,114 @@ extension JournalModel {
     }
 }
 
-/// The day's food: energy and protein against the aim, each meal, then each nutrient someone gave a figure for.
+/// A day's food: its protein and energy, its meals on the line and as rows, then every other figure someone gave, each
+/// against its goal.
 struct FoodDayScreen: View {
     let day: DayKey
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
+        let food = journal.foodDay(day)
+        let today = day == journal.today
+        let ids = Dictionary(journal.meals.filter { $0.meal.day == day.text }.map { ($0.meal.atMs, $0.id) }, uniquingKeysWith: { a, _ in a })
         Page("Food", back: { navigator.back() }) {
-            FoodDayContent(
-                food: journal.foodDay(day), guide: journal.mealGuide, dayWords: journal.dayWords(day),
-                openMeal: { navigator.start(.mealEdit(id: $0)) }, mealIDs: mealIDs,
-                openGoals: { navigator.open(.nutritionGoals) })
-            if BodyNeeds.whenYouEatBuilt { LinkRow("When you eat") { navigator.open(.whenYouEat) }.padding(.top, Space.l) }
-        }
-    }
-
-    private var mealIDs: [Int64: String] {
-        Dictionary(journal.meals.filter { $0.meal.day == day.text }.map { ($0.meal.atMs, $0.id) }, uniquingKeysWith: { a, _ in a })
-    }
-}
-
-struct FoodDayContent: View {
-    let food: FoodDay
-    let guide: MealGuide
-    let dayWords: String
-    let openMeal: (String) -> Void
-    var mealIDs: [Int64: String] = [:]
-    let openGoals: () -> Void
-
-    var body: some View {
-        let protein = ProteinDay(food: food, aim: guide.aim)
-        Text(dayWords).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-        AdaptiveRow(spacing: Space.xl) {
-            figure(protein.proteinWords, "g protein")
-            if let kcal = food.totals[.kcal] { figure("\(food.estimated.contains(.kcal) ? "~" : "")\(Int(kcal.rounded()))", "kcal") }
-        }
-        .padding(.top, Space.xl)
-        Button(action: openGoals) { ProteinRangeBar(day: protein).contentShape(Rectangle()) }
+            Text(today ? "Today" : journal.dayWords(day)).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+            Button { navigator.open(.nutritionGoals) } label: {
+                FoodToday(food: food, guide: journal.mealGuide, caffeine: journal.caffeineMg(on: day)).contentShape(Rectangle())
+            }
             .buttonStyle(.plain)
             .accessibilityHint("Goals")
             .padding(.top, Space.m)
-        if !food.meals.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(food.meals, id: \.atMs) { meal in
-                    LinkRow(meal.text, lead: meal.time, chevron: mealIDs[meal.atMs] != nil) {
-                        if let id = mealIDs[meal.atMs] { openMeal(id) }
-                    }
-                }
+            FoodDayStrip(meals: food.meals, now: today ? journal.days.clockMinutes(of: journal.clock()) : nil).padding(.top, Space.l)
+            VStack(spacing: Space.xs) {
+                ForEach(food.meals, id: \.atMs) { meal in MealRow(meal: meal, id: ids[meal.atMs], most: most(food)) }
             }
-            .padding(.top, Space.xl)
-        }
-        let shown = NutrientNames.order.filter { food.totals[$0] != nil && $0 != .kcal && $0 != .proteinG }
-        if !shown.isEmpty {
-            VStack(alignment: .leading, spacing: Space.s) {
-                ForEach(shown, id: \.self) { n in
-                    AdaptiveRow(spacing: Space.xs) {
-                        Text(NutrientNames.name(n)).type(TypeScale.body)
-                        Spacer(minLength: 0)
-                        Text(amount(n)).type(TypeScale.monoM)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.top, Space.xl)
+            .padding(.top, Space.m)
+            AddButton("Add a meal") { navigator.start(.meal(day: day)) }
+            others(food)
         }
     }
 
-    private func figure(_ figure: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Text(figure).type(TypeScale.countXL)
-            Text(unit).type(TypeScale.bodyS, .muted)
+    /// The day's largest meal, by protein, which every meal's bar is drawn against.
+    private func most(_ food: FoodDay) -> Double {
+        ProteinDay(food: food, aim: journal.mealGuide.aim).perMeal.compactMap { $0 }.max() ?? 0
+    }
+
+    @ViewBuilder private func others(_ food: FoodDay) -> some View {
+        let shown = NutrientNames.order.filter { ![.kcal, .proteinG, .caffeineMg].contains($0) && food.totals[$0] != nil }
+        if !shown.isEmpty {
+            VStack(spacing: Space.m) {
+                ForEach(shown, id: \.self) { n in
+                    Button { navigator.open(.foodTrends(n.rawValue)) } label: { NutrientLine(food: food, nutrient: n, goal: journal.nutrientGoal(n)) }
+                        .buttonStyle(SkinPress(.linkRow))
+                }
+            }
+            .padding(Space.m)
+            .card(.pane)
+            .padding(.top, Space.xl)
         }
+    }
+}
+
+/// One meal: when, what, its energy, and its protein as a bar.
+private struct MealRow: View {
+    let meal: Meal
+    let id: String?
+    let most: Double
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let items = meal.items.map(MealItemInput.init)
+        let given = meal.items.compactMap { $0.nutrients.values[.proteinG] }
+        Button { if let id { navigator.start(.mealEdit(id: id)) } } label: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                AdaptiveRow(spacing: Space.s) {
+                    if let time = meal.time { Text(time).type(TypeScale.monoM, .muted) }
+                    Text(meal.text).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    if id != nil { Chevron() }
+                }
+                Text(MealCard.figures(items, journal: journal)).type(TypeScale.bodyS, .muted)
+                if !given.isEmpty { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
+            }
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(.tile)
+        }
+        .buttonStyle(SkinPress(.linkRow))
+        .disabled(id == nil)
         .accessibilityElement(children: .combine)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One nutrient of the day: its figure, and a bar to its goal where it has one.
+private struct NutrientLine: View {
+    let food: FoodDay
+    let nutrient: Nutrient
+    let goal: NutrientGoal?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            AdaptiveRow(spacing: Space.xs) {
+                Text(NutrientNames.name(nutrient)).type(TypeScale.body)
+                Spacer(minLength: 0)
+                Text(amount).type(TypeScale.monoM)
+            }
+            if let goal, let value = food.totals[nutrient] { GoalBar(value: value, goal: goal, small: true) }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     /// "52 g"; "~" marks an estimate, and "+" a figure only some of the day's food gave.
-    private func amount(_ n: Nutrient) -> String {
-        guard let v = food.totals[n] else { return "" }
+    private var amount: String {
+        guard let v = food.totals[nutrient] else { return "" }
         let figure = v >= 10 ? String(Int(v.rounded())) : String(format: "%.1f", v)
-        let part = (food.known[n] ?? 1) < 1 ? "+" : ""
-        return "\(food.estimated.contains(n) ? "~" : "")\(figure)\(part) \(NutrientNames.unit(n))"
+        let part = (food.known[nutrient] ?? 1) < 1 ? "+" : ""
+        return "\(food.estimated.contains(nutrient) ? "~" : "")\(figure)\(part) \(NutrientNames.unit(nutrient))"
     }
 }
 

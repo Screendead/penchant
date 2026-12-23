@@ -73,7 +73,10 @@ struct MarkedDates: View {
                 let about = habits.filter { h in (marker.habitID ?? mine).map { $0 == h.id } ?? true }
                 let rows = about.compactMap { habit -> MarkerCard.Row? in
                     let made = Chapters.compare(habit.id, around: marker.dayKey!, journal: days, today: today)
-                    guard let before = made.before, let after = made.after else { return nil }
+                    // Within a tenth of each other says nothing changed: nothing to draw.
+                    guard let before = made.before, let after = made.after, abs(after - before) >= 0.1 * max(before, after),
+                        max(before, after) > 0
+                    else { return nil }
                     return MarkerCard.Row(habit: habit, before: before, after: after)
                 }
                 return (marker.id, rows)
@@ -116,7 +119,8 @@ private struct MarkerCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                QuietButton("Remove", action: remove).accessibilityLabel("Remove \(marker.name)")
+                QuietButton("Remove", action: remove).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityLabel("Remove \(marker.name)")
             }
             ForEach(compared, id: \.habit.id) { row in
                 let top = max(row.before, row.after, .ulpOfOne)

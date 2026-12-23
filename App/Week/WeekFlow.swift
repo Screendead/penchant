@@ -5,12 +5,12 @@ import SwiftUI
 
 /// The weekly card: the week, training if chosen, last week's guess, this week's guess, done. Opened from the
 /// strip's "Your week is ready", from Look back, and at `.guess` from Call it's Need. The figures are made on this
-/// phone and stand without the coach; the coach's paragraph and grade are rows one step in, when it has written them.
+/// phone and stand without the coach; the coach's paragraph is a row one step in, and its grade is on the training page, when it has written them.
 struct WeekFlow: View {
     enum Step: Int, Hashable, CaseIterable { case week, training, lastGuess, guess, done }
 
     /// A page one step in from the week or training page; Back returns to it.
-    enum Detail: Hashable { case triggers, mood, words, grade }
+    enum Detail: Hashable { case triggers, mood, words }
 
     let week: DayKey
     @State var step: Step
@@ -71,7 +71,7 @@ struct WeekFlow: View {
         FlowSteps(Shown(step: steps.contains(step) ? step : .week, detail: detail)) { shown in
             let index = steps.firstIndex(of: shown.step) ?? 0
             if let detail = shown.detail {
-                WeekDetailPage(detail: detail, card: card, words: words, grade: grade, week: week, page: index, of: steps.count) {
+                WeekDetailPage(detail: detail, card: card, words: words, week: week, page: index, of: steps.count) {
                     self.detail = nil
                 }
             } else {
@@ -83,8 +83,7 @@ struct WeekFlow: View {
                 case .training:
                     TrainingWeekPage(
                         training: card.training, skipped: card.skipped, grade: grade, page: index, of: steps.count,
-                        back: back, close: close, next: next
-                    ) { detail = .grade }
+                        back: back, close: close, next: next)
                 case .lastGuess:
                     CallItLastWeekPage(week: week, page: index, of: steps.count, back: back, skip: { step = .done }, next: next)
                 case .guess:
@@ -198,7 +197,7 @@ private struct WeekBars: View {
     }
 }
 
-/// 2: training. Counts, never a score; the coach's grade one step in.
+/// 2: training. Counts, never a score; the coach's grade under them.
 private struct TrainingWeekPage: View {
     let training: WeeklyCard.Training?
     let skipped: Bool
@@ -208,7 +207,6 @@ private struct TrainingWeekPage: View {
     let back: () -> Void
     let close: FlowAction
     let next: () -> Void
-    let openGrade: () -> Void
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
@@ -221,8 +219,20 @@ private struct TrainingWeekPage: View {
                 if !chips.isEmpty {
                     AdaptiveRow(spacing: Space.s) { ForEach(chips, id: \.self) { Chip($0) } }
                 }
-                if grade != nil {
-                    LinkRow("Your coach's grade") { openGrade() }.padding(.top, Space.l)
+                if let training, training.planned > 0 {
+                    DayMarks(
+                        marks: (0..<training.planned).map { $0 < training.done ? .done : .missed }, letters: []
+                    )
+                    .frame(maxWidth: CGFloat(training.planned) * 44, alignment: .leading)
+                    .padding(.bottom, Space.l)
+                }
+                if let grade {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text(grade).type(TypeScale.countXL)
+                        Text("from your coach").type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .padding(.top, Space.xl)
                 } else if skipped && (journal.coachState.takenOverAtMs != nil || !journal.coachState.verdicts.isEmpty) {
                     Text("No grade. The app wasn't opened that week.").type(TypeScale.body, .muted).padding(.top, Space.l)
                 }
@@ -231,12 +241,11 @@ private struct TrainingWeekPage: View {
     }
 }
 
-/// A page one step in: what was going on by habit, the week's mood words, the coach's paragraph or its grade.
+/// A page one step in: what was going on by habit, the week's mood words, or the coach's paragraph.
 private struct WeekDetailPage: View {
     let detail: WeekFlow.Detail
     let card: WeeklyCard
     let words: WeekCoachWords?
-    let grade: String?
     let week: DayKey
     let page: Int
     let of: Int
@@ -271,8 +280,6 @@ private struct WeekDetailPage: View {
             FlowPage("Your coach", eyebrow: span, page: page, of: of, back: back) {
                 Text(words?.paragraph ?? "").type(TypeScale.bodyL)
             }
-        case .grade:
-            FlowPage(grade ?? "", eyebrow: "Your coach's grade", page: page, of: of, back: back)
         }
     }
 }

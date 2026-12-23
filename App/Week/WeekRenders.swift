@@ -18,9 +18,6 @@ enum WeekRenders {
             RenderCase("week-training", seed: .switchBuild, prepare: ProgressRenders.seed) { journal in
                 WeekFlow(week: lastWeek(journal), step: .training)
             },
-            RenderCase("week-grade", seed: .switchBuild, prepare: ProgressRenders.seed) { journal in
-                WeekFlow(week: lastWeek(journal), step: .training, detail: .grade)
-            },
             // Three weeks back: the seed's coach graded the two weeks since, and this one went unopened.
             RenderCase("week-skipped", seed: .switchBuild, prepare: ProgressRenders.seed) { journal in
                 WeekFlow(week: lastWeek(journal).adding(days: -14), step: .training, skipped: true)

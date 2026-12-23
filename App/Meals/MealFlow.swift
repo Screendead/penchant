@@ -5,9 +5,15 @@ import Store
 import SwiftUI
 
 /// Log › A meal: what, how much, check and save. Nothing is written before Save. A typed line becomes one meal per
-/// time named; `editing` opens the check page on a saved meal, with Delete.
+/// time named; `editing` opens the check page on a saved meal, with Delete. Each thing in a meal opens a page for its
+/// amount, or to take it out.
 struct MealFlow: View {
-    enum Step: Hashable { case what, label, much, check }
+    enum Step: Hashable {
+        case what, label, much, check
+        /// One thing of the draft at `draft`, or something to add to it.
+        case item(draft: Int, item: Int)
+        case add(draft: Int)
+    }
 
     var day: DayKey? = nil
     var editing: String? = nil
@@ -24,6 +30,9 @@ struct MealFlow: View {
     @State private var fromLabel = false
     @State private var time: Date?
     @State private var saving = false
+    /// The thing on its own page as it was when the page opened: every amount scales from it, so none is rounded twice.
+    @State private var base: MealItemInput?
+    @State private var adding = ""
     @State private var loaded = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -68,6 +77,8 @@ struct MealFlow: View {
             case .label: LabelFlow(target: .meal(day: theDay), back: { self.step = .what }, done: { take($0) })
             case .much: muchPage
             case .check: checkPage
+            case .item(let d, let i): itemPage(d, i)
+            case .add(let d): addPage(d)
             }
         }
         .onAppear(perform: load)
@@ -245,10 +256,81 @@ struct MealFlow: View {
                 secondary: editing == nil ? nil : FlowAction("Delete", ink: .danger) { Task { await delete() } }
             ) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
-                    ForEach($drafts) { $d in MealCheckRow(draft: $d, day: theDay) }
+                    ForEach(Array($drafts.enumerated()), id: \.element.id) { n, $d in
+                        MealCheckRow(draft: $d, day: theDay, single: drafts.count == 1) {
+                            adding = ""
+                            step = .add(draft: n)
+                        } open: { i in
+                            base = d.items[i]
+                            step = .item(draft: n, item: i)
+                        }
+                    }
                     if fromLabel { labelAmount.onChange(of: servings) { scale() } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// One thing's amount on the ruler, its figures following it.
+    @ViewBuilder private func itemPage(_ d: Int, _ i: Int) -> some View {
+        if let base, drafts.indices.contains(d), drafts[d].items.indices.contains(i) {
+            let item = drafts[d].items[i]
+            let weighed = item.unit == "g" || item.unit == "ml"
+            let amount = Binding(
+                get: { item.amount }, set: { drafts[d].items[i] = scaled(base, by: $0 / max(base.amount, .ulpOfOne)) })
+            FlowPage(
+                item.name, back: { step = .check },
+                primary: FlowAction("Done") { step = .check },
+                secondary: drafts[d].items.count > 1
+                    ? FlowAction("Take it out", ink: .danger) {
+                        step = .check
+                        drafts[d].items.remove(at: i)
+                    } : nil
+            ) {
+                VStack(spacing: Space.xl) {
+                    if weighed {
+                        AmountStepper(value: amount, unit: item.unit, in: 1...2000, step: 5, text: { journal.number($0.rounded()) })
+                    } else {
+                        AmountStepper(
+                            value: amount, unit: item.amount == 1 ? item.unit : item.unit + "s", in: 0.25...20, step: 0.25,
+                            text: { journal.number($0) })
+                    }
+                    Text(MealCard.figures([item], journal: journal)).type(TypeScale.bodyL, .muted)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        } else {
+            Color.clear.onAppear { step = .check }
+        }
+    }
+
+    private func addPage(_ d: Int) -> some View {
+        let line = adding.trimmingCharacters(in: .whitespacesAndNewlines)
+        let add = { (items: [MealItemInput]) in
+            if drafts.indices.contains(d) { drafts[d].items += items }
+            step = .check
+        }
+        return FlowPage(
+            "Add what?", back: { step = .check },
+            primary: line.isEmpty
+                ? nil
+                : FlowAction("Add") {
+                    let found = matcher.drafts(line).flatMap(\.items)
+                    add(found.isEmpty ? [MealItemInput(name: String(line.prefix(60)), amount: 1, unit: "serving")] : found)
+                }
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                KitField("A yoghurt", text: $adding).submitLabel(.done)
+                if line.isEmpty {
+                    VStack(spacing: ChoiceRow.gap) {
+                        ForEach(matcher.known.prefix(6), id: \.name) { k in
+                            ChoiceRow(k.name) {
+                                add([MealItemInput(name: k.name, amount: k.amount, unit: k.unit, nutrients: k.nutrients, food: k.saved ? true : nil)])
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -257,7 +339,8 @@ struct MealFlow: View {
         saving = true
         defer { saving = false }
         if let id = editing, let draft = drafts.first {
-            let input = MealFix.Input(mealId: id, time: draft.time, text: draft.text)
+            let before = editingMeal?.meal.items.map(MealItemInput.init)
+            let input = MealFix.Input(mealId: id, time: draft.time, text: draft.text, items: draft.items == before ? nil : draft.items)
             if await journal.run(MealFix.self, input, confirmed: true)?.outcome == .applied { navigator.endFlow() }
             return
         }
@@ -282,10 +365,14 @@ struct MealFlow: View {
     }
 }
 
-/// One meal on the check page: its words, its time to change, and what it holds.
+/// One meal on the check page: its words, its time to change, its figures, and each thing in it.
 private struct MealCheckRow: View {
     @Binding var draft: FoodMatcher.Draft
     let day: DayKey
+    /// The only meal on the page shows its things; several show their figures alone.
+    let single: Bool
+    let add: () -> Void
+    let open: (Int) -> Void
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
@@ -299,7 +386,22 @@ private struct MealCheckRow: View {
                     .tint(look.palette.accent.color)
             }
             Text(MealCard.figures(draft.items, journal: journal)).type(TypeScale.body, .muted)
+            if single {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(draft.items.enumerated()), id: \.offset) { i, item in
+                        LinkRow(item.name, value: amount(item)) { open(i) }
+                    }
+                }
+                .padding(.top, Space.xs)
+                AddButton("Add something", action: add)
+            }
         }
+    }
+
+    /// "1.5 servings", "200 g".
+    private func amount(_ item: MealItemInput) -> String {
+        let plural = ["serving", "pack"].contains(item.unit) && item.amount != 1
+        return "\(journal.number(item.amount)) \(item.unit)\(plural ? "s" : "")"
     }
 
     private var time: Binding<Date> {

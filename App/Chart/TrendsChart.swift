@@ -398,7 +398,8 @@ struct ChartMarks: View {
             return (lo - pad).rounded(.down)...(hi + pad).rounded(.up)
         case .count:
             let top = figures.series.indices.filter { scale($0) == .count }.flatMap {
-                figures.series[$0].values + figures.series[$0].average
+                // A curve is the average alone, so the days it smooths do not set its height.
+                (xCount > Self.mostBars && !figures.series[$0].average.isEmpty ? [] : figures.series[$0].values) + figures.series[$0].average
             }.max() ?? 0
             let goal = band.map { $0.upperBound.isFinite ? $0.upperBound : $0.lowerBound } ?? 0
             return 0...max(1, max(top, rule ?? 0, goal) * 1.1)

@@ -89,9 +89,6 @@ struct LetterFlow: View {
                             Text("Covers \(journal.dayWords(payload.from)) to today. Earlier days don't fit.").type(TypeScale.bodyL)
                         }
                         Text(LetterWords.sends(payload)).type(TypeScale.bodyL, payload.isEmpty ? .muted : .text)
-                        if !payload.isEmpty {
-                            Text("A big one: about a tenth of today's Claude time.").type(TypeScale.body, .muted)
-                        }
                     } else {
                         Text("Counting").type(TypeScale.bodyL, .muted)
                     }

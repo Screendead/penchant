@@ -47,10 +47,10 @@ struct HistoryTiles: View {
         return id.map { look.habitInk(slot: journal.slot(of: $0)) }
     }
 
-    /// "Mostly 20:00 to 21:00".
+    /// "Mostly from 20:00".
     private func hourWords(_ hours: [Double]) -> String? {
         guard let top = hours.indices.max(by: { hours[$0] < hours[$1] }), hours[top] > 0 else { return nil }
-        return String(format: "Mostly %02d:00 to %02d:00", top, (top + 1) % 24)
+        return String(format: "Mostly from %02d:00", top)
     }
 }
 

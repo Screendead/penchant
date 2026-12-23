@@ -133,13 +133,13 @@ struct PatternDrawing: View {
 enum PatternWords {
     private static let days = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"]
 
-    /// "Fridays, 13 of 44"; "08:00 to 09:00, 58 of 59".
+    /// "Fridays, 13 of 44"; "From 08:00, 58 of 59".
     static func strip(_ d: Description) -> String { "\(slice(d)), \(d.sliceEntries) of \(d.entries)" }
 
     private static func slice(_ d: Description) -> String {
         switch d.kind {
         case .busiestWeekday(let w): days[w]
-        case .busiestHour(let h): String(format: "%02d:00 to %02d:00", h, (h + 1) % 24)
+        case .busiestHour(let h): String(format: "From %02d:00", h)
         default: ""
         }
     }

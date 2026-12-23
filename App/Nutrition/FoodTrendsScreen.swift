@@ -26,7 +26,7 @@ struct FoodTrendsScreen: View {
             journal.withHabits(
                 nutrient, food: FoodDay.of(byDay[day.text] ?? [], day: day).totals[nutrient], entries: entries[day] ?? [])
         }
-        let goal = journal.mealGuide.goals.first { $0.nutrient == nutrient }
+        let goal = journal.nutrientGoal(nutrient)
         let unit = GoalWords.unit(nutrient)
         let figures = ChartFigures(trend, name: NutrientNames.name(nutrient), unit: unit)
         let whole = trend.whole.count

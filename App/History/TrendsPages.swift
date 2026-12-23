@@ -3,82 +3,17 @@ import Kit
 import Store
 import SwiftUI
 
-/// History › Compare: up to three other habits, mood or weight, and one Health measure on Trends' chart.
+/// Where a link to Compare lands: History's chart with what it can be compared with under it.
 struct TrendsCompareScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @Environment(\.health) private var health
-    @State private var access: [TrendsHealth: HealthAccess] = [:]
 
     var body: some View {
         Page("History", back: { navigator.back() }) {
-            Text("Compare").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let selection = navigator.trendsSelection(journal) {
-                let others = journal.activeHabits.filter { $0.id != selection.subject.id }
-                let full = selection.compared.count >= TrendsSelection.maxCompared
-                VStack(spacing: ChoiceRow.gap) {
-                    ForEach(others, id: \.id) { habit in
-                        let on = selection.compared.contains(habit.id)
-                        ChoiceRow(habit.name, habitSlot: journal.slot(of: habit.id), selected: on) {
-                            choose {
-                                if on { $0.compared.removeAll { $0 == habit.id } } else { $0.compared.append(habit.id) }
-                            }
-                        }
-                        .disabled(full && !on)
-                    }
-                }
-                .padding(.top, Space.xxl)
-                VStack(spacing: ChoiceRow.gap) {
-                    ChoiceRow("Mood", selected: selection.mood) {
-                        choose {
-                            $0.mood.toggle()
-                            if $0.mood { $0.weight = false }
-                        }
-                    }
-                    ChoiceRow("Weight", selected: selection.weight) {
-                        choose {
-                            $0.weight.toggle()
-                            if $0.weight { $0.mood = false }
-                        }
-                    }
-                }
-                .padding(.top, Space.xl)
-                VStack(spacing: ChoiceRow.gap) {
-                    ForEach(TrendsHealth.allCases, id: \.self) { measure in
-                        switch access[measure] {
-                        case .connected?:
-                            ChoiceRow(measure.name, selected: selection.health == measure.rawValue) {
-                                choose { $0.health = $0.health == measure.rawValue ? nil : measure.rawValue }
-                            }
-                        case .notAsked?:
-                            LinkRow(measure.name, value: "Connect Health") { Task { await connect(measure) } }
-                        case .unavailable?, nil:
-                            EmptyView()
-                        }
-                    }
-                }
-                .padding(.top, Space.xl)
+                TrendsReading(selection: selection) { TrendsBody(data: $0) }
             }
         }
-        .task {
-            for measure in TrendsHealth.allCases {
-                access[measure] = await health.access(measure.topic, in: journal.healthFiles)
-            }
-        }
-    }
-
-    private func choose(_ change: (inout TrendsSelection) -> Void) {
-        guard var next = navigator.trendsSelection(journal) else { return }
-        change(&next)
-        navigator.trends = next
-    }
-
-    private func connect(_ measure: TrendsHealth) async {
-        let files = journal.healthFiles
-        guard await health.connect(measure.topic, in: files) else { return }
-        access[measure] = .connected
-        await health.refresh(files)
-        choose { $0.health = measure.rawValue }
     }
 }
 
