@@ -456,9 +456,11 @@ struct Flash: Equatable {
     /// Back to today, as the bar's Today does.
     func showToday() { day = today }
 
-    /// "3", "1.5": a count in the person's number format.
+    /// "3", "1.5": a count in the person's number format. A share of a serving (250 ml of a 175 ml glass) reads as "1.4".
     func number(_ x: Double) -> String {
-        x.formatted(.number.precision(.fractionLength(0...3)).locale(locale))
+        let hundredths = x * 100
+        let long = abs(hundredths - hundredths.rounded()) > 0.001
+        return x.formatted(.number.precision(.fractionLength(0...(long ? 1 : 2))).locale(locale))
     }
 
     /// "2 glasses", "1 cup": a count in the habit's own unit.

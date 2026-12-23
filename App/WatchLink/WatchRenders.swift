@@ -69,14 +69,15 @@ enum WatchRenders {
             kcal: 61, max: 185, ceiling: 165, linked: true)
         switch moment {
         case .timed:
-            face.cue = TrainCue.make(
-                n: 1, title: "Brisk walk", label: "Interval 2 of 4", endsAtMs: Int64((now.timeIntervalSince1970 + 107) * 1000),
-                totalSeconds: 180, bpmLow: 110, bpmHigh: 140, next: "Easy walk", step: "3.0")
+            face.title = "4×3 intervals"
+            face.kind = "intervals"
+            face.cue = PlayerRenders.run(.intervals, endingAt: now) { run, t in PlayerRenders.beat(&run, from: t, to: t + 700, bpm: 128) }
+                .cue(at: now)
         case .set:
             face.title = "Strength A"
             face.kind = "strength"
             face.bpm = 104
-            face.cue = TrainCue.make(n: 1, title: "Goblet squat", label: "12 reps · 16 kg", set: 2, sets: 3, next: "Rest", step: "4.1")
+            face.cue = PlayerRenders.run(.strength, endingAt: now) { PlayerRenders.secondSet(&$0, $1) }.cue(at: now)
         case .paused:
             face.phase = .paused
             face.held = 754

@@ -83,8 +83,13 @@ enum PlayerRenders {
     /// The render run's own host; the app's is empty in previews.
     @MainActor static let host = SessionHost()
 
-    /// A week's session with dumbbells and last time's sets, driven to a moment that is the journal's now.
     @MainActor private static func hold(_ journal: JournalModel, _ kind: SessionKind, _ drive: (inout SessionRun, Date) -> Date) {
+        host.hold(run(kind, endingAt: journal.clock(), drive), recorder: .watch)
+    }
+
+    /// A week's session with dumbbells and last time's sets, driven to a moment that is `now`. The Watch's pictures use it
+    /// too, so neither shows a step the engine never makes.
+    static func run(_ kind: SessionKind, endingAt now: Date, _ drive: (inout SessionRun, Date) -> Date) -> SessionRun {
         let weeks = (6...16).lazy.flatMap { weekSessions($0, equipment: [.dumbbells], cardio: .running) }
         guard var plan = weeks.first(where: { $0.kind == kind }) else { fatalError("no \(kind) session in the programme") }
         var last: [String: LastDone] = [:]
@@ -95,15 +100,14 @@ enum PlayerRenders {
         }
         plan.why = nil
         plan.hrStop = 92
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        func drawn(_ at: Date) -> (run: SessionRun, end: Date) {
-            var run = SessionRun(id: "render", ref: nil, plan: plan, startedAt: at, hrMax: 186, lastDone: last)
-            let end = drive(&run, at)
+        func driven(_ start: Date) -> (run: SessionRun, end: Date) {
+            var run = SessionRun(id: "render", ref: nil, plan: plan, startedAt: start, hrMax: 186, lastDone: last)
+            let end = drive(&run, start)
             return (run, end)
         }
         // Driven once to learn how long it takes, then again ending now.
-        let took = drawn(start).end.timeIntervalSince(start)
-        host.hold(drawn(journal.clock().addingTimeInterval(-took)).run, recorder: .watch)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        return driven(now.addingTimeInterval(-driven(start).end.timeIntervalSince(start))).run
     }
 
     @discardableResult private static func pass(_ run: inout SessionRun, _ at: Date) -> Date {
@@ -120,7 +124,7 @@ enum PlayerRenders {
         return at
     }
 
-    private static func secondSet(_ run: inout SessionRun, _ start: Date) -> Date {
+    static func secondSet(_ run: inout SessionRun, _ start: Date) -> Date {
         var at = toSet(&run, start) + 30
         run.apply(.setDone(run.draft(run.step)!), at: at)
         while run.phase != .waiting, !run.finished {
@@ -130,7 +134,7 @@ enum PlayerRenders {
         return at
     }
 
-    @discardableResult private static func beat(_ run: inout SessionRun, from: Date, to: Date, bpm: Int) -> Date {
+    @discardableResult static func beat(_ run: inout SessionRun, from: Date, to: Date, bpm: Int) -> Date {
         var at = from
         while at < to {
             at += 5
