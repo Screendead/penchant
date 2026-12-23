@@ -15,8 +15,9 @@ public struct PatternSettings: Sendable {
     public var line = 0.1
     /// Whether the line is held by the shown pairs together (their chances averaged) or by each alone.
     public var sharedLine = true
-    /// The least a shown difference may be, in the target's own day-to-day spread.
-    public var floorShare = 0.5
+    /// The least a shown difference may be, in the target's own day-to-day spread. At 0.5 the made-up people's strong
+    /// links were found half as often in a year (27% against 56%) for a wrong share of 3% against 6%.
+    public var floorShare = 0.25
     public var bootstrapDraws = 1000
     /// Before this many days nothing is fitted; before `findingDays` nothing fitted is a finding.
     public var fittingDays = 42

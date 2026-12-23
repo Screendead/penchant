@@ -36,8 +36,8 @@ enum PatternWords {
         case .dayBefore:
             if night { return isHabit ? "On nights after \(s.thing)" : "On nights after \(s.clause)" }
             // Sleep and recovery count on the day they end, so the day before's is the night before last.
-            if source == .sleep { return "Two days after you sleep longer" }
-            if source == .recovery { return "Two days after your heart rate variability is higher" }
+            if source == .sleep { return "The second day after a longer sleep" }
+            if source == .recovery { return "The second day after your heart rate variability is higher" }
             return isHabit ? "The day after \(s.thing)" : "The day after \(s.clause)"
         case .threeDays:
             return isHabit && !byAmount ? "After three days with more \(s.thing)" : "After three days of \(s.thing)"
@@ -109,7 +109,10 @@ enum PatternWords {
         let low = min(abs(range.lowerBound), abs(range.upperBound)), high = max(abs(range.lowerBound), abs(range.upperBound))
         let n = number(target, size)
         let unit = n.unit.map { " " + $0 } ?? (target == .pleasantness || target == .energy ? " on the wheel, -1 to 1" : target == .urge ? " of 5" : "")
-        return "\(n.number)\(unit) · \(number(target, low).number) to \(number(target, high).number) · \(days) days"
+        // Without its sign a range that reaches zero reads as one that does not.
+        let reaches = range.lowerBound <= 0 && range.upperBound >= 0
+        let between = reaches ? nil : "\(number(target, low).number) to \(number(target, high).number)"
+        return ["\(n.number)\(unit)", between, "\(days) days"].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func short(_ node: PatternNode, name: (String) -> String?) -> String {

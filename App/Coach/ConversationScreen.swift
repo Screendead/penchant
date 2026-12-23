@@ -48,6 +48,7 @@ struct ConversationScreen: View {
         .accessibilityAction(.escape) { navigator.closeCoach() }
         // The thread is seen whenever it is on screen with the app in front.
         .onAppear { seen() }
+        .onDisappear { conversation.forgetCleared() }
         .onChange(of: scenePhase) { seen() }
         .onChange(of: conversation.unseenReply) { seen() }
     }
@@ -79,6 +80,9 @@ struct ConversationScreen: View {
             if !conversation.messages.isEmpty {
                 QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
                     .accessibilityIdentifier("coach.clear")
+            } else if conversation.cleared != nil {
+                QuietButton("Undo") { withAnimation(look.change()) { conversation.takeBackClear() } }
+                    .accessibilityIdentifier("coach.unclear")
             }
         }
         .frame(minHeight: Sizes.hitTarget)
@@ -159,7 +163,9 @@ struct ConversationScreen: View {
     private func settle(_ scroller: ScrollViewProxy, room: CGFloat) {
         let messages = conversation.messages
         guard following, let last = messages.last else { return }
-        let from = messages.lastIndex { $0.from == .person } ?? messages.count - 1
+        // Said unasked, the coach's own message is the turn.
+        let unasked = last.from == .coach && last.answers == nil && last.answeredBy != .phone
+        let from = unasked ? messages.count - 1 : messages.lastIndex { $0.from == .person } ?? messages.count - 1
         var tall = messages[from...].reduce(CGFloat(messages.count - 1 - from) * Space.l) { $0 + (heights[$1.id] ?? 0) }
         if conversation.working != nil { tall += Space.l + (heights[Self.working] ?? 0) }
         withAnimation(look.change()) {
@@ -196,8 +202,7 @@ private struct MessageView: View {
             }
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
-                // A suggestion stands until something else is said.
-                ReplyView(blocks: last ? message.blocks : message.blocks.filter { if case .replies = $0.kind { false } else { true } })
+                ReplyView(blocks: standing)
                 if last {
                     // Only a Claude reply says what it read; a phone reply has no footer.
                     if let read = message.read { ReadFooter(read: read) }
@@ -205,6 +210,21 @@ private struct MessageView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// A suggestion stands until something else is said, and the drawing of a week or a session until its change is taken
+    /// back: both draw the plan as it is now.
+    private var standing: [CoachBlock] {
+        let undone = message.blocks.contains {
+            if case .receipt(let words, _, _) = $0.kind { words.hasPrefix(ChangeRow.undone) } else { false }
+        }
+        return message.blocks.filter {
+            switch $0.kind {
+            case .replies: last
+            case .planPreview, .sessionPreview: !undone
+            default: true
+            }
         }
     }
 

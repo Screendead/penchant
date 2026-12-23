@@ -58,7 +58,8 @@ extension PatternsModel {
             case .partial: .partial
             default: .done
             }
-            return SessionMoment(day: day, state: state)
+            let at = (log.startedAtMs ?? log.loggedAtMs).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            return SessionMoment(day: day, state: state, at: at, effort: log.effort)
         }
         var input = InsightsInput(
             today: journal.today, journal: days, sessions: sessions, calendar: calendar, habitNames: Self.names(journal))
@@ -66,6 +67,11 @@ extension PatternsModel {
         input.moods = ReportInputs.moods(moodRecords, days: journal.days)
         input.meals = ReportInputs.meals(meals, days: journal.days)
         input.weights = ReportInputs.weights(await journal.allRecords(.weighIns))
+        input.urges = WeekReads.urges(await journal.allRecords(.urges).compactMap(\.urge))
+        input.checkIns = ReportInputs.checkIns(await journal.allRecords(.checkIns))
+        input.health = ReportInputs.health(journal.readHealth())
+        input.alcoholHabits = Set(journal.habits.filter { $0.category == .alcohol }.map(\.id))
+        input.caffeineHabits = Set(journal.habits.filter { $0.category == .caffeine }.map(\.id))
         return input
     }
 

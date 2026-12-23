@@ -508,8 +508,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }.joined(separator: "\n")
     }
 
-    /// An empty conversation, for good: what was said is not read back, and an answer under way is dropped.
+    /// What `clear` took away, until something is said or the conversation is closed.
+    private(set) var cleared: (messages: [CoachMessage], before: Date?)?
+
+    /// An empty conversation: what was said is not read back, and an answer under way is dropped.
     func clear() {
+        cleared = (messages, context.settings.threadClearedAt)
         context.settings.threadClearedAt = context.journal.clock()
         messages = []
         next = []
@@ -517,6 +521,15 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn?.cancel()
         coach?.keepWaiting([])
     }
+
+    func takeBackClear() {
+        guard let cleared, messages.isEmpty else { return }
+        context.settings.threadClearedAt = cleared.before
+        messages = cleared.messages
+        self.cleared = nil
+    }
+
+    func forgetCleared() { cleared = nil }
 
     /// False once the message was cleared.
     private func isShown(_ messageID: String) -> Bool { messages.contains { $0.id == messageID } }
@@ -619,6 +632,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         answeredBy: CoachMessage.Answerer = .phone, read: ReadLine? = nil, waitingSince: Date? = nil, answers: String? = nil,
         keptUntil: Date? = nil, id: String = UUID().uuidString
     ) -> String {
+        cleared = nil
         messages.append(
             CoachMessage(
                 id: id, from: from, at: context.journal.clock(), blocks: blocks, spoken: spoken, answeredBy: answeredBy,

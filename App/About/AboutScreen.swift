@@ -114,6 +114,7 @@ struct DiagnosticsScreen: View {
     @State private var events: [DiagEvent] = []
     @State private var area: DiagArea?
     @State private var areas: [DiagArea] = []
+    @State private var findings = false
     let timeZone: TimeZone
     let now: () -> Date
 
@@ -124,9 +125,14 @@ struct DiagnosticsScreen: View {
     }
 
     var body: some View {
+        if findings { FindingsPreview { findings = false } } else { page }
+    }
+
+    private var page: some View {
         AboutPage(title: "Diagnostics") {
             RowGroup {
                 LinkRow("Send a debug bundle") { navigator.start(.debugBundle) }
+                LinkRow("What goes with what", value: "Preview") { findings = true }
             }
             RowGroup("What happened recently") {
                 if areas.count > 1 {

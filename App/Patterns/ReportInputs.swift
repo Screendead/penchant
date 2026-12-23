@@ -18,7 +18,13 @@ enum ReportInputs {
             if log.span == .today, let day = log.day.flatMap(DayKey.init(parsing:)), days.day(containing: at) != day {
                 at = days.start(of: day).addingTimeInterval(12 * 3600)
             }
-            return MoodMoment(at: at, words: words)
+            // Only a feeling picked by its word has a place on the wheel both ways, and only an answer about a moment the
+            // app drew says how the person usually is.
+            let place = log.feelings.first.flatMap { f in f.word.flatMap { MoodValence.words[$0] } }
+            let drawn = log.promptKind == .checkIn && log.span == .now ? log.promptedAtMs : nil
+            return MoodMoment(
+                at: at, words: words, pleasantness: place?.valence, energy: place?.arousal,
+                drawnAt: drawn.map { Date(timeIntervalSince1970: Double($0) / 1000) })
         }
     }
 
@@ -37,9 +43,33 @@ enum ReportInputs {
             }
             guard !meal.items.isEmpty else { return [MealMoment(at: at)] }
             return meal.items.map { item in
-                MealMoment(at: at, countsAs: item.counts?.first?.habit, kinds: item.saved ? [item.name] : [])
+                let n = item.nutrients.values
+                return MealMoment(
+                    at: at, countsAs: item.counts?.first?.habit, kinds: item.saved ? [item.name] : [], kcal: n[.kcal],
+                    caffeineMg: n[.caffeineMg], alcoholG: n[.alcoholG])
             }
         }
+    }
+
+    static func checkIns(_ records: [SealedRecord]) -> [UrgeCheckIn] {
+        records.compactMap { r in
+            guard let c = r.checkIn, let strength = c.strength else { return nil }
+            return UrgeCheckIn(
+                at: r.createdAt.date, drawnAt: c.promptedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) },
+                strength: Int(strength))
+        }
+    }
+
+    /// Nil until Apple Health has given a day.
+    static func health(_ daily: HealthDaily?) -> [HealthDay]? {
+        guard let daily, !daily.days.isEmpty else { return nil }
+        return daily.days.compactMap { key, day in
+            DayKey(parsing: key).map {
+                HealthDay(
+                    day: $0, sleepMinutes: day["sleepAsleep"], hrv: day["heartRateVariabilitySDNN"], restingRate: day["restingHeartRate"],
+                    steps: day["stepCount"])
+            }
+        }.sorted { $0.day < $1.day }
     }
 
     static func weights(_ records: [SealedRecord]) -> [WeightMoment] {
