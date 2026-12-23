@@ -1021,7 +1021,7 @@ private func blockForStep(_ step: StepSpec) -> Block {
     let figure = lift?.0.figure ?? cardioFigureFor(step.variant)
     if let seconds = step.seconds {
         return Block(
-            name: name + zoneWord(step.zone), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
+            name: name + zoneWord(step.zone, after: name), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
             figure: figure, howTo: lift?.0.howTo ?? [], variant: step.variant,
             moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) }, bounds: step.bounds.map(StepBounds.init))
     }
@@ -1051,13 +1051,12 @@ private func target(_ z: Zone?) -> Target {
     }
 }
 
-private func zoneWord(_ z: Zone?) -> String {
-    guard let z else { return "" }
-    switch z.type {
-    case .hr: return " · \(EffortWord(percentOfMax: (z.low + z.high) / 2).rawValue)"
-    case .rpe: return " · \(EffortWord(borg: (z.low + z.high) / 2).rawValue)"
-    case .rir: return ""
-    }
+/// How hard, unless the name says so already ("Easy walk").
+private func zoneWord(_ z: Zone?, after name: String) -> String {
+    guard let z, z.type != .rir else { return "" }
+    let middle = (z.low + z.high) / 2
+    let word = (z.type == .hr ? EffortWord(percentOfMax: middle) : EffortWord(borg: middle)).rawValue
+    return name.lowercased().contains(word) ? "" : " · \(word)"
 }
 
 /// How hard, in the words a workout logged by hand is asked in.

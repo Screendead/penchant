@@ -63,7 +63,7 @@ import XCTest
         let id = wine(journal)
         let share = "Friends comes with 40% of entries: 12 of 30 in the last 90 days."
         let report = PhoneTierRenders.describing(
-            InsightsReport(asOf: journal.today), [(id, "trigger:social.friends", share), (id, "hour:20", "Most at 20:00.")])
+            InsightsReport(asOf: journal.today), [(id, "trigger:social.friends", share), (id, "hours:19", "Most from 19:00 to 22:00.")])
         XCTAssertEqual(report.descriptions.count, 2)
         let held1 = PatternsModel(report: report)
         journal.patterns = held1
