@@ -141,13 +141,14 @@ struct EntryIndex {
                 counting: .evening)
         }
         figureHabits = Derived { j.habits.map(FigureHabit.init(habit:)) }
-        windowBook = Derived {
+        windowBook = Derived(clock: clock) { now in
             let days = j.derived.eveningDays.value, habits = j.derived.figureHabits.value, today = j.today
             let moods = j.records[.moods] ?? [], weights = j.records[.weighIns] ?? []
-            return Memo { units in
+            let books = Memo { units in
                 FigureBook(
                     days: days, habits: habits, today: today, moods: j.moodDays(moods), weights: j.weightDays(weights, units: units))
             }
+            return (books, endOfDay(now))
         }
 
         health = Derived(clock: clock) { now in
