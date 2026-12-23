@@ -370,13 +370,19 @@ struct TodaysSessionPage: View {
         let session = journal.scheduled(count: 1).first { ($0.ref ?? $0.plan.key) == need.id.subject }
         let eased = session?.swappedFrom != nil ? journal.readiness.reasons.first.map { "Eased. \($0)" } : nil
         FlowPage(
-            need.title, lead: eased, page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back,
-            leave: WalkThroughStep.leave(step, done: done),
+            session.map { "\($0.plan.title), \($0.plan.minutes) min" } ?? need.title,
+            eyebrow: session.map { "Today, \(journal.timeWords($0.at))" }, lead: eased,
+            page: step?.page ?? 0, of: step?.pages ?? 1, back: step?.back, leave: WalkThroughStep.leave(step, done: done),
             primary: session.map { s in FlowAction("Start") { start(s) } },
             secondary: FlowAction("Not today") {
                 journal.putAway(need, until: journal.days.start(of: journal.today.adding(days: 1)))
                 done()
-            })
+            }
+        ) {
+            if let session {
+                ExerciseFigure(figure: Fig.id(for: session.plan)).frame(maxWidth: .infinity).frame(height: TrainingHero.stage)
+            }
+        }
     }
 
     private func start(_ s: ScheduledSession) {

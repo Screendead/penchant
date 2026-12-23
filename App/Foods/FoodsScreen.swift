@@ -104,7 +104,7 @@ struct FoodEditFlow: View {
             "What's it called?", page: 0, of: 3, leave: close,
             primary: FlowAction("Next", enabled: !trimmed.isEmpty) { page = 1 }
         ) {
-            KitField("Greek yoghurt, oat milk", text: $name)
+            KitField("Greek yoghurt, oat milk", text: $name).startsTyping()
                 .submitLabel(.next)
                 .onSubmit { if !trimmed.isEmpty { page = 1 } }
             VStack(alignment: .leading, spacing: 0) {

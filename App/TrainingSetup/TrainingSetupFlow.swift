@@ -281,7 +281,7 @@ struct SetupGoalWordsPage: View {
                 done()
             }
         ) {
-            KitField("Say it in a few words", text: $answers.goalWords)
+            KitField("Say it in a few words", text: $answers.goalWords).startsTyping()
         }
     }
 }
@@ -448,7 +448,7 @@ struct SetupBornPage: View {
             primary: FlowAction("Build my plan", enabled: valid, action: done)
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
-                KitField("Year", text: $answers.birthYear)
+                KitField("Year", text: $answers.birthYear).startsTyping()
                     .keyboardType(.numberPad)
                 ProblemLine(text: problem)
             }

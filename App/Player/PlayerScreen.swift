@@ -297,7 +297,8 @@ private struct StepPage: View {
                 }
             }
             HStack(spacing: Space.xxl) {
-                round(.previous, "Back a step", 56) { host.apply(.previous) }.disabled(run.step == 0 || run.breach != nil)
+                round(.previous, "Back a step", 56) { host.apply(.previous) }
+                    .disabled((run.step == 0 && (run.move(at: now)?.index ?? 0) == 0) || run.breach != nil)
                 round(run.paused ? .play : .pause, run.paused ? "Go on" : "Pause", 72) { host.apply(run.paused ? .resume : .pause) }
                     .disabled(run.breach != nil)
                 round(.skip, "Next step", 56) { host.apply(.next) }.disabled(run.breach != nil)

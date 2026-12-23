@@ -147,7 +147,7 @@ struct HabitEditFlow: View {
                 ? FlowAction("Next", enabled: !trimmed.isEmpty) { step = .unit }
                 : FlowAction("Save", enabled: !trimmed.isEmpty && trimmed != habit?.name && !saving) { saveName() }
         ) {
-            KitField("Coffee, gum, wine", text: $name)
+            KitField("Coffee, gum, wine", text: $name).startsTyping()
                 .submitLabel(isNew ? .next : .done)
                 .onSubmit { if !trimmed.isEmpty { if isNew { step = .unit } else { saveName() } } }
         }

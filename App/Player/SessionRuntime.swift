@@ -23,6 +23,8 @@ import Wire
     private var ticker: Task<Void, Never>?
     private var sentCue: TrainCue?
     private var activityShown: SessionActivityState?
+    /// The step or the move inside it that the Lock Screen and the alerts were last told of.
+    private var told: String?
     private let sounds = StepSounds()
     private var alerts: SessionAlerts?
 
@@ -35,7 +37,7 @@ import Wire
         }
         tape = stored
         alerts = SessionAlerts(notifier)
-        showActivity(run, at: journal.clock())
+        tell(run, at: journal.clock())
         return run
     }
 
@@ -46,7 +48,7 @@ import Wire
         write(journal)
         let now = journal.clock()
         if let cue = run.cue(at: now) { sounds.play(cue.s, .now, cue.now) }
-        showActivity(run, at: now)
+        tell(run, at: now)
     }
 
     /// `op` nil: the clock moved the run on by itself, which a replay works out again.
@@ -59,6 +61,17 @@ import Wire
         else { return }
         if run.breach != nil, before.breach == nil { sounds.alarm() }
         if run.finished, !before.finished { sounds.play("end", .now, "Session done") }
+        tell(run, at: now)
+    }
+
+    /// A move that ends inside a step, as a warm-up's do, changes nothing in the run, only what its clock shows.
+    func moved(_ run: SessionRun, at now: Date) {
+        guard let shown = run.cue(at: now)?.s, shown != told else { return }
+        tell(run, at: now)
+    }
+
+    private func tell(_ run: SessionRun, at now: Date) {
+        told = run.cue(at: now)?.s
         showActivity(run, at: now)
         alerts?.follow(run, at: now)
     }

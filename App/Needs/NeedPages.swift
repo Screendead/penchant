@@ -236,7 +236,7 @@ struct SaveRecoveryKeyPage: View {
             primary: FlowAction("Check", enabled: !typed.isEmpty) { Task { await check() } }
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
-                KitField("Recovery key", text: $typed, kind: .code)
+                KitField("Recovery key", text: $typed, kind: .code).startsTyping()
                 if let problem { Text(problem).type(TypeScale.body, .danger) }
             }
         }

@@ -134,7 +134,7 @@ struct HouseholdJoinFlow: View {
                     HouseholdInvite.parse(code).map(join)
                 }
             ) {
-                KitField("ABCD-EFGH-…", text: $code, kind: .code)
+                KitField("ABCD-EFGH-…", text: $code, kind: .code).startsTyping()
                 if let problem { Text(problem).type(TypeScale.body, .danger).padding(.top, Space.l) }
             }
         } else {

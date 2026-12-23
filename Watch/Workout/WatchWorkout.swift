@@ -503,6 +503,7 @@ import Wire
     private func finish(save wanted: Bool?) async {
         guard let session, let builder, !finishing else { return }
         finishing = true
+        face?.held = builder.elapsedTime
         face?.phase = .saving
         face?.stopped = nil
         let now = Date()

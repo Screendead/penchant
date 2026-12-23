@@ -77,10 +77,16 @@ extension JournalModel {
         let monday = today.monday
         let guessed = patterns.calls.contains { $0.week == monday.text && !$0.guesses.isEmpty }
         let report = patterns.report
-        let year = Year.inSeason(today).flatMap { y in entries.isEmpty && report == nil ? nil : y }
+        let year = Year.inSeason(today).flatMap { y in began.map { $0.adding(days: 30) <= today } == true ? y : nil }
         return ModelOutputs(
             callItOpen: !activeHabits.isEmpty && CallIt.open(monday, today: today) && !guessed, report: report,
             weeklyCardReady: patterns.weekWaiting.flatMap { holds(week: $0) ? $0 : nil }, yearReady: year)
+    }
+
+    /// The day of the first entry.
+    private var began: DayKey? {
+        let logged = derived.eveningDays.value
+        return logged.habitIDs.compactMap { logged.span(of: $0)?.lowerBound }.min()
     }
 
     /// A week from before the first thing logged has nothing to look back on.

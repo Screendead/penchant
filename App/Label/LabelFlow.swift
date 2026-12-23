@@ -398,7 +398,7 @@ struct LabelFlow: View {
                 Task { await create(trimmed) }
             }
         ) {
-            KitField("Wine, beer, coffee", text: $newName).submitLabel(.done)
+            KitField("Wine, beer, coffee", text: $newName).startsTyping().submitLabel(.done)
         }
     }
 

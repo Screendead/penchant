@@ -44,6 +44,8 @@ struct Flash: Equatable {
     private(set) var habits: [Habit] = []
     /// Entries from `windowStart` on, oldest first.
     private(set) var entries: [Entry] = []
+    /// `SessionHost` holds a session, so nothing asks to start one.
+    var inSession = false
     /// Ids of entries written on this phone and not yet on the server.
     private(set) var pending: Set<String> = []
     private(set) var loaded = false
@@ -551,7 +553,7 @@ struct Flash: Equatable {
         }
         var input = NeedsInput(
             habits: habits.map(NeedsHabit.init(habit:)), uses: derived.index.value.uses, cleanDays: cleanDays,
-            sessions: TrainingNeeds.sessions(self), checkIns: checkIns,
+            sessions: TrainingNeeds.sessions(self).filter { !inSession || $0.doneAt != nil }, checkIns: checkIns,
             urges: urges.map {
                 UrgeFact(
                     id: $0.id, at: $0.createdAt.date, followUpAccepted: urgeFollowUps.contains($0.id),

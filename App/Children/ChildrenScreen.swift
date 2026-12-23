@@ -222,7 +222,7 @@ struct ChildEditFlow: View {
             "What's their name?", page: index, of: steps.count, leave: leave,
             primary: FlowAction("Next", enabled: !trimmed.isEmpty, action: next), secondary: saveNow
         ) {
-            KitField("Name", text: $name).submitLabel(.next).onSubmit { if !trimmed.isEmpty { next() } }
+            KitField("Name", text: $name).startsTyping().submitLabel(.next).onSubmit { if !trimmed.isEmpty { next() } }
         }
     }
 

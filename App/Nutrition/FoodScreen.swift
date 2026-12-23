@@ -322,7 +322,7 @@ struct FoodAnswersFlow: View {
                 } : nil
         ) {
             if p.choices.isEmpty {
-                KitField("Centimetres", text: $height).keyboardType(.decimalPad)
+                KitField("Centimetres", text: $height).startsTyping().keyboardType(.decimalPad)
             } else {
                 VStack(spacing: ChoiceRow.gap) {
                     ForEach(p.choices, id: \.self) { c in

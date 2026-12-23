@@ -36,7 +36,7 @@ struct MarkDateFlow: View {
             "What happened?", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() },
             primary: FlowAction("Next", enabled: !trimmed.isEmpty) { page = 1 }
         ) {
-            KitField("New job", text: $name)
+            KitField("New job", text: $name).startsTyping()
                 .onChange(of: name) { _, new in
                     if new.count > DateMarker.nameLimit { name = String(new.prefix(DateMarker.nameLimit)) }
                 }

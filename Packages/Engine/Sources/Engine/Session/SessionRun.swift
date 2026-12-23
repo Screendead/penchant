@@ -133,13 +133,13 @@ public struct SessionRun: Equatable, Sendable {
         case .resume:
             if breach == nil, !held { resumeClock(now) }
         case .next:
-            if breach == nil, !finished, !held {
+            if breach == nil, !finished, !held, !turn(by: 1, now) {
                 keepHoldSoFar(now)
                 resumeClock(now)
                 advance(now)
             }
         case .previous:
-            if breach == nil, !finished, !held { previous(now) }
+            if breach == nil, !finished, !held, !turn(by: -1, now) { previous(now) }
         case .addRest:
             addRest()
         case .end:
@@ -252,6 +252,18 @@ public struct SessionRun: Equatable, Sendable {
         guard held else { return }
         held = false
         resumeClock(now)
+    }
+
+    /// To the move after or before this one inside a step that has several, as a warm-up does. False when there is none.
+    private mutating func turn(by way: Int, _ now: Date) -> Bool {
+        guard let s = current, let total = s.seconds, let at = move(at: now)?.index else { return false }
+        let lengths = Self.moveLengths(s)
+        guard lengths.indices.contains(at + way) else { return false }
+        resumeClock(now)
+        if phase == .leadIn { watch.began(atMs: ms(now)) }
+        phase = .running
+        endsAt = now.addingTimeInterval(TimeInterval(total - lengths[..<(at + way)].reduce(0, +)))
+        return true
     }
 
     mutating func previous(_ now: Date) {

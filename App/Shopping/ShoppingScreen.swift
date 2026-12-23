@@ -281,7 +281,7 @@ struct ShopFlow: View {
         ) {
             HStack(spacing: Space.s) {
                 Text(currencySymbol).type(TypeScale.displayXL, .muted)
-                KitField("0.00", text: $total).keyboardType(.decimalPad)
+                KitField("0.00", text: $total).startsTyping().keyboardType(.decimalPad)
                     .onChange(of: total) { _, _ in if reading?.choices.contains(amount ?? -1) != true { fromReceipt = false } }
             }
         }

@@ -174,7 +174,7 @@ private struct IntakePage: View {
                 primary: FlowAction("Save", enabled: fits) { save(.init(id: question.id, number: value)) }, secondary: clear
             ) {
                 HStack(spacing: Space.s) {
-                    KitField(question.unit ?? "Number", text: $text).keyboardType(.decimalPad)
+                    KitField(question.unit ?? "Number", text: $text).startsTyping().keyboardType(.decimalPad)
                     if let unit = question.unit { Text(unit).type(TypeScale.bodyL, .muted) }
                 }
             }
@@ -185,7 +185,7 @@ private struct IntakePage: View {
                 primary: FlowAction("Save", enabled: !trimmed.isEmpty) { save(.init(id: question.id, text: String(trimmed.prefix(1000)))) },
                 secondary: clear
             ) {
-                KitField("Your answer", text: $text)
+                KitField("Your answer", text: $text).startsTyping()
             }
         }
     }

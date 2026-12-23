@@ -97,7 +97,7 @@ struct WhatWasGoingOn: View {
             "What was it?", back: { typing = false }, leave: leave,
             primary: FlowAction("Add", enabled: !tag.isEmpty) { add(tag) }
         ) {
-            KitField("Work, a party, a long day", text: $typed)
+            KitField("Work, a party, a long day", text: $typed).startsTyping()
                 .submitLabel(.done)
                 .onSubmit { if !tag.isEmpty { add(tag) } }
         }

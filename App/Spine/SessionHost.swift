@@ -23,7 +23,9 @@ enum SessionRecorder: Equatable, Sendable {
 /// The running session, one per app process. Screens only observe it: dismissing, replacing or popping the player
 /// does nothing to the run. Only `end` stops it.
 @MainActor @Observable final class SessionHost {
-    private(set) var run: SessionRun?
+    private(set) var run: SessionRun? {
+        didSet { if (run == nil) != (oldValue == nil) { journal?.inSession = run != nil } }
+    }
     private(set) var recorder: SessionRecorder = .none
     /// The id of the log the wrist's End just saved, for the player to go on to its feedback.
     private(set) var endedOnWrist: String?
@@ -51,6 +53,7 @@ enum SessionRecorder: Equatable, Sendable {
         watchPresent: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.journal = journal
+        journal.inSession = run != nil
         refusesSaves = false
         self.workouts = workouts
         self.watch = watch
@@ -111,7 +114,7 @@ enum SessionRecorder: Equatable, Sendable {
             runtime.changed(from: before, to: current, by: nil, at: now, journal: journal)
             follow(from: before, to: current)
         } else {
-            // A move inside the step may have changed.
+            runtime.moved(current, at: now)
             sendCue()
         }
         runtime.sound(current, at: now)

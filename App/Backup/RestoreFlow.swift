@@ -67,7 +67,7 @@ struct RestoreFlow: View {
                 primary: FlowAction("Open", enabled: !keyText.isEmpty) { open(file) }
             ) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    KitField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $keyText, kind: .code)
+                    KitField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $keyText, kind: .code).startsTyping()
                     if let problem { Text(problem).type(TypeScale.body, .danger) }
                 }
             }
