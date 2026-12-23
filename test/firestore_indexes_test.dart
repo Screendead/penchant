@@ -59,6 +59,12 @@ final List<QueryShape> _swiftQueries = <QueryShape>[
     filters: <Filter>[_eq('ownerID')],
     orders: <Order>[_desc('createdAt')],
   ),
+  for (final String collection in <String>['checkIns', 'weighIns', 'dayStates'])
+    _shape(
+      collection: collection,
+      filters: <Filter>[_eq('ownerID'), _range('createdAt')],
+      orders: <Order>[_desc('createdAt')],
+    ),
   _shape(
     collection: 'activities',
     filters: <Filter>[_eq('ownerID'), _range('createdAt')],
