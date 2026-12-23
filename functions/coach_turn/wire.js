@@ -4,7 +4,9 @@
 // The validator returns null for anything outside the shape; it never throws.
 
 const AREAS = ['habits', 'food', 'training', 'mood', 'notes', 'health', 'calendar', 'findings'];
-const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names'];
+const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names', 'label'];
+// With ability talk: the coach the phone chose itself, which skips the router.
+const DOMAINS = ['general', 'food', 'train'];
 const TRIGGERS = [
   'message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames', 'breach', 'weekStart', 'intakeDone',
   'planDay',
@@ -25,16 +27,22 @@ const CAPS_FAMILY = 'coach1';
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
-  ledger: 'training', medals: 'training',
-  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', labelPhoto: 'food',
+  ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training',
+  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food',
   health: 'health', body: 'health', breach: 'health',
-  habits: 'habits', habit: 'habits', log: 'habits',
+  habits: 'habits', habit: 'habits', log: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
   mood: 'mood',
   notes: 'notes', note: 'notes', labels: 'notes',
   findings: 'findings',
   descriptions: 'habits', letters: 'habits', markers: 'habits', moments: 'habits',
   calendar: 'calendar',
 };
+// The parts look_up may name; the phone answers each (App/Coach/TalkParts.swift).
+const LOOK_UP_PARTS = [
+  'habits', 'entries', 'urges', 'checkIns', 'mood', 'notes', 'body', 'meals', 'foods', 'aim', 'kitchen', 'household', 'shopping',
+  'plan', 'logs', 'ledger', 'intake', 'medals', 'findings', 'descriptions', 'letters', 'moments', 'markers',
+];
+const PHOTOS = ['labelPhoto', 'kitPhoto'];
 
 const MAX_TEXT = 2000;
 const MAX_CAPS = 120;
@@ -116,6 +124,7 @@ function validRequest(raw) {
   if (!isStr(d.turnId, 64) || !/^[0-9A-Fa-f-]{32,36}$/.test(d.turnId)) return null;
   if (!isInt(d.round) || d.round < 0 || d.round > 6) return null;
   if (d.ability !== null && !ABILITIES.includes(d.ability)) return null;
+  if (d.domain != null && (d.ability !== 'talk' || !DOMAINS.includes(d.domain))) return null;
   if (!TRIGGERS.includes(d.trigger)) return null;
   if (!optStr(d.text, MAX_TEXT)) return null;
   const card = validCard(d.card);
@@ -135,7 +144,8 @@ function validRequest(raw) {
   if (d.trigger === 'planDay' && (d.ability !== 'talk' || d.text == null || d.text.trim() === '')) return null;
   if ((d.trigger === 'breach') !== (d.parts.breach !== undefined)) return null;
   if (d.parts.breach !== undefined && !validBreach(d.parts.breach)) return null;
-  if (d.parts.labelPhoto !== undefined && !validPhoto(d.parts.labelPhoto)) return null;
+  if (PHOTOS.some((p) => d.parts[p] !== undefined && !validPhoto(d.parts[p]))) return null;
+  if (d.ability === 'label' && (d.parts.labelPhoto === undefined || Object.keys(d.parts).length !== 1)) return null;
   if (d.ability === null && d.trigger !== 'habitNames' && (d.text == null || d.text.trim() === '')) return null;
   return {
     v: 1,
@@ -143,6 +153,7 @@ function validRequest(raw) {
     turnId: d.turnId.toLowerCase(),
     round: d.round,
     ability: d.trigger === 'habitNames' ? 'names' : d.ability,
+    domain: d.domain ?? null,
     trigger: d.trigger,
     text: d.text,
     card,
@@ -173,7 +184,7 @@ function validBreach(b) {
     (b.bpm == null || num(b.bpm, 20, 260));
 }
 
-// parts.labelPhoto: one JPEG, base64.
+// A photo part: one JPEG, base64.
 const validPhoto = (p) => typeof p === 'string' && p.length <= MAX_PHOTO_CHARS && p.startsWith('/9j/') && BASE64.test(p);
 
 // Every consent area this request carries content from.
@@ -190,6 +201,8 @@ module.exports = {
   ABILITIES,
   AREAS,
   CAPS_FAMILY,
+  LOOK_UP_PARTS,
+  PHOTOS,
   MAX_CAPS,
   MAX_CARRY_CHARS,
   MAX_PAYLOAD_CHARS,

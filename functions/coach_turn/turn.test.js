@@ -163,14 +163,16 @@ test('talk streams prose, caches tools and system, and never forces a tool', asy
   ] });
   assert.equal(r.result.done.reason, 'ok');
   assert.equal(r.result.done.reply.blocks[0].type, 'link');
-  assert.ok(r.chunks.some((c) => c.type === 'text' && c.text === 'Settings, Privacy.'));
   const req = r.client.requests[0];
   assert.equal(req.model, 'claude-sonnet-5-5');
   assert.equal(req.output_config.effort, 'medium');
   assert.deepEqual(req.thinking, { type: 'adaptive' });
   assert.ok(!('tool_choice' in req));
   assert.deepEqual(req.system.at(-1).cache_control, { type: 'ephemeral' });
-  assert.match(req.system.at(-1).text, /App guide/);
+  // The link is the whole answer: no second call to say so.
+  assert.equal(r.client.requests.length, 1);
+  const spoken = await run({ reqData: data({ ability: 'talk' }), replies: [text('Settings, Privacy.')] });
+  assert.ok(spoken.chunks.some((c) => c.type === 'text' && c.text === 'Settings, Privacy.'));
 });
 
 test('a link to a place this build lacks is refused to the model as needs_update', async () => {
@@ -197,13 +199,12 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   const second = await run({
     reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output: { a: { rows: [[14]] } }, areas: ['habits'], refused: null }] }),
     replies: [
-      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Coffees this week' } }] },
-      text('14 this week, 99 last.'),
+      { stop_reason: 'tool_use', content: [{ type: 'text', text: '14 this week, 99 last.' }, { type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Coffees this week' } }] },
     ],
   });
   assert.equal(second.result.done.reason, 'ok');
   // 99 was never sent, so the prose goes.
-  assert.equal(second.result.done.reply.text, 'Here it is.');
+  assert.equal(second.result.done.reply.text, '');
   assert.equal(second.result.done.reply.blocks[0].type, 'table');
   assert.equal(second.client.requests[0].messages.at(-1).content[0].tool_use_id, 'q1');
   assert.equal(second.db.store.get('allowances/u1').used, 2);
@@ -268,27 +269,13 @@ test('ask: a sentence pointing at a place on the screen is dropped from the pros
   const answer = (words) => run({
     reqData: data({ ability: 'ask', round: 1, carry: first.result.carry, toolResults: results }),
     replies: [
-      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 's1', name: 'show_result', input: { as: 'table', query: 'a', alt: 'Both months, shown below.' } }] },
-      text(words),
+      { stop_reason: 'tool_use', content: [{ type: 'text', text: words }, { type: 'tool_use', id: 's1', name: 'show_result', input: { as: 'table', query: 'a', alt: 'Both months, shown below.' } }] },
     ],
   });
   const kept = (await answer('Yes, a bit. See the table above.')).result.done.reply;
   assert.equal(kept.text, 'Yes, a bit.');
   assert.equal(kept.blocks[0].alt, 'Your results.');
-  assert.equal((await answer('Totals are in the table above.')).result.done.reply.text, 'Here it is.');
-});
-
-test('ask: the prompt asks for a verdict first, learnt from row counts, and a chart for change over time', () => {
-  const prompt = SPECIALISTS.ask.system.join('\n');
-  assert.match(prompt, /Open with the verdict, answering the question as asked/);
-  assert.match(prompt, /"Yes, a bit\.", "No, about the same\.",/);
-  assert.match(prompt, /At most one short sentence after it/);
-  assert.match(prompt, /verdict from row counts/);
-  assert.match(prompt, /same days of the one before/);
-  assert.match(prompt, /change over time or comparison of periods as a chart with a spec/);
-  assert.match(prompt, /A table only when the person asks for a list or the exact rows/);
-  assert.match(prompt, /no "above", "below"/);
-  assert.doesNotMatch(prompt, /show the figures as a table/);
+  assert.equal((await answer('Totals are in the table above.')).result.done.reply.text, '');
 });
 
 test('a short question answered long is sent back once, then trimmed', async () => {
@@ -512,13 +499,4 @@ test('names: the phone\'s exact request, with nil fields left out', async () => 
   const r = await run({ reqData, replies: [json({ names: ['brew'] })] });
   assert.equal(r.result.done.reason, 'ok');
   assert.deepEqual(r.result.done.reply.actions, [{ tool: 'habit.names', input: { names: ['brew'] } }]);
-});
-
-test('the app guide is the shared fixture, byte for byte', () => {
-  const here = fs.readFileSync(path.join(__dirname, 'app_guide.json'));
-  const shared = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'coach', 'app-guide.json'));
-  assert.ok(here.equals(shared));
-  const guide = JSON.parse(here);
-  assert.ok(guide.entries.every((e) => Object.keys(e).join() === 'asks,body,route,title'));
-  assert.match(SPECIALISTS.talk.system.at(-1), /Tidy your tags/);
 });

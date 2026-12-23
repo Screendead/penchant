@@ -39,9 +39,18 @@
         "a chart",
         "graphs",
         "my average",
-        "how much have i had"
+        "how much have i had",
+        "ranges",
+        "all time",
+        "the whole year",
+        "90 days",
+        "by week",
+        "units",
+        "spend",
+        "what i spent",
+        "all alcohol"
       ],
-      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Tap a bar to open that day. The rows under the chart lead to the habit's page, Ranges and views, Patterns, the Journal, Mood, Look back and a report.",
+      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. The rows below lead to Compare, When it happens, What set it off, the habit's page, Patterns, the Journal, Mood, Look back and a report.",
       "route" : "history",
       "title" : "History"
     },
@@ -200,25 +209,9 @@
         "meal guide",
         "how much protein"
       ],
-      "body" : "Food, then Goals: your protein aim and the rest of the meal guide for your goal, each with why.",
+      "body" : "Food, then Goals: today's protein against your aim, the split over your meals, and the day's energy.",
       "route" : "food.goals",
       "title" : "Food goals"
-    },
-    {
-      "asks" : [
-        "ranges",
-        "all time",
-        "the whole year",
-        "90 days",
-        "by week",
-        "units",
-        "spend",
-        "what i spent",
-        "all alcohol"
-      ],
-      "body" : "History, then Ranges and views: 30 days, 90 days, 1 year or All time, by day or by week, as a count, units or spend, for one habit or a group such as all alcohol.",
-      "route" : "history.views",
-      "title" : "Ranges and views"
     },
     {
       "asks" : [
@@ -229,7 +222,7 @@
         "sleep on the chart",
         "connect health"
       ],
-      "body" : "History, then Ranges and views, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+      "body" : "History, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
       "route" : "history.compare",
       "title" : "Compare"
     },
@@ -242,7 +235,7 @@
         "by hour",
         "the hour ring"
       ],
-      "body" : "History, then Ranges and views, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+      "body" : "History, then When it happens: the hours of the day and the days of the week a habit is logged on.",
       "route" : "history.when",
       "title" : "When it happens"
     },
@@ -254,7 +247,7 @@
         "my tags",
         "why do i"
       ],
-      "body" : "History, then Ranges and views, then What set it off: your tagged entries by area, counted in entries.",
+      "body" : "History, then What set it off: your tagged entries by area, counted in entries.",
       "route" : "history.triggers",
       "title" : "What set it off"
     },
@@ -332,7 +325,7 @@
         "add to the shopping list",
         "the shop"
       ],
-      "body" : "Food, then Week, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
+      "body" : "Food, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
       "route" : "food.shopping",
       "title" : "Shopping list"
     },
@@ -489,7 +482,7 @@
         "nutrients",
         "vitamins"
       ],
-      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient with how much of it is known.",
+      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient someone gave a figure for.",
       "route" : "food.day",
       "title" : "The day's food"
     },
@@ -707,7 +700,7 @@
         "a receipt",
         "the food shop"
       ],
-      "body" : "Food, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on the Week.",
+      "body" : "Food, then Shopping, then Log a shop: the total, typed or read from a receipt on this iPhone. The week's shops and their total show on Shopping.",
       "route" : "log.shop",
       "title" : "Log a shop"
     },
@@ -904,6 +897,22 @@
       "body" : "Weigh-in day is in Settings › Reminders.",
       "route" : "settings.reminders",
       "title" : "Weigh-in day"
+    },
+    {
+      "asks" : [
+        "session reminders"
+      ],
+      "body" : "Session reminders is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Session reminders"
+    },
+    {
+      "asks" : [
+        "the morning-after question"
+      ],
+      "body" : "The morning-after question is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "The morning-after question"
     },
     {
       "asks" : [
