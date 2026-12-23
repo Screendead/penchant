@@ -2,7 +2,6 @@ import Foundation
 import Store
 
 extension ActionArea {
-    /// UI-only until the coach's train variant (S4) carries these tools and their fixture cases.
     /// `session.end`, `session.feedback`, `session.morningCheck`: `trainingSessions` documents. The live ops (start,
     /// pause, resume, next, set done, decide) store nothing; the app's session host applies them.
     static var sessions: ActionArea {
@@ -238,9 +237,9 @@ public enum SessionMorningCheck: Action {
     }
 
     public static let id = ActionID("session.morningCheck")
-    public static let policy = ApplyPolicy.uiOnly
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [
-        .route("session.morningCheck"), .need("nextMorningCheck"),
+        .route("session.morningCheck"), .need("nextMorningCheck"), .coach,
     ]
     public static let schema = Schema.object(
         properties: [("logID", SessionRules.logID), ("felt", SessionRules.felt)], required: ["logID", "felt"])
@@ -264,7 +263,7 @@ public enum SessionMorningCheck: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Saved how you feel today."
+        "How you feel today · \((Felt(rawValue: i.felt) ?? .fine).rawValue)"
     }
 
     public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "session") }

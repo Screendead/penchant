@@ -100,8 +100,8 @@ import XCTest
                 action("entry.delete", ["entryId": .string("nope")]),
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
-        XCTAssertEqual(kinds.count, 3)
-        guard case .receipt(_, _?, false) = kinds[1], case .receipt(_, nil, true) = kinds[2] else { return XCTFail("\(kinds)") }
+        XCTAssertEqual(kinds.count, 2, "words written before the refusal are dropped")
+        guard case .receipt(_, _?, false)? = kinds.first, case .receipt(_, nil, true)? = kinds.last else { return XCTFail("\(kinds)") }
         await until { journal.dayNote(on: journal.today)?.text == "Slept badly" }
         XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
     }
@@ -214,5 +214,34 @@ extension TalkReplyTests {
         ] {
             XCTAssertEqual(WordsToEntries.saysMore(note, than: coffee, journal), keeps, note)
         }
+    }
+}
+
+extension TalkReplyTests {
+    /// What the food desk changes on the shelves: made at once under the coach's names, and taken back from its row.
+    func testAShopAndAChildsDislikesAreMadeAndTakenBack() async throws {
+        let journal = await PreviewJournal.model(.mealWeek)
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        func settle(_ done: () -> Bool) async { for _ in 0..<60 where !done() { try? await Task.sleep(for: .milliseconds(50)) } }
+        let shops = journal.shops.count, dislikes = journal.children[0].value.dislikes
+        let reply = Reply(
+            text: "",
+            actions: [
+                ProposedAction(tool: "spend.log", input: .object(["total": .number(40)])),
+                ProposedAction(tool: "child.draft", input: .object(["childId": .string("c1"), "dislikes": .string("Peas")])),
+            ])
+        conversation.append(.coach, await TalkReply.blocks(reply, heard: "", messageID: "m", context: context))
+        await settle { journal.shops.count == shops + 1 && journal.children[0].value.dislikes == "Peas" }
+        XCTAssertEqual(journal.shops.count, shops + 1)
+        XCTAssertTrue(journal.shops.contains { $0.entry.total == 40 })
+        XCTAssertEqual(journal.children[0].value.dislikes, "Peas")
+        let rows = ChangeRow.rows(conversation.messages[0].blocks)
+        XCTAssertEqual(rows.count, 2)
+        for row in rows { await conversation.takeBack(row.blocks) }
+        await settle { journal.shops.count == shops && journal.children[0].value.dislikes == dislikes }
+        XCTAssertEqual(journal.shops.count, shops)
+        XCTAssertEqual(journal.children[0].value.dislikes, dislikes)
     }
 }

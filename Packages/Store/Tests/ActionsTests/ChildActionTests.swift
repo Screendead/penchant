@@ -110,7 +110,7 @@ import Testing
     @Test func theCoachCanNeverSetWhatKeepsAChildSafe() async throws {
         let props = Set(ChildDraft.schema.json.object!["properties"]!.object!.keys)
         #expect(props == ["childId", "name", "born", "texture", "dislikes", "notes", "snacks", "eats"])
-        for a in [ChildSave.self, ChildSetLadder.self, ChildOffMeals.self, ChildRemove.self] as [any Action.Type] {
+        for a in [ChildSave.self, ChildSetLadder.self] as [any Action.Type] {
             #expect(!a.entryPoints.contains(.coach), "\(a.id)")
             #expect(a.policy == .uiOnly, "\(a.id)")
         }
@@ -125,8 +125,6 @@ import Testing
         for (tool, input) in [
             ("child.setLadder", #"{"childId":"c1","step":3}"#),
             ("child.save", #"{"childId":"c1","details":{},"clinical":{"bakedMilk":"yes"}}"#),
-            ("child.remove", #"{"childId":"c1"}"#),
-            ("child.offMeals", #"{"childId":"c1","planId":"p1","meals":[]}"#),
         ] {
             let receipt = try await runner.run(tool: tool, input: Data(input.utf8), ctx: World.ctx(via: .coach), confirmed: true)
             #expect(receipt.outcome == .refused([.shape]), "\(tool)")
@@ -135,14 +133,27 @@ import Testing
         #expect(await j.written.isEmpty)
     }
 
-    @Test func aDraftWaitsForTheParentsTap() async throws {
-        let (_, runner, shelves) = await Self.world([])
-        let input = ChildDraft.Input(ChildDetails(name: "Ali", born: "2024-05-01", texture: "soft"))
-        #expect(try await runner.run(ChildDraft.self, input, ctx: World.ctx()).outcome == .needsConfirm)
+    @Test func whatTheCoachChangesOfAChildIsTakenBackWhole() async throws {
+        let body = Self.child(Self.confirmed(2), extra: [("future", .int(7))])
+        let (_, runner, shelves) = await Self.world([Self.kid(body)])
+        let ctx = World.ctx(via: .coach)
+        let made = try await runner.run(ChildDraft.self, .init(ChildDetails(name: "Ali", born: "2024-05-01", texture: "soft")), ctx: ctx)
+        #expect(made.outcome == .applied)
+        #expect(await shelves.read(.dependents).count == 2)
+        #expect(try await runner.undo(try #require(made.undo), ctx: ctx).outcome == .applied)
+        #expect(await shelves.read(.dependents).map(\.id) == ["c1"])
+
+        let peas = try await runner.run(ChildDraft.self, .init(childId: "c1", ChildDetails(dislikes: "Peas")), ctx: ctx)
+        #expect(await Self.stored(shelves)?["dislikes"] == .string("Peas"))
+        #expect(await Self.stored(shelves)?["ladder"] == body["ladder"])
+        #expect(try await runner.undo(try #require(peas.undo), ctx: ctx).outcome == .applied)
+        #expect(await Self.stored(shelves) == body)
+
+        #expect(try await runner.run(ChildRemove.self, .init(childId: "c1"), ctx: ctx).outcome == .needsConfirm)
+        let gone = try await runner.run(ChildRemove.self, .init(childId: "c1"), ctx: ctx, confirmed: true)
         #expect(await shelves.read(.dependents).isEmpty)
-        #expect(try await runner.run(ChildDraft.self, input, ctx: World.ctx(), confirmed: true).outcome == .applied)
-        let made = try #require(await shelves.read(.dependents).first)
-        #expect(Dependent.read(.object(made.body))?.texture == .soft)
+        #expect(try await runner.undo(try #require(gone.undo), ctx: ctx).outcome == .applied)
+        #expect(await Self.stored(shelves) == body)
     }
 
     @Test func fourChildrenAtMost() async throws {
@@ -200,6 +211,8 @@ import Testing
         #expect(read.days[0].meals[0].children.map(\.id) == ["c2"])
         #expect(read.days[1].meals[0].children.map(\.id) == ["c1"])
         #expect(after["at"] == .int(5) && after["later"] == .string("kept"))
+        #expect(try await runner.undo(try #require(receipt.undo), ctx: World.ctx()).outcome == .applied)
+        #expect(await shelves.read(.mealPlans).first?.body == plan)
     }
 
     static let together = ShelfHome.household(hid: "h1", members: [World.person, "uid-2"])

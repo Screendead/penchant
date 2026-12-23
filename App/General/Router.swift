@@ -48,7 +48,7 @@ import Foundation
     ]
     static let food: Set<String> = [
         "meal", "meals", "dinner", "dinners", "lunch", "lunches", "breakfast", "breakfasts", "protein", "calories", "recipe",
-        "recipes", "cook", "fridge", "freezer", "kitchen", "shopping", "groceries",
+        "recipes", "cook", "fridge", "freezer", "kitchen", "shopping", "shop", "shops", "groceries",
     ]
     /// A sentence that tells what happened is an entry or a meal, which the server's router reads.
     static let told: Set<String> = ["had", "ate", "drank", "did", "ran", "walked", "was", "felt", "just", "done", "finished"]

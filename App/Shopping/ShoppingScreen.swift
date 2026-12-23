@@ -325,31 +325,14 @@ struct ShopFlow: View {
         guard let amount else { return }
         saving = true
         defer { saving = false }
-        let at = shop?.entry.atMs ?? Int64(journal.clock().timeIntervalSince1970 * 1000)
-        let from = fromReceipt ? "receipt" : (shop?.entry.via.rawValue ?? "typed")
-        if let shop {
-            let was = SpendLog.Input(id: shop.id, total: shop.entry.total, at: shop.entry.atMs, from: shop.entry.via.rawValue)
-            guard await journal.run(SpendLog.self, .init(id: shop.id, total: amount, at: at, from: from))?.outcome == .applied else { return }
-            navigator.endFlow()
-            offerUndo("Shop changed: \(money(amount)).") { await journal.run(SpendLog.self, was) }
-        } else {
-            let id = ActionContext.firestoreID()
-            guard await journal.run(SpendLog.self, .init(total: amount, at: at, from: from), id: id)?.outcome == .applied else { return }
-            navigator.endFlow()
-            offerUndo("Shop logged: \(money(amount)).") { await journal.run(SpendDelete.self, .init(id: id)) }
-        }
+        let from = fromReceipt ? "receipt" : nil
+        guard await journal.run(SpendLog.self, .init(id: shop?.id, total: amount, from: from))?.outcome == .applied else { return }
+        navigator.endFlow()
     }
 
     private func delete() async {
         guard let shop else { return }
-        let was = SpendLog.Input(id: nil, total: shop.entry.total, at: shop.entry.atMs, from: shop.entry.via.rawValue)
-        guard await journal.run(SpendDelete.self, .init(id: shop.id))?.outcome == .applied else { return }
+        guard await journal.run(SpendDelete.self, .init(id: shop.id), confirmed: true)?.outcome == .applied else { return }
         navigator.endFlow()
-        let id = shop.id
-        offerUndo("Shop deleted.") { await journal.run(SpendLog.self, was, id: id) }
-    }
-
-    private func offerUndo(_ words: String, _ inverse: @escaping @MainActor () async -> Void) {
-        journal.offer(SettingChange(changes: [:], previous: [:]), words: words) { Task { await inverse() } }
     }
 }

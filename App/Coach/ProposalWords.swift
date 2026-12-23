@@ -66,6 +66,13 @@ import Store
             to += (items ?? []).map { "\($0.name), \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
             to.append(items.map { figures($0.map { named($0.nutrients ?? [:]) }, journal) } ?? nil)
             return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
+        case SpendDelete.id.rawValue:
+            guard let shop = journal.shops.first(where: { $0.id == id("id") })?.entry else { break }
+            let total = shop.total.formatted(.currency(code: shop.currency).locale(journal.locale))
+            return ("Delete the \(total) shop, \(when(Date(timeIntervalSince1970: Double(shop.atMs) / 1000), journal))?", "Delete")
+        case ChildRemove.id.rawValue:
+            let name = journal.children.first { $0.id == id("childId") }?.value.name ?? "this child"
+            return ("Remove \(name)?\nTheir page, allergies and milk ladder go too.", "Remove")
         case FoodSave.id.rawValue:
             return ("Save \([i["brand"]?.string, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
         case FoodEdit.id.rawValue: return ("Change \(id("food"))?" + detail([i["name"]?.string] + food(i, journal), lead: "To "), "Change")

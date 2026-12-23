@@ -87,7 +87,7 @@ import Store
 
     /// A proposal naming someone the coach was never shown is refused `shape`, in the action's own words.
     static func unknownName(_ tool: String) -> String {
-        (tool == ChildDraft.id.rawValue ? ChildDraft.words(.shape) : MealPlanSetCook.words(.shape)) ?? notMade
+        (tool.hasPrefix("child.") ? ChildDraft.words(.shape) : MealPlanSetCook.words(.shape)) ?? notMade
     }
 
     // MARK: One action
@@ -146,6 +146,10 @@ import Store
     static func page(of action: ProposedAction) -> BlockTarget? {
         let family = action.tool.prefix { $0 != "." }
         switch family {
+        case "session" where PlanChange.onLog.contains(action.tool):
+            return (action.input["logID"] ?? action.input["logId"])?.string.map { .route(.sessionLog(id: $0)) }
+        case "child": return .route(action.input["childId"]?.string.map { .child(id: $0) } ?? .children)
+        case "spend": return .route(.shopping)
         case "plan", "session": return .route(.trainingPlan)
         case "training", "coach": return .route(.trainingSettings)
         case "intake": return .route(.trainingAbout)
@@ -222,14 +226,7 @@ import Store
     // MARK: Waiting for a tap
 
     static func waiting(_ action: ProposedAction, summary: String, journal: JournalModel) async -> CoachBlock {
-        switch action.tool {
-        case ChildDraft.id.rawValue:
-            guard let input = FoodCoach.decode(ChildDraft.Input.self, action.input) else { return refused(notMade) }
-            return CoachBlock(
-                .link(label: "Look at the child's details", target: .flow(.planDay(id: MealPlanning.hold(.child(input)))), button: true))
-        default:
-            let (line, button) = await ProposalWords.card(action, summary: summary, journal: journal)
-            return CoachBlock(.confirm(.action(ActionProposal(action: action, line: line, button: button))))
-        }
+        let (line, button) = await ProposalWords.card(action, summary: summary, journal: journal)
+        return CoachBlock(.confirm(.action(ActionProposal(action: action, line: line, button: button))))
     }
 }

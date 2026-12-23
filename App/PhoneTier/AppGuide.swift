@@ -169,19 +169,19 @@ enum AppGuide {
     }
 
     static func entry(_ key: SettingKey) -> GuideEntry {
-        // The server's copy of the guide (`fixtures/coach/app-guide.json`) holds these four.
-        let name =
+        // Each named as its row is; `asks` holds what people call it.
+        let (name, called): (String, [String]) =
             switch key {
-            case .moodPrompts: "Mood prompts"
-            case .morningChecks: "The morning-after question"
-            case .stillThereReminders: "Still there? reminders"
-            case .weighInDay: "Weigh-in day"
-            default: SettingWords.name(key)
+            case .moodPrompts: ("Ask how you feel after a log", ["mood prompts"])
+            case .morningChecks: ("How you feel the morning after", ["the morning-after question"])
+            case .stillThereReminders: ("“Still there?” after an urge", ["still there? reminders"])
+            case .weighInDay: ("Weigh-in", ["weigh-in day"])
+            default: (SettingWords.name(key), [])
             }
         let route = key.route
         let page = entry(route)?.title ?? "Settings"
         return GuideEntry(
-            title: name, asks: [name.lowercased()], body: "\(name) is in Settings › \(page).", target: .route(route))
+            title: name, asks: [name.lowercased()] + called, body: "\(name) is in Settings › \(page).", target: .route(route))
     }
 
     static func places() -> [GuideEntry] {
