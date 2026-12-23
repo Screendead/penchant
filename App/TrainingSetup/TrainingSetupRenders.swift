@@ -23,7 +23,7 @@ enum TrainingSetupRenders {
             RenderCase("training-settings", seed: .switchBuild) { _ in TrainingSettingsScreen() },
             RenderCase("training-loads", seed: .switchBuild) { _ in TrainingSettingsScreen(editing: .loads) },
             RenderCase("training-about", seed: .switchBuild) { _ in AboutYouScreen() },
-            RenderCase("training-about-body", seed: .switchBuild) { _ in AboutYouScreen(section: .body) },
+            RenderCase("training-about-body", seed: .switchBuild) { _ in AboutYouScreen(asking: "body.sex") },
         ]
     }
 }

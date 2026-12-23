@@ -30,7 +30,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "The week's meals",
                 asks: ["meal plan", "the week", "this week's dinners", "what's for dinner", "plan dinners", "i had this"],
-                body: "Food, then Week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
+                body: "Food, then Dinners this week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
                 target: .route(route))
         case .shopping:
             GuideEntry(
@@ -48,19 +48,19 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "When you eat",
                 asks: ["when i eat", "when do i eat", "eating times", "late eating", "my first meal", "my last meal"],
-                body: "Food, then The day, then When you eat: your usual first and last meal over the last 28 days, and how many nights you ate after 22:00.",
+                body: "Food, then When you eat: your usual first and last meal over the last 28 days, and how many nights you ate after 22:00.",
                 target: .route(route))
         case .foodSettings:
             GuideEntry(
                 title: "Food settings",
                 asks: ["food settings", "dinner time", "food setup"],
-                body: "Food, then Food settings: about you, the dinner time, your household and children.",
+                body: "Settings, then What you track, then Food settings: about you, the dinner time, your household and children.",
                 target: .route(route))
         case .household:
             GuideEntry(
                 title: "Household",
                 asks: ["household", "share with my partner", "share the kitchen", "leave the household", "invite my partner"],
-                body: "Food, then Food settings, then Household: two people share one kitchen, plan and children. Start one, invite with a code, or leave. Only you can start, join or leave; I can open the page.",
+                body: "Settings, then What you track, then Food settings, then Household: two people share one kitchen, plan and children. Start one, invite with a code, or leave. Only you can start, join or leave; I can open the page.",
                 target: .route(route))
         case .householdShare:
             GuideEntry(
@@ -72,7 +72,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Children",
                 asks: ["children", "my child", "add a child", "allergies", "milk ladder", "ladder step"],
-                body: "Food, then Food settings, then Children: each child's allergies, milk-ladder step, snacks and dislikes. Allergies and the ladder step are set there by you and nowhere else.",
+                body: "Settings, then What you track, then Food settings, then Children: each child's allergies, milk-ladder step, snacks and dislikes. Allergies and the ladder step are set there by you and nowhere else.",
                 target: .route(route))
         case .recipe, .child:
             // Each opens from the thing it shows: a day of the week, a child's row.
@@ -93,7 +93,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Who cooks and when",
                 asks: ["who cooks", "who's cooking", "add dinners to my calendar", "prep time", "save me a portion"],
-                body: "Food, then Week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
+                body: "Food, then Dinners this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
                 target: .flow(flow))
         case .householdStart:
             GuideEntry(

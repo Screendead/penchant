@@ -23,7 +23,7 @@ import XCTest
     }
 
     func testTheIntakeQuestions() throws {
-        try check("intake.json", json(IntakeItem.bank.map { q in
+        try check("intake.json", json(CoachQuestion.all.map { q in
             Question(
                 id: q.id, kind: q.kind.rawValue, text: q.text, choices: q.choices.isEmpty ? nil : q.choices, low: q.low, high: q.high)
         }))

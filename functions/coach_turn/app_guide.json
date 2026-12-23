@@ -26,7 +26,7 @@
         "my food",
         "protein today"
       ],
-      "body" : "Today's meals and protein, Log a meal, the day, saved foods and goals. Put Food in the bar from Settings, then What you track.",
+      "body" : "Today's protein, energy and caffeine, your meals on the day's line, Log a meal and Read a label. Under them: the week's dinners, Shopping, Kitchen, your protein over two weeks, When you eat, Weight and Saved foods. Put Food in the bar from Settings, then What you track.",
       "route" : "food",
       "title" : "Food"
     },
@@ -50,7 +50,7 @@
         "what i spent",
         "all alcohol"
       ],
-      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. The rows below lead to Compare, When it happens, What set it off, the habit's page, Patterns, the Journal, Mood, Look back and a report.",
+      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
       "route" : "history",
       "title" : "History"
     },
@@ -169,7 +169,7 @@
         "this week's sessions",
         "next week"
       ],
-      "body" : "Training › This week. A day a row, this week and next. Tap a session to move it, skip it or change it.",
+      "body" : "Training › This week. Two weeks as a strip of days with the sessions under it. Tap a session to move it, skip it or change it.",
       "route" : "training.plan",
       "title" : "Your training plan"
     },
@@ -209,7 +209,7 @@
         "meal guide",
         "how much protein"
       ],
-      "body" : "Food, then Goals: today's protein against your aim, the split over your meals, and the day's energy.",
+      "body" : "Food, then the protein ring: a bar for each goal with today's figure: protein, energy, fat, fibre and salt. Tap one for its last 7, 30 or 90 days.",
       "route" : "food.goals",
       "title" : "Food goals"
     },
@@ -222,7 +222,7 @@
         "sleep on the chart",
         "connect health"
       ],
-      "body" : "History, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+      "body" : "Under History's chart: tap up to three other habits, your mood, your weight or one Health measure to put its line on the chart.",
       "route" : "history.compare",
       "title" : "Compare"
     },
@@ -313,7 +313,7 @@
         "plan dinners",
         "i had this"
       ],
-      "body" : "Food, then Week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
+      "body" : "Food, then Dinners this week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
       "route" : "food.week",
       "title" : "The week's meals"
     },
@@ -350,7 +350,7 @@
         "my first meal",
         "my last meal"
       ],
-      "body" : "Food, then The day, then When you eat: your usual first and last meal over the last 28 days, and how many nights you ate after 22:00.",
+      "body" : "Food, then When you eat: your usual first and last meal over the last 28 days, and how many nights you ate after 22:00.",
       "route" : "food.whenYouEat",
       "title" : "When you eat"
     },
@@ -360,7 +360,7 @@
         "dinner time",
         "food setup"
       ],
-      "body" : "Food, then Food settings: about you, the dinner time, your household and children.",
+      "body" : "Settings, then What you track, then Food settings: about you, the dinner time, your household and children.",
       "route" : "food.settings",
       "title" : "Food settings"
     },
@@ -372,7 +372,7 @@
         "leave the household",
         "invite my partner"
       ],
-      "body" : "Food, then Food settings, then Household: two people share one kitchen, plan and children. Start one, invite with a code, or leave. Only you can start, join or leave; I can open the page.",
+      "body" : "Settings, then What you track, then Food settings, then Household: two people share one kitchen, plan and children. Start one, invite with a code, or leave. Only you can start, join or leave; I can open the page.",
       "route" : "household",
       "title" : "Household"
     },
@@ -396,7 +396,7 @@
         "milk ladder",
         "ladder step"
       ],
-      "body" : "Food, then Food settings, then Children: each child's allergies, milk-ladder step, snacks and dislikes. Allergies and the ladder step are set there by you and nowhere else.",
+      "body" : "Settings, then What you track, then Food settings, then Children: each child's allergies, milk-ladder step, snacks and dislikes. Allergies and the ladder step are set there by you and nowhere else.",
       "route" : "children",
       "title" : "Children"
     },
@@ -482,7 +482,7 @@
         "nutrients",
         "vitamins"
       ],
-      "body" : "Food, then The day: energy and protein against your aim, each meal, and each nutrient someone gave a figure for.",
+      "body" : "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it.",
       "route" : "food.day",
       "title" : "The day's food"
     },
@@ -688,7 +688,7 @@
         "share my numbers",
         "pdf"
       ],
-      "body" : "History, then Make a report: one page for the last 4 weeks to 12 months, with totals, the weekly table and a month grid. You see it before you share it.",
+      "body" : "History, then Report: one page for the last 4 weeks to 12 months, with totals, the weekly table and a month grid. You see it before you share it.",
       "route" : "report",
       "title" : "Make a report"
     },
@@ -712,7 +712,7 @@
         "prep time",
         "save me a portion"
       ],
-      "body" : "Food, then Week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
+      "body" : "Food, then Dinners this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
       "route" : "food.dinners",
       "title" : "Who cooks and when"
     },

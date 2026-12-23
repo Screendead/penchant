@@ -56,7 +56,7 @@ extension PhoneTier {
         for c in picked.prefix(Self.changesShown) {
             let chapter = chapters[c]
             var lines = [ChapterWords.boundary(chapter, journal: journal) + "."]
-            for level in chapter.levels.prefix(ChaptersView.linesPerChapter) {
+            for level in chapter.levels.prefix(ChapterWords.linesPerChapter) {
                 let before = chapters[c - 1].levels.first { $0.series == level.series }?.value
                 if let line = ChapterWords.line(level, before: before, journal: journal) { lines.append(line) }
             }

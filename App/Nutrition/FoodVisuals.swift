@@ -17,10 +17,6 @@ struct ProteinDay {
 
     var aimWords: String { "\(aim.rough ? "~" : "")\(aim.low)–\(aim.high) g" }
 
-    var energyWords: String? {
-        food.totals[.kcal].map { "\(food.estimated.contains(.kcal) ? "~" : "")\(Int($0.rounded())) kcal" }
-    }
-
     /// Each meal's protein in the day's order; nil where no item gave one.
     var perMeal: [Double?] {
         food.meals.map { meal in
@@ -278,41 +274,5 @@ struct FoodAddButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(says)
-    }
-}
-
-/// One of a place's secondary rows: a plain title, a quiet value, a chevron, a hit target high.
-struct FoodRow: View {
-    let title: String
-    let value: String?
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    init(_ title: String, value: String? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.value = value
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                AdaptiveRow(spacing: Space.xxs) {
-                    Text(title).type(TypeScale.label).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(look.palette.muted.color)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, Space.xs)
-            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SkinPress(.linkRow))
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
     }
 }

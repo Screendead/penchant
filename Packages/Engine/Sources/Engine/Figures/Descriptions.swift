@@ -26,7 +26,6 @@ public struct Description: Hashable, Sendable {
     public static let banned = ["makes", "leads to", "because", "good", "well done", "only", "too much", "careful"]
 
     public static let label = "Description, not a finding"
-    public static let why = "This is what your journal shows. It has not been tested, so it may be chance."
     /// The days looked back over, and the floors: days of the habit in them, and entries in the named slice.
     public static let lookbackDays = 90
     public static let minimumDays = 14
@@ -38,14 +37,45 @@ public struct Description: Hashable, Sendable {
     public let sliceEntries: Int
     public let entries: Int
     public let text: String
+    /// The figures behind `text`, for a page to draw; nil when none were kept.
+    public let drawn: Drawn?
 
-    public init(habitID: String, kind: Kind, sliceEntries: Int, entries: Int, text: String) {
+    public enum Drawn: Hashable, Sendable, Codable {
+        /// Entries on each weekday, Monday first, or in each hour from 00:00.
+        case strip([Int])
+        /// Entries with the tag, of them all.
+        case part(Int, of: Int)
+        /// Days with the other thing, of the habit's days; then the same of the days without the habit.
+        case share(Int, of: Int, otherwise: Int, ofRest: Int)
+        /// The habit's average a day on the days named, and on the rest.
+        case averages(Double, otherwise: Double)
+    }
+
+    public init(habitID: String, kind: Kind, sliceEntries: Int, entries: Int, text: String, drawn: Drawn? = nil) {
         self.habitID = habitID
         self.kind = kind
         self.sliceEntries = sliceEntries
         self.entries = entries
         self.text = text
+        self.drawn = drawn
     }
+
+    /// Whether the slice stands out from what an even spread, or the other days, would give. A page draws no others.
+    public var stands: Bool {
+        switch drawn {
+        case .strip(let counts):
+            Double(sliceEntries) / Double(max(entries, 1)) >= 1.5 / Double(max(counts.count, 1)) && sliceEntries * 5 >= entries
+        case .share(let n, let of, let m, let rest):
+            rest >= Self.minimumRest && abs(Double(n) / Double(max(of, 1)) - Double(m) / Double(rest)) >= 0.15
+        case .averages(let a, let b):
+            abs(a - b) >= 0.15 * max(a, b) && max(a, b) > 0
+        case .part(let n, let of): n * 5 >= of
+        case nil: false
+        }
+    }
+
+    /// Days without the habit that a share needs beside it before the two can be set against each other.
+    static let minimumRest = 7
 
     /// Busy minutes from 17:00 that make a busy evening.
     public static let busyEveningMinutes = 60
@@ -66,9 +96,9 @@ extension JournalDays {
         let days = Set(recent.map { dayModel.day(containing: $0.at) })
         guard days.count >= Description.minimumDays else { return [] }
         let n = recent.count
-        func make(_ kind: Description.Kind, _ slice: Int, _ text: String) -> Description? {
+        func make(_ kind: Description.Kind, _ slice: Int, _ text: String, _ drawn: Description.Drawn? = nil) -> Description? {
             slice >= Description.minimumSliceEntries
-                ? Description(habitID: habit, kind: kind, sliceEntries: slice, entries: n, text: text) : nil
+                ? Description(habitID: habit, kind: kind, sliceEntries: slice, entries: n, text: text, drawn: drawn) : nil
         }
         var out: [Description] = []
 
@@ -80,12 +110,12 @@ extension JournalDays {
         }
         let w = byWeekday.indices.max { byWeekday[$0] < byWeekday[$1] || (byWeekday[$0] == byWeekday[$1] && $0 > $1) }!
         out += [make(.busiestWeekday(w), byWeekday[w],
-                     "Most entries fall on \(Description.weekdays[w]): \(byWeekday[w]) of \(n) in the last \(span) days.")]
+                     "Most entries fall on \(Description.weekdays[w]): \(byWeekday[w]) of \(n) in the last \(span) days.", .strip(byWeekday))]
             .compactMap { $0 }
         let h = byHour.indices.max { byHour[$0] < byHour[$1] || (byHour[$0] == byHour[$1] && $0 > $1) }!
         let hour = h < 10 ? "0\(h):00" : "\(h):00"
         out += [make(.busiestHour(h), byHour[h],
-                     "Most entries fall in the hour from \(hour): \(byHour[h]) of \(n) in the last \(span) days.")]
+                     "Most entries fall in the hour from \(hour): \(byHour[h]) of \(n) in the last \(span) days.", .strip(byHour))]
             .compactMap { $0 }
 
         var tagged: [(String, Int)] = []
@@ -98,7 +128,7 @@ extension JournalDays {
             let percent = Int((Double(count) / Double(n) * 100).rounded())
             let label = TriggerTree.labels(path)!.last!
             out += [make(.triggerShare(path), count,
-                         "\(label) comes with \(percent)% of entries: \(count) of \(n) in the last \(span) days.")]
+                         "\(label) comes with \(percent)% of entries: \(count) of \(n) in the last \(span) days.", .part(count, of: n))]
                 .compactMap { $0 }
         }
         return out
@@ -144,7 +174,8 @@ extension InsightsInput {
 
     /// Each other habit with a name, by the share of this habit's days it was logged on, from its own first day.
     func withHabits(_ habit: String) -> [Description] {
-        let used = habitDays(habit).used
+        let (all, used) = habitDays(habit)
+        let idle = Set(all).subtracting(used)
         var made: [(Description, Int)] = []
         for other in journal.habits where other.id != habit && !other.archived {
             guard let name = habitNames[other.id], !name.isEmpty, let start = journal.startDay(of: other.id) else { continue }
@@ -152,7 +183,12 @@ extension InsightsInput {
             let both = days.filter { journal.total(other.id, on: $0) > 0 }.count
             guard both >= Description.minimumSliceEntries else { continue }
             let text = "On \(both) of the \(days.count) days with an entry, \(name) was logged as well. Last 90 days."
-            made.append((Description(habitID: habit, kind: .withHabit(other.id), sliceEntries: both, entries: days.count, text: text), both))
+            let rest = idle.filter { $0 >= start }
+            let drawn = Description.Drawn.share(
+                both, of: days.count, otherwise: rest.filter { journal.total(other.id, on: $0) > 0 }.count, ofRest: rest.count)
+            made.append((
+                Description(habitID: habit, kind: .withHabit(other.id), sliceEntries: both, entries: days.count, text: text, drawn: drawn),
+                both))
         }
         return Self.most(made)
     }
@@ -191,13 +227,18 @@ extension InsightsInput {
                 byKind[key, default: (kind, [])].days.insert(day)
             }
         }
-        let used = habitDays(habit).used
+        let (all, used) = habitDays(habit)
+        let idle = Set(all).subtracting(used)
         var made: [(Description, Int)] = []
         for (key, kind) in byKind {
             let both = used.filter(kind.days.contains).count
             guard both >= Description.minimumSliceEntries else { continue }
             let text = "On \(both) of the \(used.count) days with an entry, you logged \(kind.name). Last 90 days."
-            made.append((Description(habitID: habit, kind: .mealKind(key), sliceEntries: both, entries: used.count, text: text), both))
+            let drawn = Description.Drawn.share(
+                both, of: used.count, otherwise: idle.filter(kind.days.contains).count,
+                ofRest: idle.count)
+            made.append((
+                Description(habitID: habit, kind: .mealKind(key), sliceEntries: both, entries: used.count, text: text, drawn: drawn), both))
         }
         return Self.most(made)
     }
@@ -240,6 +281,8 @@ extension JournalDays {
         let a: Double = with.reduce(0, +) / Double(with.count)
         let b: Double = without.reduce(0, +) / Double(without.count)
         let text = words(Comparison.number(a), Comparison.number(b))
-        return Description(habitID: habit, kind: kind, sliceEntries: with.count, entries: with.count + without.count, text: text)
+        return Description(
+            habitID: habit, kind: kind, sliceEntries: with.count, entries: with.count + without.count, text: text,
+            drawn: .averages(a, otherwise: b))
     }
 }

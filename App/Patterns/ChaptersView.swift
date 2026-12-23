@@ -3,59 +3,10 @@ import Kit
 import Store
 import SwiftUI
 
-/// Steady stretches, newest first, each with what moved most and the dates marked inside it. No cause and no p-value.
-/// With `habitID`, each stretch says only that habit's level.
-struct ChaptersView: View {
-    /// Oldest first, as the engine finds them.
-    let chapters: [Chapter]
-    var habitID: String? = nil
-    var markers: [DateMarker] = []
-    @Environment(JournalModel.self) private var journal
-
+enum ChapterWords {
+    /// How many of a stretch's levels the coach's words name.
     static let linesPerChapter = 3
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            ForEach(chapters.indices.reversed(), id: \.self) { c in
-                let chapter = chapters[c]
-                let current = c == chapters.count - 1
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(ChapterWords.span(chapter, current: current, journal: journal)).type(TypeScale.rowTitle)
-                    if c > 0 {
-                        Text(ChapterWords.boundary(chapter, journal: journal)).type(TypeScale.body, .muted)
-                    }
-                    ForEach(lines(c), id: \.self) { Text($0).type(TypeScale.bodyL) }
-                    ForEach(inside(chapter, current: current)) { marker in
-                        Label {
-                            Text("\(marker.name), \(ChapterWords.date(marker.dayKey!, journal: journal))")
-                        } icon: {
-                            Image(systemName: "flag").accessibilityHidden(true)
-                        }
-                        .type(TypeScale.body, .muted)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func lines(_ c: Int) -> [String] {
-        let levels = chapters[c].levels.filter { habitID == nil || $0.series == habitID }
-        return levels.prefix(Self.linesPerChapter).compactMap { level in
-            let before = c == 0 ? nil : chapters[c - 1].levels.first { $0.series == level.series }?.value
-            return ChapterWords.line(level, before: before, journal: journal)
-        }
-    }
-
-    private func inside(_ chapter: Chapter, current: Bool) -> [DateMarker] {
-        markers.filter { m in
-            guard let day = m.dayKey else { return false }
-            return day >= chapter.start && (current || day <= chapter.end)
-        }
-    }
-}
-
-enum ChapterWords {
     /// "12 Aug", or "12 Aug 2025" outside this year.
     @MainActor static func date(_ day: DayKey, journal: JournalModel) -> String {
         var style = Date.FormatStyle(locale: journal.locale, timeZone: journal.timeZone).day().month(.abbreviated)

@@ -115,9 +115,12 @@ public struct TrendsFigures: Hashable, Sendable {
 
     /// From the book's figure functions only; `book.days` must count evenings (`DayCounting.evening`). The figure,
     /// the usual and the readout read the chart's own buckets, so a 30-day weekly chart (28 days) and its figure agree.
-    public static func make(_ selection: TrendsSelection, book: FigureBook, locale: Locale = Locale(identifier: "en_GB")) -> TrendsFigures {
+    /// `chart`: the selection's own, when it is already made.
+    public static func make(
+        _ selection: TrendsSelection, book: FigureBook, chart made: ChartFigures? = nil, locale: Locale = Locale(identifier: "en_GB")
+    ) -> TrendsFigures {
         let spec = selection.spec
-        let chart = ChartFigures(spec, book: book, locale: locale)
+        let chart = made ?? ChartFigures(spec, book: book, locale: locale)
         let subject = selection.subject
         let members = book.habits.filter { book.habitIDs(subject).contains($0.id) }
         let words = ChartFigures.words(subject, book)
@@ -207,11 +210,12 @@ public struct TrendsFigures: Hashable, Sendable {
 
     /// What the drag readout says for one bucket: "This week" for the week holding today, never "avg".
     public static func readout(
-        _ selection: TrendsSelection, bucket index: Int, book: FigureBook, locale: Locale = Locale(identifier: "en_GB")
+        _ selection: TrendsSelection, bucket index: Int, book: FigureBook, chart made: ChartFigures? = nil,
+        locale: Locale = Locale(identifier: "en_GB")
     ) -> BucketReadout? {
         var spec = selection.spec
         spec.view = .line
-        let chart = ChartFigures(spec, book: book, locale: locale)
+        let chart = made?.view == .line ? made! : ChartFigures(spec, book: book, locale: locale)
         guard chart.starts.indices.contains(index), let values = chart.series.first?.values,
               values.indices.contains(index)
         else { return nil }

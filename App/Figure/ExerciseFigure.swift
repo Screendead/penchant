@@ -347,7 +347,7 @@ private struct NeonFigure: View {
 
 private struct PathShape: Shape {
     let path: Path
-    // The tube draws in a canvas wider than its shape, by the reach of its glow.
+    /// The tube draws into a larger canvas, so the frame's own origin moves with `rect`.
     func path(in rect: CGRect) -> Path { path.offsetBy(dx: rect.minX, dy: rect.minY) }
 }
 

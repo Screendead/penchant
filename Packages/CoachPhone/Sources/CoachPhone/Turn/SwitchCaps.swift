@@ -4,7 +4,7 @@ extension CoachCaps {
 
     /// Food's and training's route constants.
     public static let switchRoutes: [String] = [
-        "log.meal", "food", "food.day", "foods", "food.goals", "food.answers", "training", "training.progress",
+        "log.meal", "food", "food.day", "foods", "food.goals", "food.answers", "food.trends", "training", "training.progress",
         "training.plan", "training.settings", "training.about", "training.setup", "settings.screenTime",
     ]
 

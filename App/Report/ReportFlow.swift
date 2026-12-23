@@ -87,9 +87,6 @@ struct ReportFlow: View {
         ) {
             if let data {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    Text("Once you share this file, it is outside Penchant's encryption for good.")
-                        .type(TypeScale.bodyL, .muted)
-                        .fixedSize(horizontal: false, vertical: true)
                     if failed {
                         Text("The report couldn't be made. Try again.").type(TypeScale.body, .danger)
                     }
