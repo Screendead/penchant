@@ -164,30 +164,88 @@ struct TermPane: View {
     }
 }
 
-/// The Log button as a phosphor block: glow squares, scanlines, a plus cut out, bright brackets. It covers the round
-/// button beneath it.
+/// A glyph as rows of square cells, `#` lit, as many rows as columns.
+public struct TermBitmap: Sendable, Hashable {
+    public let rows: [String]
+
+    public init(_ rows: [String]) { self.rows = rows }
+
+    public var side: Int { rows.count }
+
+    /// The Log button's plus; the app's icon set draws the same one.
+    public static let plus = TermBitmap([
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+        "###########",
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+        ".....#.....",
+    ])
+
+    /// The cell, in points, that makes `cells` of them span about `span` points and is a whole number of device
+    /// pixels, so every edge is crisp.
+    public static func cell(_ cells: Int, spanning span: CGFloat, scale: CGFloat) -> CGFloat {
+        max(1, (span * scale / CGFloat(cells)).rounded()) / scale
+    }
+
+    /// A square of `cells` cells centred in `size`, its origin on a device pixel.
+    public static func block(_ cells: Int, cell: CGFloat, centredIn size: CGSize, scale: CGFloat) -> CGRect {
+        let side = CGFloat(cells) * cell
+        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        return CGRect(x: snap((size.width - side) / 2), y: snap((size.height - side) / 2), width: side, height: side)
+    }
+
+    /// The lit cells, centred in `size`.
+    public func path(cell: CGFloat, centredIn size: CGSize, scale: CGFloat) -> Path {
+        let frame = Self.block(side, cell: cell, centredIn: size, scale: scale)
+        var path = Path()
+        for (y, row) in rows.enumerated() {
+            var run: (start: Int, length: Int)?
+            for (x, mark) in (row + ".").enumerated() {
+                if mark == "#" {
+                    run = (run?.start ?? x, (run?.length ?? 0) + 1)
+                } else if let lit = run {
+                    path.addRect(
+                        CGRect(
+                            x: frame.minX + CGFloat(lit.start) * cell, y: frame.minY + CGFloat(y) * cell,
+                            width: CGFloat(lit.length) * cell, height: cell))
+                    run = nil
+                }
+            }
+        }
+        return path
+    }
+}
+
+/// The Log button as a phosphor block: scanlines, a plus cut out, bright brackets on the button's own bounds. It
+/// covers the round button beneath it and draws nothing outside it, so the row's gaps are the layout's.
 struct TermLogBlock: View {
     let pressed: Bool
+
+    static let bracketGap: CGFloat = 4
 
     var body: some View {
         Canvas { context, size in
             let side = min(size.width, size.height)
-            let r = CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
-            context.fill(Path(r.insetBy(dx: -6, dy: -6)), with: .color(TermInk.phosphor.color.opacity(0.07)))
-            context.fill(Path(r.insetBy(dx: -3, dy: -3)), with: .color(TermInk.phosphor.color.opacity(0.12)))
+            let bounds = CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
+            let r = bounds.insetBy(dx: Self.bracketGap, dy: Self.bracketGap)
+            context.fill(Path(bounds), with: .color(TermInk.tube.color))
             context.fill(Path(r), with: .color(pressed ? TermInk.hot.color : TermInk.phosphor.color))
             var y = r.minY + 1
             while y < r.maxY {
-                context.fill(Path(CGRect(x: r.minX, y: y, width: side, height: 1)), with: .color(TermInk.tube.color.opacity(0.18)))
+                context.fill(Path(CGRect(x: r.minX, y: y, width: r.width, height: 1)), with: .color(TermInk.tube.color.opacity(0.18)))
                 y += 3
             }
-            let arm = 0.24 * side
-            let thick: CGFloat = 4
-            var plus = Path()
-            plus.addRect(CGRect(x: r.midX - arm, y: r.midY - thick / 2, width: 2 * arm, height: thick))
-            plus.addRect(CGRect(x: r.midX - thick / 2, y: r.midY - arm, width: thick, height: 2 * arm))
-            context.fill(plus, with: .color(TermInk.tube.color))
-            let brackets = TermBrackets.brackets(r.insetBy(dx: -4, dy: -4), serif: 0.2 * side)
+            let scale = context.environment.displayScale
+            let plus = TermBitmap.plus
+            let cell = TermBitmap.cell(plus.side, spanning: r.width / 2, scale: scale)
+            context.fill(plus.path(cell: cell, centredIn: size, scale: scale), with: .color(TermInk.tube.color))
+            let brackets = TermBrackets.brackets(bounds.insetBy(dx: 1, dy: 1), serif: 0.2 * side)
             context.stroke(brackets, with: .color(TermInk.bright.color), style: StrokeStyle(lineWidth: 2, lineCap: .square))
         }
     }

@@ -4,8 +4,12 @@ import Store
 /// Where a stored `link`, `flow`, `guide` or receipt's Change goes: `{place}`, `{day}`, `{route, id?, day?}` or
 /// `{flow, id?, day?}`. A label read's flow is not stored (its target holds a draft), so that block shows its `alt`.
 extension ThreadCoding {
+    /// Threads stored while the conversation was a place hold it under this name.
+    private static let coachPlace = "coach"
+
     static func target(_ t: BlockTarget) -> JSONValue? {
         switch t {
+        case .coach: return .object(JSONObject(["place": .string(Self.coachPlace)]))
         case .place(let p): return .object(JSONObject(["place": .string(p.rawValue)]))
         case .day(let d): return .object(JSONObject(["day": .string(d.text)]))
         case .route(let r):
@@ -19,7 +23,7 @@ extension ThreadCoding {
 
     static func target(_ v: JSONValue) -> BlockTarget? {
         guard let o = v.object else { return nil }
-        if let p = o["place"]?.string { return Place(rawValue: p).map { .place($0) } }
+        if let p = o["place"]?.string { return p == coachPlace ? .coach : Place(rawValue: p).map { .place($0) } }
         if o["route"] != nil { return route(o).map { .route($0) } }
         if o["flow"] != nil { return flowRoute(v).map { .flow($0) } }
         return o["day"]?.string.flatMap(DayKey.init(parsing:)).map { .day($0) }
@@ -53,7 +57,6 @@ extension ThreadCoding {
         case .foodDay(let d): ("foodDay", nil, d)
         case .foods: ("foods", nil, nil)
         case .nutritionGoals: ("nutritionGoals", nil, nil)
-        case .trendsViews: ("trendsViews", nil, nil)
         case .trendsCompare: ("trendsCompare", nil, nil)
         case .trendsWhen: ("trendsWhen", nil, nil)
         case .trendsTriggers: ("trendsTriggers", nil, nil)
@@ -106,7 +109,6 @@ extension ThreadCoding {
         case "foodDay": return day.map { .foodDay($0) }
         case "foods": return .foods
         case "nutritionGoals": return .nutritionGoals
-        case "trendsViews": return .trendsViews
         case "trendsCompare": return .trendsCompare
         case "trendsWhen": return .trendsWhen
         case "trendsTriggers": return .trendsTriggers

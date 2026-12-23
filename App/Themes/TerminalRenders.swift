@@ -11,7 +11,7 @@ enum TerminalRenders {
         let today = { @MainActor in Placed(.today) { RootView() } }
         let screens: [RenderCase] = [
             RenderCase("terminal-today", theme: .terminal, time: time) { _ in today() },
-            RenderCase("terminal-coach", theme: .terminal, time: time) { _ in RootView() },
+            RenderCase("terminal-coach", theme: .terminal, time: time) { _ in Coached { RootView() } },
             RenderCase("terminal-flow-page", theme: .terminal, time: time) { _ in SpineRenders.flowPage },
             RenderCase("terminal-moment-launch", theme: .terminal, time: time) { _ in
                 today().skinMoment(.launch, progress: 0.6)

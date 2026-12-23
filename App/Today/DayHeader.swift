@@ -2,45 +2,41 @@ import Kit
 import Store
 import SwiftUI
 
-/// The date with its arrows, the round Settings button, and the day line under them.
+/// The day and Settings, and the day line under them. The day changes by a sideways swipe on Today; a tap on an
+/// earlier day's name returns to today.
 struct DayHeader: View {
     @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
     var body: some View {
         let isToday = journal.day == journal.today
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                arrow("chevron.left", says: "Day before") { showDay(journal, by: -1, look: look) }
+            PlaceHeader {
                 Button {
                     showDay(journal, by: journal.day.days(to: journal.today), look: look)
                 } label: {
-                    Text(journal.dayWords(journal.day))
-                        .type(TrainType.eyebrow, .muted)
-                        .textCase(.uppercase)
+                    PlaceTitle(isToday ? "Today" : journal.dayWords(journal.day), detail: isToday ? journal.dayWords(journal.day) : nil)
                         .frame(minHeight: Sizes.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 // Not disabled on today: a disabled button greys the date.
                 .allowsHitTesting(!isToday)
                 .accessibilityIdentifier("today.date")
                 .accessibilityHint(isToday ? "" : "Back to today")
-                arrow("chevron.right", says: "Day after") { showDay(journal, by: 1, look: look) }
-                    .opacity(isToday ? 0 : 1)
-                    .disabled(isToday)
-                    .accessibilityHidden(isToday)
-                Spacer(minLength: Space.s)
-                settings
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: showDay(journal, by: 1, look: look)
+                    case .decrement: showDay(journal, by: -1, look: look)
+                    @unknown default: break
+                    }
+                }
             }
-            .padding(.leading, Space.xs)
-            .padding(.trailing, Space.gutter)
-            .padding(.top, Space.xxs)
             if let line {
                 Text(line)
                     .type(TypeScale.displayL)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, TodayScreen.margin)
+                    .padding(.horizontal, Space.gutter)
                     .padding(.top, Space.s)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -50,31 +46,5 @@ struct DayHeader: View {
     /// The status line, for today only: its words ("yet", "by now") speak of the present.
     private var line: String? {
         journal.day == journal.today ? journal.dayLine : nil
-    }
-
-    private func arrow(_ symbol: String, says: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(look.color(.muted))
-                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(says)
-    }
-
-    private var settings: some View {
-        Button { navigator.open(.settings) } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(look.color(.text))
-                .frame(width: 36, height: 36)
-                .overlay(Circle().strokeBorder(look.palette.outline.color, lineWidth: 1.5))
-                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Settings")
     }
 }

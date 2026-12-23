@@ -12,6 +12,12 @@ enum PlayerRenders {
             RenderCase("player-paused", seed: .switchBuild, prepare: { hold($0, after: 20, paused: true) }) { _ in
                 PlayerScreen().environment(host)
             },
+            RenderCase("player-set-neon", seed: .switchBuild, theme: .neon, time: 0.6, prepare: { hold($0, strength: true, after: 10) }) { _ in
+                PlayerScreen().environment(host)
+            },
+            RenderCase("player-set-terminal", seed: .switchBuild, theme: .terminal, time: 0.6, prepare: { hold($0, strength: true, after: 10) }) { _ in
+                PlayerScreen().environment(host)
+            },
             RenderCase("player-none", seed: .switchBuild) { _ in PlayerScreen() },
             RenderCase("player-feedback", seed: .switchBuild) { _ in SessionFeedbackFlow(logID: "s-1") },
             RenderCase("player-morning", seed: .switchBuild) { _ in MorningCheckFlow(logID: "s-1") },

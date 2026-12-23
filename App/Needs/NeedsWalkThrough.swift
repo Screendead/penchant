@@ -24,7 +24,7 @@ extension EnvironmentValues {
 }
 
 /// The Needs walk-through: `journal.walkThrough`'s pages one at a time, each drawn by `Need.page(done:)`, with
-/// "Not now" (`journal.notNow()`, then `navigator.endFlow()`); after the last page the app is in the conversation.
+/// "Not now" (`journal.notNow()`, then `navigator.endFlow()`); after the last page the app is where the walk-through opened: Today at launch.
 struct NeedsWalkThrough: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -108,7 +108,6 @@ struct NeedsWalkThrough: View {
         var next = at + 1
         while next < pages.count && !live.contains(pages[next].id) { next += 1 }
         guard next < pages.count else {
-            navigator.show(.coach)
             navigator.endFlow()
             return
         }
@@ -121,12 +120,11 @@ struct NeedsWalkThrough: View {
 
     private func notNow() {
         journal.notNow()
-        navigator.show(.coach)
         navigator.endFlow()
     }
 }
 
-/// The put-off walk-through in place: "2 things left" and Start. For the conversation's first card and Today's
+/// The put-off walk-through in place: "2 things left" and Start. For the coach's needs block and Today's
 /// Need slot; draws nothing when nothing is left.
 struct NeedsCard: View {
     @Environment(Navigator.self) private var navigator

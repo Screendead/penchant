@@ -6,24 +6,24 @@ enum GeneralRenders {
         [
             RenderCase("general-terse") { _ in
                 Threaded([.person("am I drinking more than last month?"), .claude("Yes, a bit.", read: ReadLine(areas: [.habits]))]) {
-                    Shell()
+                    CoachShell()
                 }
             },
             RenderCase("general-clarify") { _ in
                 Threaded([
                     .person("coffee after the gym"), .coach(.clarify(question: "", options: [.log, .ask], messageID: "")),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("general-ask-claude") { _ in
                 Threaded([
                     .person("2 coffees"), .coach(.receipt(words: "Coffee · 2 cups · 09:12\nToday: 2 → 4 cups", undo: nil, refused: false)),
-                ]) { Shell() }
+                ]) { CoachShell() }
             },
             RenderCase("general-not-meant") { _ in
                 Threaded([
                     .person("how much did I drink on Friday?"),
                     .claude("Four pints, all after 20:00.", read: ReadLine(areas: [.habits])),
-                ]) { Shell() }
+                ]) { CoachShell() }
                 .environment(\.recoveryOpen, true)
             },
             RenderCase("general-guide") { _ in
@@ -39,7 +39,7 @@ enum GeneralRenders {
                                 ])),
                         ]),
                     read: ReadLine(areas: [.mood], counts: [ReadCount(.mood, "9 days of moods")])
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("general-setting") { _ in
                 Replied(
@@ -48,14 +48,14 @@ enum GeneralRenders {
                         text: "Every entry, then.",
                         actions: [ProposedAction(tool: "setting.set", input: .object(["key": .string("moodPrompts"), "value": .string("always")]))]),
                     read: ReadLine()
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("general-refused") { _ in
                 Replied(
                     "plan my meals for the week",
                     Reply(text: "", blocks: [], actions: [ProposedAction(tool: "mealPlan.setWeek", input: .object([:]))]),
                     read: ReadLine()
-                ) { Shell() }
+                ) { CoachShell() }
             },
         ]
     }

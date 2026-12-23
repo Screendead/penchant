@@ -1,23 +1,27 @@
 import Kit
 import SwiftUI
 
-/// Settings: a row per page, each a title only. Sign out is under You.
+/// Settings: a row per page, each a title only, grouped by what they are about, the most used first. Sign out is
+/// under You.
 struct SettingsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Page("Today", back: { navigator.back() }) {
             Text("Settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                LinkRow("You") { navigator.open(.settingsYou) }
-                LinkRow("Privacy") { navigator.open(.settingsPrivacy) }
+            RowGroup {
+                LinkRow("What you track") { navigator.open(.settingsTracking) }
                 LinkRow("Reminders") { navigator.open(.settingsReminders) }
                 LinkRow("Appearance") { navigator.open(.settingsAppearance) }
-                LinkRow("What you track") { navigator.open(.settingsTracking) }
+            }
+            RowGroup {
+                LinkRow("You") { navigator.open(.settingsYou) }
+                LinkRow("Privacy") { navigator.open(.settingsPrivacy) }
                 LinkRow("Your data") { navigator.open(.settingsData) }
+            }
+            RowGroup {
                 LinkRow("About") { navigator.open(.settingsAbout) }
             }
-            .padding(.top, Space.xxl)
         }
     }
 }

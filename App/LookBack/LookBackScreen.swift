@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// History › Look back: the year (always here, on the strip only in season), letters, past weeks, marked dates.
+/// History › Look back: the year (always here, on the strip only in season), letters and Write a letter, past weeks,
+/// marked dates.
 struct LookBackScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -19,32 +20,26 @@ struct LookBackScreen: View {
     var body: some View {
         Page("History", back: { navigator.back() }) {
             Text("Look back").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 0) {
+            RowGroup {
                 ForEach(years, id: \.self) { year in
                     LinkRow("Your \(String(year))") { navigator.open(.year(year)) }
                 }
-                LinkRow("Write my year") { navigator.start(.letterWrite(.thisYear)) }
             }
-            .padding(.top, Space.xxl)
 
-            PatternsHeading("Letters")
-            VStack(alignment: .leading, spacing: 0) {
+            RowGroup("Letters") {
                 ForEach(patterns.letters, id: \.id) { letter in
                     LinkRow(LetterWords.title(letter, journal: journal)) { navigator.open(.letter(id: letter.id)) }
                 }
-                LinkRow("Write a letter") { navigator.start(.letterWrite(nil)) }
             }
-            .padding(.top, Space.s)
+            AddButton("Write a letter") { navigator.start(.letterWrite(nil)) }
 
             if let last = patterns.lastWeekBuilt {
-                PatternsHeading("Weeks")
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup("Weeks") {
                     ForEach(0..<4, id: \.self) { n in
                         let week = last.adding(days: -7 * n)
                         LinkRow(WeekWords.span(week, journal: journal)) { navigator.start(.week(week)) }
                     }
                 }
-                .padding(.top, Space.s)
             }
 
             PatternsHeading("What changed and when")

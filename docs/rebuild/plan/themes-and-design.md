@@ -88,7 +88,7 @@ if every shape reads the theme"). A test renders every kit component under Termi
 | Red Hat Display (variable) | titles, numerals that are a screen's subject | SIL OFL 1.1, reserved name "Red Hat" (`assets/fonts/OFL.txt`; RedHatOfficial/RedHatFont) | bundled in the app, never fetched |
 | Red Hat Text (variable) | everything else | same | same |
 | Red Hat Mono (variable) | changing numbers, clocks, Terminal's fallback face | same | same |
-| Comic Code Ligatures | Terminal, in every build Jack makes | commercial (Toshi Omagari, Tabular Type Foundry); Jack's own licence | copied from the Mac's font folder into each target at build time; never in the repository |
+| IBM 3270 | Terminal, every role | BSD 3-Clause (`App/About/Licences/IBM 3270 font.licence`; rbanffy/3270font v3.0.1) | bundled in the app, never fetched |
 
 - The OFL lets the fonts ship inside the app if the licence travels with them; Settings › About lists it, as today
   (`lib/design/font_licence.dart`). Bundled through `UIAppFonts` in each target that draws text (app, widgets, Watch).
@@ -102,15 +102,13 @@ if every shape reads the theme"). A test renders every kit component under Termi
 - **Caps.** Train numerals follow text size to 1.3× then hold and shrink to fit; a screen title to 1.5× (`design.md`,
   Numerals). The dial's own labels are inside a fixed geometry and do not grow; the dial's information is also in its
   accessible summary and in the tiles below it, which do grow (logging row 23).
-- **Terminal's face.** One monospace face for every role, labels upper case, the private face set at 600/620 of the
-  size so a line holds the same characters in either face, weights capped at 700 (`keep-themes.md` 4.2). Literal ASCII
-  (`== TITLE ==`, `->`) is set with ligatures off.
+- **Terminal's face.** IBM 3270 for every role, labels upper case, set at 600/540 of the size so a line holds what a
+  600-unit cell would. It has one weight, so Terminal's hierarchy is size, ink and glow. Literal ASCII (`== TITLE ==`,
+  `->`) is set with ligatures off.
 
-**Terminal's face is Comic Code in every build Jack makes, all targets** (app, widgets, Watch; Jack, 2026-12-18:
-"Terminal's font goes out to all builds. This is noncommercial, undistributed personal software and well within the
-licence I paid for."). It stays out of the public repository: a build phase copies it from the Mac's font folder
-into each target's bundle and registers it through `UIAppFonts`. CI builds and every committed render have no copy,
-so they use Red Hat Mono, at the size ratio above, which is also what the renders in `../themes/` show.
+**Terminal's face is IBM 3270 in every build, all targets** (Jack, 2026-12-21: "change the font in terminal to an
+actual terminal-style monospace font, a cool one"). It is open-licensed and committed in `assets/fonts/`; this
+replaces Comic Code, which no build copies in any more.
 
 ## 4. The kit: components shared by the screens and the coach's cards
 
@@ -460,5 +458,6 @@ screen is rendered at the largest size (section 6).
 
 ## Questions for Jack
 
-None open. Decided on 2026-12-18 (Jack): Comic Code in every build he makes; the Watch, widgets and Lock Screen
+None open. Decided on 2026-12-18 (Jack): Comic Code in every build he makes (replaced by IBM 3270 on 2026-12-21);
+the Watch, widgets and Lock Screen
 follow the theme.

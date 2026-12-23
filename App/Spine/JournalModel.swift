@@ -119,10 +119,21 @@ struct Flash: Equatable {
     @ObservationIgnored private var urgeOfToken: [String: String] = [:]
     @ObservationIgnored private var settingRestore: (id: String, restore: @MainActor () -> Void)?
     @ObservationIgnored private var olderEntries: Task<WholeRead<Entry>, Never>?
+    /// The listen behind `olderEntries` while it waits for the server after an unconfirmed answer.
+    @ObservationIgnored private var olderReader: WholeReader<Entry>?
     /// False until the server has confirmed the live window's entries.
     private(set) var windowConfirmed = false
+    /// The window has gone `offlineGrace` without the server's word and no read is being refused: the phone is
+    /// offline, so a range reads from the cache. A refused read is never offline; it shows as loading while the store
+    /// listens again.
+    private(set) var offline = false
+    /// Listens the server is refusing (a missing index, a rule), by name, with the error code.
+    private(set) var readFaults: [String: Int] = [:]
+    @ObservationIgnored private var offlineTimer: Task<Void, Never>?
     @ObservationIgnored private var olderUnconfirmed = false
-    @ObservationIgnored private var wholeRecords: [StoreCollection: Task<[SealedRecord], Never>] = [:]
+    @ObservationIgnored private var wholeRecords: [StoreCollection: Task<WholeRead<SealedRecord>, Never>] = [:]
+    @ObservationIgnored private var recordReaders: [StoreCollection: WholeReader<SealedRecord>] = [:]
+    @ObservationIgnored private var recordsUnconfirmed: Set<StoreCollection> = []
     /// Moves each time a write patches a whole-journal read, so a page holding one reads again.
     private(set) var wholeRevision = 0
     /// The latest patch of the whole-journal reads; nil before the first write.
@@ -166,6 +177,7 @@ struct Flash: Equatable {
             Task { [weak self] in
                 for await snapshot in source.dayNotes() {
                     guard let self else { return }
+                    guard self.heard("dayNotes", snapshot) else { continue }
                     self.dayNotes = snapshot.rows
                 }
             })
@@ -173,6 +185,7 @@ struct Flash: Equatable {
             Task { [weak self] in
                 for await snapshot in source.habits() {
                     guard let self else { return }
+                    guard self.heard("habits", snapshot) else { continue }
                     self.habits = snapshot.rows
                     self.habitsLoaded = true
                     if !snapshot.fromCache || !snapshot.rows.isEmpty { self.confirmHabits() }
@@ -207,6 +220,7 @@ struct Flash: Equatable {
                 Task { [weak self] in
                     for await snapshot in source.records(collection, from: collection.perPerson ? .distantPast : from) {
                         guard let self else { return }
+                        guard self.heard(collection.rawValue, snapshot) else { continue }
                         self.records[collection] = snapshot.rows
                         if collection == .appState { self.heardFoodSwitch() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
@@ -289,6 +303,9 @@ struct Flash: Equatable {
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()
+        offlineTimer?.cancel()
+        olderReader?.stop()
+        recordReaders.values.forEach { $0.stop() }
         confirmWaiters.forEach { $0.resume() }
         confirmWaiters = []
         recordWaiters.values.joined().forEach { $0.resume() }
@@ -665,15 +682,11 @@ struct Flash: Equatable {
     func allEntries() async -> [Entry] { await wholeEntries().rows }
 
     /// `allEntries` and whether the server confirmed what lies before the window. A read the server did not
-    /// confirm is kept until the live window is confirmed (the phone is back online), then asked again.
+    /// confirm within `wholeReadPatience` answers from the cache and goes on listening: when the server's rows land
+    /// they replace it and `wholeRevision` moves. One whose listen has ended is asked again when the server next
+    /// confirms the window.
     func wholeEntries() async -> WholeRead<Entry> {
-        let task = olderEntries ?? {
-            let to = days.start(of: windowStart)
-            let stream = source.entries(from: floor, to: to)
-            let read = Task { await Self.readWhole(stream) }
-            olderEntries = read
-            return read
-        }()
+        let task = olderEntries ?? readOlder()
         let older = await task.value
         if olderEntries == task { olderUnconfirmed = !older.confirmed }
         let live = entries
@@ -709,18 +722,70 @@ struct Flash: Equatable {
         return all.filter { $0.createdAt.date >= start }
     }
 
-    /// Every record of a born-sealed collection from `journalFloor` on, oldest first, read once per open.
+    /// Every record of a born-sealed collection from `journalFloor` on, oldest first, read once per open as
+    /// `wholeEntries` reads.
     func allRecords(_ collection: StoreCollection) async -> [SealedRecord] {
-        let task = wholeRecords[collection] ?? {
-            let stream = source.records(collection, from: floor)
-            let read = Task { await Self.read(stream) }
-            wholeRecords[collection] = read
-            return read
-        }()
+        let task = wholeRecords[collection] ?? readAllRecords(collection)
         let read = await task.value
+        if wholeRecords[collection] == task {
+            if read.confirmed { recordsUnconfirmed.remove(collection) } else { recordsUnconfirmed.insert(collection) }
+        }
         let live = records[collection] ?? []
         let ids = Set(live.map(\.id))
-        return read.filter { !ids.contains($0.id) } + live
+        return read.rows.filter { !ids.contains($0.id) } + live
+    }
+
+    private func readOlder() -> Task<WholeRead<Entry>, Never> {
+        olderReader?.stop()
+        let whole = WholeReader(source.entries(from: floor, to: days.start(of: windowStart)))
+        olderReader = whole
+        let answer = Task { await whole.answer(within: Self.wholeReadPatience) }
+        olderEntries = answer
+        Task { [weak self] in
+            let late = await whole.late()
+            guard let self, self.olderReader === whole else { return }
+            self.olderReader = nil
+            guard let late else { return }
+            self.olderEntries = Task { late }
+            self.olderUnconfirmed = false
+            self.wholeRevision += 1
+        }
+        return answer
+    }
+
+    private func readAllRecords(_ collection: StoreCollection) -> Task<WholeRead<SealedRecord>, Never> {
+        recordReaders[collection]?.stop()
+        let whole = WholeReader(source.records(collection, from: floor))
+        recordReaders[collection] = whole
+        let answer = Task { await whole.answer(within: Self.wholeReadPatience) }
+        wholeRecords[collection] = answer
+        Task { [weak self] in
+            let late = await whole.late()
+            guard let self, self.recordReaders[collection] === whole else { return }
+            self.recordReaders[collection] = nil
+            guard let late else { return }
+            self.wholeRecords[collection] = Task { late }
+            self.recordsUnconfirmed.remove(collection)
+            self.wholeRevision += 1
+        }
+        return answer
+    }
+
+    /// The server confirmed the window, so the phone is online: whole reads it did not confirm, whose listen has
+    /// ended, are asked again. One still listening lands on its own.
+    private func retryUnconfirmedWhole() {
+        var retried = false
+        if olderUnconfirmed, olderReader == nil {
+            olderEntries = nil
+            olderUnconfirmed = false
+            retried = true
+        }
+        for c in recordsUnconfirmed where recordReaders[c] == nil {
+            wholeRecords[c] = nil
+            recordsUnconfirmed.remove(c)
+            retried = true
+        }
+        if retried { wholeRevision += 1 }
     }
 
     /// Brings the whole-journal reads up to date with records a write just changed: each is read again by id and
@@ -760,10 +825,11 @@ struct Flash: Equatable {
                 while let task = wholeRecords[ref.collection] {
                     let read = await task.value
                     guard wholeRecords[ref.collection] == task else { continue }
-                    var rows = read.filter { $0.id != ref.id }
+                    var rows = read.rows.filter { $0.id != ref.id }
                     if let fresh { rows.append(fresh) }
                     rows.sort { $0.createdAt.date < $1.createdAt.date }
-                    wholeRecords[ref.collection] = Task { rows }
+                    let next = WholeRead(rows: rows, confirmed: read.confirmed)
+                    wholeRecords[ref.collection] = Task { next }
                     patched = true
                     break
                 }
@@ -778,35 +844,54 @@ struct Flash: Equatable {
         return calendar.date(from: Self.journalFloor) ?? Date(timeIntervalSince1970: 946_684_800)
     }
 
-    /// The first rows the server confirms; offline, the cache's after `wholeReadPatience`. The listener ends here.
-    private static func read<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> [T] {
-        await readWhole(stream).rows
-    }
-
-    private static func readWhole<T: Sendable>(_ stream: AsyncStream<Snapshot<T>>) async -> WholeRead<T> {
-        let latest = LatestRows<T>()
-        let reader = Task {
-            for await snapshot in stream {
-                await latest.set(snapshot.rows, confirmed: !snapshot.fromCache)
-                if !snapshot.fromCache { return }
-            }
-        }
-        let patience = wholeReadPatience
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await reader.value }
-            group.addTask { try? await Task.sleep(for: patience) }
-            await group.next()
-            group.cancelAll()
-        }
-        reader.cancel()
-        return WholeRead(rows: await latest.rows, confirmed: await latest.confirmed)
-    }
-
     private func widen() {
         guard day < windowStart else { return }
         windowStart = day.adding(days: -Self.windowDays)
         windowConfirmed = false
         listen()
+    }
+
+    /// False for a refused read, which keeps the rows already shown. A fault clears only when the server answers.
+    private func heard<T>(_ name: String, _ snapshot: Snapshot<T>) -> Bool {
+        if let fault = snapshot.fault {
+            if readFaults[name] != fault { readFaults[name] = fault }
+            if name == Self.windowListen { keepOffline() }
+            return false
+        }
+        if !snapshot.fromCache, readFaults[name] != nil {
+            readFaults[name] = nil
+            if name == Self.windowListen {
+                keepOffline()
+                wholeRevision += 1
+            }
+        }
+        return true
+    }
+
+    private static let windowListen = "entries"
+    /// How long the window may go without the server's word before the phone counts as offline.
+    static let offlineGrace: Duration = .seconds(3)
+
+    private func keepOffline() {
+        if windowConfirmed || readFaults[Self.windowListen] != nil {
+            offlineTimer?.cancel()
+            offlineTimer = nil
+            setOffline(false)
+        } else if !offline, offlineTimer == nil {
+            offlineTimer = Task { [weak self] in
+                try? await Task.sleep(for: Self.offlineGrace)
+                guard !Task.isCancelled, let self else { return }
+                self.offlineTimer = nil
+                if !self.windowConfirmed, self.readFaults[Self.windowListen] == nil { self.setOffline(true) }
+            }
+        }
+    }
+
+    /// Pages holding a range read again, so a loading range turns partial offline and back.
+    private func setOffline(_ value: Bool) {
+        guard offline != value else { return }
+        offline = value
+        wholeRevision += 1
     }
 
     private func listen() {
@@ -815,17 +900,19 @@ struct Flash: Equatable {
         entriesTask = Task { [weak self, source] in
             for await snapshot in source.entries(from: from, to: .distantFuture) {
                 guard let self, !Task.isCancelled else { return }
+                guard self.heard(Self.windowListen, snapshot) else { continue }
                 self.entries = snapshot.rows
                 self.pending = snapshot.pending
-                if !snapshot.fromCache, !self.windowConfirmed, self.olderUnconfirmed {
-                    self.olderEntries = nil
-                    self.olderUnconfirmed = false
-                }
+                let confirmedNow = !snapshot.fromCache && !self.windowConfirmed
                 self.windowConfirmed = !snapshot.fromCache
+                if confirmedNow { self.wholeRevision += 1 }
+                if self.windowConfirmed { self.retryUnconfirmedWhole() }
+                self.keepOffline()
                 self.entriesLoaded = true
                 self.settle()
             }
         }
+        keepOffline()
     }
 
     private func confirmHabits() {
@@ -888,13 +975,49 @@ private struct NeedStateFile: Codable {
     }
 }
 
-private actor LatestRows<T: Sendable> {
-    private(set) var rows: [T] = []
-    private(set) var confirmed = false
-    func set(_ next: [T], confirmed: Bool) {
-        rows = next
-        self.confirmed = confirmed
+/// One whole-journal listen. `answer` gives the server's rows, or at the limit the cache's; after an unconfirmed
+/// answer the listen goes on, and `late` gives the server's rows when they land (nil when the answer was already
+/// confirmed or the listen ended first).
+final class WholeReader<T: Sendable>: Sendable {
+    private let rows: WholeRows<T>
+    private let reading: Task<Void, Never>
+
+    init(_ stream: AsyncStream<Snapshot<T>>) {
+        let rows = WholeRows<T>()
+        self.rows = rows
+        reading = Task {
+            for await snapshot in stream where snapshot.fault == nil {
+                await rows.heard(snapshot.rows, confirmed: !snapshot.fromCache)
+                if !snapshot.fromCache { return }
+            }
+        }
     }
+
+    func answer(within patience: Duration) async -> WholeRead<T> {
+        _ = await firstWithin(patience, reading)
+        return await rows.answer()
+    }
+
+    func late() async -> WholeRead<T>? {
+        await reading.value
+        return await rows.late()
+    }
+
+    func stop() { reading.cancel() }
+}
+
+private actor WholeRows<T: Sendable> {
+    private var latest = WholeRead<T>(rows: [], confirmed: false)
+    private var answeredUnconfirmed = false
+
+    func heard(_ rows: [T], confirmed: Bool) { latest = WholeRead(rows: rows, confirmed: confirmed) }
+
+    func answer() -> WholeRead<T> {
+        answeredUnconfirmed = !latest.confirmed
+        return latest
+    }
+
+    func late() -> WholeRead<T>? { answeredUnconfirmed && latest.confirmed ? latest : nil }
 }
 
 /// A read of everything before the window, and whether the server confirmed it.

@@ -23,7 +23,7 @@ struct HabitEntriesScreen: View {
 
     var body: some View {
         Page(journal.habit(habitID)?.name ?? "Habit", back: { navigator.back() }) {
-            Text("Every entry").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Every entry").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let habit = journal.habit(habitID) {
                 if !coverage.isComplete {
                     CoverageLine(coverage: coverage, range: "all of it").padding(.top, Space.s)
@@ -104,6 +104,8 @@ struct HabitEntriesScreen: View {
         let pageCoverage = await journal.pageCoverage(page, limit: Self.pageSize)
         if case .partial(let from) = pageCoverage {
             coverage = .partial(from: max(from, coverage.heldFrom ?? from))
+        } else if pageCoverage == .loading {
+            coverage = .loading
         }
         loaded = true
     }

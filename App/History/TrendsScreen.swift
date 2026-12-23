@@ -4,7 +4,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// History's root: Trends for one habit. One figure, what's usual, one chart, one description, then rows.
+/// History's root: Trends for one habit. The habit, one figure, what's usual, the chart with its controls under it,
+/// then rows.
 struct TrendsScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -13,45 +14,44 @@ struct TrendsScreen: View {
     var body: some View {
         let selection = navigator.trendsSelection(journal)
         VStack(spacing: 0) {
-            HStack {
-                Text(selection.map { TrendsWords.range($0.range) } ?? "History").type(TypeScale.label, .muted)
-                Spacer()
+            PlaceHeader("History") {
                 if let id = selection?.subject.id, selection?.subject.kind == .habit {
                     QuietButton("Share") { navigator.start(.report(habitID: id)) }
                 }
             }
-            .frame(minHeight: Sizes.hitTarget)
-            .padding(.horizontal, Space.gutter)
-            .padding(.top, Space.xs)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let selection {
                         TrendsReading(selection: selection) { data in TrendsBody(data: data) }
                     } else {
                         Text("Nothing to chart yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                            .padding(.top, Space.l)
-                        QuietButton("Add a habit", ink: .text) { navigator.start(.habitNew) }
-                            .padding(.top, Space.m)
+                        AddButton("Add a habit") { navigator.start(.habitNew) }
                     }
-                    VStack(alignment: .leading, spacing: 0) {
+                    RowGroup {
                         if let selection {
+                            if selection.subject.measure == .count {
+                                LinkRow("Compare", value: compared(selection)) { navigator.open(.trendsCompare) }
+                            }
+                            LinkRow("When it happens") { navigator.open(.trendsWhen) }
+                            LinkRow("What set it off") { navigator.open(.trendsTriggers) }
                             if let id = selection.subject.id, selection.subject.kind == .habit, let habit = journal.habit(id) {
                                 LinkRow(habit.name) { navigator.open(.habit(id: id)) }
                             }
-                            LinkRow("Ranges and views") { navigator.open(.trendsViews) }
                         }
+                    }
+                    RowGroup {
                         LinkRow("Patterns") { navigator.open(.patterns(habitID: nil)) }
                         LinkRow("Journal") { navigator.open(.journal) }
                         LinkRow("Mood") { navigator.open(.moodHistory) }
                         LinkRow("Look back") { navigator.open(.lookBack) }
-                        if !journal.activeHabits.isEmpty {
-                            LinkRow("Make a report") {
-                                navigator.start(.report(habitID: selection?.subject.kind == .habit ? selection?.subject.id : nil))
-                            }
+                    }
+                    RowGroup {
+                        // A habit on show has Share at the top, which makes the same report.
+                        if !journal.activeHabits.isEmpty && selection?.subject.kind != .habit {
+                            LinkRow("Make a report") { navigator.start(.report(habitID: nil)) }
                         }
                         LinkRow("Export my data") { navigator.start(.export) }
                     }
-                    .padding(.top, Space.xxl)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
@@ -75,59 +75,69 @@ struct TrendsScreen: View {
             TrendsMemory.keep(chosen, journal)
         }
     }
+
+    /// What else is on the chart: "Coffee, Mood".
+    private func compared(_ selection: TrendsSelection) -> String? {
+        let names = selection.compared.compactMap { journal.habit($0)?.name }
+            + (selection.mood ? ["Mood"] : []) + (selection.weight ? ["Weight"] : [])
+            + (selection.health.flatMap(TrendsHealth.init(id:)).map { [$0.name] } ?? [])
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
 }
 
-/// The five things on Trends: the switch, the figure and its usual, the chart, the description.
-private struct TrendsBody: View {
+/// Trends' body: the habit, the figure and its usual, the chart and its controls, the description. While a range
+/// loads, the chart draws what the live window holds, greyed, so the controls never leave a blank.
+struct TrendsBody: View {
     let data: TrendsData
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
         let selection = data.selection
-        HabitSwitch(selection: selection)
-        if let book = data.book {
-            let figures = TrendsFigures.make(selection, book: book, locale: journal.locale)
-            let chart = ChartFigures(selection.spec, book: book, locale: journal.locale)
+        let book = data.book ?? data.window
+        let figures = TrendsFigures.make(selection, book: book, locale: journal.locale)
+        let chart = ChartFigures(selection.spec, book: book, locale: journal.locale)
+        let loaded = data.book != nil
+        VStack(alignment: .leading, spacing: 0) {
+            HabitSwitch(selection: data.chosen).padding(.top, Space.xs)
             AdaptiveRow(spacing: Space.s) {
-                Text(figures.figure).type(TypeScale.countXL)
-                Text(figures.basis).type(TypeScale.bodyL, .muted)
+                Text(loaded ? figures.figure : "0").type(TypeScale.countXL)
+                    .contentTransition(.numericText())
+                Text(loaded ? figures.basis : " ").type(TypeScale.bodyL, .muted)
             }
+            .opacity(loaded ? 1 : 0)
             .vouched(data.coverage)
             .accessibilityElement(children: .combine)
-            .padding(.top, Space.xl)
+            .accessibilityHidden(!loaded)
+            .padding(.top, Space.l)
             // The usual reads the four weeks before the range, which a partial read does not hold.
-            if let usual = figures.usual, data.coverage.isComplete {
-                Text(usual).type(TypeScale.bodyL).vouched(data.coverage).padding(.top, Space.xs)
+            if loaded, let usual = figures.usual, data.coverage.isComplete {
+                Text(usual).type(TypeScale.bodyL).padding(.top, Space.xs)
             }
             CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
             TrendsChart(
-                figures: chart, spec: selection.spec, rule: rule(selection, chart), under: data.under(book),
-                readout: { TrendsFigures.readout(selection, bucket: $0, book: book, locale: journal.locale) },
+                figures: chart, spec: selection.spec, rule: rule(selection, chart), under: loaded ? data.under(book) : [],
+                readout: { loaded ? TrendsFigures.readout(selection, bucket: $0, book: book, locale: journal.locale) : nil },
                 open: { day in
                     navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
                 },
-                heldFrom: data.coverage.heldFrom
+                heldFrom: loaded ? data.coverage.heldFrom : data.windowFrom
             )
             .vouched(data.coverage)
-            .padding(.top, Space.l)
-            if let note = figures.unitNote {
-                Text(note).type(TypeScale.bodyS, .muted).padding(.top, Space.s)
+            .allowsHitTesting(loaded)
+            .padding(.top, Space.m)
+            TrendsControls(selection: data.chosen).padding(.top, Space.l)
+            if loaded, let note = figures.unitNote {
+                Text(note).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
             }
-            ForEach(figures.leftOut, id: \.self) { line in
-                Text(line).type(TypeScale.bodyS, .muted).padding(.top, Space.xxs)
-            }
-            if let description = figures.description {
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    Text("Description, not a finding").type(TypeScale.bodyS, .muted)
-                    Text(description).type(TypeScale.bodyL)
+            if loaded {
+                ForEach(figures.leftOut, id: \.self) { line in
+                    Text(line).type(TypeScale.bodyS, .muted).padding(.top, Space.xs)
                 }
-                .padding(.top, Space.xl)
             }
-        } else {
-            Text("0").type(TypeScale.countXL).hidden().padding(.top, Space.xl).accessibilityHidden(true)
-            CoverageLine(coverage: .loading, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
-            ChartFrame().padding(.top, Space.l)
+            if loaded, let description = figures.description {
+                Text(description).type(TypeScale.bodyL).padding(.top, Space.l)
+            }
         }
     }
 
@@ -141,72 +151,6 @@ private struct TrendsBody: View {
     }
 }
 
-/// The chart's empty frame while its range loads: the gridlines alone, at the chart's height, so nothing moves when
-/// the marks arrive.
-struct ChartFrame: View {
-    @Environment(\.look) private var look
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<4, id: \.self) { i in
-                if i > 0 { Spacer(minLength: 0) }
-                Rectangle().fill(look.chartLook.grid).frame(height: 1)
-            }
-        }
-        .frame(height: 200)
-        .padding(.top, Space.xs + 24)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The habit Trends draws: the three most logged, and "More" past three. A group on show leads the row.
-struct HabitSwitch: View {
-    let selection: TrendsSelection
-    @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        let habits = TrendsWords.mostLogged(journal)
-        let group = selection.subject.kind == .category ? selection.subject.id : nil
-        let shown = shown(habits, room: group == nil ? 3 : 2)
-        AdaptiveRow(spacing: Space.l) {
-            if let group {
-                Text(TrendsWords.group(group)).type(TypeScale.displayM).frame(minHeight: Sizes.hitTarget)
-                    .accessibilityAddTraits(.isSelected)
-            }
-            ForEach(shown, id: \.id) { habit in
-                let here = selection.subject.kind == .habit && selection.subject.id == habit.id
-                Button {
-                    var next = selection
-                    next.subject = ChartSpec.Series(.habit, id: habit.id)
-                    next.compared.removeAll { $0 == habit.id }
-                    navigator.trends = next
-                } label: {
-                    Text(habit.name).type(TypeScale.displayM, here ? .text : .muted)
-                        .frame(minHeight: Sizes.hitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(here ? .isSelected : [])
-            }
-            if habits.count > shown.count {
-                QuietButton("More") { navigator.open(.trendsViews) }
-            }
-        }
-        .padding(.top, Space.s)
-    }
-
-    /// The first `room` habits, the one on show taking the last place when it is not among them.
-    private func shown(_ habits: [Habit], room: Int) -> [Habit] {
-        var shown = Array(habits.prefix(room))
-        if selection.subject.kind == .habit, let id = selection.subject.id, !shown.isEmpty,
-            !shown.contains(where: { $0.id == id }), let picked = habits.first(where: { $0.id == id })
-        {
-            shown[shown.count - 1] = picked
-        }
-        return shown
-    }
-}
-
 /// The words Trends' pages share.
 enum TrendsWords {
     static func range(_ range: TrendsSelection.Range) -> String {
@@ -215,6 +159,16 @@ enum TrendsWords {
         case .days90: "Last 90 days"
         case .year: "Last year"
         case .all: "All time"
+        }
+    }
+
+    /// On the range control: "90 days".
+    static func short(_ range: TrendsSelection.Range) -> String {
+        switch range {
+        case .days30: "30 days"
+        case .days90: "90 days"
+        case .year: "Year"
+        case .all: "All"
         }
     }
 
@@ -252,13 +206,31 @@ enum TrendsWords {
     }
 }
 
-/// What Trends' pages draw from: the selection's range as read, and its coverage. `book` is nil while it loads.
+/// What Trends' pages draw from: the selection's range as read, and its coverage. `book` is nil while it loads;
+/// `window` is the live window's book meanwhile, which holds the range only from `windowFrom`. Just after a tap,
+/// `selection` is the one the figures were read for and `chosen` the one the controls show.
 struct TrendsData {
     let selection: TrendsSelection
+    let chosen: TrendsSelection
     let coverage: Coverage
     let book: FigureBook?
+    let window: FigureBook
+    let windowFrom: DayKey
     /// The Health measure's daily values, when one is picked.
     let health: [DayValue]
+
+    init(
+        selection: TrendsSelection, chosen: TrendsSelection? = nil, coverage: Coverage, book: FigureBook?,
+        window: FigureBook, windowFrom: DayKey, health: [DayValue]
+    ) {
+        self.selection = selection
+        self.chosen = chosen ?? selection
+        self.coverage = coverage
+        self.book = book
+        self.window = window
+        self.windowFrom = windowFrom
+        self.health = health
+    }
 
     /// The Health measure per bucket of the selection's chart; empty when none is picked or it has no values.
     func under(_ book: FigureBook) -> [Double?] {
@@ -270,48 +242,88 @@ struct TrendsData {
     }
 }
 
-/// Reads the selection's range and hands its pages `TrendsData`. A read made for another selection is never shown
-/// for this one: it reads as loading until its own arrives.
+/// Reads the selection's range and hands its pages `TrendsData`. Reads stay held while nothing changes in the
+/// journal, so going back to a range draws it at once. After a tap the last chart stays up to `patience` while the
+/// new read is made, so a quick read swaps one chart for the other without a loading flash; a slower one reads as
+/// loading until it lands. After a new entry the last chart stays until the new read lands.
 struct TrendsReading<Content: View>: View {
     let selection: TrendsSelection
     @ViewBuilder let content: (TrendsData) -> Content
     @Environment(JournalModel.self) private var journal
     @Environment(SettingsModel.self) private var settings: SettingsModel?
-    @State private var held: Held?
+    @Environment(\.look) private var look
+    @State private var held: [Key: Held] = [:]
+    /// The last key drawn from its own read.
+    @State private var drawn: Key?
+    /// The key whose patience ran out before its read landed.
+    @State private var waited: Key?
+
+    private static var patience: Duration { .milliseconds(300) }
 
     private struct Held {
-        let selection: TrendsSelection
-        let units: MassUnits
         let read: RangeRead
         let health: [DayValue]
     }
 
-    private struct Key: Equatable {
+    private struct Key: Hashable {
         let selection: TrendsSelection
         let units: MassUnits
         let entries: Int
         let last: String?
         let whole: Int
+
+        func sameJournal(_ other: Key) -> Bool { entries == other.entries && last == other.last && whole == other.whole }
     }
 
     var body: some View {
         let units = settings?.units ?? .kilograms
-        let current = held.flatMap { $0.selection == selection && $0.units == units ? $0 : nil }
+        let key = Key(
+            selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
+            whole: journal.wholeRevision)
+        let (shownKey, shown) = showing(key)
         content(
             TrendsData(
-                selection: selection, coverage: current?.read.coverage ?? .loading,
-                book: current.map { journal.figureBook(history: $0.read.history, units: units) },
-                health: current?.health ?? [])
+                selection: shownKey.selection, chosen: selection, coverage: shown?.read.coverage ?? .loading,
+                book: shown.map { journal.figureBook(history: $0.read.history, units: units) },
+                window: journal.figureBook(units: units),
+                windowFrom: journal.today.adding(days: -JournalModel.windowDays),
+                health: shown?.health ?? [])
         )
-        .task(
-            id: Key(
-                selection: selection, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
-                whole: journal.wholeRevision)
-        ) {
+        .task(id: key) {
+            guard held[key] == nil else {
+                drawn = key
+                return
+            }
             let read = await journal.rangeRead(selection.spec, units: units)
             let health = selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
-            if !Task.isCancelled { held = Held(selection: selection, units: units, read: read, health: health) }
+            guard !Task.isCancelled else { return }
+            // Reads for an older state of the journal can never be shown again.
+            var next = held.filter { $0.key.sameJournal(key) }
+            next[key] = Held(read: read, health: health)
+            // The first read lands as the page opens; a later one replaces a chart already drawn, so it eases in.
+            if drawn == nil {
+                held = next
+            } else {
+                withAnimation(look.change()) { held = next }
+            }
+            drawn = key
         }
+        .task(id: key) {
+            try? await Task.sleep(for: Self.patience)
+            guard !Task.isCancelled, held[key] == nil else { return }
+            withAnimation(look.change()) { waited = key }
+        }
+    }
+
+    /// What to draw for `key`: its own read; else the same selection's read for the journal before a new entry;
+    /// else, within patience, the chart last drawn; else nothing, which reads as loading.
+    private func showing(_ key: Key) -> (Key, Held?) {
+        if let own = held[key] { return (key, own) }
+        if let before = held.first(where: { $0.key.selection == key.selection && $0.key.units == key.units }) {
+            return (before.key, before.value)
+        }
+        if waited != key, let drawn, let last = held[drawn] { return (drawn, last) }
+        return (key, nil)
     }
 }
 

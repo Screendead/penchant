@@ -6,6 +6,8 @@ enum HabitRenders {
         [
             RenderCase("habit-wine") { journal in HabitScreen(habitID: id("Wine", journal)) },
             RenderCase("habit-coffee") { journal in HabitScreen(habitID: id("Coffee", journal)) },
+            RenderCase("habit-wine-neon", theme: .neon) { journal in HabitScreen(habitID: id("Wine", journal)) },
+            RenderCase("habit-wine-terminal", theme: .terminal) { journal in HabitScreen(habitID: id("Wine", journal)) },
             RenderCase("habit-vape") { journal in HabitScreen(habitID: id("Vape", journal)) },
             RenderCase(
                 "habit-lined",

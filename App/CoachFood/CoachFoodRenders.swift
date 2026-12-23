@@ -21,7 +21,7 @@ enum CoachFoodRenders {
                             FoodCoach.review(
                                 .meal(shake), line: FoodCoach.mealLine(shake, journal: journal))),
                     ]
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-food-meal", seed: .switchBuild) { _ in
                 FoodReplied(
@@ -32,14 +32,14 @@ enum CoachFoodRenders {
                             WireBlock(type: "meal", id: "b1", alt: "Your breakfast", fields: .object(["meal": .string("seed-meal")]))
                         ]),
                     done: []
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-food-fix", seed: .switchBuild) { _ in
                 FoodReplied(
                     "breakfast was at 7, not 8",
                     Reply(text: ""),
                     done: [.confirm(mealID: "seed-meal", label: "Change it")]
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-food-plan-day", seed: .switchBuild) { journal in
                 let day = PreviewJournal.today.adding(days: 1)
@@ -48,7 +48,7 @@ enum CoachFoodRenders {
                     "plan dinners for the rest of the week",
                     Reply(text: "Tomorrow is a fish pie; it uses the cod in your freezer."),
                     done: [.planDay(id: id, day: day, slots: ["dinner"])]
-                ) { Shell() }
+                ) { CoachShell() }
             },
             RenderCase("coach-food-plan-day-page", seed: .switchBuild) { _ in
                 let day = PreviewJournal.today.adding(days: 1)
@@ -59,7 +59,7 @@ enum CoachFoodRenders {
                     "save oat milk as a food",
                     Reply(text: ""),
                     done: [.refused("That isn't something Penchant can do.")]
-                ) { Shell() }
+                ) { CoachShell() }
             },
         ]
     }

@@ -15,12 +15,11 @@ struct AboutSettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "About") {
-            VStack(spacing: 0) {
-                LinkRow("Version", value: version, chevron: false) {}.disabled(true)
+            RowGroup {
+                ValueRow("Version", value: version)
                 LinkRow("Licences") { navigator.open(.settingsLicences) }
                 LinkRow("Diagnostics") { navigator.open(.settingsDiagnostics) }
             }
-            .padding(.top, Space.xxl)
         }
     }
 }
@@ -52,16 +51,15 @@ struct LicencesScreen: View {
                 Text(open.text)
                     .type(TypeScale.monoS, .muted)
                     .textSelection(.enabled)
-                    .padding(.top, Space.xl)
+                    .padding(.top, RowGroup<EmptyView>.gap)
             }
         } else {
             AboutPage(title: "Licences") {
-                VStack(spacing: 0) {
+                RowGroup {
                     ForEach(licences, id: \.name) { licence in
                         LinkRow(licence.name, value: licence.kind) { open = licence }
                     }
                 }
-                .padding(.top, Space.xxl)
             }
         }
     }
@@ -127,18 +125,16 @@ struct DiagnosticsScreen: View {
 
     var body: some View {
         AboutPage(title: "Diagnostics") {
-            VStack(spacing: 0) {
+            RowGroup {
                 LinkRow("Send a debug bundle") { navigator.start(.debugBundle) }
             }
-            .padding(.top, Space.xxl)
-            Text("What happened recently").type(TypeScale.label, .muted)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Space.xxxl)
-            if areas.count > 1 {
-                AreaFilter(areas: areas, chosen: $area).padding(.top, Space.s)
+            RowGroup("What happened recently") {
+                if areas.count > 1 {
+                    AreaFilter(areas: areas, chosen: $area).padding(.vertical, Space.xs)
+                }
             }
             if events.isEmpty {
-                Text("Nothing yet").type(TypeScale.body, .muted).padding(.top, Space.l)
+                Text("Nothing yet").type(TypeScale.body, .muted).padding(.top, Space.s)
             } else {
                 let shownAt = now()
                 LazyVStack(spacing: 0) {
@@ -146,7 +142,6 @@ struct DiagnosticsScreen: View {
                         EventRow(event: event, time: DiagnosticsWords.time(event.at, now: shownAt, timeZone: timeZone))
                     }
                 }
-                .padding(.top, Space.xs)
             }
         }
         .task(id: area) {
@@ -245,6 +240,7 @@ enum DiagnosticsWords {
         case .claude: "Claude"
         case .coach: "Coach"
         case .writes: "Saving"
+        case .sync: "Sync"
         case .sealing: "Encryption"
         case .insights: "Insights"
         case .account: "Account"
@@ -276,6 +272,7 @@ enum DiagnosticsWords {
         case .coachStateWrite: "Coach plan saved"
         case .writeRejected: "Change refused by the server"
         case .writeHeldRefused: "Held change refused"
+        case .readFailed: "Couldn't read from the server"
         case .sealedOpenFailed: "Couldn't open an entry"
         case .sealedFileUnreadable: "Couldn't open a file on this phone"
         case .insightsStage: "Insights step"

@@ -159,25 +159,21 @@ struct ProgressScreen: View {
         }
     }
 
-    /// Sessions and minutes in each of the last two whole weeks.
+    /// Minutes in each of the last eight weeks, this one last.
     @ViewBuilder private func trend(_ logs: [SessionLog]) -> some View {
-        let monday = journal.today.monday
-        let done = logs.filter { $0.outcome != .skipped }
-        if !done.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("Each week")
-                ForEach([(7, "Last week"), (14, "The week before")], id: \.0) { back, title in
-                    let start = monday.adding(days: -back)
-                    let week = done.filter {
-                        let d = doneDay($0, days: journal.days, today: journal.today)
-                        return !(d < start) && d < start.adding(days: 7)
-                    }
-                    RecordRow(
-                        title,
-                        value: "\(week.count) \(week.count == 1 ? "session" : "sessions"), "
-                            + journal.minutesWords(week.reduce(0) { $0 + countedMinutes($1) }))
+        let weeks = journal.minutesByWeek(8, in: logs)
+        if weeks.contains(where: { $0 > 0 }) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    RecordSection("Minutes a week")
+                    Spacer(minLength: Space.s)
+                    Text("Last week \(journal.minutesWords(weeks[6]))").type(TypeScale.body, .muted)
                 }
+                MinuteBars(values: weeks).frame(height: 96)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "Minutes a week: \(journal.minutesWords(weeks[7])) this week, \(journal.minutesWords(weeks[6])) last week")
         }
     }
 

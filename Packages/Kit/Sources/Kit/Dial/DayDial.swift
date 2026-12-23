@@ -8,17 +8,20 @@ public struct DayDial: View {
     let diameter: CGFloat
     let now: Int?
     let marks: [RimMark]
+    let hours: Bool
     @Environment(\.look) private var look
     @State private var shown = false
 
     /// `centre` is the small line under the time in the hub; `diameter` is the drawn size in points; `now` is the
-    /// present minute after local midnight, or nil on a day that is over, which draws no hand and no time.
+    /// present minute after local midnight, or nil on a day that is over, which draws no hand and no time. `hours`
+    /// draws 00, 06, 12 and 18 outside the rim on spokes that reach them, for a dial large enough to read them.
     public init(
         beads: [DialBead], centre: String = "", diameter: CGFloat = DialGeometry.diameter, now: Int? = nil,
-        marks: [RimMark] = []
+        marks: [RimMark] = [], hours: Bool = false
     ) {
         self.beads = beads
         self.marks = marks
+        self.hours = hours
         self.centre = centre
         self.diameter = diameter
         self.now = now
@@ -30,8 +33,19 @@ public struct DayDial: View {
         let positions = DialLayout.positions(beads)
         let byID = Dictionary(beads.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ZStack {
-            Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color)
+            Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color, spokes: hours)
                 .accessibilityHidden(true)
+            if hours {
+                ForEach([0, 6, 12, 18], id: \.self) { hour in
+                    let p = DialLayout.point(minute: Double(hour * 60), radius: Face.numeral)
+                    Text(String(format: "%02d", hour))
+                        .font(look.font(Face.numeralStyle(scale)))
+                        .foregroundStyle(look.color(.muted))
+                        .fixedSize()
+                        .offset(x: p.x * scale, y: p.y * scale)
+                }
+                .accessibilityHidden(true)
+            }
             SkinDialFace(diameter: diameter, beads: positions.compactMap { p in
                 byID[p.id].map { SkinBead(center: CGPoint(x: p.center.x * scale, y: p.center.y * scale), slot: $0.slot) }
             })
@@ -144,6 +158,17 @@ private struct Face: View {
     nonisolated static let hand: CGFloat = 119
     nonisolated static let stroke: CGFloat = 2
     nonisolated static let ring: CGFloat = 1.35
+    /// Where 00, 06, 12 and 18 are centred, in the margin between the rim and the frame.
+    nonisolated static let numeral: CGFloat = 149
+    /// The spokes under the numerals stop short of them.
+    nonisolated static let spokeEnd: CGFloat = 139
+
+    nonisolated static func numeralStyle(_ scale: CGFloat) -> TypeStyle {
+        let base = TypeScale.dialNumeral
+        return TypeStyle(
+            face: base.face, weight: base.weight, size: max(base.size * scale, 9), line: base.size * scale,
+            tracking: base.tracking * scale, relativeTo: base.relativeTo, grows: false)
+    }
 
     nonisolated static func timeStyle(_ scale: CGFloat) -> TypeStyle {
         TypeStyle(
@@ -160,6 +185,7 @@ private struct Face: View {
     let scale: CGFloat
     let ring: Color
     let tick: Color
+    let spokes: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -167,8 +193,9 @@ private struct Face: View {
             var ticks = Path()
             for hour in 0..<24 {
                 let minute = Double(hour * 60)
-                let inner = DialLayout.point(minute: minute, radius: hour % 6 == 0 ? Self.majorInner : Self.minorInner)
-                let outer = DialLayout.point(minute: minute, radius: Self.tickOuter)
+                let major = hour % 6 == 0
+                let inner = DialLayout.point(minute: minute, radius: major ? Self.majorInner : Self.minorInner)
+                let outer = DialLayout.point(minute: minute, radius: major && spokes ? Self.spokeEnd : Self.tickOuter)
                 ticks.move(to: CGPoint(x: c.x + inner.x * scale, y: c.y + inner.y * scale))
                 ticks.addLine(to: CGPoint(x: c.x + outer.x * scale, y: c.y + outer.y * scale))
             }

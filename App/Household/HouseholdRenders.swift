@@ -10,6 +10,7 @@ enum HouseholdRenders {
     @MainActor static var cases: [RenderCase] {
         [
             RenderCase("household", seed: .mealWeek) { _ in HouseholdScreen().door() },
+            RenderCase("household-terminal", seed: .mealWeek, theme: .terminal) { _ in HouseholdScreen().door() },
             RenderCase("household-none", seed: .mealWeekAlone) { _ in HouseholdScreen().door() },
             RenderCase("household-locked", seed: .mealWeekAlone) { _ in HouseholdScreen(standing: .locked).door() },
             RenderCase("household-waiting", seed: .mealWeekAlone) { j in HouseholdScreen(standing: .open(members: [j.uid])).door() },

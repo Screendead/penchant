@@ -11,30 +11,25 @@ struct WhatLeavesScreen: View {
 
     var body: some View {
         SettingsPage(title: "What leaves the device") {
-            VStack(alignment: .leading, spacing: 0) {
-                // Switches with no record would give the consent without Jack's sentence being seen.
-                if coach.consent.given {
+            // Switches with no record would give the consent without Jack's sentence being seen.
+            if coach.consent.given {
+                RowGroup("Your coach reads") {
                     ForEach(CoachArea.allCases, id: \.self) { area in
                         SwitchRow(ConsentWords.row(area), on: binding(area))
                     }
-                    QuietButton("Turn off your coach's reading") { coach.consent.withdraw() }
-                        .padding(.top, Space.m)
-                } else {
+                }
+            } else {
+                RowGroup {
                     LinkRow("Let your coach read your journal") { navigator.start(.consent) }
                 }
-                Text("Never sent: your keys, your photo library, single Health readings.")
-                    .type(TypeScale.body, .muted)
-                    .padding(.top, Space.l)
-                Text("The older Penchant app on another device still sends under its own settings.")
-                    .type(TypeScale.body, .muted)
-                    .padding(.top, Space.s)
-                if !coach.consent.frozenKept.isEmpty {
-                    Text("The older Penchant app still shares what you turned off here. Turn it off there too.")
-                        .type(TypeScale.body)
-                        .padding(.top, Space.s)
-                }
-                if !coach.readLines.isEmpty {
-                    Text("What it read").type(TypeScale.rowTitle).padding(.top, Space.xxl).accessibilityAddTraits(.isHeader)
+            }
+            if !coach.consent.frozenKept.isEmpty {
+                Text("The older Penchant app still shares what you turned off here. Turn it off there too.")
+                    .type(TypeScale.body)
+                    .padding(.top, Space.m)
+            }
+            if !coach.readLines.isEmpty {
+                RowGroup("What it read") {
                     ForEach(coach.readLines) { entry in
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(entry.line.words).type(TypeScale.body)
@@ -46,7 +41,11 @@ struct WhatLeavesScreen: View {
                     }
                 }
             }
-            .padding(.top, Space.xxl)
+            if coach.consent.given {
+                RowGroup {
+                    LinkRow("Turn off your coach's reading", ink: .danger, chevron: false) { coach.consent.withdraw() }
+                }
+            }
         }
     }
 

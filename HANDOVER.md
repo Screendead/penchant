@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-18. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-23. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -38,20 +38,24 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone and Mac: build 3155 (`master` at #538: the coach without a training profile), installed
-  2026-12-17.
+- Jack's iPhone: back on the Flutter app, 0.2.0 (3351) from `master`, installed 2026-12-21 at his request after
+  his first look at the Swift app (item 0m). His Mac keeps Flutter build 3155. The Swift app goes back on his phone
+  when he says so (item 0m), after Claude has run it end to end.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
-- Rebuild: the plan is approved (2026-12-18) and the groundwork has started (Next, items 0a to 0c). Jack's answers
-  on all three pages are applied in `docs/rebuild/plan/`. The two phones (Jack's and the second person's) keep the
-  frozen app until the new one covers what each uses; there is no second app id, so the new app replaces the old in
-  place, and never before logging works. Jack's phone switches with the build that holds food logging and training
-  (M7a and M8; his answer, 2026-12-18). Until then Jack sees Simulator clips and the browser prototype.
+- Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
+  frozen app until the new one covers what that person uses (one app id: the new app replaces the old in place).
 - The second person's iPhone: Ad Hoc build 2942 (mood stage 1). Later Ad Hoc builds failed with "No Accounts". Xcode
   is signed in (Jack, 2026-12-20, with a screenshot): the likely cause is `xcodebuild` run inside the sandbox, which
   cannot see the account. Run the Ad Hoc export outside the sandbox before calling it a sign-in problem.
 - Mood is behind Settings › Preview › Mood; the five round 34 demos are behind their own Preview switches. All are
   off by default.
+- **Today is the home (Jack, 2026-12-21, after the first Swift build reached his phone)**, superseding "the app
+  opens in the conversation": "i thought today would be the primary, with the coach text input at the bottom of the
+  screen". The app launches on Today, with the Needs walk-through over it when a Need is due. Coach is not a place in
+  the bar: every place's root has an "Ask or tell your coach" row above the bar with the Log button beside it, and the
+  conversation opens over the whole window from it (`Navigator.openCoach`). The bar is icons only (`AppIcon`), Settings
+  is at the top right of every place (`PlaceHeader`), and a swipe from the left edge goes back on every pushed page.
 
 ## Next
 
@@ -120,7 +124,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     (they need a signed build); mood and weight proposals from the log ability; BGContinuedProcessingTask unprobed.
     Next: the remaining milestones in `build-order.md` (M5 History, M7a food logging and M8 training for the switch
     build).
-0h. **The switch build, M7a food logging and M8 training** [built 2026-12-19 on `rebuild`, all merged]: Screen Time
+0h. **The switch build, M7a food logging and M8 training** [merged 2026-12-19; the Watch workout, the training coach
+    and the player do not work, see 0m]: Screen Time
     logging (the alarms, each day sealed in `screenDays`), the coach thread stored, coach state writes, meals, the
     session engine and heart-rate judge, programme and start week, nutrition goals and the Food place, saved foods,
     coach food and training abilities, training setup and About you, the plan and today's session, the player and
@@ -189,6 +194,21 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
     descriptions; the weekly read's stored grade and calls; the Dart golden tool under `tools/rebuild/` (chapters,
     Call it); the calibration workflow needs a copy on master before its schedule fires (it will run red until the
     model passes); making the model pass its gate (research).
+0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
+   engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
+   every issue you've identified." The sweep's nine branches are joined. Work goes in the order he uses the app, each
+   area ending in a build he can try: habits, Today, the label reader and syncing; the player and training with the
+   Watch; food; the coach; then themes, History, Patterns and the data edge cases.
+   - **Built, but not working** (found 2026-12-23; "built" in items 0e to 0l means merged, not used end to end).
+     Training with the Watch: nothing calls the link's `push(TrainToday)` or reads its `messages()`, and the built
+     Watch app lacks the `workout-processing` background mode. The training coach: the app never sends the
+     `route.training` capability `coachTurn` needs, and `PlanTurn` and `BreachTurn` have no callers, so "Let the coach
+     run my plan" does nothing. The player shows no target reps and logs 8 by default. Session reminders are never
+     scheduled. Screen Time has no row that opens it. Opened from Log, the label reader drops a food's figures.
+   - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
+     on the Watch before a Watch claim. Say what has not been seen working.
+   - Jack's phone keeps the Flutter app until he says to install; the Swift app has the same bundle id and replaces it.
+
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
     key), then every other M0 probe the Simulator can answer; a result page with a clip each. Results, 2026-12-18:
@@ -293,7 +313,8 @@ Rebuild, third page, "the plan" (https://claude.ai/artifact/Brzo2tDWvUHvo3gMBKe3
 2026-12-18; nothing from it waits. Two new calls followed from those answers (below, answered). Applied in `docs/rebuild/plan/`: the direction right with changes (copy and the
 no-subtitle rule, terse coach replies, Plan your week's chips, macros and calendar blocks, a "How many glasses of
 wine?" line with draggable handles, fuller mood words, the Needs walk-through open at launch with "Not now", a status
-line in place of "Nothing needed."); the app opens in the conversation (C); the cut list with changes (the label
+line in place of "Nothing needed."); the app opens in the conversation (C; superseded 2026-12-21, Today is the home:
+see Now); the cut list with changes (the label
 reader stays, streamlined; nutrition goals stay); about a hundred messages a day; no warm server; 6 notifications a
 day; check-ins once a day, rising when a pattern needs it; Lock Screen and Watch answers allowed; no second app id;
 the phone switches as soon as the new app covers what Jack uses, never before logging works; no last release; the

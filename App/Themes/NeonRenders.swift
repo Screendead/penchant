@@ -11,7 +11,7 @@ enum NeonRenders {
         let neonState = { (logged: Bool) in SurfacePreview.state(theme: Theme.neon.id, justLogged: logged) }
         var cases = [
             RenderCase("neon-today", theme: .neon, time: 2.3) { _ in Placed(.today) { RootView() } },
-            RenderCase("neon-coach", theme: .neon, time: 2.3) { _ in RootView() },
+            RenderCase("neon-coach", theme: .neon, time: 2.3) { _ in Coached { RootView() } },
             RenderCase("neon-flow-page", theme: .neon, time: 2.3) { _ in SpineRenders.flowPage },
             RenderCase("neon-ground-a", theme: .neon, time: 0) { _ in NeonBareGround() },
             RenderCase("neon-ground-b", theme: .neon, time: 0.8) { _ in NeonBareGround() },
@@ -40,6 +40,16 @@ enum NeonRenders {
             },
             RenderCase("neon-push", theme: .neon, time: 2.3) { _ in
                 SpineRenders.flowPage.skinTransitionFrame(.pagePushed, progress: 0.45).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-pop", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pagePopped, progress: 0.45).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-turn", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pageTurned, progress: 0.4).environment(\.neonTransitionStill, true)
+            },
+            RenderCase("neon-turn-back", theme: .neon, time: 2.3) { _ in
+                SpineRenders.flowPage.skinTransitionFrame(.pageTurnedBack, progress: 0.4)
+                    .environment(\.neonTransitionStill, true)
             },
             RenderCase("neon-place-switch", theme: .neon, time: 2.3) { _ in
                 Placed(.today) { RootView() }.skinTransitionFrame(.placeSwitched, progress: 0.55)

@@ -64,13 +64,13 @@ import XCTest
         see(app.staticTexts["You\u{2019}re all set!"])
         tap(app.buttons["Start"])
 
-        let coach = app.buttons["bar.coach"]
-        see(coach)
+        see(app.buttons["bar.today"])
         let notNow = app.buttons["Not now"]
         if notNow.waitForExistence(timeout: 5) { notNow.tap() }
         // The walk logs the two months once first run is over; give its writes time to land.
         pause(8)
 
+        tap(app.buttons["coach.open"])
         let input = app.textFields["coach.input"]
         tap(input)
         input.typeText("am I drinking more than last month?")

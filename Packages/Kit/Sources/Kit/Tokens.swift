@@ -223,11 +223,10 @@ public enum Faces {
     public static let display = "Red Hat Display"
     public static let text = "Red Hat Text"
     public static let mono = "Red Hat Mono"
-    public static let terminalPrivate = "Comic Code Ligatures"
-    public static let terminalFallback = "Red Hat Mono"
-    public static let terminalPrivateCell: CGFloat = 620
-    public static let terminalFallbackCell: CGFloat = 600
-    public static let terminalHeaviest = 700
+    public static let terminal = "IBM 3270"
+    public static let terminalCell: CGFloat = 540
+    public static let terminalScaleCell: CGFloat = 600
+    public static let terminalHeaviest = 400
 }
 
 public enum TypeScale {
@@ -346,6 +345,8 @@ public enum Sizes {
     public static let tallyRow: CGFloat = 38
     public static let tallyPlus: CGFloat = 32
     public static let hitTarget: CGFloat = 44
+    public static let tabBar: CGFloat = 49
+    public static let tabIcon: CGFloat = 26
 }
 
 /// The Day Dial in its own units; the face is drawn at `diameter` and scaled.

@@ -4,8 +4,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// A habit's page: the day's count and +1, what's usual, the week, the last 30 days, and everything else about the
-/// habit one row in.
+/// A habit's page: the day's count and +1, what's usual, the week, the last 30 days, then rows: where to look, what
+/// to do, how it is set up, and Archive last.
 struct HabitScreen: View {
     let habitID: String
     @Environment(JournalModel.self) private var journal
@@ -55,7 +55,6 @@ struct HabitScreen: View {
             HabitDot(slot: journal.slot(of: habit.id))
             Text(habit.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
         }
-        .padding(.top, Space.l)
 
         AdaptiveRow(spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
@@ -73,7 +72,7 @@ struct HabitScreen: View {
             }
         }
         .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
-        .padding(.top, Space.xxxl)
+        .padding(.top, Space.xl)
 
         let lines = [
             coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual : nil,
@@ -85,44 +84,44 @@ struct HabitScreen: View {
                 ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyL) }
             }
             .vouched(coverage)
-            .padding(.top, Space.xl)
+            .padding(.top, Space.m)
         }
 
-        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, Space.xxl)
+        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, RowGroup<EmptyView>.gap)
 
         HabitPatterns(habitID: habit.id)
 
-        VStack(alignment: .leading, spacing: 0) {
+        RowGroup {
             LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
             LinkRow("Patterns") { navigator.open(.patterns(habitID: habit.id)) }
             if habit.strength != nil { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
         }
-        .padding(.top, Space.xl)
+
+        RowGroup {
+            if !habit.archived {
+                LinkRow("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
+            }
+            LinkRow("Make a report") { navigator.start(.report(habitID: habit.id)) }
+        }
 
         if !habit.locked {
-            VStack(alignment: .leading, spacing: 0) {
+            RowGroup {
                 LinkRow("Your line", value: lineWords(habit)) { navigator.start(.habitLine(id: habit.id)) }
                 LinkRow("Edit this habit") { navigator.start(.habitEdit(id: habit.id)) }
+            }
+
+            if let names = habit.aliases, !names.isEmpty {
+                otherNames(names, of: habit).padding(.top, RowGroup<EmptyView>.gap)
+            }
+
+            RowGroup {
                 if habit.archived {
                     LinkRow("Bring it back", chevron: false) { Task { await bringBack(habit) } }
                 } else {
                     LinkRow("Archive", ink: .muted, chevron: false) { Task { await archive(habit) } }
                 }
             }
-            .padding(.top, Space.xxl)
-
-            if let names = habit.aliases, !names.isEmpty {
-                otherNames(names, of: habit).padding(.top, Space.xl)
-            }
         }
-
-        VStack(alignment: .leading, spacing: 0) {
-            if !habit.archived {
-                LinkRow("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
-            }
-            LinkRow("Make a report") { navigator.start(.report(habitID: habit.id)) }
-        }
-        .padding(.top, Space.xxl)
     }
 
     /// The small chart: a tap opens Trends on this habit; "See all of it" opens it at All time.
@@ -209,7 +208,7 @@ struct HabitScreen: View {
 
     private func otherNames(_ names: [String], of habit: Habit) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("Other names").type(TypeScale.bodyS, .muted)
+            GroupLabel("Other names")
             WordFlow(spacing: Space.xs) {
                 ForEach(names, id: \.self) { name in
                     Button {
@@ -217,10 +216,7 @@ struct HabitScreen: View {
                     } label: {
                         HStack(spacing: Space.xs) {
                             Text(name).type(TypeScale.bodyS, .muted)
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(look.palette.muted.color)
-                                .accessibilityHidden(true)
+                            AppIcon(.close, size: Space.s).foregroundStyle(look.palette.muted.color)
                         }
                         .padding(.horizontal, Space.s)
                         .frame(minHeight: Sizes.hitTarget)

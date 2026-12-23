@@ -15,16 +15,25 @@ struct ChildrenScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Food settings", back: { navigator.back() }) {
-            Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(journal.children, id: \.id) { child in
-                    LinkRow(child.value.name, value: ChildWords.age(child.value, journal)) { navigator.open(.child(id: child.id)) }
+        let children = journal.children
+        Page(
+            "Food settings", back: { navigator.back() },
+            trailing: {
+                if !children.isEmpty, children.count < ChildWords.most {
+                    FoodAddButton("Add a child") { navigator.start(.childEdit(id: nil)) }
                 }
             }
-            .padding(.top, Space.xl)
-            if journal.children.count < ChildWords.most {
-                LinkRow("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xxl)
+        ) {
+            Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            if children.isEmpty {
+                PrimaryButton("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xl)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(children, id: \.id) { child in
+                        LinkRow(child.value.name, value: ChildWords.age(child.value, journal)) { navigator.open(.child(id: child.id)) }
+                    }
+                }
+                .padding(.top, Space.xl)
             }
         }
     }
@@ -505,10 +514,10 @@ struct LadderStepFlow: View {
 
     private func loweredPage(swaps: [PlannedMealRef], reached: Bool, held: Bool) -> some View {
         FlowPage(
-            swaps.isEmpty ? (current == 0 ? "Off the ladder on this phone" : "Step \(current) on this phone") : "Needs a swap",
+            swaps.isEmpty ? (current == 0 ? "Off the ladder" : "Step \(current)") : "Needs a swap",
             lead: held
-                ? "Your household gets it when you're back online."
-                : reached ? nil : "Still on the plan: it couldn't be changed without a connection.",
+                ? "Syncs when you're back online."
+                : reached ? nil : "Plan not changed. No connection.",
             leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Done") { navigator.endFlow() }
         ) {
             VStack(alignment: .leading, spacing: 0) {
@@ -523,7 +532,7 @@ struct LadderStepFlow: View {
 
     private var notSavedPage: some View {
         FlowPage(
-            "Not saved", lead: journal.shelfHome.shared ? "A household's change needs a connection. The step is as it was." : nil,
+            "Not saved", lead: journal.shelfHome.shared ? "No connection." : nil,
             leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Try again") { stage = .pick })
     }
 }

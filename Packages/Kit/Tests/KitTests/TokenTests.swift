@@ -209,17 +209,6 @@ private func noRoleTakesAHabitColour(_ scheme: Scheme) {
     #expect(Theme.all.map(\.id) == ["paper", "terminal", "neon"])
 }
 
-@Test func terminalUsesThePrivateFaceOnlyWhenTheBuildCarriesIt() {
-    let jacks = Theme.terminal.faces { $0 == "Comic Code Ligatures" }
-    #expect(jacks.mono == "Comic Code Ligatures" && jacks.text == jacks.mono && jacks.display == jacks.mono)
-    #expect(abs(jacks.scale - 600.0 / 620.0) < 1e-12)
-    #expect(jacks.heaviest == 700 && jacks.upperCaseLabels)
-    let ci = Theme.terminal.faces { _ in false }
-    #expect(ci.mono == "Red Hat Mono" && ci.text == "Red Hat Mono" && ci.scale == 1)
-    #expect(Theme.paper.faces { _ in true } == .redHat)
-    #expect(Theme.neon.faces { _ in true }.text == "Red Hat Text")
-}
-
 @Test func typeScaleGrowsExceptTheDialsLabels() {
     #expect(TypeScale.displayXL.relativeTo == .largeTitle && TypeScale.displayXL.size == 34)
     #expect(TypeScale.monoS.relativeTo == .caption2 && TypeScale.monoS.grows)

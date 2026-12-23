@@ -2,7 +2,7 @@ import Foundation
 
 /// Where an event comes from, for the viewer's filter.
 public enum DiagArea: String, CaseIterable, Sendable {
-    case watch, health, scheduler, claude, coach, writes, sealing, insights, account, export, appLock
+    case watch, health, scheduler, claude, coach, writes, sync, sealing, insights, account, export, appLock
 }
 
 /// Every event the app records. A new one goes here, never as a string at the call site, so the log's codes are a
@@ -29,6 +29,7 @@ public enum DiagCode: String, CaseIterable, Sendable {
     case coachStateWrite = "coach.state.write"
     case writeRejected = "writes.rejected"
     case writeHeldRefused = "writes.heldRefused"
+    case readFailed = "sync.read.failed"
     case sealedOpenFailed = "sealing.open.failed"
     case sealedFileUnreadable = "sealing.file.unreadable"
     case insightsStage = "insights.stage"

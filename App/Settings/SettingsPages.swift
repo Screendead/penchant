@@ -11,18 +11,20 @@ struct AppearanceSettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "Appearance") {
-            VStack(spacing: ChoiceRow.gap) {
-                ForEach(Theme.all) { theme in
-                    ChoiceRow(theme.name, selected: settings.theme.id == theme.id) {
-                        settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
+            RowGroup {
+                VStack(spacing: ChoiceRow.gap) {
+                    ForEach(Theme.all) { theme in
+                        ChoiceRow(theme.name, selected: settings.theme.id == theme.id) {
+                            settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
+                        }
                     }
                 }
             }
-            .padding(.top, Space.xxl)
-            SwitchRow(
-                "Reduce motion",
-                on: settings.binding(.reduceMotion, offerIn: journal) { $0 ? "Reduce motion on." : "Reduce motion off." })
-                .padding(.top, Space.xl)
+            RowGroup {
+                SwitchRow(
+                    "Reduce motion",
+                    on: settings.binding(.reduceMotion, offerIn: journal) { $0 ? "Reduce motion on." : "Reduce motion off." })
+            }
         }
     }
 }
@@ -35,7 +37,7 @@ struct PrivacySettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "Privacy") {
-            VStack(alignment: .leading, spacing: Space.s) {
+            RowGroup {
                 SwitchRow(
                     "Send crash reports",
                     on: Binding(
@@ -49,12 +51,14 @@ struct PrivacySettingsScreen: View {
                                 crash.setEnabled(!on)
                             }
                         }))
-                Text("The error's type and where it happened in the app. Never what you typed or logged.")
-                    .type(TypeScale.body, .muted)
+            }
+            RowGroup {
                 LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
                 ClaudeTodayRow()
+                    .padding(.vertical, Space.m)
+                    .frame(minHeight: ChoiceRow.height)
+                    .overlay(alignment: .bottom) { LineRule() }
             }
-            .padding(.top, Space.xxl)
         }
     }
 }
@@ -65,25 +69,25 @@ struct DataSettingsScreen: View {
 
     var body: some View {
         SettingsPage(title: "Your data") {
-            VStack(spacing: 0) {
+            RowGroup {
                 if let saved = journal.account.recoveryKeySavedAt {
-                    LinkRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))", chevron: false) {}
-                        .disabled(true)
+                    ValueRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))")
                 } else {
                     LinkRow("Recovery key", value: "Not saved") { navigator.start(.recoveryKey) }
                 }
+            }
+            RowGroup {
                 if journal.backups != nil {
                     LinkRow("Save a backup") { navigator.start(.backup) }
                     LinkRow("Restore from a backup") { navigator.start(.restore) }
                 }
                 LinkRow("Export my data") { navigator.start(.export) }
             }
-            .padding(.top, Space.xxl)
         }
     }
 }
 
-/// What you track: each habit (its page), Add a habit, then the archived ones.
+/// What you track: the habits and Add a habit, Training, the Food switch, then the archived habits.
 struct TrackingSettingsScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -91,23 +95,22 @@ struct TrackingSettingsScreen: View {
     var body: some View {
         let archived = journal.habits.filter(\.archived)
         SettingsPage(title: "What you track") {
-            VStack(spacing: 0) {
+            RowGroup("Habits") {
                 ForEach(journal.activeHabits, id: \.id) { row($0) }
-                LinkRow("Add a habit") { navigator.start(.habitNew) }
-                LinkRow("Training") {
+            }
+            AddButton("Add a habit") { navigator.start(.habitNew) }
+            RowGroup {
+                LinkRow("Training", value: journal.trainingProfile == nil ? "Not set up" : nil) {
                     if journal.trainingProfile == nil { navigator.start(.trainingSetup) } else { navigator.open(.trainingSettings) }
                 }
+            }
+            RowGroup {
                 SwitchRow("Food", on: food)
             }
-            .padding(.top, Space.xxl)
             if !archived.isEmpty {
-                Text("Archived").type(TypeScale.label, .muted)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Space.xxl)
-                VStack(spacing: 0) {
+                RowGroup("Archived") {
                     ForEach(archived, id: \.id) { row($0) }
                 }
-                .padding(.top, Space.s)
             }
         }
     }
@@ -186,6 +189,7 @@ extension View {
                 }
             }
             .themed(theme)
+            .appGlyphs()
             .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light })
     }
 }

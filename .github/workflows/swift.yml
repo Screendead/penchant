@@ -20,11 +20,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Every Swift Firestore query has its index on master
+      - name: The index file production has, for IndexCoverageTests
         run: |
           git fetch --no-tags --depth=1 origin master:refs/remotes/origin/master
           git show origin/master:firestore.indexes.json > "$RUNNER_TEMP/master-indexes.json"
-          python3 tools/swift-index-scan.py "$RUNNER_TEMP/master-indexes.json" --list
+          echo "MASTER_INDEXES=$RUNNER_TEMP/master-indexes.json" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

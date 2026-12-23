@@ -122,20 +122,11 @@ public struct FaceSet: Sendable, Hashable {
     public static let redHat = FaceSet(
         display: Faces.display, text: Faces.text, mono: Faces.mono, scale: 1, heaviest: 900, upperCaseLabels: false)
 
-    /// Terminal's faces. The licensed face is copied into a build's bundle only on Jack's Mac, never committed, so a
-    /// build without it (CI, renders, anyone else's) gets Red Hat Mono at the same cell width.
-    public static func terminal(privateFacePresent: Bool) -> FaceSet {
-        let family = privateFacePresent ? Faces.terminalPrivate : Faces.terminalFallback
-        let scale = privateFacePresent ? Faces.terminalFallbackCell / Faces.terminalPrivateCell : 1
-        return FaceSet(
-            display: family, text: family, mono: family, scale: scale, heaviest: Faces.terminalHeaviest,
-            upperCaseLabels: true)
-    }
-
-    /// Terminal's faces for this process: the licensed face if the bundle registered it.
-    public static func terminal(probe: (String) -> Bool = FontProbe.isAvailable) -> FaceSet {
-        terminal(privateFacePresent: probe(Faces.terminalPrivate))
-    }
+    /// Terminal's faces: one face in every role, sized so a line holds what a `terminalScaleCell` cell would. It has
+    /// one weight, so Terminal's hierarchy is size, ink and glow.
+    public static let terminal = FaceSet(
+        display: Faces.terminal, text: Faces.terminal, mono: Faces.terminal,
+        scale: Faces.terminalScaleCell / Faces.terminalCell, heaviest: Faces.terminalHeaviest, upperCaseLabels: true)
 }
 
 public enum FontProbe {
@@ -197,9 +188,7 @@ public struct Theme: Sendable, Identifiable {
 
     public func corner(_ radius: CGFloat) -> CGFloat { square ? 0 : radius }
 
-    public func faces(probe: (String) -> Bool = FontProbe.isAvailable) -> FaceSet {
-        terminalFace ? .terminal(probe: probe) : .redHat
-    }
+    public func faces() -> FaceSet { terminalFace ? .terminal : .redHat }
 
     public static let all: [Theme] = [.paper, .terminal, .neon]
 

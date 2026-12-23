@@ -10,11 +10,14 @@ struct FoodsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Foods", back: { navigator.back() }) {
-            let foods = Array(journal.coachState.foods.reversed())
+        let foods = Array(journal.coachState.foods.reversed())
+        Page(
+            "Food", back: { navigator.back() },
+            trailing: { if !foods.isEmpty { FoodAddButton("Add a food") { navigator.start(.foodEdit(id: nil)) } } }
+        ) {
             Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
             if foods.isEmpty {
-                Text("None yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
+                PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(foods, id: \.name) { food in
@@ -26,27 +29,22 @@ struct FoodsScreen: View {
                 .padding(.top, Space.xl)
                 .changes(on: foods.map(\.name))
             }
-            LinkRow("Add a food") { navigator.start(.foodEdit(id: nil)) }
-                .padding(.top, Space.xxl)
         }
     }
 }
 
-/// How a saved food reads: "~120 kcal, 4 g protein a serving". "~" marks an estimate.
+/// How a saved food reads, over two lines: "~120 kcal · ~4 g protein", then "per 30 g". "~" marks an estimate.
 enum FoodWords {
     @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String? {
         let shown = food.nutrientsFor(1, .serving) ?? food.per100
         let mark = food.source == .estimate ? "~" : ""
         let parts = [
-            shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" },
-            shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10)) g protein" },
+            shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded()))\u{a0}kcal" },
+            shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10))\u{a0}g\u{a0}protein" },
         ].compactMap { $0 }
         guard !parts.isEmpty else { return nil }
-        let per =
-            food.weightless
-            ? "a serving"
-            : food.serving.map { "a \(journal.number($0)) \(food.unit.rawValue) serving" } ?? "per 100 \(food.unit.rawValue)"
-        return parts.joined(separator: ", ") + " " + per
+        let per = food.weightless ? "per serving" : "per \(journal.number(food.serving ?? 100)) \(food.unit.rawValue)"
+        return parts.joined(separator: " · ") + "\n" + per
     }
 }
 

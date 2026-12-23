@@ -115,8 +115,9 @@ struct RangeRead {
 
 extension JournalModel {
     /// Everything from `day` on (nil: the whole journal) with its coverage. A chart, a figure or a report draws
-    /// only from `.complete`: a read the server confirmed, or one the synced-through mark covers. Otherwise
-    /// `.partial(from:)` names the first day the mark covers. When the mark covers the range, the whole read gets
+    /// only from `.complete`: a read the server confirmed, or one the synced-through mark covers. Otherwise it is
+    /// `.loading` while the phone is online (a late answer moves `wholeRevision`), and offline `.partial(from:)`
+    /// names the first day the mark covers. When the mark covers the range, the whole read gets
     /// `markedRangeGrace` to answer from the server before the range is read from this phone's cache.
     func rangeRead(from day: DayKey?, moods: Bool = false, weights: Bool = false, units: MassUnits = .kilograms) async -> RangeRead {
         let today = self.today
@@ -149,7 +150,7 @@ extension JournalModel {
             confirmed = answer.confirmed
         }
         var coverage = Coverage.of(
-            from: start, today: today, .init(serverConfirmed: confirmed, syncedThrough: mark, gaveUp: true))
+            from: start, today: today, .init(serverConfirmed: confirmed, syncedThrough: mark, gaveUp: offline))
         #if DEBUG
             if let held = CoverageHold.coverage(self) {
                 coverage = held
