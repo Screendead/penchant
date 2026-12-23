@@ -13,7 +13,6 @@ struct BottomChrome: View {
     var body: some View {
         let root = navigator.path.isEmpty
         VStack(spacing: 0) {
-            if typing || !root { UndoSlot(gap: Space.xs) }
             if !typing {
                 VStack(spacing: 0) {
                     ReadTroubleLine()
@@ -28,6 +27,11 @@ struct BottomChrome: View {
                 .overlay(alignment: .top) { LineRule() }
                 .skinned(.bar)
             }
+        }
+        .frame(maxWidth: .infinity)
+        // Over the page, not under it: in the stack it would shorten the page and its ground for as long as it shows.
+        .overlay(alignment: .top) {
+            if typing || !root { UndoSlot(gap: Space.xs).alignmentGuide(.top) { $0[.bottom] } }
         }
         .changes(on: root)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }

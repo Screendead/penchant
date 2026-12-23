@@ -151,7 +151,7 @@ extension JournalModel {
             var words: [String] = []
             if !logs.isEmpty || !planned.isEmpty {
                 mark = planned.isEmpty ? .done : .planned
-                words = logs.map { "\(sessionTitle($0)) done" } + planned.map(\.plan.title)
+                words = logs.map { "\(sessionTitle($0)) \($0.outcome == .partial ? "part done" : "done")" } + planned.map(\.plan.title)
             } else if !missed.isEmpty {
                 mark = .missed
                 words = ["missed"]

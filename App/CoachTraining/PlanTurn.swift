@@ -71,7 +71,8 @@ import Store
         let state = journal.coachState
         guard state.runsPlan, journal.trainingProfile != nil else { return nil }
         let monday = journal.today.monday
-        return state.weeks.contains { $0.weekStart == monday.text } ? nil : monday
+        // A session skipped or moved by hand copies the programme's week, set at 0: the coach has still to write it.
+        return state.weeks.contains { $0.weekStart == monday.text && $0.setAtMs > 0 } ? nil : monday
     }
 
     /// What the conversation shows of the weeks it wrote, or that it wrote none; nil when nothing was sent.
