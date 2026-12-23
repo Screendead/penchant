@@ -45,10 +45,34 @@ public func sweepFamily(_ settings: PatternSettings, scores: [Double], rates: [D
         $0.findingDays = 0
     }
     return TruthFamily(names: scores.map { "score \($0)" } + rates.map { "rate \($0)" } + steps.map { "step \($0)" }) { person in
-        let verdicts = PatternModel.run(person.input, settings: bare).verdicts
+        let verdicts = PatternModel.look(person.input, settings: bare).verdicts
         return scores.map { c in verdicts.filter { abs($0.z) >= c }.map(finding) }
             + rates.map { l in verdicts.filter { $0.falseSign <= l }.map(finding) }
             + steps.map { q in keptAt(q, verdicts).map(finding) }
+    }
+}
+
+/// The whole model read at several lines and floors from one run a person.
+public func gridFamily(_ settings: PatternSettings, lines: [Double], floors: [Double]) -> TruthFamily {
+    let open = settings.with {
+        $0.line = 1
+        $0.floorShare = 0
+    }
+    let cells = lines.flatMap { l in floors.map { (l, $0) } }
+    return TruthFamily(names: cells.map { "line \($0.0) floor \($0.1)" } + cells.map { "shared \($0.0) floor \($0.1)" }) { person in
+        let all = PatternModel.look(person.input, settings: open).verdicts
+        let verdicts = all.filter(\.shown)
+        let alone = cells.map { l, f in verdicts.filter { $0.falseSign <= l && abs($0.size) >= f * $0.targetSpread }.map(finding) }
+        let shared: [[Finding]] = cells.map { l, f in
+            var sum = 0.0, cut = 0.0
+            for (rank, v) in all.sorted(by: { $0.falseSign < $1.falseSign }).enumerated() {
+                sum += v.falseSign
+                guard sum / Double(rank + 1) <= l else { break }
+                cut = v.falseSign
+            }
+            return verdicts.filter { $0.falseSign <= cut && abs($0.size) >= f * $0.targetSpread }.map(finding)
+        }
+        return alone + shared
     }
 }
 
@@ -71,7 +95,7 @@ public func nullScores(people: Int, firstSeed: UInt64, days: Int, settings: Patt
     let all: [[(String, Double)]] = inParallel(people, threads: threads) { p in
         let person = second ? secondPerson(seed: firstSeed + UInt64(p), days: days)
             : truthPerson(seed: firstSeed + UInt64(p), salt: UInt64(Scenario.nullData.rawValue * 1000 + days), TruthSpec(days: days))
-        return PatternModel.run(person.input, settings: bare).verdicts.map { ("\($0.best.source.key)>\($0.best.target.key)", $0.z) }
+        return PatternModel.look(person.input, settings: bare).verdicts.map { ("\($0.best.source.key)>\($0.best.target.key)", $0.z) }
     }
     let scores = all.flatMap { $0.map(\.1) }
     func share(_ c: Double) -> Double { Double(scores.filter { abs($0) > c }.count) / Double(scores.count) }
@@ -97,7 +121,7 @@ public func plantedScores(people: Int, firstSeed: UInt64, days: Int, links: [Pla
     }
     let all: [[(Double?, Double?, Bool)]] = inParallel(people, threads: threads) { p in
         let person = truthPerson(seed: firstSeed + UInt64(p), salt: UInt64(Scenario.planted.rawValue * 1000 + days), TruthSpec(days: days, links: links))
-        let verdicts = PatternModel.run(person.input, settings: bare).verdicts
+        let verdicts = PatternModel.look(person.input, settings: bare).verdicts
         let table = observedDays(person.input, days: days)
         return links.map { l in
             let v = verdicts.first { truthNode($0.best.source) == l.source && truthNode($0.best.target) == l.target }

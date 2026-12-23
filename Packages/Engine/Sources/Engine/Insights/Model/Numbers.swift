@@ -37,6 +37,17 @@ public enum Numbers {
             / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
     }
 
+    /// The t with P(T <= t) = q, by bisection on the tail.
+    public static func studentQuantile(_ q: Double, _ df: Double) -> Double {
+        var lo = 0.0, hi = 50.0
+        let tail = 2 * (1 - q)
+        for _ in 0..<60 {
+            let mid = (lo + hi) / 2
+            if studentTwoSided(mid, df) > tail { lo = mid } else { hi = mid }
+        }
+        return hi
+    }
+
     /// A t statistic as the z with the same two-sided tail, keeping its sign.
     public static func zOfT(_ t: Double, _ df: Double) -> Double {
         let p = studentTwoSided(t, df)

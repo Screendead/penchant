@@ -62,15 +62,15 @@ public enum Patterns {
             let text = "Learning how your days go together. \(max(0, result.days)) of \(settings.findingDays) days."
             return ([], [], PatternLearning(days: max(0, result.days), needs: settings.findingDays, text: text))
         }
-        func size(_ v: PairVerdict) -> (size: Double, range: ClosedRange<Double>?) {
+        func size(_ v: PairVerdict) -> (size: Double, range: ClosedRange<Double>) {
             // Recovery is kept in its own spread; a person reads it as heart rate variability.
             let scale = v.best.target == .recovery ? result.recoveryMilliseconds ?? 1 : 1
-            return (v.size * scale, v.range.map { ($0.lowerBound * scale)...($0.upperBound * scale) })
+            return (v.size * scale, (v.range.lowerBound * scale)...(v.range.upperBound * scale))
         }
         var patterns: [Pattern] = []
         for v in result.verdicts.filter(\.shown).sorted(by: { $0.falseSign < $1.falseSign }) {
             let s = size(v)
-            guard let range = s.range else { continue }
+            let range = s.range
             patterns.append(Pattern(
                 source: v.best.source, target: v.best.target, lag: v.best.lag, more: v.size > 0, size: s.size, range: range,
                 days: v.best.rows, grade: .consistent,

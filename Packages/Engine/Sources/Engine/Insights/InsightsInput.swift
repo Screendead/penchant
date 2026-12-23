@@ -193,3 +193,24 @@ public struct InsightsInput: Sendable {
         self.habitNames = habitNames
     }
 }
+
+extension InsightsInput {
+    /// The input as it stood `days` earlier: everything after that day gone.
+    public func earlier(days back: Int) -> InsightsInput {
+        let zone = journal.dayModel
+        let day = today.adding(days: -back)
+        func keep(_ at: Date) -> Bool { zone.lateDay(of: at) <= day }
+        var out = self
+        out.today = day
+        out.journal = JournalDays(dayModel: zone, habits: journal.habits, uses: journal.uses.filter { zone.day(of: $0) <= day }, counting: journal.counting)
+        out.moods = moods.filter { keep($0.at) }
+        out.meals = meals.filter { keep($0.at) }
+        out.sessions = sessions.filter { $0.day <= day }
+        out.weights = weights.filter { keep($0.at) }
+        out.urges = urges.filter { keep($0.at) }
+        out.checkIns = checkIns.filter { keep($0.at) }
+        out.health = health.map { $0.filter { $0.day <= day } }
+        out.calendar = calendar.map { $0.filter { $0.day <= day } }
+        return out
+    }
+}

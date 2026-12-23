@@ -35,7 +35,9 @@ enum PatternWords {
             return isHabit && !byAmount ? "On days with \(s.thing)" : "On days \(s.clause)"
         case .dayBefore:
             if night { return isHabit ? "On nights after \(s.thing)" : "On nights after \(s.clause)" }
-            if source == .sleep { return "The day after you sleep longer" }
+            // Sleep and recovery count on the day they end, so the day before's is the night before last.
+            if source == .sleep { return "Two days after you sleep longer" }
+            if source == .recovery { return "Two days after your heart rate variability is higher" }
             return isHabit ? "The day after \(s.thing)" : "The day after \(s.clause)"
         case .threeDays:
             return isHabit && !byAmount ? "After three days with more \(s.thing)" : "After three days of \(s.thing)"
@@ -63,26 +65,38 @@ enum PatternWords {
         }
     }
 
-    /// A size in the target's own unit, as short as it can be said; nil where the unit is the app's own scale.
-    static func amount(_ target: PatternNode, _ size: Double) -> String? {
+    /// A size as a number and the target's own unit; no unit where it is the app's own scale.
+    static func number(_ target: PatternNode, _ size: Double) -> (number: String, unit: String?) {
         let v = abs(size)
         func stepped(_ step: Double) -> String {
             let r = (v / step).rounded() * step
             return step >= 1 ? String(Int(r)) : String(format: "%.1f", r)
         }
         switch target {
-        case .sleep:
-            let m = Int(v.rounded())
-            return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) minutes"
-        case .recovery: return "\(stepped(1)) ms"
-        case .movement: return "\(stepped(v >= 1000 ? 100 : 10)) steps"
-        case .training: return "\(stepped(0.5)) points"
-        case .eating: return "\(stepped(10)) kcal"
-        case .caffeine: return "\(stepped(5)) mg"
-        case .alcohol: return "\(stepped(1)) g"
-        case .weight: return "\(stepped(0.1)) kg"
-        case .habit: return stepped(0.1)
+        case .sleep: return (String(Int(v.rounded())), "minutes")
+        case .recovery: return (stepped(1), "ms")
+        case .movement: return (stepped(v >= 1000 ? 100 : 10), "steps")
+        case .training: return (stepped(0.5), "points")
+        case .eating: return (stepped(10), "kcal")
+        case .caffeine: return (stepped(5), "mg")
+        case .alcohol: return (stepped(1), "g")
+        case .weight: return (stepped(0.1), "kg")
+        case .habit: return (stepped(0.1), nil)
+        case .pleasantness, .energy: return (String(format: "%.2f", v), nil)
+        case .urge: return (String(format: "%.1f", v), nil)
+        }
+    }
+
+    /// The size as the sentence says it; nil where the target has no unit people use.
+    static func amount(_ target: PatternNode, _ size: Double) -> String? {
+        switch target {
         case .pleasantness, .energy, .urge: return nil
+        case .sleep:
+            let m = Int(abs(size).rounded())
+            return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) minutes"
+        default:
+            let n = number(target, size)
+            return n.unit.map { "\(n.number) \($0)" } ?? n.number
         }
     }
 
@@ -92,16 +106,10 @@ enum PatternWords {
 
     /// The figures beside the sentence: the size, its range and the days it rests on.
     static func figures(_ target: PatternNode, size: Double, range: ClosedRange<Double>, days: Int) -> String {
-        func plain(_ v: Double) -> String {
-            switch target {
-            case .pleasantness, .energy: String(format: "%.2f", abs(v))
-            case .urge: String(format: "%.1f", abs(v))
-            default: amount(target, v) ?? String(format: "%.1f", abs(v))
-            }
-        }
         let low = min(abs(range.lowerBound), abs(range.upperBound)), high = max(abs(range.lowerBound), abs(range.upperBound))
-        let scale = target == .pleasantness || target == .energy ? " on the wheel's scale of -1 to 1" : target == .urge ? " of 5" : ""
-        return "\(plain(size))\(scale) · \(plain(low)) to \(plain(high)) · \(days) days"
+        let n = number(target, size)
+        let unit = n.unit.map { " " + $0 } ?? (target == .pleasantness || target == .energy ? " on the wheel, -1 to 1" : target == .urge ? " of 5" : "")
+        return "\(n.number)\(unit) · \(number(target, low).number) to \(number(target, high).number) · \(days) days"
     }
 
     static func short(_ node: PatternNode, name: (String) -> String?) -> String {
@@ -131,8 +139,9 @@ enum PatternWords {
         case .tooFewDays: "\(days) of \(need) days so far"
         case .withinNoise: "it could still be chance"
         case .tooSmall: "the difference is too small to count"
-        case .rangeCrossesZero: "its range still reaches no difference"
-        case .oneWeekCarriesIt: "one week carries it"
+        case .rangeCrossesZero: "it may be no difference at all"
+        case .oneWeekCarriesIt: "it rests on a single week"
+        case .notHeldYet: "it has not held for three weeks yet"
         }
         return "Nothing clear for \(name(habit) ?? "this habit") yet. Closest: \(pair), but \(why)."
     }

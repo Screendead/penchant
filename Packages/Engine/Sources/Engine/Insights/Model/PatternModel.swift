@@ -11,8 +11,10 @@ import Store
 // Nothing here knows which pairs are plausible: every pair starts equal, and only the person's own days move one.
 
 public struct PatternSettings: Sendable {
-    /// The most a shown pair's chance of a wrong sign may be.
-    public var line = 0.05
+    /// The most of what a person is shown that may be expected to have its sign wrong.
+    public var line = 0.1
+    /// Whether the line is held by the shown pairs together (their chances averaged) or by each alone.
+    public var sharedLine = true
     /// The least a shown difference may be, in the target's own day-to-day spread.
     public var floorShare = 0.5
     public var bootstrapDraws = 1000
@@ -24,13 +26,22 @@ public struct PatternSettings: Sendable {
     /// The weight that holds the other nodes' yesterdays, in rows.
     public var ridge = 10.0
     public var holdEveryNode = true
-    public var longWindows = true
+    /// The three-day and seven-day windows of stage-3 section 2. Off: on the made-up people they cost a quarter of
+    /// the medium links at a year (19% found against 23% at the same line) and a fifth of the strong ones at 180
+    /// days, for every window is paid for; what they would find in links that act over days is in the hand-in.
+    public var longWindows = false
     /// How far the reading of the scores leans toward "no link": as if this many pairs with none had been seen.
     public var nullWeight = 10.0
     /// The negative control: windows taken from the days after the target's, where no cause can sit.
     public var futureWindows = false
     /// The fewest rows a pair's window may rest on.
     public var minRows = 30
+    /// The weekly looks running a pair must pass before it is shown; 1 shows it at once.
+    public var steadyLooks = 3
+    /// How many weeks back a pair may have been shown and still be held, and the chance of a wrong sign past which
+    /// a shown pair goes.
+    public var stayWeeks = 4
+    public var leaveLine = 0.5
     /// The latest days read.
     public var maxDays = 365
     /// Draws a range for every pair, shown or not: for measuring how often ranges hold the truth.
@@ -57,11 +68,13 @@ public struct PairTest: Sendable {
     public let error: Double
     public let z: Double
     public let rows: Int
+    /// The terms held fixed beside it.
+    public let held: Int
 }
 
 /// One ordered pair after every check.
 public struct PairVerdict: Sendable {
-    public enum Stopped: String, Hashable, Sendable { case tooFewDays, withinNoise, tooSmall, rangeCrossesZero, oneWeekCarriesIt }
+    public enum Stopped: String, Hashable, Sendable { case tooFewDays, withinNoise, tooSmall, rangeCrossesZero, oneWeekCarriesIt, notHeldYet }
 
     public let best: PairTest
     /// Every window fitted for the pair.
@@ -70,16 +83,30 @@ public struct PairVerdict: Sendable {
     public let z: Double
     /// The chance the sign is wrong, given every pair's score.
     public let falseSign: Double
-    /// The difference between a high day and a low day of the source, in the target's own units, with its range.
+    /// The difference between a high day and a low day of the source, in the target's own units, and its 95%
+    /// range: both read through every pair's score, so a pair picked for a large score is pulled back by as much
+    /// as picking flatters it. The range reaches zero while "no link" keeps more than a fortieth of the chance.
     public let size: Double
-    public let range: ClosedRange<Double>?
+    public let range: ClosedRange<Double>
+    /// The same difference as fitted, with nothing pulled back, and its range over weeks drawn again; nil where no
+    /// range was drawn.
+    public let plainSize: Double
+    public let plainRange: ClosedRange<Double>?
     /// The source's low and high day the size is the difference between.
     public let low: Double
     public let high: Double
     public let floor: Double
+    /// The target's own day-to-day spread, in its units.
+    public let targetSpread: Double
     /// Nil when it is shown.
     public let stopped: Stopped?
     public var shown: Bool { stopped == nil }
+
+    func with(stopped: Stopped?) -> PairVerdict {
+        PairVerdict(
+            best: best, windows: windows, z: z, falseSign: falseSign, size: size, range: range, plainSize: plainSize, plainRange: plainRange,
+            low: low, high: high, floor: floor, targetSpread: targetSpread, stopped: stopped)
+    }
 }
 
 public struct PatternResult: Sendable {
@@ -92,7 +119,34 @@ public struct PatternResult: Sendable {
 }
 
 public enum PatternModel {
+    /// The model with its findings steadied: a pair is shown only once it has passed every check on each of
+    /// `steadyLooks` weekly looks running, and once shown it stays until its sign is no longer the likelier one. The
+    /// looks are the same days cut back a week at a time, so nothing is kept between runs.
     public static func run(_ input: InsightsInput, settings: PatternSettings = PatternSettings()) -> PatternResult {
+        let today = look(input, settings: settings)
+        guard settings.steadyLooks > 1, !settings.futureWindows, today.days >= settings.findingDays else { return today }
+        func key(_ v: PairVerdict) -> String { "\(v.best.source.key)>\(v.best.target.key)" }
+        // Each earlier look: which pairs passed, and with which sign.
+        var passed: [[String: Bool]] = [Dictionary(today.verdicts.filter(\.shown).map { (key($0), $0.best.slope > 0) }) { a, _ in a }]
+        for back in 1..<(settings.steadyLooks + settings.stayWeeks) {
+            let then = look(input.earlier(days: 7 * back), settings: settings)
+            passed.append(Dictionary(then.verdicts.filter(\.shown).map { (key($0), $0.best.slope > 0) }) { a, _ in a })
+        }
+        func entered(_ k: String, sign: Bool, at start: Int) -> Bool {
+            (start..<(start + settings.steadyLooks)).allSatisfy { passed[$0][k] == sign }
+        }
+        let verdicts = today.verdicts.map { v -> PairVerdict in
+            let k = key(v), sign = v.best.slope > 0
+            if entered(k, sign: sign, at: 0) { return v }
+            let wasIn = (1...settings.stayWeeks).contains { entered(k, sign: sign, at: $0) }
+            if wasIn, v.falseSign <= settings.leaveLine { return v.with(stopped: nil) }
+            return v.shown ? v.with(stopped: .notHeldYet) : v
+        }
+        return PatternResult(days: today.days, nodes: today.nodes, verdicts: verdicts, recoveryMilliseconds: today.recoveryMilliseconds)
+    }
+
+    /// One look at the days as they stand.
+    public static func look(_ input: InsightsInput, settings: PatternSettings = PatternSettings()) -> PatternResult {
         let built = NodeDays.build(input, maxDays: settings.maxDays)
         let days = built.days
         guard days >= settings.fittingDays, built.nodes.count >= 2 else {
@@ -242,7 +296,7 @@ public enum PatternModel {
                     guard error > 0, error.isFinite else { continue }
                     let test = PairTest(
                         source: nodes[i].node, target: nodes[j].node, lag: lag, slope: slope, error: error,
-                        z: Numbers.zOfT(slope / error, df), rows: n)
+                        z: Numbers.zOfT(slope / error, df), rows: n, held: n - Int(df.rounded()))
                     fits.append(Fitted(test: test, target: targets.count - 1, source: i))
                 }
                 if !fits.isEmpty { perPair.append(fits) }
@@ -277,29 +331,52 @@ public enum PatternModel {
         let shrink = Shrinkage(scores: pairScores.map(\.z), nullWeight: settings.nullWeight)
         let nodeIndex = Dictionary(uniqueKeysWithValues: nodes.enumerated().map { ($1.node, $0) })
 
+        // What is shown is the largest set of pairs, surest first, whose chances of a wrong sign average at most
+        // the line: of what one person is shown, about that share is expected wrong. A pair far under the line
+        // makes room for one a little over it; with no sure pair, a pair must be under the line alone.
+        let chances = pairScores.map { shrink.falseSign($0.z) }
+        var within = [Bool](repeating: false, count: chances.count)
+        var sum = 0.0
+        for (rank, n) in chances.indices.sorted(by: { chances[$0] < chances[$1] }).enumerated() {
+            sum += chances[n]
+            guard sum / Double(rank + 1) <= settings.line, settings.sharedLine || chances[n] <= settings.line else { break }
+            within[n] = true
+        }
+
         var verdicts: [PairVerdict] = []
-        for pair in pairScores {
+        for (n, pair) in pairScores.enumerated() {
             let test = pair.best.test
             let i = nodeIndex[test.source]!, j = nodeIndex[test.target]!
-            let falseSign = shrink.falseSign(pair.z)
+            let falseSign = chances[n]
             let ends = contrast(nodes[i])
             let scale = spread[j] / spread[i] * (ends.high - ends.low)
             let floor = settings.floorShare * spread[j]
+            // The fitted slope pulled back, and its range, in scores and then in the target's units.
+            let read = shrink.posterior(test.z)
+            let unit = test.z == 0 ? 0 : test.slope / test.z * scale
+            let size = read.mean * unit
+            let range = min(read.low * unit, read.high * unit)...max(read.low * unit, read.high * unit)
             var stopped: PairVerdict.Stopped?
-            var range: ClosedRange<Double>?
+            var plainRange: ClosedRange<Double>?
             if days < settings.findingDays {
                 stopped = .tooFewDays
-            } else if falseSign > settings.line {
+            } else if !within[n] {
                 stopped = .withinNoise
             }
             if stopped == nil || settings.rangeForEveryPair {
                 let parts = leftovers(pair.best) ?? ([], [], [])
                 let drawn = blockRange(own: parts.own, left: parts.left, days: parts.days, draws: settings.bootstrapDraws, seed: stableSeed(test))
-                range = min(drawn.low * scale, drawn.high * scale)...max(drawn.low * scale, drawn.high * scale)
+                // The drawn weeks know nothing of the terms held fixed, which cost rows: the range is widened by
+                // what they cost, and never narrower than the fit's own.
+                let widen = (Double(test.rows) / Double(max(1, test.rows - test.held))).squareRoot()
+                let t = Numbers.studentQuantile(0.975, Double(max(1, test.rows - test.held)))
+                let low = min(test.slope - (test.slope - drawn.low) * widen, test.slope - t * test.error)
+                let high = max(test.slope + (drawn.high - test.slope) * widen, test.slope + t * test.error)
+                plainRange = min(low * scale, high * scale)...max(low * scale, high * scale)
                 if stopped == nil {
-                    if abs(test.slope * scale) < floor {
+                    if abs(size) < floor {
                         stopped = .tooSmall
-                    } else if drawn.low <= 0 && drawn.high >= 0 {
+                    } else if low <= 0 && high >= 0 {
                         stopped = .rangeCrossesZero
                     } else if !drawn.everyWeekAgrees {
                         stopped = .oneWeekCarriesIt
@@ -307,8 +384,8 @@ public enum PatternModel {
                 }
             }
             verdicts.append(PairVerdict(
-                best: test, windows: pair.all, z: pair.z, falseSign: falseSign, size: test.slope * scale, range: range, low: ends.low, high: ends.high,
-                floor: floor, stopped: stopped))
+                best: test, windows: pair.all, z: pair.z, falseSign: falseSign, size: size, range: range, plainSize: test.slope * scale,
+                plainRange: plainRange, low: ends.low, high: ends.high, floor: floor, targetSpread: spread[j], stopped: stopped))
         }
         return PatternResult(days: days, nodes: nodes.map(\.node), verdicts: verdicts, recoveryMilliseconds: built.recoveryMilliseconds)
     }
@@ -437,6 +514,35 @@ struct Shrinkage {
             if moved < 1e-7 { break }
         }
         weights = w
+    }
+
+    /// The true size behind a score of `z`, in scores: its mean and its 95% range, "no link" counted in.
+    func posterior(_ z: Double) -> (mean: Double, low: Double, high: Double) {
+        var parts: [(weight: Double, mean: Double, sd: Double)] = []
+        var total = 0.0
+        for (c, width) in Self.widths.enumerated() {
+            let v = 1 + width * width
+            let d = weights[c] * Numbers.normalDensity(z, sd: v.squareRoot())
+            total += d
+            parts.append((d, z * width * width / v, (width * width / v).squareRoot()))
+        }
+        guard total > 0 else { return (0, 0, 0) }
+        var mean = 0.0
+        for p in parts { mean += p.weight / total * p.mean }
+        func below(_ x: Double) -> Double {
+            var sum = 0.0
+            for p in parts { sum += p.weight / total * (p.sd == 0 ? (x >= 0 ? 1 : 0) : 1 - Numbers.normalUpper((x - p.mean) / p.sd)) }
+            return sum
+        }
+        func quantile(_ q: Double) -> Double {
+            var lo = -abs(z) - 12, hi = abs(z) + 12
+            for _ in 0..<60 {
+                let mid = (lo + hi) / 2
+                if below(mid) >= q { hi = mid } else { lo = mid }
+            }
+            return abs(hi) < 1e-9 ? 0 : hi
+        }
+        return (mean, quantile(0.025), quantile(0.975))
     }
 
     /// The chance a pair scoring `z` has no link or one of the other sign.

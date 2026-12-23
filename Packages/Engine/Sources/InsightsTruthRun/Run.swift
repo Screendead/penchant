@@ -29,6 +29,9 @@ enum Run {
         if let v = options["hold"] { settings.holdEveryNode = v == "1" }
         if let v = options["line"].flatMap(Double.init) { settings.line = v }
         if let v = options["scores"] { settings.normalScores = v == "1" }
+        if let v = options["shared"] { settings.sharedLine = v == "1" }
+        if let v = options["steady"].flatMap(Int.init) { settings.steadyLooks = v }
+        if let v = options["leave"].flatMap(Double.init) { settings.leaveLine = v }
         if let v = options["long"] { settings.longWindows = v == "1" }
         if let v = options["nullweight"].flatMap(Double.init) { settings.nullWeight = v }
         if let v = options["ridge"].flatMap(Double.init) { settings.ridge = v }
@@ -42,6 +45,11 @@ enum Run {
             let family = sweepFamily(settings, scores: [3.0, 3.2, 3.4], rates: [0.05, 0.1, 0.2, 0.3, 0.4, 0.5], steps: [0.05, 0.08, 0.1])
             let run = runHarness(engines: [everythingEngine], reference: everythingEngine, days: spans, people: people, firstSeed: seed, threads: threads, families: [family])
             print(gateLines(run))
+        case "grid":
+            let lines = (options["lines"] ?? "0.1,0.2,0.3,0.4").split(separator: ",").compactMap { Double($0) }
+            let floors = (options["floors"] ?? "0,0.25,0.5").split(separator: ",").compactMap { Double($0) }
+            let run = runHarness(engines: [everythingEngine], reference: everythingEngine, days: spans, people: people, firstSeed: seed, threads: threads, families: [gridFamily(settings, lines: lines, floors: floors)])
+            print(gateLines(run))
         case "null":
             for span in spans {
                 print(nullScores(people: people, firstSeed: seed, days: span, settings: settings, threads: threads))
@@ -51,10 +59,13 @@ enum Run {
             for span in spans { print(plantedScores(people: people, firstSeed: seed, days: span, links: TruthLinks.wide, settings: settings, threads: threads)) }
         case "gates":
             // The acceptance table: the model beside the reference, then the second generator.
-            let run = runHarness(engines: [modelEngine(settings), everythingEngine], reference: everythingEngine, days: spans, people: people, firstSeed: seed, threads: threads)
+            // With `floors=0.25,0.5` the same people are read at each floor in the one run.
+            let floors = (options["floors"] ?? "").split(separator: ",").compactMap { Double($0) }
+            let models = floors.isEmpty ? [modelEngine(settings)] : floors.map { f in modelEngine(name: "The model, floor \(f)", settings.with { $0.floorShare = f }) }
+            let run = runHarness(engines: models + [everythingEngine], reference: everythingEngine, days: spans, people: people, firstSeed: seed, threads: threads)
             print(truthTable(run))
             print(gateLines(run))
-            for (name, share, per) in secondGeneratorRun(engines: [modelEngine(settings)], people: int("second", 400), firstSeed: seed, threads: threads) {
+            for (name, share, per) in secondGeneratorRun(engines: models, people: int("second", 400), firstSeed: seed, threads: threads) {
                 print("Second generator, \(int("second", 400)) people with no link: \(name) shows \(share.withCount) anything, \(String(format: "%.3f", per)) findings a person")
             }
         case "other":
