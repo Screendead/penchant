@@ -89,3 +89,18 @@ public struct DayKey: Hashable, Comparable, Sendable, CustomStringConvertible {
     }
 }
 
+/// As its text, `yyyy-MM-dd`.
+extension DayKey: Codable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        guard let day = DayKey(parsing: try container.decode(String.self)) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "not a day")
+        }
+        self = day
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(text)
+    }
+}

@@ -66,6 +66,10 @@ import Store
                         label: MealPlanning.label(day, slots: inputs.map(\.slot), journal: journal),
                         target: .flow(.planDay(id: MealPlanning.hold(.day(day, inputs)))), button: true)))
         }
+        // Written before the phone had checked anything: where a change was refused, its words may say it was made.
+        if out.contains(where: { if case .receipt(_, _, refused: true) = $0.kind { true } else { false } }) {
+            out.removeAll { if case .text = $0.kind { true } else { false } }
+        }
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
