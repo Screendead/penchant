@@ -227,7 +227,8 @@ enum SessionClose: Equatable, Sendable {
         else { return }
         let ask = BreachAsk(
             kind: held.breach.kind, step: held.breach.step, value: held.breach.value, bpm: now.heart.now, ref: "\(ref)",
-            spec: snapshotOf(now.plan)?.spec)
+            spec: snapshotOf(now.plan)?.spec, on: BreachAsk.words(before.current, kg: now.sets.last { $0.step == before.current?.stepIndex }?.kg),
+            next: BreachAsk.words(before.steps.dropFirst(before.step + 1).first { $0.kind != .rest }))
         Task {
             let answer = await coach.answer(ask)
             guard let current = run, current.id == now.id, current.breach?.breach == held.breach, current.breach?.restUntil == nil else { return }

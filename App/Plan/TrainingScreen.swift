@@ -137,7 +137,7 @@ extension JournalModel {
         s.swappedFrom == nil ? nil : readiness.reasons.first.map { "Eased. \($0)" }
     }
 
-    /// Monday to Sunday of this week, each with what its sessions came to; a day's best state wins.
+    /// Monday to Sunday of this week, each with what its sessions came to; a day with one left is not done yet.
     func stripDays() -> [StripDay] {
         let monday = today.monday
         let scheduled = scheduled(count: today.days(to: monday.adding(days: 7)))
@@ -149,12 +149,9 @@ extension JournalModel {
             let missed = status.filter { $0.key.day == day.text && [.owed, .missed, .writtenOff].contains($0.value) }
             let mark: StripDay.Mark
             var words: [String] = []
-            if !logs.isEmpty {
-                mark = .done
-                words = logs.map { "\(sessionTitle($0)) done" }
-            } else if !planned.isEmpty {
-                mark = .planned
-                words = planned.map(\.plan.title)
+            if !logs.isEmpty || !planned.isEmpty {
+                mark = planned.isEmpty ? .done : .planned
+                words = logs.map { "\(sessionTitle($0)) done" } + planned.map(\.plan.title)
             } else if !missed.isEmpty {
                 mark = .missed
                 words = ["missed"]
@@ -176,8 +173,6 @@ struct WeekStrip: View {
 
     var body: some View {
         let days = journal.stripDays()
-        let done = days.filter { $0.mark == .done }.count
-        let planned = days.filter { $0.mark != .none }.count
         Button {
             navigator.open(.trainingPlan)
         } label: {
@@ -192,7 +187,7 @@ struct WeekStrip: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week, \(done) of \(planned) done. " + days.map(\.words).joined(separator: "; "))
+        .accessibilityLabel("This week. " + days.map(\.words).joined(separator: "; "))
         .accessibilityHint("Opens the plan")
     }
 

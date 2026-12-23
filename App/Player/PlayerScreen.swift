@@ -19,19 +19,18 @@ struct PlayerScreen: View {
 
     var body: some View {
         FlowSteps(page) { page in
-            if let run = host.run {
+            if let run = host.run, !run.finished {
                 switch page {
                 case .step: StepPage(run: run, open: { self.page = $0 })
                 case .how: HowToPage(run: run, back: { self.page = .step })
                 case .figures: SetFiguresPage(run: run, back: { self.page = .step })
                 }
-            } else if let done {
-                VStack(spacing: 0) {
-                    SessionDone(run: done, now: Date()) {
-                        PrimaryButton("Next") { navigator.start(.sessionFeedback(logID: done.id)) }
-                    }
+            } else if let over = host.run ?? done {
+                SessionDone(run: over, state: host.run == nil ? .saved : host.unsaved ? .unsaved : .saving) { save in
+                    Task { await host.end(save: save) }
+                } next: {
+                    navigator.start(.sessionFeedback(logID: over.id))
                 }
-                .padding(.horizontal, Space.gutter).padding(.bottom, Space.xs).ground()
             } else {
                 FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
             }
@@ -67,17 +66,8 @@ private struct StepPage: View {
             VStack(spacing: 0) {
                 top(now)
                 SessionBar(run: run, now: now).padding(.top, Space.xs)
-                if let notice = host.notice, !run.finished { Text(notice).type(TypeScale.bodyS, .muted).padding(.top, Space.xs) }
-                if run.finished {
-                    if host.unsaved {
-                        SessionDone(run: run, now: now) {
-                            PrimaryButton("Save") { finish(save: true) }
-                            QuietButton("Discard", ink: .danger) { finish(save: false) }
-                        }
-                    } else {
-                        Spacer(minLength: 0)
-                    }
-                } else if size.isAccessibilitySize {
+                if let notice = host.notice { Text(notice).type(TypeScale.bodyS, .muted).padding(.top, Space.xs) }
+                if size.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: Space.m) {
                             stage(now).frame(height: 240)
@@ -129,8 +119,6 @@ private struct StepPage: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .opacity(run.finished ? 0 : 1)
-            .disabled(run.finished)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
@@ -269,7 +257,7 @@ private struct StepPage: View {
                 Text("\(max(1, Int((run.remaining(at: now) ?? 1).rounded(.up))))").type(TrainType.numeralXL).monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
             } else if run.phase == .over {
-                Text("Over time").type(TypeScale.displayM, .muted)
+                Text("Time's up").type(TypeScale.displayM, .muted)
             } else if let left = move?.left ?? run.remaining(at: now) {
                 Text(playerClock(left)).type(TrainType.numeralXL).monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
@@ -278,7 +266,7 @@ private struct StepPage: View {
             if let hr, hr.low != nil || hr.high != nil, let most = run.hrMax, step.cardio {
                 HeartBand(bpm: run.heart.reading(at: now), low: hr.low.map { Int($0) }, high: hr.high.map { Int($0) }, most: most)
             }
-            if let label = [cue?.label, cue?.next.map { "Next: \($0)" }].compactMap({ $0 }).joined(separator: " \u{00B7} ").nonEmpty {
+            if run.phase != .over, let label = [cue?.label, cue?.next.map { "Next: \($0)" }].compactMap({ $0 }).joined(separator: " \u{00B7} ").nonEmpty {
                 Text(label).type(TypeScale.body, .muted).multilineTextAlignment(.center)
             }
         }
@@ -440,10 +428,13 @@ private struct HowToPage: View {
 }
 
 /// A session that is over: its time and heart, each lift against last time, and what to do next.
-private struct SessionDone<Buttons: View>: View {
+private struct SessionDone: View {
+    enum Log { case saving, unsaved, saved }
+
     let run: SessionRun
-    let now: Date
-    @ViewBuilder let buttons: () -> Buttons
+    let state: Log
+    let finish: (_ save: Bool) -> Void
+    let next: () -> Void
     @Environment(\.look) private var look
 
     private struct Lift: Identifiable {
@@ -455,11 +446,12 @@ private struct SessionDone<Buttons: View>: View {
 
     private var lifts: [Lift] {
         var out: [Lift] = []
-        for (index, sets) in Dictionary(grouping: run.sets.filter { $0.reps != nil }, by: \.step).sorted(by: { $0.key < $1.key }) {
+        for (index, sets) in Dictionary(grouping: run.sets, by: \.step).sorted(by: { $0.key < $1.key }) {
             guard let block = run.steps.first(where: { $0.stepIndex == index })?.block else { continue }
             let kg = sets.compactMap(\.kg).max()
             let reps = sets.compactMap(\.reps)
-            let words = reps.map(String.init).joined(separator: ", ") + (kg.map { " at \(SessionWords.load($0, pounds: run.inPounds))" } ?? "")
+            let done = sets.compactMap { set in set.reps.map(String.init) ?? set.seconds.map { "\($0) s" } }
+            let words = done.joined(separator: ", ") + (kg.map { " at \(SessionWords.load($0, pounds: run.inPounds))" } ?? "")
             let last = block.variant.flatMap { run.lastDone[$0] }
             let gain: String? =
                 if let kg, let before = last?.kg, kg > before { "+\(SessionWords.load(kg - before, pounds: run.inPounds))" }
@@ -472,34 +464,32 @@ private struct SessionDone<Buttons: View>: View {
     }
 
     var body: some View {
-        ScrollView {
+        FlowPage(
+            run.outcome == .done ? "Done" : "Ended early", eyebrow: run.plan.title,
+            primary: state == .unsaved
+                ? FlowAction("Save") { finish(true) } : FlowAction("Next", enabled: state == .saved, action: next),
+            secondary: state == .unsaved ? FlowAction("Discard", ink: .danger) { finish(false) } : nil
+        ) {
             VStack(alignment: .leading, spacing: Space.xl) {
-                Text(run.outcome == .done ? "Done" : "Ended early").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
                 AdaptiveRow(spacing: Space.s) {
-                    tile(playerClock(run.elapsed(at: now)), "time")
+                    tile(playerClock(run.elapsed(at: Date())), "time")
                     if !run.sets.isEmpty { tile("\(run.sets.count)", run.sets.count == 1 ? "set" : "sets") }
                     if let heart = run.heart.summary { tile("\(heart.avgBpm)", "average bpm") }
                 }
-                if !lifts.isEmpty {
-                    VStack(spacing: Space.m) {
-                        ForEach(lifts) { lift in
-                            AdaptiveRow {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(lift.name).type(TypeScale.rowTitle)
-                                    Text(lift.sets).type(TypeScale.body, .muted)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                if let gain = lift.gain { Text(gain).type(TypeScale.label, .accent) }
+                VStack(spacing: Space.m) {
+                    ForEach(lifts) { lift in
+                        AdaptiveRow {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(lift.name).type(TypeScale.rowTitle)
+                                Text(lift.sets).type(TypeScale.body, .muted)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if let gain = lift.gain { Text(gain).type(TypeScale.label, .accent) }
                         }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Space.xxl)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        VStack(spacing: Space.xs, content: buttons)
     }
 
     private func tile(_ value: String, _ unit: String) -> some View {

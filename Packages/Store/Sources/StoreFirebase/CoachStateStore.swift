@@ -98,7 +98,7 @@ extension FirestoreStore {
         let read: CoachStateRead?
         let landed = landedLast[c]
         do {
-            let snapshot = try await revDoc(c).getDocument(source: .default)
+            let snapshot = try await Self.latest(revDoc(c))
             read = snapshot.exists ? try Self.open(FirestoreCoding.document(snapshot), c, uid: uid, sealer: sealer) : nil
         } catch let refusal as WriteRefusal {
             throw refusal

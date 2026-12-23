@@ -258,7 +258,7 @@ extension SessionRun {
         let next = after.map { $0.kind == .rest ? "Rest" : Self.stepName($0.block) }
         if phase == .over {
             return TrainCue.make(
-                n: n, title: Self.stepName(s.block), label: "Over time", bpmLow: low, bpmHigh: high, paused: paused, step: "\(step).0")
+                n: n, title: Self.stepName(s.block), label: "Time's up", bpmLow: low, bpmHigh: high, paused: paused, step: "\(step).0")
         }
         let ahead = ahead(at: now)
         if s.kind == .set {

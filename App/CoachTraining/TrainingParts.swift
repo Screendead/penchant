@@ -147,8 +147,10 @@ import Store
     }
 
     /// The session under way, as a breach or in-session turn sends it: the frozen `liveJson`'s ref, step and spec.
-    static func live(ref: String, step: Int, spec: SessionSpec?) -> WireValue {
+    static func live(ref: String, step: Int, spec: SessionSpec?, on: String? = nil, next: String? = nil) -> WireValue {
         var o: [String: WireValue] = ["ref": .string(ref), "step": .number(Double(step))]
+        o["on"] = on.map(WireValue.string)
+        o["next"] = next.map(WireValue.string)
         if let spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
         return .object(o)
     }

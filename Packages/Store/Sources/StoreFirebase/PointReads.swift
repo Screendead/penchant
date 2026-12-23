@@ -1,10 +1,13 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Store
+import Synchronization
 
 /// One-shot reads for actions' checks (`FirestoreJournal`), never for screens: a screen renders the watched stream.
 /// Each reads the cache first, so a write still in Firestore's queue reads back at once, online or not. A cache
-/// miss is not absence (entries are cached by window), so a miss asks again with `onMiss`.
+/// miss is not absence (entries are cached by window), so a miss asks again with `onMiss`, and `.default` waits
+/// `patience` for it: a finished session or an answer is saved here whatever the signal. A document wrongly taken for
+/// absent is created again, which the rules refuse and the person is told.
 extension FirestoreStore {
     /// Every habit, archived included, oldest first. Bounded by owner alone, so a habit with no `createdAt` still
     /// counts for a name check.
@@ -54,7 +57,7 @@ extension FirestoreStore {
     ) async throws -> [T] {
         guard !streams.isClosed, auth.currentUser?.uid == uid else { throw StoreClosed() }
         var docs = (try? await query.getDocuments(source: .cache).documents) ?? []
-        if docs.isEmpty { docs = try await query.getDocuments(source: onMiss).documents }
+        if docs.isEmpty { docs = onMiss == .server ? try await query.getDocuments(source: .server).documents : try await Self.inTime(query) }
         guard auth.currentUser?.uid == uid else { throw StoreClosed() }
         let one = docs.count == 1
         return docs.map { doc in
@@ -63,4 +66,41 @@ extension FirestoreStore {
             return make(stored, DocumentContent.open(stored, collection: c.rawValue, sealer: sealer))
         }
     }
+
+    static let patience: Duration = .seconds(2)
+
+    /// What the server or the cache answers within `patience`, else nothing. Firestore cannot be told to stop asking.
+    nonisolated static func inTime(_ query: Query) async throws -> [QueryDocumentSnapshot] {
+        nonisolated(unsafe) let query = query
+        return try await first(
+            { try await query.getDocuments(source: .default).documents }, orAfterPatience: { [] })
+    }
+
+    /// The server's copy when it answers within `patience`, else this phone's; with none here, however long the server
+    /// takes.
+    nonisolated static func latest(_ ref: DocumentReference) async throws -> DocumentSnapshot {
+        nonisolated(unsafe) let ref = ref
+        return try await first(
+            { try await ref.getDocument(source: .default) }, orAfterPatience: { try? await ref.getDocument(source: .cache) })
+    }
+
+    /// `ask`'s answer, or `instead`'s when that comes first and is not nil.
+    private nonisolated static func first<T>(
+        _ ask: @escaping @Sendable () async throws -> T, orAfterPatience instead: @escaping @Sendable () async -> T?
+    ) async throws -> T {
+        let answer: Result<Unchecked<T>, any Error> = await withCheckedContinuation { c in
+            let once = Mutex(Optional(c))
+            let say = { @Sendable (r: Result<Unchecked<T>, any Error>) in once.withLock { $0.take() }?.resume(returning: r) }
+            Task {
+                do { say(.success(Unchecked(value: try await ask()))) } catch { say(.failure(error)) }
+            }
+            Task {
+                try? await Task.sleep(for: patience)
+                if let value = await instead() { say(.success(Unchecked(value: value))) }
+            }
+        }
+        return try answer.get().value
+    }
+
+    private struct Unchecked<T>: @unchecked Sendable { let value: T }
 }

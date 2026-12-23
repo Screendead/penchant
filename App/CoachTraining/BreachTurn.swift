@@ -13,6 +13,17 @@ struct BreachAsk: Sendable, Equatable {
     /// The session under way, a `SessionRef`'s text.
     var ref: String
     var spec: SessionSpec?
+    /// The set or step that broke it and the one after, in words: the coach is not left to count to a step's number.
+    var on: String?
+    var next: String?
+
+    /// "Romanian deadlift, set 2 of 2, aim 8–15 reps, 20 kg".
+    static func words(_ step: PlayerStep?, kg: Double? = nil) -> String? {
+        guard let step else { return nil }
+        let set = step.set.map { "set \($0) of \(step.sets ?? $0)" }
+        let load = kg.map { "\($0.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_GB")))) kg" }
+        return [SessionRun.name(step.block), set, SessionWords.reps(step.block.reps).map { "aim \($0)" }, load].compactMap { $0 }.joined(separator: ", ")
+    }
 
     var wire: WireValue {
         var o: [String: WireValue] = [
@@ -116,7 +127,7 @@ struct BreachDecision: Sendable, Equatable {
     private func decide(_ ask: BreachAsk) async -> BreachDecision? {
         let journal = context.journal
         guard let coach, await coach.gate(needs: Self.needs) == .open, let consent = coach.consent.record else { return nil }
-        let live = TrainingParts.live(ref: ask.ref, step: ask.step, spec: ask.spec)
+        let live = TrainingParts.live(ref: ask.ref, step: ask.step, spec: ask.spec, on: ask.on, next: ask.next)
         let parts: [String: AttachedPart] = [
             "breach": AttachedPart(.health, ask.wire, count: "this set's reading"),
             "plan": TrainingParts.plan(journal, live: live)
