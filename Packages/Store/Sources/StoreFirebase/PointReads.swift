@@ -56,8 +56,10 @@ extension FirestoreStore {
         var docs = (try? await query.getDocuments(source: .cache).documents) ?? []
         if docs.isEmpty { docs = try await query.getDocuments(source: onMiss).documents }
         guard auth.currentUser?.uid == uid else { throw StoreClosed() }
+        let one = docs.count == 1
         return docs.map { doc in
             let stored = FirestoreCoding.document(doc)
+            if one { shown.note(stored, c) }
             return make(stored, DocumentContent.open(stored, collection: c.rawValue, sealer: sealer))
         }
     }

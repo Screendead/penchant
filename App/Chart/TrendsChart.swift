@@ -378,9 +378,11 @@ struct ChartMarks: View {
         }
     }
 
-    /// "8 Dec" inside one year; "Dec 2024" once the chart reaches into another.
+    /// "8 Dec"; "Dec 2024" on a chart that reaches into another year and is too long for the day to matter.
     private func dateWords(_ day: DayKey) -> String {
-        guard let first = figures.starts.first, first.year != journal.today.year else { return journal.chartDay(day) }
+        guard let first = figures.starts.first, first.year != journal.today.year, first < journal.today.adding(days: -180) else {
+            return journal.chartDay(day)
+        }
         var style = Date.FormatStyle(locale: journal.locale, timeZone: journal.timeZone).month(.abbreviated).year()
         style.calendar = Calendar(identifier: .gregorian)
         return journal.days.start(of: day).addingTimeInterval(12 * 3600).formatted(style)

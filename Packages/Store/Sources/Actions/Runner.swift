@@ -88,15 +88,8 @@ public actor ActionRunner {
             id: ctx.newID(), action: A.id, outcome: .applied, refs: change.refs, words: summary, undo: token)
     }
 
-    /// All together, so that a change never lands in part. A document written twice (an answer replaced: delete, then
-    /// create) goes one write at a time.
     func write(_ writes: [DocumentWrite], action: String) async throws {
-        guard !writes.isEmpty else { return }
-        if Set(writes.map { RecordRef($0.collection, $0.id) }).count == writes.count {
-            try await journal.apply(writes, action: action)
-        } else {
-            for w in writes { try await journal.apply(w, action: action) }
-        }
+        if !writes.isEmpty { try await journal.apply(writes, action: action) }
     }
 
     /// Takes back the change `token` names.

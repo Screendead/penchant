@@ -9,7 +9,7 @@ struct PreviewBackup: BackupSource {
                 file: Data(), createdAt: Date(timeIntervalSince1970: 1_797_674_400), fileName: "Penchant backup 2026-12-19.penchant",
                 counts: [BackupCount(collection: "vices", documents: 3), BackupCount(collection: "activities", documents: 41)]))
     }
-    func accountIsEmpty() async -> Bool? { true }
+    func accountIsEmpty() async -> Result<Bool, BackupProblem> { .success(true) }
     func restore(_ backup: OpenedBackup) -> AsyncStream<RestoreEvent> {
         AsyncStream {
             $0.yield(.finished(restored: 0, skipped: [:]))

@@ -149,8 +149,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Keeps this person's report current while Today is mounted: on launch once the journal's window is confirmed
-    /// by the server, then at most hourly. Each run reads the whole journal off the main actor.
+    /// Keeps this person's report current while Today is mounted: once a day, at the first launch whose window the
+    /// server has confirmed or as the day turns. Each run reads the whole journal off the main actor.
     func patternsUpkeep() -> some View { modifier(PatternsUpkeep()) }
 }
 

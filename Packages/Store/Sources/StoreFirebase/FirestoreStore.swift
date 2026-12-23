@@ -283,9 +283,9 @@ public actor FirestoreStore {
     @discardableResult
     package func apply(_ write: DocumentWrite, action: String) throws -> Receipt { try apply([write], action: action)[0] }
 
-    /// Queues `writes` as one batch: the server takes all of them or none, and a line that cannot be written here
-    /// leaves none of them behind. Each document at most once: the rules judge a batch's writes against the documents
-    /// as they were before it.
+    /// Queues `writes` as one batch: the server takes all of them or none. A line that cannot be written here leaves
+    /// none of them behind and nothing sent. The rules judge a batch's writes against the documents as they were
+    /// before it, so with a document written twice (an answer replaced: delete, then create) each write is its own.
     @discardableResult
     package func apply(_ writes: [DocumentWrite], action: String) throws -> [Receipt] {
         guard !streams.isClosed else { throw StoreClosed() }
@@ -299,21 +299,24 @@ public actor FirestoreStore {
             for line in lines { outbox.remove(line.sequence) }
             throw error
         }
-        let batch = db.batch()
-        for write in writes {
-            let doc = db.collection(write.collection.rawValue).document(write.id)
-            switch write.op {
-            case .create: batch.setData(FirestoreCoding.data(write), forDocument: doc)
-            case .update: batch.updateData(FirestoreCoding.data(write), forDocument: doc)
-            case .delete: batch.deleteDocument(doc)
-            }
-        }
         waiting.formUnion(lines.map(\.sequence))
         touched.formUnion(lines.map(\.path))
-        let settling = lines
-        batch.commit { [weak self] error in
-            let code = (error as NSError?)?.code
-            Task { await self?.settled(settling, errorCode: code) }
+        let pairs = Array(zip(writes, lines))
+        for group in Set(lines.map(\.path)).count == lines.count ? [pairs] : pairs.map({ [$0] }) {
+            let batch = db.batch()
+            for (write, _) in group {
+                let doc = db.collection(write.collection.rawValue).document(write.id)
+                switch write.op {
+                case .create: batch.setData(FirestoreCoding.data(write), forDocument: doc)
+                case .update: batch.updateData(FirestoreCoding.data(write), forDocument: doc)
+                case .delete: batch.deleteDocument(doc)
+                }
+            }
+            let settling = group.map(\.1)
+            batch.commit { [weak self] error in
+                let code = (error as NSError?)?.code
+                Task { await self?.settled(settling, errorCode: code) }
+            }
         }
         publish()
         return lines.map(Receipt.init(line:))
@@ -356,7 +359,8 @@ public actor FirestoreStore {
     /// At launch: lines left by an earlier run whose write settled while the app was not running. Waits for the
     /// queue, then reads each document from the server with the id-bounded owner query (a `get` of a missing document is
     /// denied): a create that is not there, a delete that still is and an update whose document holds what it held
-    /// before are refusals. An update of a document this phone was not showing cannot be told, and its line is dropped.
+    /// before are refusals. An update of a document this phone neither showed nor read cannot be told, and its line is
+    /// dropped.
     public func reconcile() async {
         guard !streams.isClosed else { return }
         await drainCoachState()
@@ -477,10 +481,13 @@ public actor FirestoreStore {
     }
 }
 
-/// The stored documents the open listens hold, for the outbox to say what an update replaced.
+/// The stored documents the open listens hold, and the last few read for an action's checks, for the outbox to say
+/// what an update replaced.
 final class ShownDocuments: @unchecked Sendable {
     private let lock = NSLock()
     private var held: [StoreCollection: [UUID: [String: StoredDocument]]] = [:]
+    /// Newest last. An action reads its record just before it writes, so a few are enough.
+    private var read: [(collection: StoreCollection, document: StoredDocument)] = []
 
     func hold(_ documents: [String: StoredDocument], _ c: StoreCollection, by listen: UUID) {
         lock.withLock { held[c, default: [:]][listen] = documents }
@@ -488,7 +495,18 @@ final class ShownDocuments: @unchecked Sendable {
 
     func drop(_ c: StoreCollection, by listen: UUID) { lock.withLock { _ = held[c]?.removeValue(forKey: listen) } }
 
+    func note(_ document: StoredDocument, _ c: StoreCollection) {
+        lock.withLock {
+            read.removeAll { $0.collection == c && $0.document.id == document.id }
+            read.append((c, document))
+            if read.count > 16 { read.removeFirst() }
+        }
+    }
+
     func document(_ c: StoreCollection, _ id: String) -> StoredDocument? {
-        lock.withLock { held[c]?.values.lazy.compactMap { $0[id] }.first }
+        lock.withLock {
+            held[c]?.values.lazy.compactMap { $0[id] }.first
+                ?? read.last { $0.collection == c && $0.document.id == id }?.document
+        }
     }
 }
