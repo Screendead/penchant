@@ -65,14 +65,15 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         }
     }
 
-    /// No sound, ever (`today-and-needs.md` section 6).
-    func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert])) ?? false }
+    func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false }
 
     func schedule(_ n: PlannedNotification) async {
         let content = UNMutableNotificationContent()
         content.title = n.title
         content.body = n.body
-        content.sound = nil
+        // Nothing makes a sound (`today-and-needs.md` section 6) but a step changing in a session: the phone is in a
+        // pocket, and the person's own chime switch says whether to.
+        content.sound = n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
         content.interruptionLevel = .active
         content.categoryIdentifier = n.kind.rawValue
         content.userInfo = [Self.kindKey: n.kind.rawValue]

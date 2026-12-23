@@ -163,6 +163,7 @@ struct TrainingSetupFlow: View {
 
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.notifier) private var notifier
     @State private var answers: SetupAnswers
     @State private var step: Step
     @State private var problem: String?
@@ -254,6 +255,8 @@ struct TrainingSetupFlow: View {
                 return
             }
             await SetupAnswersSave.intake(a, in: journal)
+            // The reminder before a session and the steps of one on a locked phone are on from here.
+            if await notifier.permission() == .notAsked { _ = await notifier.ask() }
             navigator.endFlow()
             navigator.show(.training)
         }
