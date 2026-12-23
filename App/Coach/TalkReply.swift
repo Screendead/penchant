@@ -70,10 +70,13 @@ import Store
         return Array(out.prefix(maxBlocks))
     }
 
-    /// The days a `mealDays` block lists: held for the next turns; the day's card and the prose say the rest.
+    /// The days a `mealDays` block lists: held for the next turns; the day's card and the prose say the rest. Just the
+    /// one day the phone asked for, out of a plan under way, leaves the others standing.
     private static func days(of wire: WireBlock) -> [DayKey]? {
         let days = (wire.fields["days"]?.array ?? []).compactMap { $0.string.flatMap(DayKey.init(parsing:)) }
-        return days.isEmpty ? MealPlanning.days : days
+        if days.isEmpty { return MealPlanning.days }
+        if days.count == 1, let going = MealPlanning.days, going.contains(days[0]) { return going }
+        return days
     }
 
     static func refused(_ words: String) -> CoachBlock { CoachBlock(.receipt(words: words, undo: nil, refused: true)) }
