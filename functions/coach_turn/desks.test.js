@@ -215,6 +215,12 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
   assert.equal(planned.client.requests[0].model, 'claude-opus-5-5');
   assert.equal(planned.client.requests[1].messages.at(-1).content[0].text, 'End with set_week.');
   assert.equal(planned.reply.actions[0].tool, 'plan.setWeek');
+  const why = 'Three short strength days next week, since you trained twice today.';
+  const mute = await run([uses(['a', 'set_week', week]), { stop_reason: 'end_turn', content: [] }, text(why)], data({ trigger: 'weekStart', text: null, domain: undefined }));
+  assert.equal(mute.reply.text, why);
+  const last = mute.client.requests[2].messages;
+  assert.ok(last.every((m) => m.content.length > 0));
+  assert.match(last.at(-1).content[0].text, /what you changed and why/);
 
   const parts = { ...PARTS, plan: { ...PARTS.plan, live: { ref: '2026-12-20/1', step: 0, spec: SQUATS, on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3' } }, breach: { kind: 'reps_high', step: 0, value: 20, bpm: null } };
   const breach = (replies, docs) => run(replies, data({ trigger: 'breach', text: null, domain: undefined, parts }), docs);
