@@ -120,6 +120,35 @@ import XCTest
         XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
     }
 
+    /// The knee's swaps share sessions and weeks, and the store takes a plan change back only while it is its week's last.
+    /// Taking back the first row leaves the others made; taking back the rest leaves the plan as it was.
+    func testARowOfSwapsIsTakenBackWhateverCameAfterIt() async throws {
+        let (journal, conversation, context) = await open(.switchBuild)
+        await ProgressRenders.seed(journal)
+        _ = await TalkReply.apply(action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), journal: journal)
+        let lifts = { () -> [String] in
+            journal.scheduled(count: 14).map { s in "\(s.ref ?? "") \(s.plan.groups.flatMap(\.blocks).map(\.name))" }
+        }
+        let before = lifts()
+        let blocks = await TalkReply.blocks(TalkRenders.knee(journal), heard: "", messageID: "m", context: context)
+        conversation.append(.coach, blocks)
+        let rows = { ChangeRow.rows(conversation.messages.last!.blocks).filter { ChangeRow.inPlan($0.blocks[0]) } }
+        XCTAssertGreaterThan(rows().count, 1)
+        XCTAssertGreaterThan(rows()[0].blocks.count, 1)
+        XCTAssertNotEqual(lifts(), before)
+
+        let made = lifts()
+        await conversation.takeBack(rows()[0].blocks)
+        await until { lifts() != made }
+        XCTAssertEqual(rows().map(\.isUndone), [true] + Array(repeating: false, count: rows().count - 1))
+        XCTAssertTrue(rows().dropFirst().flatMap(\.blocks).allSatisfy(conversation.canUndo))
+        XCTAssertNotEqual(lifts(), before)
+
+        for at in rows().indices.dropFirst() { await conversation.takeBack(rows()[at].blocks) }
+        await until { lifts() == before }
+        XCTAssertEqual(lifts(), before)
+    }
+
     /// Every part a talk turn attaches or looks up is under one area, and none leaves with its area unticked.
     func testNoPartLeavesOutsideATickedArea() async throws {
         let (journal, _, context) = await open(.switchBuild)
@@ -150,5 +179,40 @@ import XCTest
         let link = WireBlock(type: "link", id: "t", alt: "", fields: .object(["target": .object(["route": .string("trends")])]))
         let unknown = await TalkReply.blocks(Reply(text: "Look.", blocks: [link]), heard: "", messageID: "m", context: context)
         XCTAssertEqual(unknown.map(\.kind), [.text("Look.")])
+    }
+}
+
+extension TalkReplyTests {
+    /// A setting is made when asked for and its row takes it back; only what sends more off the phone waits for a tap.
+    func testASettingAskedForIsMadeAndCanBeTakenBack() async throws {
+        let journal = await PreviewJournal.model()
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        let neon = await PhoneTier().answer("switch to the neon theme", spoken: false, context: context).blocks
+        XCTAssertEqual(settings.name(.theme), "neon")
+        conversation.append(.coach, neon)
+        XCTAssertTrue(conversation.canTakeBack(neon[0]))
+        await conversation.takeBack(neon)
+        XCTAssertEqual(settings.name(.theme), "paper")
+
+        settings.set(.crashReports, .on(false))
+        let asked = await PhoneTier().answer("turn on crash reports", spoken: false, context: context).blocks
+        XCTAssertFalse(settings.isOn(.crashReports))
+        guard case .confirm? = asked.first?.kind else { return XCTFail("\(asked)") }
+        conversation.append(.coach, asked)
+        await conversation.confirm(asked[0])
+        XCTAssertTrue(settings.isOn(.crashReports))
+    }
+
+    /// "had a coffee at 9 after the gym": the note is what the entry does not already say.
+    func testANoteThatOnlyRepeatsTheEntryIsDropped() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        for (note, keeps) in [
+            ("a coffee at 9", false), ("two cups of coffee", false), ("last night", false), ("after the gym", true), ("coffee with Sam", true),
+        ] {
+            XCTAssertEqual(WordsToEntries.saysMore(note, than: coffee, journal), keeps, note)
+        }
     }
 }

@@ -2,6 +2,7 @@ import Actions
 import CoachPhone
 import Engine
 import Foundation
+import struct Kit.Theme
 import Store
 
 /// The phone tier's answers, no Claude. It answers only what it reads whole: an entry by words through `WordsParser`,
@@ -65,16 +66,6 @@ import Store
     ]
 
     static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
-
-    /// Three things to say in an empty conversation, each of which this build answers.
-    static func suggestions(_ journal: JournalModel, asksClaude: Bool) -> [String] {
-        guard let habit = journal.activeHabits.first else { return ["What's next today?", "How do I add a habit?"] }
-        let name = habit.name.lowercased()
-        return [
-            "Had \(journal.amountWords(1, of: habit)) of \(name)", "What's next today?",
-            asksClaude ? "Am I having more \(name) than last month?" : "How much \(name) today?",
-        ]
-    }
 
     // MARK: Log by words
 
@@ -150,7 +141,7 @@ import Store
         guard case .applied = receipt.outcome else {
             return [CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true))]
         }
-        return [CoachBlock(.receipt(words: line, undo: receipt.undo?.id, refused: false))]
+        return [CoachBlock(.receipt(words: line, undo: receipt.undo?.id, refused: false), did: ReviewItem.Kind.mood(input).did)]
     }
 
     /// Runs each line and answers "Logged." with a receipt per change. The thread's receipt carries the Undo, so the
@@ -160,13 +151,13 @@ import Store
     {
         let via: LoggedVia = spoken ? .spoken : .coach
         var receipts: [CoachBlock] = []
-        func add(_ receipt: ActionReceipt?, _ words: String) {
+        func add(_ receipt: ActionReceipt?, _ words: String, _ kind: ReviewItem.Kind) {
             guard let receipt else {
                 receipts.append(CoachBlock(.receipt(words: "That wasn't saved. Try it again.", undo: nil, refused: true)))
                 return
             }
             if case .applied = receipt.outcome {
-                receipts.append(CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false)))
+                receipts.append(CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), did: kind.did))
             } else {
                 receipts.append(CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true)))
             }
@@ -174,7 +165,7 @@ import Store
         for line in lines {
             let before = journal.count(of: line.input.habitId, on: line.day)
             let receipt = await journal.run(EntryLog.self, line.input, via: via)
-            add(receipt, entryLine(line, journal))
+            add(receipt, entryLine(line, journal), .entry(line.input))
             if case .applied? = receipt?.outcome, let habit = journal.habit(line.input.habitId) {
                 journal.flashRow(habit.id)
                 let after = before + line.input.quantity
@@ -184,12 +175,11 @@ import Store
             }
         }
         for (input, line) in moods(result) {
-            add(await journal.run(MoodNew.self, input, via: via), line)
+            add(await journal.run(MoodNew.self, input, via: via), line, .mood(input))
         }
         for weight in result.weights {
-            let receipt = await journal.run(
-                WeightLog.self, WeightLog.Input(value: weight.value, unit: weight.unit), via: via)
-            add(receipt, weightLine(weight, journal))
+            let input = WeightLog.Input(value: weight.value, unit: weight.unit)
+            add(await journal.run(WeightLog.self, input, via: via), weightLine(weight, journal), .weight(input))
         }
         journal.dismissOffer()
         return receipts.isEmpty ? [] : [CoachBlock(.text("Logged."))] + receipts
@@ -304,7 +294,7 @@ import Store
                 CoachBlock(
                     .receipt(
                         words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
-                        undo: applied ? receipt?.undo?.id : nil, refused: !applied)))
+                        undo: applied ? receipt?.undo?.id : nil, refused: !applied), did: item.kind.did))
             // Where a meal leaves the day, under its receipt.
             if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
                 blocks.append(CoachBlock(.meal(id: id)))
@@ -332,7 +322,9 @@ import Store
         guard let receipt = await journal.run(HabitEdit.self, input, via: via, confirmed: true),
             case .applied = receipt.outcome
         else { return nil }
-        return CoachBlock(.receipt(words: receipt.words, undo: receipt.undo?.id, refused: false))
+        return CoachBlock(
+            .receipt(words: receipt.words, undo: receipt.undo?.id, refused: false),
+            did: ProposedAction(tool: HabitEdit.id.rawValue, input: .object(["habitId": .string(habitID)])))
     }
 
     /// Quick replies that answer a clarify question by saying the sentence again with the answer in it.
@@ -415,11 +407,11 @@ enum SettingWords {
         case .checkInPace: "Check-ins"
         case .checkInWindowStart: "Check-ins from"
         case .checkInWindowEnd: "Check-ins until"
-        case .moodPrompts: "Mood prompts"
+        case .moodPrompts: "Ask how you feel"
         case .sessionReminders: "Session reminders"
-        case .morningChecks: "The morning-after question"
-        case .stillThereReminders: "Still there? reminders"
-        case .weighInDay: "Weigh-in day"
+        case .morningChecks: "Morning-after question"
+        case .stillThereReminders: "“Still there?”"
+        case .weighInDay: "Weigh-in"
         case .crashReports: "Crash reports"
         }
     }
@@ -429,7 +421,7 @@ enum SettingWords {
         case .on(let b): return b ? "on" : "off"
         case .number(let n):
             if key == .weighInDay {
-                return n == 0 ? "none" : Calendar(identifier: .gregorian).weekdaySymbols[(n - 1) % 7]
+                return (1...7).contains(n) ? RemindersScreen.weekdays[n - 1] + "s" : "off"
             }
             return String(format: "%02d:%02d", n / 60, n % 60)
         case .name(let s):
@@ -437,12 +429,18 @@ enum SettingWords {
             case CheckInPace.off.rawValue, MoodPromptPace.never.rawValue: return "off"
             case CheckInPace.once.rawValue: return "once a day"
             case CheckInPace.twice.rawValue: return "twice a day"
-            case CheckInPace.three.rawValue: return "three times a day"
-            case MoodPromptPace.oneInThree.rawValue: return "1 in 3 entries"
-            case MoodPromptPace.always.rawValue: return "every entry"
-            default: return s
+            case CheckInPace.three.rawValue: return "3 times a day"
+            case MoodPromptPace.oneInThree.rawValue: return "1 in 3 logs"
+            case MoodPromptPace.always.rawValue: return "every log"
+            default: return key == .theme ? Theme.named(s).name : s
             }
         }
+    }
+
+    /// "Theme: Neon", a setting as it now stands.
+    static func now(_ key: SettingKey, _ to: SettingValue) -> String {
+        let value = value(key, to)
+        return "\(name(key)): \(value.prefix(1).uppercased() + value.dropFirst())"
     }
 
     /// "Check-ins: once a day → off"

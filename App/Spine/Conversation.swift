@@ -153,11 +153,19 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
     var kind: Kind
     /// A receipt's "Change": where the change it reports can be edited.
     var change: BlockTarget?
+    /// A receipt's action: its mark in the card, and what is made again when a later one is taken back around it.
+    var did: ProposedAction?
+    /// A week card's marks.
+    var plan: PlanChange?
 
-    init(_ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil) {
+    init(
+        _ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil, did: ProposedAction? = nil, plan: PlanChange? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.change = change
+        self.did = did
+        self.plan = plan
     }
 }
 
@@ -573,13 +581,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    /// A confirm card's button. A settings change also shows in the Undo bar; an action's receipt carries its Undo.
+    /// A confirm card's button: the receipt that takes its place carries its Undo.
     func confirm(_ block: CoachBlock) async {
         guard case .confirm(let proposal) = block.kind, !confirming.contains(block.id) else { return }
         switch proposal {
         case .settings(let p):
-            context.settings.set(p.changes, words: p.line, offerIn: context.journal)
-            replace(block.id, with: .receipt(words: p.line, undo: nil, refused: false))
+            swap(block, for: SettingChanges.make(p.changes, context.settings, confirmed: true))
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
@@ -657,10 +664,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    func replace(_ blockID: String, with kind: CoachBlock.Kind) {
+    func replace(_ blockID: String, with kind: CoachBlock.Kind, did: ProposedAction? = nil) {
         for m in messages.indices {
             for b in messages[m].blocks.indices where messages[m].blocks[b].id == blockID {
                 messages[m].blocks[b].kind = kind
+                if let did { messages[m].blocks[b].did = did }
             }
         }
     }

@@ -72,7 +72,7 @@ import SwiftUI
 
     // MARK: Proposed actions
 
-    /// Settings changes wait on one confirm card, whose tap is the write.
+    /// Settings changes, made (`SettingChanges`).
     static func actions(_ actions: [ProposedAction], settings: SettingsModel) -> [CoachBlock] {
         var changes: [SettingKey: SettingValue] = [:]
         var refused = 0
@@ -94,11 +94,8 @@ import SwiftUI
         }
         var out: [CoachBlock] = []
         let moving = changes.filter { settings[$0.key] != $0.value }
-        let line = SettingKey.allCases.compactMap { key in
-            moving[key].map { SettingWords.line(key, from: settings[key], to: $0) }
-        }.joined(separator: "\n")
-        if let proposal = SettingProposal(changes: moving, line: line) {
-            out.append(CoachBlock(.confirm(.settings(proposal))))
+        if !moving.isEmpty {
+            out += SettingChanges.make(moving, settings)
         } else if let key = SettingKey.allCases.first(where: { changes[$0] != nil }) {
             out.append(CoachBlock(.text("\(SettingWords.name(key)): already \(SettingWords.value(key, settings[key])).")))
         }

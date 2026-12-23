@@ -169,7 +169,15 @@ enum AppGuide {
     }
 
     static func entry(_ key: SettingKey) -> GuideEntry {
-        let name = SettingWords.name(key)
+        // The server's copy of the guide (`fixtures/coach/app-guide.json`) holds these four.
+        let name =
+            switch key {
+            case .moodPrompts: "Mood prompts"
+            case .morningChecks: "The morning-after question"
+            case .stillThereReminders: "Still there? reminders"
+            case .weighInDay: "Weigh-in day"
+            default: SettingWords.name(key)
+            }
         let route = key.route
         let page = entry(route)?.title ?? "Settings"
         return GuideEntry(

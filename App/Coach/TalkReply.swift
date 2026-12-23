@@ -29,10 +29,11 @@ import Store
         var settings: [ProposedAction] = []
         var meals: [ReviewItem] = []
         var plan: [MealPlanEditMeal.Input] = []
-        var weeks: [DayKey] = []
-        for named in reply.actions {
-            guard let action = aliases.realIDs(named) else {
-                out.append(refused(unknownName(named.tool)))
+        let actions = reply.actions.map { ($0.tool, aliases.realIDs($0)) }
+        let weeks = PlanWatch(actions.compactMap(\.1), journal)
+        for (tool, real) in actions {
+            guard let action = real else {
+                out.append(refused(unknownName(tool)))
                 continue
             }
             switch action.tool {
@@ -47,13 +48,13 @@ import Store
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
-            default:
-                let landed = await run(action, journal: journal)
-                if landed.contains(where: { if case .receipt(_, _, false) = $0.kind { true } else { false } }) { weeks += touched(action) }
-                out += landed
+            default: out.append(await apply(action, journal: journal))
             }
         }
-        for week in Set(weeks).sorted() { out.append(CoachBlock(.planPreview(weekStart: week))) }
+        if let card = weeks.card(journal) ?? sessionToday(heard, reply, journal) {
+            out.removeAll { if case .planPreview = $0.kind { true } else { $0.kind == card.kind } }
+            out.append(card)
+        }
         if !settings.isEmpty { out += GeneralCoach.actions(settings, settings: context.settings) }
         if !meals.isEmpty { out.append(CoachBlock(.review(heard: heard, items: meals))) }
         // The server holds a turn to one day; the phone takes the first day it names.
@@ -84,8 +85,15 @@ import Store
 
     // MARK: One action
 
-    /// `confirmed`: the person tapped its card. While the coach runs the plan, a week it writes needs no tap.
+    /// `apply`, and under a change to the plan the card of what it changed.
     static func run(_ action: ProposedAction, journal: JournalModel, confirmed: Bool = false) async -> [CoachBlock] {
+        let weeks = PlanWatch([action], journal)
+        let done = await apply(action, journal: journal, confirmed: confirmed)
+        return [done] + [weeks.card(journal)].compactMap { $0 }
+    }
+
+    /// `confirmed`: the person tapped its card. While the coach runs the plan, a week it writes needs no tap.
+    static func apply(_ action: ProposedAction, journal: JournalModel, confirmed: Bool = false) async -> CoachBlock {
         let now = confirmed || action.tool == PlanSetWeek.id.rawValue && journal.coachState.runsPlan
         let before = Standing(journal)
         let receipt: ActionReceipt
@@ -93,21 +101,17 @@ import Store
             receipt = try await journal.runner.run(
                 tool: action.tool, input: try JSONEncoder().encode(action.input), ctx: journal.context(via: .coach), confirmed: now)
         } catch {
-            return [refused(error as? ShelfError == .notReached ? "Not saved. Your household needs a connection for this." : notSaved)]
+            return refused(error as? ShelfError == .notReached ? "Not saved. Your household needs a connection for this." : notSaved)
         }
         switch receipt.outcome {
-        case .refused: return [refused(receipt.words)]
-        case .needsConfirm: return [await waiting(action, summary: receipt.words, journal: journal)]
+        case .refused: return refused(receipt.words)
+        case .needsConfirm: return await waiting(action, summary: receipt.words, journal: journal)
         case .applied:
             journal.refreshWhole(receipt.refs)
             if action.tool.hasPrefix("marker.") || action.tool.hasPrefix("callIt.") { await journal.patterns?.loadRecords() }
             await before.moved(by: receipt.refs, journal)
             let words = action.tool == IntakeAnswerSave.id.rawValue ? ProposalWords.noted(action.input) : receipt.words
-            var out = [CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action))]
-            if action.tool == PlanSetWeek.id.rawValue, let week = action.input["weekStart"]?.string.flatMap({ DayKey(parsing: $0) }) {
-                out.append(CoachBlock(.planPreview(weekStart: week)))
-            }
-            return out
+            return CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action), did: action)
         }
     }
 
@@ -155,12 +159,57 @@ import Store
         })
     }
 
-    /// The Mondays of the weeks a session change that landed touched, for one card of each under the receipts.
-    private static func touched(_ action: ProposedAction) -> [DayKey] {
-        guard action.tool.hasPrefix("session."), !["session.logWithoutPlayer", "session.fixSet", "session.deleteLog", "session.feedback"].contains(action.tool)
-        else { return [] }
-        let days = [action.input["session"]?.string.map { String($0.prefix(10)) }, action.input["to"]?.string, action.input["day"]?.string]
-        return days.compactMap { $0.flatMap(DayKey.init(parsing:))?.monday }
+    /// The weeks a reply's actions touch, held as they stood before it.
+    @MainActor private struct PlanWatch {
+        private let before: [DayKey: [PlanChange.Planned]]
+        /// The days each week's session changes name; no value for a week written whole.
+        private var days: [DayKey: Set<DayKey>] = [:]
+        private var written: Set<DayKey> = []
+
+        init(_ actions: [ProposedAction], _ journal: JournalModel) {
+            for touched in actions.compactMap({ PlanChange.touched($0, today: journal.today) }) {
+                for week in touched.weeks {
+                    if let days = touched.days { self.days[week, default: []].formUnion(days) } else { written.insert(week) }
+                }
+            }
+            before = Dictionary(uniqueKeysWithValues: written.union(days.keys).map { ($0, PlanChange.ahead($0, journal)) })
+        }
+
+        /// The session a change put on today, ready to start; else the first week changed, marked; a week new from end
+        /// to end has nothing to mark. Nil when the plan stands as it did.
+        func card(_ journal: JournalModel) -> CoachBlock? {
+            let weeks = before.keys.sorted().compactMap { week -> (start: DayKey, sessions: [PlanChange.Session])? in
+                let now = PlanChange.ahead(week, journal)
+                let changed = PlanChange.between(before[week] ?? [], now, days: written.contains(week) ? nil : days[week], journal: journal)
+                return written.contains(week) && changed.filter { !$0.gone }.count == now.count ? nil : (week, changed)
+            }
+            if written.isEmpty, let landed = weeks.flatMap(\.sessions).first(where: { $0.day == journal.today.text && ($0.added || $0.wasDay != nil) }),
+                let ref = TalkReply.ref(today: landed.title, journal)
+            {
+                return CoachBlock(.sessionPreview(ref: ref))
+            }
+            if let card = PlanChange.card(weeks) { return CoachBlock(.planPreview(weekStart: card.start), plan: card.change) }
+            let new = written.sorted().first { week in
+                !PlanChange.between(before[week] ?? [], PlanChange.ahead(week, journal), journal: journal).isEmpty
+            }
+            return new.map { CoachBlock(.planPreview(weekStart: $0)) }
+        }
+    }
+
+    /// Today's session still to do: the one called `title`, else the first.
+    fileprivate static func ref(today title: String? = nil, _ journal: JournalModel) -> String? {
+        journal.scheduled().first {
+            journal.days.day(containing: $0.at) == journal.today && $0.ref != nil && (title == nil || $0.plan.title == title)
+        }?.ref ?? nil
+    }
+
+    /// Asked for today's session, the reply shows that one with its Start, whatever of the week it carried.
+    private static func sessionToday(_ heard: String, _ reply: Reply, _ journal: JournalModel) -> CoachBlock? {
+        let said = Set(PhoneTier.words(heard.lowercased()))
+        guard reply.actions.isEmpty, !said.isDisjoint(with: ["today", "today's", "todays"]),
+            !said.isDisjoint(with: ["session", "sessions", "workout", "training", "train"])
+        else { return nil }
+        return ref(journal).map { CoachBlock(.sessionPreview(ref: $0)) }
     }
 
     // MARK: Waiting for a tap
