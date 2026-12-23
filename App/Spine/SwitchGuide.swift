@@ -19,7 +19,7 @@ enum SwitchGuide {
         [
             GuideEntry(
                 title: "Food", asks: ["food page", "food place", "my food", "protein today"],
-                body: "Today's meals and protein, Log a meal, the day, saved foods and goals. Put Food in the bar from Settings, then What you track.",
+                body: "Today's protein, energy and caffeine, your meals on the day's line, Log a meal and Read a label. Under them: the week's dinners, Shopping, Kitchen, your protein over two weeks, When you eat, Weight and Saved foods. Put Food in the bar from Settings, then What you track.",
                 target: .place(.food))
         ]
     }
@@ -30,7 +30,7 @@ enum SwitchGuide {
             GuideEntry(
                 title: "The day's food",
                 asks: ["day's food", "what i ate today", "calories today", "energy today", "nutrients", "vitamins"],
-                body: "Food, then The day: energy and protein against your aim, each meal, and each nutrient someone gave a figure for.",
+                body: "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it.",
                 target: .route(route))
         case .foods:
             GuideEntry(
@@ -42,13 +42,13 @@ enum SwitchGuide {
             GuideEntry(
                 title: "Food goals",
                 asks: ["protein aim", "protein goal", "nutrition goals", "food goals", "meal guide", "how much protein"],
-                body: "Food, then Goals: today's protein against your aim, the split over your meals, and the day's energy.",
+                body: "Food, then the protein ring: a bar for each goal with today's figure: protein, energy, fat, fibre and salt. Tap one for its last 7, 30 or 90 days.",
                 target: .route(route))
         case .trainingProgress: ProgressGuide.progress
         case .trainingPlan:
             GuideEntry(
                 title: "Your training plan", asks: ["training plan", "my plan", "this week's sessions", "next week"],
-                body: "Training › This week. A day a row, this week and next. Tap a session to move it, skip it or change it.",
+                body: "Training › This week. Two weeks as a strip of days with the sessions under it. Tap a session to move it, skip it or change it.",
                 target: .route(route))
         default: nil
         }

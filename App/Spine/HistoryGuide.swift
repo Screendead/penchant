@@ -17,7 +17,7 @@ enum HistoryGuide {
                     "history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had",
                     "ranges", "all time", "the whole year", "90 days", "by week", "units", "spend", "what i spent", "all alcohol",
                 ],
-                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. The rows below lead to Compare, When it happens, What set it off, the habit's page, Patterns, the Journal, Mood, Look back and a report.",
+                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
                 target: .place(.history))
         ]
     }
@@ -28,7 +28,7 @@ enum HistoryGuide {
             GuideEntry(
                 title: "Compare",
                 asks: ["compare", "compare habits", "mood on the chart", "weight on the chart", "sleep on the chart", "connect health"],
-                body: "History, then Compare: up to three other habits, your mood, your weight or one Health measure on the same chart.",
+                body: "Under History's chart: tap up to three other habits, your mood, your weight or one Health measure to put its line on the chart.",
                 target: .route(route))
         case .trendsWhen:
             GuideEntry(
@@ -73,7 +73,7 @@ enum HistoryGuide {
             GuideEntry(
                 title: "Make a report",
                 asks: ["report", "make a report", "a report for my doctor", "a report for my gp", "share my numbers", "pdf"],
-                body: "History, then Make a report: one page for the last 4 weeks to 12 months, with totals, the weekly table and a month grid. You see it before you share it.",
+                body: "History, then Report: one page for the last 4 weeks to 12 months, with totals, the weekly table and a month grid. You see it before you share it.",
                 target: .flow(flow))
         default: nil
         }

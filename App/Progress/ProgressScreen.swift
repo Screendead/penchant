@@ -98,14 +98,17 @@ struct ProgressScreen: View {
         let logs = all ?? journal.sessionLogs
         let report = journal.record(logs)
         Page("Progress", back: { navigator.back() }) {
-            header(logs).padding(.top, Space.l)
-            totals(logs).padding(.top, Space.xxl)
-            weeks(report).padding(.top, Space.xxl)
-            trend(logs).padding(.top, Space.xxl)
-            lifts(logs).padding(.top, Space.xxl)
-            grades.padding(.top, Space.xxl)
-            medals(report).padding(.top, Space.xxl)
-            history(logs).padding(.top, Space.xxl)
+            header(logs)
+            VStack(spacing: Space.xs) {
+                totals(logs)
+                trend(logs)
+                weeks(report)
+                lifts(logs)
+                grades
+                medals(report)
+            }
+            .padding(.top, Space.l)
+            history(logs).padding(.top, Space.xl)
         }
         .task { all = await journal.everySessionLog() }
     }
@@ -127,35 +130,49 @@ struct ProgressScreen: View {
         let done = logs.filter { $0.outcome != .skipped }
         let minutes = done.reduce(0) { $0 + countedMinutes($1) }
         let lifted = done.reduce(0) { $0 + kgLifted($1.results) }
-        return AdaptiveRow(spacing: Space.xl) {
+        return AdaptiveRow(spacing: Space.xs) {
             figure(journal.number(Double(done.count)), done.count == 1 ? "session" : "sessions")
             figure(journal.number((Double(minutes) / 6).rounded() / 10), "hours")
-            if lifted > 0 { figure(journal.kgWords(lifted), "lifted") }
-            Spacer(minLength: 0)
+            if lifted > 0 {
+                let tonnes = lifted >= 10_000
+                figure(tonnes ? journal.number((lifted / 100).rounded() / 10) : journal.number(lifted.rounded()), tonnes ? "tonnes lifted" : "kg lifted")
+            }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func figure(_ value: String, _ words: String) -> some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
-            Text(value).type(TypeScale.displayM)
+        VStack(alignment: .leading, spacing: 0) {
+            TileFigure(value)
             Text(words).type(TypeScale.bodyS, .muted)
         }
+        .progressTile()
         .accessibilityElement(children: .combine)
     }
 
+    /// The last eight weeks as marks, kept or not, with the run and what is owed.
     @ViewBuilder private func weeks(_ report: RecordReport) -> some View {
         if !report.statuses.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
+            let monday = journal.today.monday
+            let began = report.statuses.compactMap { DayKey(parsing: $0.entry.ref.day)?.monday }.min() ?? monday
+            let kept = Set(report.keptWeeks)
+            let weeks = (0..<8).map { monday.adding(days: 7 * ($0 - 7)) }
+            VStack(alignment: .leading, spacing: Space.s) {
                 RecordSection("Weeks kept")
-                RecordRow(
-                    report.streak == 1 ? "1 week in a row" : "\(report.streak) weeks in a row",
-                    value: report.longestStreak > report.streak ? "Longest \(report.longestStreak)" : nil)
+                DayMarks(
+                    marks: weeks.map { $0 < began ? .none : kept.contains($0) ? .done : $0 == monday ? .now : .missed }, letters: [])
+                AdaptiveRow(spacing: Space.xs) {
+                    Text(report.streak == 1 ? "1 in a row" : "\(report.streak) in a row").type(TypeScale.label)
+                    Spacer(minLength: 0)
+                    if report.longestStreak > report.streak { Text("Longest \(report.longestStreak)").type(TypeScale.bodyS, .muted) }
+                }
                 ForEach(report.owed, id: \.ref) { e in
-                    RecordRow(
-                        "Owed: \(e.snapshot?.spec.title ?? "a session")",
-                        value: DayKey(parsing: e.ref.day).map(journal.dayWords))
+                    Text("Owed: \(e.snapshot?.spec.title ?? "a session"), \(DayKey(parsing: e.ref.day).map(journal.dayWords) ?? "")")
+                        .type(TypeScale.body)
                 }
             }
+            .progressTile()
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -164,13 +181,15 @@ struct ProgressScreen: View {
         let weeks = journal.minutesByWeek(8, in: logs)
         if weeks.contains(where: { $0 > 0 }) {
             VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .firstTextBaseline) {
-                    RecordSection("Minutes a week")
-                    Spacer(minLength: Space.s)
-                    Text("Last week \(journal.minutesWords(weeks[6]))").type(TypeScale.body, .muted)
-                }
+                RecordSection("Minutes a week")
                 MinuteBars(values: weeks).frame(height: 96)
+                AdaptiveRow(spacing: Space.xs) {
+                    Text("\(journal.minutesWords(weeks[7])) this week").type(TypeScale.label)
+                    Spacer(minLength: 0)
+                    Text("\(journal.minutesWords(weeks[6])) last week").type(TypeScale.bodyS, .muted)
+                }
             }
+            .progressTile()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 "Minutes a week: \(journal.minutesWords(weeks[7])) this week, \(journal.minutesWords(weeks[6])) last week")
@@ -178,39 +197,60 @@ struct ProgressScreen: View {
     }
 
     @ViewBuilder private func lifts(_ logs: [SessionLog]) -> some View {
-        let lines = liftLines(logs, days: journal.days, today: journal.today, name: journal.variantName(in: logs))
-        if !lines.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("Lifts")
-                ForEach(lines.prefix(3)) { LiftRow(line: $0) }
-            }
-        }
+        let lines = Array(liftLines(logs, days: journal.days, today: journal.today, name: journal.variantName(in: logs)).prefix(4))
+        if !lines.isEmpty { pairs(lines) { LiftTile(line: $0) } }
     }
 
+    /// The coach's grade for each of the last weeks, the newest last.
     @ViewBuilder private var grades: some View {
-        let verdicts = journal.coachState.verdicts.sorted { $0.week > $1.week }
+        let verdicts = journal.coachState.verdicts.sorted { $0.week < $1.week }.suffix(6)
         if !verdicts.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 RecordSection("Weekly grades")
-                ForEach(verdicts, id: \.week) { v in
-                    RecordRow("Week of \(DayKey(parsing: v.week).map(journal.dayWords) ?? v.week)", value: v.grade.rawValue)
+                HStack(spacing: 0) {
+                    ForEach(verdicts, id: \.week) { v in
+                        VStack(spacing: 0) {
+                            TileFigure(v.grade.rawValue)
+                            Text(DayKey(parsing: v.week).map(journal.chartDay) ?? v.week).type(TypeScale.monoS, .muted)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
+            .progressTile()
         }
     }
 
     @ViewBuilder private func medals(_ report: RecordReport) -> some View {
-        let held = journal.coachState.medals.map { (id: $0.id, atMs: $0.atMs, detail: $0.detail) }
-            + report.newMedals.map { (id: $0.id, atMs: $0.atMs, detail: $0.detail) }
+        let held = journal.coachState.medals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
+            + report.newMedals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
         if !held.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("Medals")
-                ForEach(held.sorted { $0.atMs > $1.atMs }, id: \.id) { m in
-                    RecordRow(
-                        medalRule(m.id)?.title ?? m.id,
-                        value: m.detail
-                            ?? journal.dayWords(journal.days.day(containing: Date(timeIntervalSince1970: Double(m.atMs) / 1000))))
+            pairs(held.sorted { $0.atMs > $1.atMs }) { m in
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    RecordSection("Medal")
+                    Text(medalRule(m.id)?.title ?? m.id).type(TypeScale.label).multilineTextAlignment(.leading)
+                    Text(m.detail ?? journal.dayWords(journal.days.day(containing: Date(timeIntervalSince1970: Double(m.atMs) / 1000))))
+                        .type(TypeScale.bodyS, .muted).multilineTextAlignment(.leading)
                 }
+                .progressTile()
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private struct Held: Identifiable {
+        let id: String
+        let atMs: Int64
+        let detail: String?
+    }
+
+    /// Two across, a last odd one across the page.
+    private func pairs<T: Identifiable, V: View>(_ all: [T], @ViewBuilder _ tile: @escaping (T) -> V) -> some View {
+        VStack(spacing: Space.xs) {
+            ForEach(Array(stride(from: 0, to: all.count, by: 2)), id: \.self) { i in
+                TilePair { ForEach(all[i..<min(i + 2, all.count)]) { tile($0) } }
             }
         }
     }
@@ -222,7 +262,7 @@ struct ProgressScreen: View {
         let shown = dated.filter { !($0.day < since) }
         if !dated.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                RecordSection("History")
+                GroupLabel("History")
                 ForEach(shown, id: \.log.id) { item in
                     LinkRow(journal.sessionTitle(item.log), lead: journal.dayWords(item.day), value: outcomeWords(item.log)) {
                         navigator.open(.sessionLog(id: item.log.id))
@@ -249,56 +289,33 @@ private struct RecordSection: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title).type(TypeScale.label, .muted).padding(.bottom, Space.xs).accessibilityAddTraits(.isHeader)
+        Text(title).type(TypeScale.bodyS, .muted).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
     }
 }
 
-private struct RecordRow: View {
-    let title: String
-    let value: String?
-    @Environment(\.look) private var look
-
-    init(_ title: String, value: String? = nil) {
-        self.title = title
-        self.value = value
-    }
-
-    var body: some View {
-        AdaptiveRow(spacing: Space.s) {
-            Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
-        }
-        .padding(.vertical, Space.m)
-        .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+extension View {
+    fileprivate func progressTile() -> some View {
+        padding(Space.m).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card(.tile)
     }
 }
 
-/// An exercise's latest best set and how far it has moved since the first.
-private struct LiftRow: View {
+/// An exercise's best set each time as a line, its latest, and how far it has moved since the first.
+private struct LiftTile: View {
     let line: LiftLine
-    @Environment(\.look) private var look
 
     var body: some View {
         let change = (line.points.last?.value ?? 0) - (line.points.first?.value ?? 0)
-        HStack(alignment: .center, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(line.name).type(TypeScale.rowTitle)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            RecordSection(line.name)
+            MiniLine(values: line.points.map(\.value))
+            AdaptiveRow(spacing: Space.xxs) {
                 Text(line.points.last?.words ?? "").type(TypeScale.bodyS, .muted)
+                Spacer(minLength: 0)
+                Text(changeWords(change)).type(TypeScale.label)
             }
-            Spacer(minLength: Space.s)
-            Spark(values: line.points.map(\.value))
-                .stroke(look.palette.accent.color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .frame(width: 56, height: 24)
-                .accessibilityHidden(true)
-            Text(changeWords(change)).type(TypeScale.body, change > 0 ? .accent : .muted)
-                .frame(minWidth: 72, alignment: .trailing)
         }
-        .padding(.vertical, Space.m)
+        .progressTile()
         .accessibilityElement(children: .combine)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
     }
 
     private func changeWords(_ d: Double) -> String {
@@ -306,23 +323,6 @@ private struct LiftRow: View {
         if n == 0 { return "Level" }
         let body = line.loaded ? "\(n.formatted(.number.precision(.fractionLength(0...1)))) kg" : "\(Int(n)) reps"
         return n > 0 ? "+\(body)" : body
-    }
-}
-
-private struct Spark: Shape {
-    let values: [Double]
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        guard values.count > 1, let lo = values.min(), let hi = values.max() else { return p }
-        let span = hi - lo == 0 ? 1 : hi - lo
-        for (i, v) in values.enumerated() {
-            let pt = CGPoint(
-                x: rect.minX + rect.width * Double(i) / Double(values.count - 1),
-                y: rect.maxY - rect.height * (v - lo) / span)
-            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-        }
-        return p
     }
 }
 
@@ -377,28 +377,43 @@ struct SessionLogScreen: View {
         .padding(.top, Space.l)
 
         if let h = log.heart {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("Heart rate")
-                RecordRow("Average", value: "\(h.avgBpm) bpm")
-                RecordRow("Highest", value: "\(h.maxBpm) bpm")
-                if h.targeted > 0 { RecordRow("In your zone", value: "\(h.within) of \(h.targeted) min") }
+            AdaptiveRow(spacing: Space.xs) {
+                heart("\(h.avgBpm)", "bpm average")
+                heart("\(h.maxBpm)", "bpm highest")
+                if h.targeted > 0 {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        TileFigure("\(h.within)")
+                        ShareBar(share: Double(h.within) / Double(h.targeted))
+                        Text("of \(h.targeted) min in zone").type(TypeScale.bodyS, .muted)
+                    }
+                    .progressTile()
+                    .accessibilityElement(children: .combine)
+                }
             }
-            .padding(.top, Space.xxl)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, Space.l)
         }
 
         let byStep = Dictionary(grouping: log.results, by: \.step)
         if !byStep.isEmpty {
             let lifted = kgLifted(log.results)
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection(lifted > 0 ? "Sets, \(journal.kgWords(lifted)) lifted" : "Sets")
+            VStack(alignment: .leading, spacing: Space.xs) {
+                GroupLabel(lifted > 0 ? "\(journal.kgWords(lifted)) lifted" : "Sets")
                 ForEach(byStep.keys.sorted(), id: \.self) { step in
                     let title = step < steps.count ? steps[step].name ?? name(steps[step].variant) : "Step \(step + 1)"
-                    Text(title).type(TypeScale.label, .muted).padding(.top, Space.l)
-                    ForEach(Array((byStep[step] ?? []).enumerated()), id: \.offset) { i, s in
-                        LinkRow("Set \(i + 1)", value: setWords(s)) {
-                            fixing = SetFix(logID: log.id, step: step, set: i, name: title, current: s)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(title).type(TypeScale.rowTitle)
+                        WordFlow(spacing: Space.xs) {
+                            ForEach(Array((byStep[step] ?? []).enumerated()), id: \.offset) { i, s in
+                                Button { fixing = SetFix(logID: log.id, step: step, set: i, name: title, current: s) } label: {
+                                    Chip(setWords(s)).frame(minHeight: Sizes.hitTarget)
+                                }
+                                .buttonStyle(SkinPress(.linkRow))
+                                .accessibilityLabel("Set \(i + 1), \(setWords(s))")
+                            }
                         }
                     }
+                    .progressTile()
                 }
             }
             .padding(.top, Space.xxl)
@@ -408,7 +423,7 @@ struct SessionLogScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 RecordSection("Limits passed")
                 ForEach(Array(log.breaches.enumerated()), id: \.offset) { _, b in
-                    RecordRow(
+                    ValueRow(
                         breachWords(b),
                         value: b.step < steps.count ? steps[b.step].name ?? name(steps[b.step].variant) : nil)
                 }
@@ -434,6 +449,15 @@ struct SessionLogScreen: View {
 
         LinkRow("Delete this session", ink: .danger, chevron: false) { deleting = true }
             .padding(.top, Space.xxl)
+    }
+
+    private func heart(_ figure: String, _ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TileFigure(figure)
+            Text(words).type(TypeScale.bodyS, .muted)
+        }
+        .progressTile()
+        .accessibilityElement(children: .combine)
     }
 
     private func summary(_ log: SessionLog) -> String {

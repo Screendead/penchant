@@ -27,6 +27,7 @@ public struct FoodAnswers: Equatable, Sendable {
         public static let buildMuscle = "Build muscle"
         public static let stronger = "Get stronger"
         public static let male = "Male"
+        public static let female = "Female"
         public static let pregnantFirst = "Pregnant: first trimester"
         public static let pregnantSecond = "Pregnant: second trimester"
         public static let pregnantThird = "Pregnant: third trimester"
@@ -43,6 +44,8 @@ public struct FoodAnswers: Equatable, Sendable {
     public var bodyKg: Double?
     public var ageYears: Int?
     public var heightCm: Double?
+    /// Nil when not said, or when neither fits.
+    public var male: Bool?
     /// Chosen in `goals.look`: the protein range for building and keeping muscle applies with a keep goal too.
     public var stronger = false
     public var trimester: Int?
@@ -83,6 +86,7 @@ public struct FoodAnswers: Equatable, Sendable {
         if let birthYear { a.ageYears = calendar.component(.year, from: now) - birthYear }
 
         let male = choice(Intake.sex) == Intake.male
+        a.male = male ? true : choice(Intake.sex) == Intake.female ? false : nil
         let pregnancy = male ? nil : choice(Intake.pregnancy)
         a.trimester = switch pregnancy {
         case Intake.pregnantFirst: 1

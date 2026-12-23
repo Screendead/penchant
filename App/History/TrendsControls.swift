@@ -12,7 +12,11 @@ struct HabitSwitch: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let choices = TrendsChoices.subjects(journal)
+        // The order counts every entry of the window.
+        WhileShown { TrendsChoices.subjects(journal) } content: { row($0) }
+    }
+
+    private func row(_ choices: [ChartSpec.Series]) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.l) {
@@ -65,6 +69,7 @@ struct TrendsControls: View {
                         measure(measures)
                     }
                 }
+                .measuredOnce()
             } else if bars {
                 bar
             } else if measures.count > 1 {
@@ -89,6 +94,111 @@ struct TrendsControls: View {
         var next = selection
         change(&next)
         withAnimation(look.change()) { navigator.trends = next }
+    }
+}
+
+/// What to draw with the subject: other habits, mood or weight, and one Health measure, each a chip that puts its line on
+/// the chart above and takes it off again.
+struct CompareChips: View {
+    let selection: TrendsSelection
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.health) private var health
+    @Environment(\.look) private var look
+    @State private var access: [TrendsHealth: HealthAccess] = [:]
+
+    var body: some View {
+        if selection.subject.measure == .count, selection.view == .line {
+            let full = selection.compared.count >= TrendsSelection.maxCompared
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.xs) {
+                    ForEach(journal.activeHabits.filter { $0.id != selection.subject.id }, id: \.id) { habit in
+                        let on = selection.compared.contains(habit.id)
+                        chip(habit.name, on: on, slot: journal.slot(of: habit.id)) {
+                            if on { $0.compared.removeAll { $0 == habit.id } } else { $0.compared.append(habit.id) }
+                        }
+                        .disabled(full && !on).opacity(full && !on ? 0.4 : 1)
+                    }
+                    chip("Mood", on: selection.mood) {
+                        $0.mood.toggle()
+                        if $0.mood { $0.weight = false }
+                    }
+                    chip("Weight", on: selection.weight) {
+                        $0.weight.toggle()
+                        if $0.weight { $0.mood = false }
+                    }
+                    ForEach(TrendsHealth.allCases, id: \.self) { measure in
+                        if let state = access[measure], state != .unavailable {
+                            let on = selection.health == measure.rawValue
+                            if state == .connected {
+                                chip(measure.name, on: on) { $0.health = on ? nil : measure.rawValue }
+                            } else {
+                                ToggleChip(measure.name, on: false) { Task { await connect(measure) } }
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollClipDisabled()
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Compare with")
+            .task {
+                for measure in TrendsHealth.allCases { access[measure] = await health.access(measure.topic, in: journal.healthFiles) }
+            }
+        }
+    }
+
+    private func chip(_ name: String, on: Bool, slot: Int? = nil, _ change: @escaping (inout TrendsSelection) -> Void) -> some View {
+        ToggleChip(name, on: on, slot: slot) {
+            var next = selection
+            change(&next)
+            withAnimation(look.change()) { navigator.trends = next }
+        }
+    }
+
+    private func connect(_ measure: TrendsHealth) async {
+        let files = journal.healthFiles
+        guard await health.connect(measure.topic, in: files) else { return }
+        access[measure] = .connected
+        await health.refresh(files)
+        var next = selection
+        next.health = measure.rawValue
+        withAnimation(look.change()) { navigator.trends = next }
+    }
+}
+
+/// A small choice that is on or off, with a habit's bead when it is one.
+struct ToggleChip: View {
+    let title: String
+    let on: Bool
+    let slot: Int?
+    let action: () -> Void
+    @Environment(\.look) private var look
+
+    init(_ title: String, on: Bool, slot: Int? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.on = on
+        self.slot = slot
+        self.action = action
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                if let slot { HabitDot(slot: slot, diameter: 10) }
+                Text(title).type(TypeScale.bodyS, on ? .text : .muted).fontWeight(.semibold).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, Space.s)
+            .frame(minHeight: Sizes.chipHeight)
+            .background(on ? look.palette.surface2.color : look.palette.surface.color, in: shape)
+            .overlay { shape.strokeBorder(on ? look.palette.text.color : look.palette.line.color, lineWidth: 1.5) }
+            .frame(minHeight: Sizes.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SkinPress(.linkRow))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

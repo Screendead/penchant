@@ -48,6 +48,24 @@ import XCTest
         XCTAssertLessThan(whole.next, 5)
     }
 
+    /// History on All over 10,000 entries: the book and everything drawn from it.
+    func testHistoryOverThreeYearsIsWorkedOutInAFewFrames() async throws {
+        let journal = await PreviewJournal.model(.switchBuild) { LongSource(inner: $0) }
+        defer { journal.close() }
+        let entries = await journal.allEntries()
+        XCTAssertGreaterThan(entries.count, 9000)
+        let clock = ContinuousClock()
+        for bucket in [ChartSpec.Bucket.week, .day] {
+            let selection = TrendsSelection(
+                subject: ChartSpec.Series(.habit, id: journal.habits[0].id), range: .all, bucket: bucket)
+            var book: FigureBook?
+            let made = clock.measure { book = journal.figureBook(history: ChartHistory(entries: entries, moods: [], weights: [])) }
+            let drawn = clock.measure { _ = TrendsDrawing.make(selection, book: book!, locale: journal.locale) }
+            print("SPEED history all, \(bucket): book \(made), drawing \(drawn)")
+            XCTAssertLessThan(made + drawn, .seconds(1), "60 ms in a debug build on an M2 Max; past a second, something counts every entry over again")
+        }
+    }
+
     private func measure(_ journal: JournalModel, _ patterns: PatternsModel, draws: Int) -> (first: Double, next: Double) {
         let clock = ContinuousClock()
         func ms(_ d: Duration) -> Double { (d / .microseconds(1)).rounded() / 1000 }

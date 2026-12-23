@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -8,44 +9,14 @@ enum NutritionRenders {
         [
             RenderCase("food-place", seed: .switchBuild) { _ in Placed(.food) { Shell() } },
             RenderCase("food-day", seed: .switchBuild) { _ in FoodDayScreen(day: PreviewJournal.today) },
-            RenderCase("food-place-figures", seed: .switchBuild) { _ in placeFigures },
-            RenderCase("food-place-figures-terminal", seed: .switchBuild, theme: .terminal, time: 2.3) { _ in placeFigures },
-            RenderCase("food-place-figures-neon", seed: .switchBuild, theme: .neon, time: 2.3) { _ in placeFigures },
-            RenderCase("food-place-tonight", seed: .switchBuild) { _ in
-                FoodPlaceContent(
-                    food: sample, aim: guide.aim, savedFoods: 4, now: 17 * 60 + 20, dinnerAt: 19 * 60, logMeal: {}, openDay: {},
-                    openFoods: {}, openGoals: {}, more: FoodPlaceRows(tonight: "Salmon traybake", open: { _ in }),
-                    dinner: FoodTonight(name: "Salmon traybake", had: {}))
-            },
-            RenderCase("food-place-rough", seed: .switchBuild) { _ in
-                FoodPlaceContent(
-                    food: FoodDay(day: PreviewJournal.today, meals: []), aim: MealGuide.of(FoodAnswers()).aim, savedFoods: 0,
-                    now: 9 * 60, logMeal: {}, openDay: {}, openFoods: {}, openGoals: {}, addWeight: {})
-            },
-            RenderCase("food-day-figures", seed: .switchBuild) { _ in
-                Page("Food", back: {}) {
-                    FoodDayContent(food: sample, guide: guide, dayWords: "Today", openMeal: { _ in }, openGoals: {})
-                }
-            },
-            RenderCase("food-goals", seed: .switchBuild) { _ in goals },
-            RenderCase("food-goals-terminal", seed: .switchBuild, theme: .terminal, time: 2.3) { _ in goals },
-            RenderCase("food-goals-neon", seed: .switchBuild, theme: .neon, time: 2.3) { _ in goals },
-            RenderCase("food-goals-why", seed: .switchBuild) { _ in
-                Page("Food", back: {}) { GoalsContent(guide: guide, food: sample, mealsADay: 3, answer: {}, why: true) }
-            },
             RenderCase("food-aim-card", seed: .switchBuild) { _ in
                 CoachCard { AimCard() }.padding(Space.gutter).frame(maxHeight: .infinity, alignment: .top).ground()
             },
             RenderCase("food-children", seed: .mealWeek) { _ in ChildrenScreen() },
             RenderCase("food-children-empty", seed: .switchBuild) { _ in ChildrenScreen() },
             RenderCase("food-shops-open", seed: .mealWeekAlone) { _ in ShoppingScreen(shopsOpen: true) },
-            RenderCase("food-goals-rough", seed: .switchBuild) { _ in
-                Page("Food", back: {}) {
-                    GoalsContent(
-                        guide: MealGuide.of(FoodAnswers()), food: FoodDay(day: PreviewJournal.today, meals: []), mealsADay: nil,
-                        addWeight: {}, answer: {})
-                }
-            },
+            RenderCase("food-goals-rough", seed: .switchBuild) { _ in NutritionGoalsScreen() },
+            RenderCase("food-day-figures", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in FoodDayScreen(day: PreviewJournal.today) },
             RenderCase("food-dial-rim", seed: .switchBuild) { journal in
                 DayDial(
                     beads: journal.beads(on: journal.day), diameter: 320, now: 13 * 60,
@@ -60,49 +31,41 @@ enum NutritionRenders {
                 .ground()
             },
         ]
+            + First.cases("first-food", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in Placed(.food) { Shell() } }
+            + First.cases("themed-food-day", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in FoodDayScreen(day: PreviewJournal.today) }
+            + First.cases("first-goals", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in NutritionGoalsScreen() }
+            + First.cases("first-food-trends", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in FoodTrendsScreen(nutrient: "proteinG") }
     }
+}
 
-    @MainActor static var placeFigures: some View {
-        FoodPlaceContent(
-            food: sample, aim: guide.aim, savedFoods: 4, now: 14 * 60 + 5, logMeal: {}, openDay: {}, openFoods: {}, openGoals: {},
-            more: FoodPlaceRows(tonight: nil, open: { _ in }))
+/// A page as Jack's phone draws it (an iPhone 13 Pro Max), in Paper, Neon and Terminal.
+enum First {
+    @MainActor static func cases<V: View>(
+        _ name: String, seed: PreviewJournal.Seed, prepare: (@MainActor (JournalModel) async -> Void)? = nil,
+        @ViewBuilder view: @escaping @MainActor (JournalModel) -> V
+    ) -> [RenderCase] {
+        [
+            RenderCase(name, seed: seed, size: RenderCase.proMax, prepare: prepare, view: view),
+            RenderCase("\(name)-neon", seed: seed, theme: .neon, size: RenderCase.proMax, time: 2.3, prepare: prepare, view: view),
+            RenderCase("\(name)-terminal", seed: seed, theme: .terminal, size: RenderCase.proMax, time: 2.3, prepare: prepare, view: view),
+        ]
     }
+}
 
-    @MainActor static var goals: some View {
-        Page("Food", back: {}) { GoalsContent(guide: guide, food: sample, mealsADay: 3, answer: {}) }
-    }
-
-    @MainActor static var guide: MealGuide {
-        var a = FoodAnswers()
-        a.goal = .loseSlowly
-        a.bodyKg = 72
-        a.mealsADay = 3
-        return MealGuide.of(a)
-    }
-
-    /// Two meals in the frozen app's stored shape: one from a label, one the coach estimated.
-    @MainActor static var sample: FoodDay {
-        let day = PreviewJournal.today
-        func item(_ name: String, est: Bool, _ n: KeyValuePairs<String, JSONValue>) -> JSONValue {
-            .object(JSONObject([
-                "name": .string(name), "amount": .int(1), "unit": .string("serving"), "est": .bool(est),
-                "nutrients": .object(JSONObject(n)),
-            ]))
+/// `FoodSeed`'s weeks of made-up meals, weigh-ins and answers, so the food pages draw as they do in use.
+enum LivedIn {
+    @MainActor static func food(_ journal: JournalModel) async {
+        await FoodSeed.seed(journal.runner, uid: PreviewJournal.uid, today: journal.today, start: journal.days.start(of:))
+        for week in stride(from: 11, through: 0, by: -1) {
+            let kg = 84.4 - Double(11 - week) * 0.2 + [0.4, -0.3, 0.1, 0.6, -0.2][week % 5]
+            await journal.run(
+                WeightLog.self,
+                .init(value: (kg * 10).rounded() / 10, unit: .kilograms, at: journal.clock().addingTimeInterval(-Double(week * 5 + 1) * 86_400)))
         }
-        let meals = [
-            JSONObject([
-                "v": .int(1), "day": .string(day.text), "time": .string("08:10"), "text": .string("Porridge and a coffee"),
-                "at": .int(1), "items": .array([
-                    item("Porridge", est: false, ["kcal": .int(310), "proteinG": .double(11.5), "carbG": .int(52), "fatG": .double(6.2), "fibreG": .double(7.1)]),
-                ]),
-            ]),
-            JSONObject([
-                "v": .int(1), "day": .string(day.text), "time": .string("12:40"), "text": .string("Chicken salad wrap"),
-                "at": .int(2), "items": .array([
-                    item("Wrap", est: true, ["kcal": .int(520), "proteinG": .int(34), "fatG": .int(18)]),
-                ]),
-            ]),
-        ].compactMap { Meal.read(.object($0)) }
-        return FoodDay.of(meals, day: day)
+        await FoodAnswersSaving.save(
+            choices: [FoodAnswers.Intake.sex: FoodAnswers.Intake.male, FoodAnswers.Intake.look: FoodAnswers.Intake.buildMuscle],
+            heightCm: 181, journal: journal)
+        journal.dismissOffer()
+        try? await Task.sleep(for: .milliseconds(300))
     }
 }

@@ -103,6 +103,7 @@ struct PrivacySettingsScreen: View {
                         }))
             }
             RowGroup {
+                LinkRow("Screen Time") { navigator.open(.settingsScreenTime) }
                 LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
                 ClaudeTodayRow()
                     .padding(.vertical, Space.m)
@@ -156,6 +157,7 @@ struct TrackingSettingsScreen: View {
             }
             RowGroup {
                 SwitchRow("Food", on: food)
+                if food.wrappedValue { LinkRow("Food settings") { navigator.open(.foodSettings) } }
             }
             if !archived.isEmpty {
                 RowGroup("Archived") {

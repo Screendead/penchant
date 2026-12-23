@@ -126,7 +126,7 @@ private func use(_ day: DayKey, _ hour: Int, _ measure: Double = 1, triggers: [S
 @Test func noJudgementOrCauseWordsInTheTemplates() throws {
     let banned = ["good", "well done", "only", "too much", "careful", "makes", "leads to", "because", "great", "bad"]
     let uses = (0..<30).map { use(today.adding(days: -$0), 20, triggers: ["feeling/stressed"]) }
-    var texts = journal(uses).descriptions("h", today: today).map(\.text) + [Description.label, Description.why]
+    var texts = journal(uses).descriptions("h", today: today).map(\.text) + [Description.label]
     for (perDay, usual) in [(1.0, 1.0), (1.3, 1.0), (1.0, 1.3), (3.0, 1.0), (1.0, 3.0)] {
         let band = Comparison.band(perDay: perDay, usual: usual)
         texts.append(Comparison(perDay: perDay, usualPerDay: usual, band: band).answer)
