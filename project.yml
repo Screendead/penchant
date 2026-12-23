@@ -55,6 +55,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.screendead.penchant
             CFBundleURLSchemes: [penchant]
+        # The step sounds and words while the phone is locked.
+        UIBackgroundModes: [audio]
     entitlements:
       path: App/Penchant.entitlements
       properties:
@@ -181,12 +183,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant.watchkitapp
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_WKBackgroundModes: workout-processing
         INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads your heart rate during a session to keep it in range.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.screendead.penchant
         INFOPLIST_KEY_WKApplication: YES
+    # Xcode writes no build setting for this key into the plist, and without it a workout stops when the wrist drops.
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKBackgroundModes: [workout-processing]
     dependencies:
       - package: Wire
       - package: Kit

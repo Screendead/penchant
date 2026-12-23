@@ -9,8 +9,8 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
     init() {}
 
     func connect() async -> Bool { await PhoneWorkout.shared.connect() }
-    func start(id: String, kind: String, at: Date) async -> AsyncStream<WorkoutEvent> {
-        await PhoneWorkout.shared.start(id: id, kind: kind, at: at)
+    func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
+        await PhoneWorkout.shared.start(id: id, kind: kind, activity: activity, at: at)
     }
     func pause() async { await PhoneWorkout.shared.session?.pause() }
     func resume() async { await PhoneWorkout.shared.session?.resume() }
@@ -40,7 +40,7 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
         }
     }
 
-    func start(id: String, kind: String, at: Date) async -> AsyncStream<WorkoutEvent> {
+    func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
         let (stream, sink) = AsyncStream.makeStream(of: WorkoutEvent.self)
         self.sink?.finish()
         self.sink = sink
@@ -58,8 +58,7 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
             sink.finish()
             return stream
         }
-        let planned = LiveMirror.published?.sessions.first { $0.id == id }
-        let configuration = HKWorkoutConfiguration(TrainActivity(kind: kind, activity: planned?.activity))
+        let configuration = HKWorkoutConfiguration(TrainActivity(kind: kind, activity: activity))
         do {
             let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
             let builder = session.associatedWorkoutBuilder()

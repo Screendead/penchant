@@ -38,7 +38,7 @@ enum PlayerRenders {
         let start = journal.clock().addingTimeInterval(-after)
         var run = SessionRun(id: "render", ref: nil, plan: plan, startedAt: start)
         if paused { run.apply(.pause, at: journal.clock()) }
-        run.tick(journal.clock())
+        run.pass(at: journal.clock())
         host.hold(run)
     }
 }

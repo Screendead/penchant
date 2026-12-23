@@ -21,7 +21,7 @@ protocol WorkoutRunning: Sendable {
     /// Asks for the workout types once. True once the sheet was answered.
     func connect() async -> Bool
     /// Starts a workout for the session `id`; events follow until it ends.
-    func start(id: String, kind: String, at: Date) async -> AsyncStream<WorkoutEvent>
+    func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent>
     func pause() async
     func resume() async
     /// Ends and saves the workout to Health, or discards it.
@@ -32,7 +32,7 @@ protocol WorkoutRunning: Sendable {
 
 actor PreviewWorkouts: WorkoutRunning {
     func connect() -> Bool { true }
-    func start(id: String, kind: String, at: Date) -> AsyncStream<WorkoutEvent> { AsyncStream { $0.finish() } }
+    func start(id: String, kind: String, activity: String, at: Date) -> AsyncStream<WorkoutEvent> { AsyncStream { $0.finish() } }
     func pause() {}
     func resume() {}
     func end(save: Bool) {}

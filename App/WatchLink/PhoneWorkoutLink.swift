@@ -124,7 +124,8 @@ final class PhoneWorkoutLink: WatchWorkoutLinking, @unchecked Sendable {
         state = "starting"
         tell()
         let planned = Self.published?.sessions.first { $0.id == id }
-        let activity = TrainActivity(kind: message.kind ?? planned?.kind ?? "easy", activity: planned?.activity)
+        let activity = TrainActivity(
+            kind: message.kind ?? planned?.kind ?? "easy", activity: message.activity ?? planned?.activity)
         return await withCheckedContinuation { continuation in
             pending = continuation
             arm(Self.answerWait, for: id) { $0.answer(false, why: "noAnswer") }
