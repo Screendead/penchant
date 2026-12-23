@@ -29,6 +29,8 @@ enum ProgressRenders {
                 .padding(Space.gutter).frame(maxHeight: .infinity).ground()
             },
         ]
+            + First.cases("themed-progress", seed: .switchBuild, prepare: seed) { _ in ProgressScreen() }
+            + First.cases("themed-session-log", seed: .switchBuild, prepare: seed) { _ in SessionLogScreen(logID: "seed-session-14") }
     }
 
     @MainActor static func seed(_ journal: JournalModel) async {

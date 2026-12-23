@@ -40,7 +40,8 @@ enum PlanRenders {
                     TodaysSessionPage(need: need, done: {})
                 }
             },
-        ] + First.cases("first-plan", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in PlanScreen() }
+        ] + First.cases("themed-training", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in Placed(.training) { Shell() } }
+            + First.cases("first-plan", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in PlanScreen() }
     }
 }
 

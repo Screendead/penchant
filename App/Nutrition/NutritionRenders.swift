@@ -32,6 +32,7 @@ enum NutritionRenders {
             },
         ]
             + First.cases("first-food", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in Placed(.food) { Shell() } }
+            + First.cases("themed-food-day", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in FoodDayScreen(day: PreviewJournal.today) }
             + First.cases("first-goals", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in NutritionGoalsScreen() }
             + First.cases("first-food-trends", seed: .mealWeekAlone, prepare: LivedIn.food) { _ in FoodTrendsScreen(nutrient: "proteinG") }
     }
