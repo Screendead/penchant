@@ -14,7 +14,7 @@ import SwiftUI
 struct ThemeVeil: View {
     var body: some View {
         // ShaderLibrary is looked up by name: an argument list that differs from Veil.metal's compiles and draws nothing.
-        ShaderFill(t: 0) { size, _, _ in ShaderLibrary.themeVeil(size, .float(3), .float(0.10), .float(0.55), .float(0.35)) }
+        ShaderFill(t: 0) { size, _, _ in ShaderLibrary.themeVeil(size, .float(3), .float(0.07), .float(0.55), .float(0.22)) }
     }
 }
 
