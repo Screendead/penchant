@@ -144,6 +144,14 @@ test('a change to what was done needs no words, and none are said about the card
   assert.equal(week.reply.text, 'Two easier weeks before the test, as you asked.');
 });
 
+test('a day written down for them to read is in words, and one the app reads is not', async () => {
+  const told = await run([uses(['a', 'intake_answer', { id: 'health.injuries', text: 'Knee fine as of 2026-12-24.' }])]);
+  assert.equal(told.reply.actions[0].input.text, 'Knee fine as of 24 Dec 2026.');
+  const plan = { weekStart: '2026-12-21', why: 'Easy until 2026-12-24.', sessions: [{ day: '2026-12-21', session: SQUATS }] };
+  const { input } = (await run([uses('Two easier days first, then the full three.', ['a', 'set_week', plan])], data({ domain: 'train' }))).reply.actions[0];
+  assert.deepEqual([input.weekStart, input.why, input.sessions[0].day], ['2026-12-21', 'Easy until 24 Dec 2026.', '2026-12-21']);
+});
+
 test('a time on their clock is sent with its zone', async () => {
   assert.equal(zoned('2026-07-01T08:30', 'Europe/London'), '2026-07-01T08:30:00+01:00');
   assert.equal(zoned('2026-12-01T08:30', 'America/New_York'), '2026-12-01T08:30:00-05:00');
