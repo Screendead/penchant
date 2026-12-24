@@ -354,6 +354,18 @@ test('log: a drink a habit counts is one row, food and entry both', async () => 
   assert.equal(JSON.stringify(unticked.client.requests[1]).includes('alcoholG'), false);
 });
 
+test('a drink is changed once: by its entry, whichever way round the two are called', async () => {
+  const wine = { name: 'Mulled wine', amount: 250, unit: 'ml', counts: [{ habitId: 'h-booze', quantity: 1, entryId: 'e-1' }] };
+  const parts = { ...PARTS, meals: { meals: [{ id: 'e-1', day: '2026-12-19', text: 'Mulled wine', items: [wine] }, ...PARTS.meals.meals] } };
+  const entry = ['a', 'entry_edit', { entryId: 'e-1', quantity: 2 }];
+  const food = ['b', 'fix_meal', { mealId: 'e-1', items: [{ name: 'Mulled wine', amount: 500, unit: 'ml' }] }];
+  const other = ['c', 'fix_meal', { mealId: 'meal-1', text: 'Two wraps' }];
+  for (const calls of [[entry, food, other], [food, entry, other]]) {
+    const r = await run([uses(...calls), text('')], data({ parts, text: 'that was 2 mugs, and I had two wraps' }));
+    assert.deepEqual(r.reply.actions.map((a) => [a.tool, a.input.entryId ?? a.input.mealId]), [['entry.edit', 'e-1'], ['meal.fix', 'meal-1']]);
+  }
+});
+
 test('a desk\'s log_meal may only count a habit the phone sent', async () => {
   const drink = (habitId) => ['a', 'log_meal', { day: '2026-12-19', text: 'Port', items: [{ name: 'Port', amount: 50, unit: 'ml', counts: [{ habitId, quantity: 1 }] }] }];
   const req = data({ domain: 'food', text: 'and a port', parts: PARTS });

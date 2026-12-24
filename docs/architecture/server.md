@@ -79,7 +79,9 @@ else).
     amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
     that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
     the habit's entry with it. `log` writes `counts` by the habit's number in the card, the desks by `habitId`. An entry
-    alone is for what is neither food nor drink, or a person who has not ticked Food.
+    alone is for what is neither food nor drink, or a person who has not ticked Food. A turn changes one of the two: how
+    many or when by the entry, whose food follows on the phone, and what it was by the meal (`twins` in `desks.js` refuses
+    the food's change beside its entry's).
   - `log` (`log_rows.js`) fills the phone's "Is this right?" card: entries, meals under Food, moods under Mood, weigh-ins. A
     wrong amount there is one tap to change and a missing row is never seen, so its rules ask for every row, where the
     older `readEntries` leaves out what it is unsure of, and its checks mend a row (a missing or future time, a note that is

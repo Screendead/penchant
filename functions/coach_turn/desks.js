@@ -229,8 +229,13 @@ function checkView(parts, card, actions) {
   let live = plan.live ?? null;
   if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
   const at = { date: now.day, time: now.time };
+  // A drink's entry and the meal of that one thing change together, so a turn changes one of them.
+  const twins = (parts.meals?.meals ?? []).filter((m) => m?.items?.length === 1)
+    .flatMap((m) => (m.items[0].counts ?? []).map((c) => ({ mealId: m.id, entryId: c.entryId })));
   return {
     now: at,
+    twins,
+    changing: new Set(actions.filter((a) => /^entry\.(edit|delete)$/.test(a.tool)).map((a) => a.input.entryId)),
     zone: card.timeZone,
     habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
     sent: stringsIn(parts),
@@ -308,6 +313,8 @@ function refusalCode(tool, input, view) {
     const unknown = idRefusal(input, view.sent);
     if (unknown) return unknown;
   }
+  if ((id === 'meal.fix' || id === 'meal.delete') &&
+    view.twins.some((t) => t.mealId === input.mealId && view.changing.has(t.entryId))) return 'follows';
   if (tool.frozen) {
     if (!view.setUp && id !== 'session.decide') return 'no_plan';
     const refs = view.context.specs;
@@ -361,6 +368,7 @@ const HINTS = {
   unknown_habit: 'use a habit\'s id as parts.habits gives it',
   gone: 'use an id or name the phone sent; look_up the part that lists it',
   no_item: 'use an id parts.kitchen lists',
+  follows: 'you already change that drink\'s entry, and its food follows',
   no_session: 'use a session\'s ref as parts.plan gives it',
   same_name: 'they already have a habit of that name',
   future: 'that day is still to come',
