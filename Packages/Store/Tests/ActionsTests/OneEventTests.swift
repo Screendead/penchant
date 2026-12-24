@@ -7,11 +7,11 @@ import Testing
 // A drink that is food and a habit's entry is one event: whichever of the two is logged, changed, moved or deleted, the
 // other follows, and one Undo takes both back.
 
-private let mulledWine = MealItemInput(
-    name: "Mulled wine", amount: 250, unit: "ml", nutrients: ["kcal": 230, "carbG": 22, "alcoholG": 20, "proteinG": 0, "fatG": 0],
+private let spicedWine = MealItemInput(
+    name: "Spiced wine", amount: 250, unit: "ml", nutrients: ["kcal": 230, "carbG": 22, "alcoholG": 20, "proteinG": 0, "fatG": 0],
     counts: [MealCountInput(habitId: "h-wine", quantity: 1, tags: ["christmas"], note: "at the market")])
-private let lebkuchen = MealItemInput(
-    name: "Lebkuchen", amount: 5, unit: "serving", nutrients: ["kcal": 400, "carbG": 70, "proteinG": 6, "fatG": 10])
+private let biscuits = MealItemInput(
+    name: "Ginger biscuits", amount: 5, unit: "serving", nutrients: ["kcal": 400, "carbG": 70, "proteinG": 6, "fatG": 10])
 
 private func meal(_ j: MemoryJournal, _ id: String) async throws -> Meal? {
     try await j.record(.meals, id: id)?.opened.flatMap { Meal.read(.object($0)) }
@@ -46,7 +46,7 @@ private struct Told {
 }
 
 @Test func aDrinkToldOnceIsFoodAndAnEntry() async throws {
-    let told = try await Told([mulledWine])
+    let told = try await Told([spicedWine])
     let entry = try #require(try await told.entry())
     #expect(entry.viceID == "h-wine" && OneEvent.value(entry) == 1)
     #expect(entry.content.note == "at the market" && entry.content.triggers == ["christmas"] && entry.content.loggedVia == .coach)
@@ -60,13 +60,13 @@ private struct Told {
 }
 
 @Test func deletingEitherDeletesBoth() async throws {
-    let told = try await Told([mulledWine])
+    let told = try await Told([spicedWine])
     let whole = try await meal(told.j, told.id)
     let gone = try await told.did(MealDelete.self, .init(mealId: told.id))
-    #expect(gone.words == "Deleted Mulled wine and its Wine entry.")
+    #expect(gone.words == "Deleted Spiced wine and its Wine entry.")
     #expect(try await told.entry() == nil)
     try await told.undo(gone)
-    #expect(told.receipt.words == "Logged: Mulled wine. 1 drink of Wine.")
+    #expect(told.receipt.words == "Logged: Spiced wine. 1 drink of Wine.")
     #expect(try await told.quantity() == 1)
     #expect(try await meal(told.j, told.id) == whole)
 
@@ -77,16 +77,16 @@ private struct Told {
 }
 
 @Test func theRestOfAMealStaysWhenItsDrinkGoes() async throws {
-    let told = try await Told([mulledWine, lebkuchen])
+    let told = try await Told([spicedWine, biscuits])
     let whole = try await meal(told.j, told.id)
     let r = try await told.did(EntryDelete.self, .init(entryId: told.id))
-    #expect(try await meal(told.j, told.id)?.items.map(\.name) == ["Lebkuchen"])
+    #expect(try await meal(told.j, told.id)?.items.map(\.name) == ["Ginger biscuits"])
     try await told.undo(r)
     #expect(try await meal(told.j, told.id) == whole)
 }
 
 @Test func moreOfADrinkIsMoreFoodAndItMovesWithItsEntry() async throws {
-    let told = try await Told([mulledWine])
+    let told = try await Told([spicedWine])
     let r = try await told.did(EntryEdit.self, .init(entryId: told.id, quantity: 2, at: Schema.date("2026-12-17T21:15:00Z")))
     let after = try #require(try await meal(told.j, told.id))
     #expect(after.items.first?.amount == 500 && after.items.first?.nutrients.values[.kcal] == 460)
@@ -102,22 +102,22 @@ private struct Told {
     let cans = MealItemInput(
         name: "Lager", amount: 1, unit: "serving", nutrients: ["kcal": 150, "alcoholG": 14],
         counts: [MealCountInput(habitId: "h-wine", quantity: 1)])
-    let told = try await Told([cans, lebkuchen])
+    let told = try await Told([cans, biscuits])
     var two = cans
     two.amount = 2
-    let more = try await told.did(MealFix.self, .init(mealId: told.id, time: "10:00", items: [two, lebkuchen]))
+    let more = try await told.did(MealFix.self, .init(mealId: told.id, time: "10:00", items: [two, biscuits]))
     #expect(try await told.quantity() == 2)
     #expect(try await told.entry()?.createdAt.date == Schema.date("2026-12-18T10:00:00Z"))
     #expect(try await meal(told.j, told.id)?.items.first?.counts?.first?.amount == 2)
     try await told.undo(more)
     #expect(try await told.quantity() == 1)
 
-    let without = try await told.did(MealFix.self, .init(mealId: told.id, items: [lebkuchen]))
+    let without = try await told.did(MealFix.self, .init(mealId: told.id, items: [biscuits]))
     #expect(try await told.entry() == nil)
     try await told.undo(without)
     #expect(try await told.quantity() == 1)
 
-    let added = try await told.did(MealFix.self, .init(mealId: told.id, items: [cans, lebkuchen, mulledWine]))
+    let added = try await told.did(MealFix.self, .init(mealId: told.id, items: [cans, biscuits, spicedWine]))
     let new = try #require(try await meal(told.j, told.id)?.items.last?.counts?.first)
     #expect(try await told.j.entry(id: new.entry)?.viceID == "h-wine")
     try await told.undo(added)
@@ -125,7 +125,7 @@ private struct Told {
 }
 
 @Test func aDrinkOfTwoHabitsKeepsItsFoodWhileOneCountsIt() async throws {
-    var irish = mulledWine
+    var irish = spicedWine
     irish.counts = [MealCountInput(habitId: "h-wine", quantity: 1), MealCountInput(habitId: "h-wine", quantity: 1)]
     let told = try await Told([irish])
     let counts = try #require(try await meal(told.j, told.id)?.items.first?.counts)
@@ -137,11 +137,11 @@ private struct Told {
 @Test func anEntryIsAsStrongAsItsDrink() async throws {
     let (j, _) = try await World.journal()
     var wine = try #require(try await j.habit(id: "h-wine"))
-    #expect(OneEvent.strength(mulledWine, 1, wine).abv == nil)
+    #expect(OneEvent.strength(spicedWine, 1, wine).abv == nil)
     wine.strength = HabitStrength(unit: .ukUnit, servingMl: 175, abv: 12)
     // 20 g is 25.3 ml of alcohol: 14.5% of the habit's 175 ml.
-    #expect(OneEvent.strength(mulledWine, 1, wine).abv == 14.5)
-    #expect(OneEvent.strength(lebkuchen, 1, wine).abv == nil)
+    #expect(OneEvent.strength(spicedWine, 1, wine).abv == 14.5)
+    #expect(OneEvent.strength(biscuits, 1, wine).abv == nil)
     var coffee = wine
     coffee.strength = HabitStrength(unit: .mg, caffeineMg: 80)
     let flatWhite = MealItemInput(name: "Flat white", amount: 2, unit: "serving", nutrients: ["caffeineMg": 260])
@@ -151,9 +151,9 @@ private struct Told {
 @Test func aHabitThatCannotBeLoggedRefusesTheMeal() async throws {
     let (_, run) = try await World.journal()
     for (id, code) in [("h-none", RefusalCode.unknownHabit), ("h-gum", .archived), ("h-locked", .locked)] {
-        var drink = mulledWine
+        var drink = spicedWine
         drink.counts = [MealCountInput(habitId: id, quantity: 1)]
-        let r = try await run.run(MealLog.self, .init(day: "2026-12-18", text: "Mulled wine", items: [drink]), ctx: World.ctx(via: .coach))
+        let r = try await run.run(MealLog.self, .init(day: "2026-12-18", text: "Spiced wine", items: [drink]), ctx: World.ctx(via: .coach))
         #expect(r.outcome == .refused([code]))
     }
 }

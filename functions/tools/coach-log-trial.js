@@ -17,9 +17,9 @@ const CANS = set(['Weed', 'joints', 'cannabis'], ['Energy drinks', 'cans', 'caff
 
 // [words, habits, {habit: amount or [least, most]}, foods as patterns, {day: days back, now: said as just had, did: another action it needs}]
 const SAID = [
-  ['Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)', DRINKS, { Booze: 1 }, [/lebkuchen/i], { now: true }],
-  ['Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)', GLASSES, { Wine: 1 }, [/lebkuchen/i]],
-  ['Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)', UNITS, { Alcohol: [1, 4], Sweets: [0, 6] }, [/lebkuchen/i]],
+  ['A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)', DRINKS, { Booze: 1 }, [/ginger|biscuit/i], { now: true }],
+  ['A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)', GLASSES, { Wine: 1 }, [/ginger|biscuit/i]],
+  ['A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)', UNITS, { Alcohol: [1, 4], Sweets: [0, 6] }, [/ginger|biscuit/i]],
   ["glass of prosecco at the in-laws'", DRINKS, { Booze: 1 }, [], { now: true }],
   ["glass of prosecco at the in-laws'", GLASSES, { Wine: 1 }, []],
   ['two large glasses of red with dinner', GLASSES, { Wine: [2, 3] }, []],

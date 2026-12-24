@@ -19,24 +19,24 @@ enum WordsRenders {
                 ]) { CoachShell() }
             },
             RenderCase("words-claude-drink") { journal in
-                let said = "Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)"
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
                 return Threaded([
                     .person(said),
-                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), lebkuchen(journal)])], read: ReadLine(areas: [.habits, .food])),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
                 ]) { CoachShell() }
             },
             RenderCase("words-claude-drink-neon", theme: .neon) { journal in
-                let said = "Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)"
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
                 return Threaded([
                     .person(said),
-                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), lebkuchen(journal)])], read: ReadLine(areas: [.habits, .food])),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
                 ]) { CoachShell() }
             },
             RenderCase("words-claude-drink-terminal", theme: .terminal) { journal in
-                let said = "Had a mug of mulled wine and some lebkuchen (5 or 6 small ones)"
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
                 return Threaded([
                     .person(said),
-                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), lebkuchen(journal)])], read: ReadLine(areas: [.habits, .food])),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
                 ]) { CoachShell() }
             },
             RenderCase("words-claude-left-out") { journal in
@@ -89,13 +89,13 @@ enum WordsRenders {
     /// A drink one of the habits counts, as `log` sends it.
     @MainActor private static func drink(_ journal: JournalModel, _ habit: String) -> ProposedAction {
         let n = (journal.habits.firstIndex { $0.name == habit } ?? -1) + 1
-        return meal(journal, "Mulled wine", 250, "ml", ["kcal": 228, "proteinG": 0, "carbG": 22, "alcoholG": 20], counts: [
+        return meal(journal, "Spiced wine", 250, "ml", ["kcal": 228, "proteinG": 0, "carbG": 22, "alcoholG": 20], counts: [
             .object(["habit": .number(Double(n)), "quantity": .number(1), "note": .string(""), "tags": .array([])])
         ])
     }
 
-    @MainActor private static func lebkuchen(_ journal: JournalModel) -> ProposedAction {
-        meal(journal, "Lebkuchen", 75, "g", ["kcal": 300, "proteinG": 5, "carbG": 52, "fatG": 8], counts: [])
+    @MainActor private static func biscuits(_ journal: JournalModel) -> ProposedAction {
+        meal(journal, "Ginger biscuits", 75, "g", ["kcal": 300, "proteinG": 5, "carbG": 52, "fatG": 8], counts: [])
     }
 
     @MainActor private static func meal(
