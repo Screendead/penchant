@@ -412,11 +412,21 @@ final class ShelvesHeard: Sendable {
         var view: ObjectIdentifier?
         var standing: HouseholdStanding?
         var shelves: Set<String> = []
+        var reopened: ContinuousClock.Instant?
     }
     private let heard = Mutex(Heard())
+    /// How long the view may take to hear what changed elsewhere while the app was away.
+    private static let catchUp: Duration = .milliseconds(1500)
 
     var standing: HouseholdStanding? { heard.withLock { $0.standing } }
-    func knows(_ shelf: FoodShelf) -> Bool { heard.withLock { $0.shelves.contains(shelf.rawValue) } }
+
+    func knows(_ shelf: FoodShelf) -> Bool {
+        heard.withLock {
+            $0.shelves.contains(shelf.rawValue) && ($0.reopened.map { .now - $0 > Self.catchUp } ?? true)
+        }
+    }
+
+    func reopened() { heard.withLock { $0.reopened = .now } }
 
     func begin(_ view: ShelvesListen, _ standing: HouseholdStanding) {
         heard.withLock { $0 = Heard(view: ObjectIdentifier(view), standing: standing) }

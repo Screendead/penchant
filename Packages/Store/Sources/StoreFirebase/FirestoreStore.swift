@@ -130,6 +130,10 @@ public actor FirestoreStore {
         syncedThrough = SyncedThrough(directory: deviceFiles, uid: uid, sealer: sealer)
     }
 
+    /// The app is in front again: for a moment the server is asked before a list is written back whole, since what
+    /// another device did meanwhile has not been heard here.
+    public nonisolated func reopened() { shelvesHeard.reopened() }
+
     // MARK: Reads
 
     public nonisolated func habits() -> AsyncStream<ReadState<Habit>> {

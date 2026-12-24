@@ -111,6 +111,26 @@ private func until(_ done: @Sendable () -> Bool) async {
     #expect(shelves.last?.fault == nil)
 }
 
+@Test func aShelfIsReadHereOnlyWhileTheLiveViewIsKnownToBeCurrent() {
+    let heard = ShelvesHeard()
+    let view = ShelvesListen(heard) { _ in }
+    let g = view.begin(HouseholdStanding.none, home: .own(uid: "u"), listens: [FoodShelf.shopping.rawValue])
+    let hears = { (fromCache: Bool) in view.update(g, FoodShelf.shopping.rawValue, fromCache: fromCache) { _ in } }
+    hears(true)
+    #expect(!heard.knows(.shopping), "a cached answer is not the server's")
+    hears(false)
+    #expect(heard.knows(.shopping))
+    heard.doubt(.shopping)
+    #expect(!heard.knows(.shopping), "another device came first")
+    hears(false)
+    #expect(heard.knows(.shopping))
+    heard.reopened()
+    #expect(!heard.knows(.shopping), "the app has just come back")
+    #expect(heard.standing == HouseholdStanding.none)
+    view.stop()
+    #expect(heard.standing == nil)
+}
+
 private final class Log<T: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var all: [T] = []

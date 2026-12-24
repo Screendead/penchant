@@ -753,6 +753,12 @@ struct Flash: Equatable {
                     self.readWhatTheLockHeld()
                 }
             })
+        tasks.append(
+            Task { [source] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification).map({ _ in }) {
+                    source.reopened()
+                }
+            })
         for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
             tasks.append(
                 Task { [weak self] in

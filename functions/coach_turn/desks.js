@@ -70,7 +70,11 @@ const FOOD = [
   ['shopping.tick', 'shopping_tick', 'Tick a shopping line as bought: line is its id in parts.shopping.'],
   ['shopping.untick', 'shopping_untick', 'Untick a shopping line: line is its id in parts.shopping.'],
   ['dinner.setTime', 'dinner_time', 'Set when dinner is on the table, in minutes after midnight.'],
-  ['child.draft', 'child_draft', 'Add a child, or change a child\'s everyday details by childId from parts.household. Never allergies, diet rules or a milk ladder step.'],
+  ['spend.log', 'shop_log', `Log what a food shop cost: total, in their own currency, at (${WHEN}). With an id from parts.kitchen.shops, correct that shop.`],
+  ['spend.delete', 'shop_delete', 'Delete a logged shop by its id in parts.kitchen.shops.'],
+  ['child.draft', 'child_draft', 'Add a child, or change one\'s everyday details by childId from parts.household. dislikes and notes replace what they say: keep what still holds.'],
+  ['child.offMeals', 'child_off_meals', 'Take a child off planned meals: planId and meals (each mealID) from parts.kitchen.plans.'],
+  ['child.remove', 'child_remove', 'Take a child out of the app by childId from parts.household.'],
   WEIGHT, AREAS_SET, ANSWER,
 ];
 
@@ -88,6 +92,7 @@ const TRAINING = [
   ['session.fixSet', 'fix_set', 'Correct one logged set: logId from parts.logs, step and set from 0.'],
   ['session.deleteLog', 'delete_log', 'Delete a logged session by its id in parts.logs.'],
   ['session.feedback', 'session_feedback', 'Keep how a logged session went, by its id in parts.logs: felt, effort 6 to 20, enjoy 1 to 5, note.'],
+  ['session.morningCheck', 'morning_check', 'Keep how they feel the morning after a session, only while parts.trainingNow.morningCheck is there: its logID.'],
   ['training.setProfile', 'set_training', 'Set training up, or change it: weekdays (1 Monday to 7), trainAtMinute after midnight, equipment (replaces the list), cardio, and birthYear, which setting it up needs.'],
   ['training.setLoads', 'set_loads', 'The weights they own, in kg: dumbbells, kettlebells, and pairs true when they have two of each dumbbell.'],
   ['training.setStartWeek', 'set_start_week', 'Start the table programme afresh at one of its weeks, when they ask for the programme rather than your own weeks.'],
@@ -95,8 +100,24 @@ const TRAINING = [
   WEIGHT, ANSWER,
 ];
 
-// Not the conversation's: an undo needs the token its receipt holds, and a follow-up's answer is its own card's.
-const NOT_TALKED = ['undo', 'note.followUp'];
+// Every action no desk holds, and why.
+const NOT_TALKED = {
+  undo: 'needs the token its receipt holds',
+  'note.followUp': 'answered on its own card',
+  'household.setShares': 'changes what another person sees, so only its page does it',
+  'child.save': 'a child\'s allergies, milk and checked labels are the parent\'s alone, on the child\'s page; the rest is child.draft',
+  'child.setLadder': 'a milk ladder step is set by the parent on a clinician\'s word, on the child\'s page',
+  'dinners.save': 'the calendar\'s blocks and each plate in grams, worked out by its page; who cooks is mealPlan.setCook',
+  'session.end': 'the player saves the session it ran',
+  'session.fillHeart': 'the Watch\'s own figures, added to the log they belong to',
+  'areas.firstChoice': 'the phone\'s own, on first run',
+  'household.eveningSpans': 'the phone\'s own, from the calendar',
+  'intake.copyOnce': 'the phone\'s own, moving old answers',
+  'intake.markStale': 'the phone\'s own, when an answer ages',
+  'screenTime.keepDay': 'the phone\'s own, from Screen Time',
+  'thread.add': 'this conversation, as it is kept',
+  'thread.change': 'this conversation, as it is kept',
+};
 
 // The one action no catalogue lists: the phone's session applies it (App/CoachTraining/BreachTurn.swift).
 const DECIDE = { id: 'session.decide', name: 'decide', frozen: 'decide', tool: strip(FROZEN.get('decide')) };
@@ -165,7 +186,7 @@ function planDayRefusal(day, today) {
 const ID_FIELDS = {
   habitId: 'unknown_habit', habitIds: 'unknown_habit', entryId: 'gone', mealId: 'gone', moodId: 'gone', urgeId: 'gone',
   markerId: 'gone', promptId: 'gone', planID: 'gone', mealID: 'gone', itemId: 'no_item', itemIds: 'no_item', logId: 'gone',
-  logID: 'gone', session: 'no_session', food: 'gone', line: 'gone', childId: 'gone',
+  logID: 'gone', planId: 'gone', meals: 'gone', session: 'no_session', food: 'gone', line: 'gone', childId: 'gone',
 };
 function idRefusal(input, sent) {
   for (const [key, why] of Object.entries(ID_FIELDS)) {
@@ -208,6 +229,7 @@ function checkView(parts, card, actions) {
     habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
     sent: stringsIn(parts),
     setUp: parts.trainingNow?.setUp !== false || actions.some((a) => a.tool === 'training.setProfile'),
+    morningCheck: parts.trainingNow?.morningCheck?.logID ?? null,
     menu: new Map(MENU.filter((m) => m.needs.every((n) => kit.has(n))).map((m) => [m.id, { ...m, perSide: m.perSide === true }])),
     context: { caps: FROZEN_CAPS, habits: (card.habits ?? []).map((h) => h.name), intake: parts.intake, loads, specs, live, now: at },
   };
@@ -229,7 +251,7 @@ function zoned(text, timeZone) {
   return `${text.slice(0, 16)}:00${offset < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
 }
 const MOMENTS = ['at', 'start'];
-const TIMED = new Set(['entry.log', 'entry.edit', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer']);
+const TIMED = new Set(['entry.log', 'entry.edit', 'spend.log', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer']);
 function readInput(tool, input, view) {
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
@@ -238,7 +260,18 @@ function readInput(tool, input, view) {
 // Why [input] cannot be proposed, with how to mend it, or null.
 function refusal(tool, input, view) {
   const why = refusalCode(tool, input, view);
+  // Named, so that a week of three sessions is not written again to find the one exercise at fault.
+  const off = why === 'off_menu' ? [...new Set(exercises(input))].filter((id) => !view.menu.has(id)) : [];
+  if (off.length > 0) return `off_menu: ${off.join(', ').slice(0, 200)} not on the menu with the kit they have`;
   return why == null ? null : HINTS[why] ? `${why}: ${HINTS[why]}` : why;
+}
+
+// Every exercise id in a proposal: its steps', their moves', a swap's.
+function exercises(v) {
+  if (Array.isArray(v)) return v.flatMap(exercises);
+  if (v == null || typeof v !== 'object') return [];
+  const own = [v.variant, v.to, v.activity, v.seconds != null && v.variant == null ? v.id : null].filter((x) => typeof x === 'string');
+  return [...own, ...Object.values(v).flatMap(exercises)];
 }
 
 function refusalCode(tool, input, view) {
@@ -276,6 +309,11 @@ function refusalCode(tool, input, view) {
       return realDay(input.day) == null ? 'day' : input.day > today ? 'future' : null;
     case 'mealPlan.editMeal':
       return planDayRefusal(input.day, today);
+    case 'spend.log':
+    case 'spend.delete':
+      return input.id == null || view.sent.has(input.id) ? null : 'gone';
+    case 'session.morningCheck':
+      return input.logID === view.morningCheck ? null : 'no_check';
     case 'session.add':
       return view.menu.has(input.activity) ? null : 'off_menu';
     case 'training.setLoads':
@@ -320,6 +358,7 @@ const HINTS = {
   rest_sec: 'rest needs restSec, 15 to 600',
   stop_verdict: 'past hrStop the verdict is rest, ease, skip, cooldown or end',
   breach_turn: 'only decide, and adjust_dose or swap_exercise on the session under way',
+  no_check: 'no morning check is open; how a session went is session_feedback',
   no_plan: 'training is not set up: set_training first',
   birth_year: 'setting training up needs the year they were born: ask for it',
   answer: 'give the one field that question takes: text, choices, number or yes',

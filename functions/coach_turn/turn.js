@@ -628,6 +628,7 @@ async function runTools(ctx, req, ability, short) {
   let messages;
   let shortened = false;
   let nudged = false;
+  let explained = false;
   let calls = 0;
   let blocks = [];
   let actions = [];
@@ -667,6 +668,7 @@ async function runTools(ctx, req, ability, short) {
   };
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
+  const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool));
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, spec, messages, { stream: spec.streams && !shortened });
@@ -707,10 +709,8 @@ async function runTools(ctx, req, ability, short) {
       }
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
-      // is asked for them.
-      const planned = actions.some((a) => /^(plan|session|training)\./.test(a.tool));
-      // "Now next week." beside a call is not yet the message.
-      const silent = variant !== 'breach' && (planned ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
+      // is asked for them. "Now next week." beside a call is not yet the message.
+      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
       if (!ends || silent || (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek'))) continue;
     }
     if (variant === 'breach') {
@@ -721,6 +721,13 @@ async function runTools(ctx, req, ability, short) {
       if (nudged) return { reason: 'other' };
       nudged = true;
       messages.push({ role: 'user', content: [{ type: 'text', text: 'End with set_week.' }] });
+      continue;
+    }
+    // Given only its tools' results, a model may end there without a word.
+    if (ability === 'talk' && text === '' && planned() && !explained) {
+      explained = true;
+      if (content.length === 0) messages.pop();
+      messages.push({ role: 'user', content: [{ type: 'text', text: 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -796,6 +803,10 @@ async function readConsent(db, uid) {
   return c.areas.filter((a) => AREAS.includes(a));
 }
 
+// A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
+// network lets go of a silent connection.
+const QUIET_MS = 15000;
+
 // The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
 // -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
 // answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
@@ -808,7 +819,14 @@ async function invoke(request, response, deps, kind) {
     modelCalls: 0, phoneTools: 0, serverTools: 0, refused: 0, dropped: 0, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0,
     routed: false, charged: false, shortened: false, trimmed: false, streamed: false,
   };
-  const chunks = response && request.acceptsStreaming ? (c) => response.sendChunk(c) : null;
+  let quiet = null;
+  let status = null;
+  const chunks = response && request.acceptsStreaming ? (c) => {
+    if (c.type === 'status') status = c;
+    clearTimeout(quiet);
+    if (status) quiet = setTimeout(() => chunks(status), deps.quietMs ?? QUIET_MS);
+    return response.sendChunk(c);
+  } : null;
   const ctx = {
     client: deps.client,
     signal: response?.signal,
@@ -906,6 +924,7 @@ async function invoke(request, response, deps, kind) {
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
     return done('apiError', { ability });
   } finally {
+    clearTimeout(quiet);
     if (timer) clearTimeout(timer);
   }
 }

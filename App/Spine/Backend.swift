@@ -93,6 +93,8 @@ protocol JournalSource: AccountSource {
     /// The kitchen, plans, children and what hangs off them as last heard: the household's while the person is in
     /// one that opens, else their own. Nil where they are not read.
     func foodShelves() -> AsyncStream<FoodShelvesView>?
+    /// The app is in front again after being away.
+    func reopened()
     /// Start, pair, join and leave. Nil where households cannot be changed.
     var householdDoor: (any HouseholdDoor)? { get }
     /// Export my data. Nil where the server's copy cannot be read.
@@ -107,6 +109,7 @@ extension JournalSource {
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>? { nil }
     func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool { false }
     func foodShelves() -> AsyncStream<FoodShelvesView>? { nil }
+    func reopened() {}
     var householdDoor: (any HouseholdDoor)? { nil }
     var exports: (any ExportSource)? { nil }
 }
