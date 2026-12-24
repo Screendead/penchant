@@ -320,7 +320,57 @@ test('log: a row with a gap is mended, never lost without a word', async () => {
   assert.equal(r.reply.actions.length, 3);
   assert.equal(meal.text, 'Kebab, Toast');
   assert.deepEqual(meal.items.map((i) => i.name), ['Kebab', 'Toast']);
-  assert.equal(meal.items[1].nutrients, undefined);
+  assert.equal(meal.items[1].nutrients.kcal, 683, 'energy no toast has is worked out from the rest');
+});
+
+test('log: a drink a habit counts is one row, food and entry both', async () => {
+  const wine = { name: 'Mulled wine', amount: 250, unit: 'ml', nutrients: { kcal: 90, proteinG: 0, carbG: 22, sugarG: 30, fatG: 0, fibreG: 0, alcoholG: 20, caffeineMg: 0 } };
+  const none = { name: '', amount: 0, unit: 'g', nutrients: {} };
+  const at = { date: '2026-12-19', time: '11:30' };
+  const out = {
+    entries: [
+      { habit: 1, amount: 1, ...at, note: 'at the market', tags: [], food: wine },
+      { habit: 2, amount: 1, ...at, note: '', tags: [], food: { ...wine, name: 'mulled wine' } },
+      { habit: 1, amount: 3, ...at, note: '', tags: [], food: none },
+      { habit: 1, amount: 1, ...at, note: '', tags: [], food: { ...wine, name: 'Port', unit: 'ml', amount: 99999 } },
+    ],
+    meals: [], moods: [], weighIns: [], rest: 'none',
+  };
+  const habits = [{ n: 1, name: 'Booze', unit: '1 drink', archived: false }, { n: 2, name: 'Sugar', unit: '1 time', archived: false }];
+  const req = (text) => data({ ability: null, domain: undefined, parts: {}, text, card: { ...data().card, habits } });
+  const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], req('mulled wine at the market'));
+  const [drink, cigs, port] = r.reply.actions;
+  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['meal.log', 'entry.log', 'entry.log']);
+  const { counts, ...item } = drink.input.items[0];
+  assert.deepEqual(counts, [
+    { habit: 1, quantity: 1, note: 'at the market', tags: [] }, { habit: 2, quantity: 1, note: '', tags: [] },
+  ]);
+  assert.deepEqual(item, { name: 'Mulled wine', amount: 250, unit: 'ml', nutrients: { kcal: 228, proteinG: 0, carbG: 22, sugarG: 22, fatG: 0, fibreG: 0, alcoholG: 20 } });
+  assert.equal(cigs.input.amount, 3);
+  assert.equal(port.input.amount, 1, 'food the phone would refuse never costs the entry');
+
+  const unticked = await run([routed('log', 'habits'), text(JSON.stringify(out))], req('mulled wine'), ['habits']);
+  assert.ok(unticked.reply.actions.every((a) => a.tool === 'entry.log'));
+  assert.equal(JSON.stringify(unticked.client.requests[1]).includes('alcoholG'), false);
+});
+
+test('a drink is changed once: by its entry, whichever way round the two are called', async () => {
+  const wine = { name: 'Mulled wine', amount: 250, unit: 'ml', counts: [{ habitId: 'h-booze', quantity: 1, entryId: 'e-1' }] };
+  const parts = { ...PARTS, meals: { meals: [{ id: 'e-1', day: '2026-12-19', text: 'Mulled wine', items: [wine] }, ...PARTS.meals.meals] } };
+  const entry = ['a', 'entry_edit', { entryId: 'e-1', quantity: 2 }];
+  const food = ['b', 'fix_meal', { mealId: 'e-1', items: [{ name: 'Mulled wine', amount: 500, unit: 'ml' }] }];
+  const other = ['c', 'fix_meal', { mealId: 'meal-1', text: 'Two wraps' }];
+  for (const calls of [[entry, food, other], [food, entry, other]]) {
+    const r = await run([uses(...calls), text('')], data({ parts, text: 'that was 2 mugs, and I had two wraps' }));
+    assert.deepEqual(r.reply.actions.map((a) => [a.tool, a.input.entryId ?? a.input.mealId]), [['entry.edit', 'e-1'], ['meal.fix', 'meal-1']]);
+  }
+});
+
+test('a desk\'s log_meal may only count a habit the phone sent', async () => {
+  const drink = (habitId) => ['a', 'log_meal', { day: '2026-12-19', text: 'Port', items: [{ name: 'Port', amount: 50, unit: 'ml', counts: [{ habitId, quantity: 1 }] }] }];
+  const req = data({ domain: 'food', text: 'and a port', parts: PARTS });
+  const r = await run([uses(drink('nope')), uses(drink(PARTS.habits.habits[0].id)), text('')], req);
+  assert.deepEqual(r.reply.actions.map((a) => a.input.items[0].counts[0].habitId), [PARTS.habits.habits[0].id]);
 });
 
 test('log: what no row holds takes the whole message to its desk', async () => {
