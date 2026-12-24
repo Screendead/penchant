@@ -38,9 +38,9 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: back on the Flutter app, 0.2.0 (3351) from `master`, installed 2026-12-21 at his request after
-  his first look at the Swift app (item 0m). His Mac keeps Flutter build 3155. The Swift app goes back on his phone
-  when he says so (item 0m), after Claude has run it end to end.
+- Jack's iPhone: the Swift app, 0.3.0 (4327) from `rebuild` at 343d4b5b, installed 2026-12-24 on his "Yes, install
+  it" (item 0m), over the Flutter app's 0.2.0 (3351), which goes back on from `master` if he asks. His Mac keeps
+  Flutter build 3155.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
@@ -197,8 +197,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **Where it stands (2026-12-23, midnight).** Every fault of the check is fixed or waits on hardware, with a dozen
-     found while driving. Nothing is on Jack's phone: "Wait for the coach" (19:31), so he is asked again, with clips.
+   - **Where it stands (2026-12-24, 15:40).** Every fault of the check is fixed or waits on hardware, with 44 more
+     found while driving. The build is on Jack's phone ("Yes, install it"); its first 75 seconds logged no refused read
+     or write, and production has every index it needs. Next: his ten minutes with the Watch on, then whatever they
+     turn up, before anything new.
    - **In, and used on the Simulator** with the real coach on a journal of 5,000 to 10,000 entries: Today, one-tap
      logging, the label reader, the three themes, food, dinners and shopping, the plan, a whole session on the phone
      alone and another on the Watch alone, History, the weekly review, Call it, the letter, and the coach changing all
@@ -224,7 +226,8 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
      - A picture is "the one he picked" only where the record shows him picking it.
    - **Timing a tap**: launch a Debug build with `PENCHANT_LATENCY_PROBE=1` (and `PENCHANT_LATENCY_PROFILE=1` for where
      the time went) and read the log's `com.screendead.penchant.latency` (`App/Spine/LatencyHarness.swift`).
-   - Jack's phone keeps the Flutter app until he says to install; the Swift app has the same bundle id and replaces it.
+   - `devicectl … launch --console` closes the app when the capture is stopped, so never stop one while Jack may be in
+     the app: say when it runs, and open the app again after.
 
 0c. **The M0 probes** [Mac], one `needs-mac` issue: first the in-place upgrade on the Simulator (the old Flutter
     build installed in a Simulator, then the Swift build over it, reading the old app's keychain item for the journal
