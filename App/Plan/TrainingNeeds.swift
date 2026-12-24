@@ -30,7 +30,7 @@ import Store
 
     static func doneToday(_ journal: JournalModel) -> Bool {
         let today = journal.today.text
-        return journal.sessionLogs.contains { $0.plannedFor == today && $0.outcome != .skipped && !$0.isSnack }
+        return journal.sessionLogs.contains { $0.plannedFor == today && $0.outcome == .done && !$0.isSnack }
     }
 
     static func next(_ journal: JournalModel) -> ScheduledMoment? {
