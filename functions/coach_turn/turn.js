@@ -68,7 +68,10 @@ function numeralsFromSent(text, sent) {
   return nums.every((n) => sent.includes(n));
 }
 
-const ANSWERED_BY_VIEW = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
+const ASKS_A_FIGURE = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
+const COMPARES = /\b(compared?|than|versus|vs|or|between|against|differ\w*|more|less|fewer|usually|usual|average|normal|change[ds]?)\b/i;
+// A figure or a day is on the view; which of two is the more is not.
+const answeredByView = (asked) => ASKS_A_FIGURE.test(asked) && !COMPARES.test(asked);
 
 // For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
 const PLACE = /\b(above|below|beneath|underneath)\b/i;
@@ -747,7 +750,7 @@ async function runTools(ctx, req, ability, short) {
       const sound = numeralsFromSent(text, sent) && placed !== '';
       // The view alone answers how many or when; and words beside one are dropped when nothing was counted yet, which makes
       // a verdict a guess, or when they give a figure the phone never sent.
-      if (blocks.length > 0) text = sound && counted && !ANSWERED_BY_VIEW.test(req.text ?? '') ? placed : '';
+      if (blocks.length > 0) text = sound && counted && !answeredByView(req.text ?? '') ? placed : '';
       else if (text !== '') text = sound ? placed : 'I can\'t answer that from your journal.';
       for (const b of blocks) {
         const alt = withoutPlaceWords(b.alt);
