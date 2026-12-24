@@ -108,6 +108,11 @@ import Store
                         if let v = item.nutrients.values[n], v > 0 { i[n.rawValue] = number(v) }
                     }
                     if m.via != nil { i["tap"] = .bool(true) }
+                    if item.isCounted {
+                        i["counts"] = .array((item.counts ?? []).map {
+                            .object(["habitId": .string($0.habit), "quantity": number($0.amount), "entryId": .string($0.entry)])
+                        })
+                    }
                     return .object(i)
                 }),
         ]

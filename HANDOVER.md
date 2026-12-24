@@ -38,14 +38,21 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0, first installed 2026-12-24 on his "Yes, install it" (item 0m), over the Flutter
-  app's 0.2.0 (3351), which goes back on from `master` if he asks. His Mac keeps Flutter build 3155.
+- Jack's iPhone: the Flutter app again, 0.2.0 (3365), since 22:21 on 2026-12-24: "put the old app on my phone so i can
+  still log stuff". The Swift app was on it for seven hours that day (0.3.0, 4327). **It goes back only when he says so.**
+  His Mac keeps Flutter build 3155.
 - **The coach first answered on the live server on 2026-12-24.** Jack's first message failed ("Claude is busy"): since
   its first deploy on 19 December `coachTurn` had read Firestore as an identity with no role there, and every local
   drive passed, because the emulators check no access. Asked for the role, Jack said "why would it need that when the
   old app works fine?"; it does not, so the coach now opens no database (#842, `docs/architecture/server.md`). His words
   would also have lost the drink in them: it now logs everything it is told (#843; `coach-log-trial.js` scores it).
   Before saying a function works live, read its identity's roles and find one live call that worked.
+- **A drink is food and a habit's entry, one event** (Jack, 2026-12-24: "it's also a food, so it has nutrients and amounts
+  and stuff. the previous app's coach did that"; the plan said so and it was never built). `OneEvent` (Actions) saves,
+  changes, moves, deletes and undoes the two together; a meal has its first entry's id. The coach sends each such thing as
+  one `meal.log` whose item carries `counts`. Not brought over from the older app: "counted by what it holds" for food
+  typed on the Food page without the coach, matching a tap to what the coach is told after it, and a habit's usual food
+  (cut by the plan).
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the

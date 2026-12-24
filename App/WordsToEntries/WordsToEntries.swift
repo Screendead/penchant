@@ -67,8 +67,9 @@ import Store
             case "weight.log":
                 if let row = weight(action.input, days: days, journal: journal) { others.append(row) } else { refused += 1 }
             case MealLog.id.rawValue:
-                if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                if let (input, lost) = meal(action.input, text: text, now: now, days: days, journal: journal) {
                     others.append((.meal(input), FoodCoach.mealLine(input, journal: journal)))
+                    refused += lost
                 } else {
                     refused += 1
                 }
@@ -96,6 +97,40 @@ import Store
         for (kind, line) in others { add(kind, ticked: true, line) }
         if refused > 0 { add(.unread(""), ticked: false, "Left out \(refused) I couldn't match to your words") }
         return rows
+    }
+
+    /// A meal, each thing in it counted to the habit its number names once that passes an entry's own checks, and how many
+    /// did not.
+    static func meal(_ input: WireValue, text: String, now: Date, days: [DayKey], journal: JournalModel) -> (MealLog.Input, lost: Int)? {
+        guard case .object(var o) = input else { return nil }
+        let items = o["items"]?.array ?? []
+        o["items"] = .array(items.map { item in
+            guard case .object(var i) = item else { return item }
+            i["counts"] = nil
+            return .object(i)
+        })
+        guard var meal = FoodCoach.decode(MealLog.Input.self, .object(o)) else { return nil }
+        var lost = 0
+        for (n, item) in items.enumerated() {
+            for count in item["counts"]?.array ?? [] {
+                guard case .object(var said) = count else { continue }
+                said["date"] = o["day"]
+                said["time"] = o["time"]
+                let checked = EntryChecks.check(
+                    .object(JSONObject(["entries": .array([entry(.object(said), now: now, journal: journal)])])), mode: .days,
+                    text: text, now: now, days: days, habits: numbered(journal), model: journal.days)
+                guard let draft = checked.entries.first, let habit = journal.habit(draft.habit.id) else {
+                    lost += 1
+                    continue
+                }
+                meal.items[n].counts = (meal.items[n].counts ?? []) + [
+                    MealCountInput(
+                        habitId: habit.id, quantity: draft.amount, tags: draft.triggers.isEmpty ? nil : draft.triggers,
+                        note: draft.note.flatMap { note($0, beyond: habit, journal) })
+                ]
+            }
+        }
+        return (meal, lost)
     }
 
     /// A meal with no time takes the one the rest of the sentence was said with ("a glass at 10 last night and two

@@ -355,7 +355,7 @@ struct MealFlow: View {
                             value: amount, unit: item.amount == 1 ? item.unit : item.unit + "s", in: 0.25...20, step: 0.25,
                             text: { journal.number($0) })
                     }
-                    Text(MealWords.figures([item], journal: journal)).type(TypeScale.bodyL, .muted)
+                    FigureRows(item: item)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -435,6 +435,36 @@ struct MealFlow: View {
     }
 }
 
+/// Every figure known of one food, for the amount it is; what it has none of is left out.
+private struct FigureRows: View {
+    let item: MealItemInput
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        let known = NutrientNames.order.filter { (item.nutrients?[$0.rawValue] ?? 0) > 0 }
+        if known.isEmpty {
+            Text(MealWords.figures([item], journal: journal)).type(TypeScale.bodyL, .muted)
+        } else {
+            VStack(spacing: Space.m) {
+                ForEach(known, id: \.self) { n in
+                    HStack {
+                        Text(NutrientNames.name(n)).type(TypeScale.bodyL)
+                        Spacer(minLength: Space.m)
+                        Text(figure(n)).type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    /// "~33 g", with a tenth under ten.
+    private func figure(_ n: Nutrient) -> String {
+        let v = item.nutrients?[n.rawValue] ?? 0
+        return "\(item.est != false ? "~" : "")\(journal.number(v < 10 ? (v * 10).rounded() / 10 : v.rounded())) \(NutrientNames.unit(n))"
+    }
+}
+
 /// One meal on the check page: its words, its time to change, its figures, and each thing in it.
 private struct MealCheckRow: View {
     @Binding var draft: FoodMatcher.Draft
@@ -460,6 +490,7 @@ private struct MealCheckRow: View {
                     .tint(look.palette.accent.color)
             }
             if titled { Text(MealWords.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
+            if let counts = journal.countWords(draft.items) { Text(counts).type(TypeScale.body, .muted) }
             if let workOut { QuietButton("Work out the figures", ink: .text, action: workOut) }
             if single {
                 VStack(alignment: .leading, spacing: 0) {
@@ -490,12 +521,20 @@ private struct MealCheckRow: View {
 }
 
 enum MealWords {
-    /// "520 kcal · 31 g protein", "~" before a figure with an estimate in it, or that the figures are not known.
+    /// "~250 ml", for one thing weighed or measured.
+    @MainActor static func size(_ items: [MealItemInput], journal: JournalModel) -> String? {
+        guard items.count == 1, let item = items.first, ["g", "ml"].contains(item.unit) else { return nil }
+        return "\(item.est != false ? "~" : "")\(journal.number(item.amount.rounded())) \(item.unit)"
+    }
+
+    /// "520 kcal · 31 g protein", "~" before a figure with an estimate in it, or that the figures are not known. A drink's
+    /// "0 g protein" says nothing.
     @MainActor static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
         func total(_ n: Nutrient) -> String? {
             let given = items.filter { $0.nutrients?[n.rawValue] != nil }
             guard !given.isEmpty else { return nil }
             let sum = given.reduce(0) { $0 + ($1.nutrients?[n.rawValue] ?? 0) }
+            if n == .proteinG, sum < 0.5 { return nil }
             return (given.contains { $0.est != false } ? "~" : "") + journal.number(sum.rounded())
         }
         let parts = [total(.kcal).map { "\($0) kcal" }, total(.proteinG).map { "\($0) g protein" }].compactMap { $0 }

@@ -96,10 +96,17 @@ struct FoodPast: Sendable {
                 }
                 day = day.adding(days: 1)
             }
+            // A drink logged as food has its figure there already.
+            var asFood: [Nutrient: Set<String>] = [:]
+            for item in meals.flatMap(\.items) {
+                for n in [Nutrient.caffeineMg, .alcoholG] where item.nutrients.values[n] != nil {
+                    asFood[n, default: []].formUnion((item.counts ?? []).map(\.entry))
+                }
+            }
             for entry in entries {
                 guard let strength = strengths[entry.viceID], let amount = strength.of(HabitUse(entry: entry)) else { continue }
                 let n: Nutrient? = strength.unit == .mg ? .caffeineMg : strength.unit == .ukUnit ? .alcoholG : nil
-                if let n { out[model.day(containing: entry.createdAt.date), default: [:]][n, default: 0] += amount }
+                if let n, asFood[n]?.contains(entry.id) != true { out[model.day(containing: entry.createdAt.date), default: [:]][n, default: 0] += amount }
             }
             return FoodPast(figures: out)
         }.value

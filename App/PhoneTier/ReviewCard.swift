@@ -48,17 +48,7 @@ struct ReviewCard: View {
                     let said = journal.words(row)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         ChoiceRow(said.title, detail: said.detail, selected: row.ticked) { row.ticked.toggle() }
-                        if row.ticked, changing || row.asksHowMany, case .entry(let input) = row.kind {
-                            AmountStepper(
-                                value: Binding(
-                                    get: { input.quantity },
-                                    set: { q in
-                                        var next = input
-                                        next.quantity = q
-                                        row.kind = .entry(next)
-                                    }),
-                                unit: "", in: 0.5...99, step: 0.5, compact: true)
-                        }
+                        if row.ticked, changing || row.asksHowMany { CountStepper(row: $row) }
                     }
                 }
             }
@@ -66,7 +56,7 @@ struct ReviewCard: View {
                 saved = true
                 save(rows)
             }
-            if !saved, !changing, rows.contains(where: { $0.ticked && !$0.asksHowMany && $0.isEntry }) {
+            if !saved, !changing, rows.contains(where: { $0.ticked && !$0.asksHowMany && $0.quantity != nil }) {
                 QuietButton("Change an amount") { changing = true }.frame(maxWidth: .infinity)
             }
         }
@@ -88,6 +78,37 @@ struct ReviewCard: View {
     }
 }
 
+/// How many of the habit a row counts; nothing for a row no habit counts.
+struct CountStepper: View {
+    @Binding var row: ReviewItem
+
+    var body: some View {
+        if row.quantity != nil {
+            AmountStepper(
+                value: Binding(get: { row.quantity ?? 1 }, set: { row.quantity = $0 }), unit: "", in: 0.5...99, step: 0.5, compact: true)
+        }
+    }
+}
+
 extension ReviewItem {
-    fileprivate var isEntry: Bool { if case .entry = kind { true } else { false } }
+    /// How many of its habit the row counts; more of a drink is more food.
+    var quantity: Double? {
+        get {
+            switch kind {
+            case .entry(let input): input.quantity
+            case .meal(let input): input.counted?.count.quantity
+            default: nil
+            }
+        }
+        set {
+            guard let newValue else { return }
+            switch kind {
+            case .entry(var input):
+                input.quantity = newValue
+                kind = .entry(input)
+            case .meal(let input): kind = .meal(input.counted(newValue))
+            default: break
+            }
+        }
+    }
 }

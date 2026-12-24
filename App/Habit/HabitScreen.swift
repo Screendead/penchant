@@ -115,8 +115,9 @@ struct HabitScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(last), id: \.id) { entry in
                 let day = journal.days.day(containing: entry.createdAt.date)
+                let amount = journal.amountWords(journal.amount(of: entry), of: habit)
                 LinkRow(
-                    journal.amountWords(journal.amount(of: entry), of: habit), lead: journal.timeWords(entry.createdAt.date),
+                    journal.food(of: entry.id).map { "\(amount), \($0.item.name.lowercased())" } ?? amount, lead: journal.timeWords(entry.createdAt.date),
                     value: day == journal.today ? "Today" : journal.dayWords(day)
                 ) { navigator.start(.entryEdit(id: entry.id)) }
             }

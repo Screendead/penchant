@@ -17,11 +17,14 @@ struct ProteinDay {
 
     var aimWords: String { "\(aim.rough ? "~" : "")\(aim.low)–\(aim.high) g" }
 
-    /// Each meal's protein in the day's order; nil where no item gave one.
+    /// Each meal's protein in the day's order; nil where no item gave one. A habit's drink with none is not one of the
+    /// day's meals.
     var perMeal: [Double?] {
-        food.meals.map { meal in
+        food.meals.compactMap { meal -> Double?? in
             let given = meal.items.compactMap { $0.nutrients.values[.proteinG] }
-            return given.isEmpty ? nil : given.reduce(0, +)
+            let sum = given.isEmpty ? nil : given.reduce(0, +)
+            if (sum ?? 0) < 0.5, !meal.items.isEmpty, meal.items.allSatisfy(\.isCounted) { return nil }
+            return .some(sum)
         }
     }
 

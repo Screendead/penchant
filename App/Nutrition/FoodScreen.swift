@@ -66,6 +66,8 @@ extension JournalModel {
         let unit: StrengthUnit = n == .caffeineMg ? .mg : .ukUnit
         var total = n == .caffeineMg ? food : food.map { $0 / FigureStrength.gramsPerUkUnit }
         for entry in entries {
+            // A drink logged as food has its figure there already.
+            if self.food(of: entry.id)?.item.nutrients.values[n] != nil { continue }
             guard let strength = habit(entry.viceID)?.strength, strength.unit == unit,
                 let amount = FigureStrength(strength).of(HabitUse(entry: entry))
             else { continue }
@@ -85,7 +87,8 @@ extension JournalModel {
     /// The day's timed meals as dots and its logged sessions as arcs, for the dial's rim.
     func rimMarks(on day: DayKey) -> [RimMark] {
         var out: [RimMark] = []
-        for (id, meal) in meals where meal.day == day.text {
+        // A drink's entry has its bead already.
+        for (id, meal) in meals where meal.day == day.text && (meal.items.isEmpty || !meal.items.allSatisfy(\.isCounted)) {
             guard let time = meal.time, let minute = Self.minute(time) else { continue }
             out.append(RimMark(id: "meal-\(id)", minute: minute, label: "\(meal.text), \(time)"))
         }
@@ -181,8 +184,9 @@ private struct MealRow: View {
                     Spacer(minLength: 0)
                     if id != nil { Chevron() }
                 }
-                Text(MealWords.figures(items, journal: journal)).type(TypeScale.bodyS, .muted)
-                if !given.isEmpty { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
+                Text([journal.countWords(items), MealWords.figures(items, journal: journal)].compactMap { $0 }.joined(separator: " · "))
+                    .type(TypeScale.bodyS, .muted)
+                if given.reduce(0, +) >= 0.5 { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
