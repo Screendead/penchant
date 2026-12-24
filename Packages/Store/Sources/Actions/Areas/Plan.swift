@@ -369,12 +369,21 @@ enum PlanRules {
         return try? change(&s)
     }
 
-    /// Rewrites the stored state with `change` while its `rev` is still the one read; when another device wrote in
-    /// between, reads again and decides again, once. Returns what to take back.
+    /// `rewrite`, and what of the plan to take back.
     static func commit(
         _ action: ActionID, in journal: Journal, ctx: ActionContext, sealer: Sealer,
         _ change: (inout CoachState) throws(PlanRefusal) -> Void
     ) async throws -> PlanUndo {
+        let (before, after) = try await rewrite(action, in: journal, ctx: ctx, sealer: sealer, change)
+        return PlanUndo(before: before, after: after)
+    }
+
+    /// Rewrites the stored state with `change` while its `rev` is still the one read; when another device wrote in
+    /// between, reads again and decides again, once. Returns the state as it was and as it is.
+    static func rewrite(
+        _ action: ActionID, in journal: Journal, ctx: ActionContext, sealer: Sealer,
+        _ change: (inout CoachState) throws(PlanRefusal) -> Void
+    ) async throws -> (before: CoachState, after: CoachState) {
         for attempt in 0..<2 {
             let copy = try await journal.coachState()
             var before = CoachState()
@@ -395,7 +404,7 @@ enum PlanRules {
                 uid: ctx.person, plaintext: plaintext, rev: (copy?.rev ?? 0) + 1, createdAt: ctx.now, sealer: sealer)
             do {
                 try await journal.applyCoachState(write, basedOn: copy?.rev, action: action.rawValue)
-                return PlanUndo(before: before, after: after)
+                return (before, after)
             } catch CoachStateWriteError.stale where attempt == 0 {
                 continue
             }

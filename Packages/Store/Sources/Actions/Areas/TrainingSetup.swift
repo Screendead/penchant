@@ -225,7 +225,7 @@ enum CoachStateEdit {
     static func object(_ v: JSONValue?) -> JSONObject { v?.object ?? JSONObject() }
 
     static let intakeID = Schema.string(
-        minUTF16: 3, maxUTF16: 40, pattern: "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$")
+        minUTF16: 2, maxUTF16: 40, pattern: "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$")
 }
 
 /// Reads the app state, changes it as JSON so keys this build does not know survive, and writes it only over the

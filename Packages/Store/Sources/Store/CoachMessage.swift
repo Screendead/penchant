@@ -8,7 +8,7 @@ public enum CoachTrigger: String, Sendable {
     case message, afterSession, weekStart, verdictDue, quiet, checkIn, intakeDone, retry, breach
 }
 
-public enum Grade: String, Sendable {
+public enum Grade: String, CaseIterable, Sendable {
     case a = "A", b = "B", c = "C", d = "D", f = "F"
 }
 

@@ -112,6 +112,14 @@ public enum RefusalCode: String, CaseIterable, Sendable, Comparable {
     case clinical
     /// Call it's guess with its low end above its high end.
     case range
+    // The coach's book (`CoachBook.swift`; the older coach's codes in functions/coach_talk.js).
+    /// As many notes, commitments, check-ins, questions or suggestions as it keeps.
+    case full
+    case notOwed = "not_owed"
+    /// A check-in outside 07:00 to 21:59.
+    case hour
+    /// Words that may not show on a lock screen: a figure, a link or a habit's name.
+    case noticeWords = "notice_words"
 
     public static func < (a: RefusalCode, b: RefusalCode) -> Bool { a.rawValue < b.rawValue }
 }

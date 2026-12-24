@@ -27,6 +27,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
     /// The coach state's plan parts as a plan or session action found them.
     case restorePlan(PlanUndo)
+    /// The records of the coach's lists an action changed, back as it found them.
+    case restoreBook(BookUndo)
     /// Food shelf documents back as an action found them, by id (`ShelfUndo`).
     case restoreShelves(ShelfUndo)
 }
@@ -195,6 +197,7 @@ public enum UndoAction: Action {
             return [.changed]
         }
         for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
+        for case .restoreBook(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         for case .restoreShelves(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         return []
     }
@@ -249,6 +252,8 @@ public enum UndoAction: Action {
                     s.usuals = usuals
                 }
             case .restorePlan(let u):
+                try await u.restore(in: journal, ctx: ctx, sealer: sealer)
+            case .restoreBook(let u):
                 try await u.restore(in: journal, ctx: ctx, sealer: sealer)
             case .restoreShelves(let u):
                 try await u.restore(in: journal, ctx: ctx)

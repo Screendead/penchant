@@ -10,10 +10,11 @@ public struct CoachState: Equatable, Sendable {
     /// `maxStateBytes`: the state's JSON past this is refused (`state_full`).
     public static let maxBytes = 240 * 1024
 
-    static let maxAuthoredWeeks = 3, maxMemory = 80, maxLedger = 2000, maxMedals = 500, maxVerdicts = 520
-    static let maxCommendations = 520, maxMeals = 60, maxPurchases = 30, maxCheckIns = 3, maxMoves = 60
+    package static let maxMemory = 80, maxCheckIns = 3, maxNotice = 120
+    static let maxAuthoredWeeks = 3, maxLedger = 2000, maxMedals = 500, maxVerdicts = 520
+    static let maxCommendations = 520, maxMeals = 60, maxPurchases = 30, maxMoves = 60
     static let maxWorkouts = 120, maxCommitments = 20, maxUndos = 24, maxRetestResults = 200, maxFoods = 200
-    static let maxAlbum = 300, maxNotice = 120, standingLevels = 8
+    static let maxAlbum = 300, standingLevels = 8
 
     public var v: Int64 = CoachState.version
     public var rev: Int64 = 0
@@ -253,7 +254,7 @@ extension CoachState {
         }
     }
 
-    public enum MemoryTopic: String, Sendable {
+    public enum MemoryTopic: String, CaseIterable, Sendable {
         case health, injury, body, food, schedule, preference, life, goal, other
     }
 
@@ -307,7 +308,7 @@ extension CoachState {
         }
     }
 
-    public enum CheckInTopic: String, Sendable { case session, week, food, general }
+    public enum CheckInTopic: String, CaseIterable, Sendable { case session, week, food, general }
 
     public struct PendingCheckIn: Equatable, Sendable {
         public var atMs: Int64
@@ -385,7 +386,7 @@ extension CoachState {
         }
     }
 
-    public enum CommitMeasure: String, Sendable { case sessions, workouts, minutes, km }
+    public enum CommitMeasure: String, CaseIterable, Sendable { case sessions, workouts, minutes, km }
     public enum CommitStatus: String, Sendable { case open, kept, broken }
 
     public struct Commitment: Equatable, Sendable {
@@ -565,12 +566,12 @@ extension CoachState {
         s.wholeMatch(of: /[a-z]+\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4}/.matchingSemantics(.unicodeScalar)) != nil
     }
 
-    public enum IntakeSection: String, Sendable {
+    public enum IntakeSection: String, CaseIterable, Sendable {
         case goals, history, health, body, activity, strength, diet, sleep, habits, schedule, kit, push, style, motivation,
             now
     }
 
-    public enum IntakeKind: String, Sendable { case text, choice, multi, scale, number, yesNo }
+    public enum IntakeKind: String, CaseIterable, Sendable { case text, choice, multi, scale, number, yesNo }
 
     public struct IntakeQuestion: Equatable, Sendable {
         public var id: String
@@ -660,7 +661,7 @@ extension CoachState {
     }
 
     public struct Intake: Equatable, Sendable {
-        static let maxCoachQuestions = 40
+        package static let maxCoachQuestions = 40
 
         /// By question id, in the order stored.
         public var answers: [(id: String, answer: IntakeAnswer)] = []
@@ -676,7 +677,7 @@ extension CoachState {
 
         public static func == (a: Intake, b: Intake) -> Bool { a.json == b.json }
 
-        static func read(_ v: JSONValue?) -> Intake {
+        package static func read(_ v: JSONValue?) -> Intake {
             let m = CoachRead.map(v)
             var s = Intake()
             for (k, v) in CoachRead.map(m["answers"]) where CoachState.intakeId(k) {
