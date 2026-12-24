@@ -505,7 +505,7 @@ struct TrainingSettingsScreen: View {
                     if let e { editor(e, profile) } else { page(profile) }
                 }
             } else {
-                SettingsPage(title: "Training") {
+                SettingsPage(title: "Training settings") {
                     LinkRow("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xxl)
                 }
             }
@@ -519,7 +519,7 @@ struct TrainingSettingsScreen: View {
 
     private func page(_ profile: TrainingProfile) -> some View {
         let a = SetupAnswers(profile: profile, intake: journal.appState.intake)
-        return SettingsPage(title: "Training") {
+        return SettingsPage(title: "Training settings") {
             VStack(spacing: 0) {
                 LinkRow("Goal", value: a.goalText ?? "Not set") { open(.goal, profile) }
                 LinkRow("Where and kit", value: SetupAnswers.Place.allCases.filter(a.places.contains).map(\.rawValue).joined(separator: ", ")) {

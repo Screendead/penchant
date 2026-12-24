@@ -9,7 +9,7 @@ struct FoodSettingsScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Food", back: { navigator.back() }) {
+        Page(navigator.settingsBack, back: { navigator.back() }) {
             Text("Food settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) {
                 LinkRow("About you") { navigator.start(.foodAnswers) }

@@ -281,6 +281,9 @@ enum FlowRoute: Hashable, Identifiable {
     /// Back from a pushed page.
     func back() { if !path.isEmpty { path.removeLast() } }
 
+    /// What a settings page says on its way back: Settings, or the place whose own row opened it.
+    var settingsBack: String { path.count > 1 ? "Settings" : place.name }
+
     func start(_ flow: FlowRoute) { self.flow = flow }
 
     /// Opens the flow a notification tap asks for; `lastTap` holds the tap.

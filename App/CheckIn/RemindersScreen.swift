@@ -31,7 +31,7 @@ struct RemindersScreen: View {
     private var allOff: Bool { settings.allRemindersOff }
 
     private var list: some View {
-        Page("Settings", back: { navigator.back() }) {
+        Page(navigator.settingsBack, back: { navigator.back() }) {
             Text("Reminders").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             RowGroup {
                 SwitchRow("Allow reminders", on: Binding(get: { !allOff }, set: { turnOffAll(!$0) }))

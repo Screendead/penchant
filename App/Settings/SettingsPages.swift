@@ -185,7 +185,7 @@ struct SettingsPage<Content: View>: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Page("Settings", back: { navigator.back() }) {
+        Page(navigator.settingsBack, back: { navigator.back() }) {
             Text(title).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             content
         }
