@@ -207,14 +207,14 @@ private struct ShoppingTile: View {
 
     var body: some View {
         let list = journal.shoppingList
-        let lines = list.buy + list.check
-        let got = lines.filter(\.ticked).count
+        let left = list.buy.filter { !$0.ticked }.count
+        let got = (list.buy + list.check).filter(\.ticked).count
         PlaceTile(
-            "Shopping", says: lines.isEmpty ? "Nothing to buy" : got == 0 ? "to buy" : "to buy, \(got) in the basket",
-            spoken: "\(lines.count - got) to buy", action: { navigator.open(.shopping) }
+            "Shopping", says: left + got == 0 ? "Nothing to buy" : got == 0 ? "to buy" : "to buy, \(got) in the basket",
+            spoken: "\(left) to buy", action: { navigator.open(.shopping) }
         ) {
-            TileFigure(lines.count - got)
-            if !lines.isEmpty { ShareBar(share: Double(got) / Double(lines.count)) }
+            TileFigure(left)
+            if left + got > 0 { ShareBar(share: Double(got) / Double(left + got)) }
         }
     }
 }

@@ -139,5 +139,9 @@ import Testing
         let stored = try #require(SessionLog.read(id: log.id, log.json))
         #expect(stored.served?.spec.title == "Breathe and stretch")
         #expect(countedMinutes(stored) == 10)
+        // One ended in its first half minute is not the whole plan done.
+        var brief = log
+        brief.startedAtMs = brief.loggedAtMs.map { $0 - 22_000 }
+        #expect(countedMinutes(brief) == 1)
     }
 }

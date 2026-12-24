@@ -227,7 +227,7 @@ public func countedMinutes(_ log: SessionLog) -> Int {
     if let h = log.heart { return h.minutes }
     if let start = log.startedAtMs, let end = log.loggedAtMs, end > start {
         let m = Int((Double(end - start) / 60_000).rounded())
-        if (1...600).contains(m) { return m }
+        if m <= 600 { return max(m, 1) }
     }
     return log.served?.minutes ?? 0
 }

@@ -72,6 +72,7 @@ struct ProteinRing: View {
                         .type(TypeScale.countXL, day.protein == nil && !day.food.meals.isEmpty ? .muted : .text)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("of \(day.aimWords)").type(TypeScale.bodyS, .muted).lineLimit(1)
+                    Text("protein").type(TypeScale.bodyS, .muted).lineLimit(1)
                 }
                 .padding(.horizontal, Space.xxl)
             }
