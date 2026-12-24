@@ -131,7 +131,7 @@ async function say([text, more, options = {}], client, meter) {
     v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? null, domain: options.domain, trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
     card: {
       now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: AREAS, has: { mood: true, notes: true }, needs: [],
-      habits: habits.map(([, name, unit], i) => ({ n: i + 1, name, unit, archived: false })),
+      habits: habits.map(([, name, unit], i) => ({ n: i + 1, name, unit: `1 ${unit.replace(/(ss|sh)es$/, '$1').replace(/([^s])s$/, '$1')}`, archived: false })),
       recent: (options.recent ?? []).map((t, i) => ({ who: i % 2 ? 'coach' : 'person', ability: i % 2 ? 'talk' : null, text: t, areas: [] })),
     },
   };

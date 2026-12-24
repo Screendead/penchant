@@ -5,7 +5,8 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { ACTS_CAP, DESKS, DESK_NAMES, MOODS, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, logSpec, settingValue } = require('./abilities.js');
+const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, settingValue } = require('./abilities.js');
+const { logRows, logSpec } = require('./log_rows.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { openGuides } = require('./guides.js');
@@ -305,9 +306,7 @@ async function runStructured(ctx, req, ability) {
   } else if (ability === 'log') {
     logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
     if (logInput == null) return { reason: 'invalid' };
-    spec = logSpec(logInput);
-    if (ctx.mealsOn) spec = withMeals(spec);
-    if (ctx.moodsOn) spec = withMoods(spec);
+    spec = logSpec(logInput, ctx);
     const words = entryReader.messageRequest(logInput).messages[0].content;
     const read = logInput.read == null ? '' : `\nAlready read (habit by number):\n${JSON.stringify(logInput.read)}`;
     input = [{ role: 'user', content: words + read }];
@@ -358,110 +357,20 @@ async function runStructured(ctx, req, ability) {
     text = 'Read.';
   } else {
     // The review card is built on the phone from these actions.
-    const { entries, dropped } = entryReader.checkEntries(out.entries, logInput);
+    const { rows, dropped, rest } = logRows(out, logInput, { ...ctx, view: checkView(req.parts, req.card, []) });
     ctx.stats.dropped += dropped;
-    const meals = ctx.mealsOn ? checkMeals(out.meals, logInput, req, ctx.stats) : [];
-    const moods = ctx.moodsOn ? checkMoods(out.moods, logInput) : [];
-    // Words routed here that record nothing were about something else.
-    if (entries.length === 0 && meals.length === 0 && moods.length === 0) {
-      return ctx.stats.routed && !ctx.handedOff ? { handOff: 'talk' } : { reason: 'unclear' };
+    // What no row can hold, or words that record nothing, go to a desk, which logs it all in one go.
+    if (rows.length === 0 || rest != null) {
+      if (ctx.stats.routed && !ctx.handedOff) {
+        ctx.domain = rest ?? ctx.domain;
+        return { handOff: 'talk' };
+      }
+      if (rows.length === 0) return { reason: 'unclear' };
     }
-    for (const e of entries) actions.push({ tool: 'entry.log', input: { ...e, note: ONLY_AMOUNT.test(e.note ?? '') ? '' : e.note } });
-    for (const m of meals) actions.push({ tool: 'meal.log', input: m });
-    for (const m of moods) actions.push({ tool: 'mood.log', input: m });
+    actions.push(...rows);
     text = 'Is this right?';
   }
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
-}
-
-// "a couple of beers" is the entry itself, not what was going on.
-const ONLY_AMOUNT = /^(last night|yesterday|today|tonight|this morning|earlier)$|^(had |drank |ate )?(a|an|one|two|three|four|five|six|\d+|some|a couple|a few|couple|few)( more)?( of)?( \S+){1,2}$/i;
-
-const MEAL_RULE = [
-  'Also give meals: each meal or snack they say they ate, one per time they name, with day from the dates listed,',
-  'time HH:mm or null when they name none, text what it was in a few words ("Kebab", "Whey and a banana"), and items: each',
-  'food with name, amount, unit (g, ml, serving or pack) and nutrients, your estimate for that whole amount.',
-  'Habit entries stay entries as before; meals [] when none.',
-].join(' ');
-
-const MEAL_ITEM = {
-  type: 'object',
-  properties: {
-    name: { type: 'string' },
-    amount: { type: 'number' },
-    unit: { type: 'string', enum: ['g', 'ml', 'serving', 'pack'] },
-    nutrients: {
-      type: 'object',
-      properties: Object.fromEntries(['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'].map((k) => [k, { type: 'number' }])),
-      required: ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'],
-      additionalProperties: false,
-    },
-  },
-  required: ['name', 'amount', 'unit', 'nutrients'],
-  additionalProperties: false,
-};
-const MEAL = {
-  type: 'object',
-  properties: {
-    day: { type: 'string' },
-    time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    text: { type: 'string' },
-    items: { type: 'array', items: MEAL_ITEM },
-  },
-  required: ['day', 'time', 'text', 'items'],
-  additionalProperties: false,
-};
-
-// The log specialist with meals beside its entries.
-function withMeals(spec) {
-  const schema = {
-    ...spec.schema,
-    properties: { ...spec.schema.properties, meals: { type: 'array', items: MEAL } },
-    required: [...spec.schema.required, 'meals'],
-  };
-  return { ...spec, schema, system: [...spec.system.slice(0, -1), MEAL_RULE, spec.system.at(-1)] };
-}
-
-const MOOD_RULE = [
-  'Also give moods: each feeling they say they have or had, one per time, with day from the dates listed, time HH:mm or',
-  'null, family and the closest word of that family, or null when none is close. "Feeling rough", "wiped out" and "good day"',
-  'are feelings too, a pain is not; strength 1 to 5 only when they give a number; moods [] when they name none.',
-  `Families and words: ${MOODS.map((f) => `${f.id}: ${f.words.join(' ')}`).join('; ')}.`,
-].join(' ');
-const MOOD = {
-  type: 'object',
-  properties: {
-    day: { type: 'string' },
-    time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    family: { type: 'string', enum: MOODS.map((f) => f.id) },
-    word: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    strength: { anyOf: [{ type: 'integer', enum: [1, 2, 3, 4, 5] }, { type: 'null' }] },
-  },
-  required: ['day', 'time', 'family', 'word', 'strength'],
-  additionalProperties: false,
-};
-function withMoods(spec) {
-  const schema = {
-    ...spec.schema,
-    properties: { ...spec.schema.properties, moods: { type: 'array', items: MOOD } },
-    required: [...spec.schema.required, 'moods'],
-  };
-  return { ...spec, schema, system: [...spec.system.slice(0, -1), MOOD_RULE, spec.system.at(-1)] };
-}
-
-// mood.log proposals as the phone's review card reads them: a date it was sent, a family and a word of that family.
-function checkMoods(raw, logInput) {
-  const days = new Set(logInput.dates.map((d) => d.date));
-  return (Array.isArray(raw) ? raw : []).filter((m) => m != null && typeof m === 'object' && days.has(m.day)).slice(0, 4).flatMap((m) => {
-    const family = MOODS.find((f) => f.id === m.family);
-    if (family == null) return [];
-    const word = {
-      ...(family.words.includes(m.word) ? { word: m.word } : {}), ...(Number.isInteger(m.strength) && m.strength >= 1 && m.strength <= 5 ? { strength: m.strength } : {}),
-    };
-    // The phone reads a date with a time, or neither, which is now.
-    const at = typeof m.time === 'string' && TIME.test(m.time) ? { date: m.day, time: m.time } : m.day === logInput.now.slice(0, 10) ? {} : { date: m.day };
-    return [{ family: family.id, ...word, ...at }];
-  });
 }
 
 // The label's rows as the page's figures; one outside what a label can say is dropped.
@@ -478,31 +387,6 @@ function labelFigures(out) {
     else read[of][what] = value;
   }
   return read;
-}
-
-const MEAL_TOOL = DESKS.food.find((t) => t.id === 'meal.log');
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-// meal.log proposals from the log specialist: a day it was sent, the first meal of each time, each passing meal.log's check.
-function checkMeals(raw, logInput, req, stats) {
-  const days = new Set(logInput.dates.map((d) => d.date));
-  const view = checkView(req.parts, req.card, []);
-  const seen = new Set();
-  const out = [];
-  for (const m of Array.isArray(raw) ? raw : []) {
-    const time = m?.time == null ? null : m.time;
-    const ok = m != null && typeof m === 'object' && days.has(m.day) && (time === null || (typeof time === 'string' && TIME.test(time))) &&
-      typeof m.text === 'string' && m.text.trim() !== '' && m.text.length <= 300 && Array.isArray(m.items) &&
-      m.items.length >= 1 && m.items.length <= 12 && !seen.has(`${m.day} ${time}`);
-    const input = ok ? { day: m.day, ...(time ? { time } : {}), text: m.text, items: m.items } : null;
-    if (input == null || refusal(MEAL_TOOL, input, view) != null || out.length >= MAX_ACTIONS) {
-      stats.dropped++;
-      continue;
-    }
-    seen.add(`${m.day} ${time}`);
-    out.push(input);
-  }
-  return out;
 }
 
 // The tools the server answers itself, each {content, error?}. A shown block or a proposed action joins the turn.

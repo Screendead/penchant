@@ -75,7 +75,13 @@ else).
     `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
   - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
     proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins.
-  - `log` gives meals under Food and moods under Mood beside its entries; words that record nothing go to talk.
+  - `log` (`log_rows.js`) fills the phone's "Is this right?" card: entries, meals under Food, moods under Mood, weigh-ins. A
+    wrong amount there is one tap to change and a missing row is never seen, so its rules ask for every row, where the
+    older `readEntries` leaves out what it is unsure of, and its checks mend a row (a missing or future time, a note that is
+    not a quote, figures the phone would refuse) rather than drop it. What no row can hold (a workout, a question) goes to
+    talk with the whole message, as do words that record nothing. What a habit counts, and how much a bottle or a mug is, is
+    one text (`COUNTING`) for `log` and every desk, and every desk can log an entry and a meal.
+    `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key.
   - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. In talk, `labelPhoto` goes to the food
     desk and `kitPhoto` (Training) to training; the model sees a photo once and `carry` never holds one.
   - `breach` (one `decide`, 25 s, needs Health and Training), `weekStart` and `intakeDone` (Opus, ends with `set_week`) are

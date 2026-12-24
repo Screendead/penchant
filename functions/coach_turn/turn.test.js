@@ -411,8 +411,8 @@ test('log reads parts.log as the phone sends it and proposes entry.log in the re
     { habit: 60, amount: 1, date: '2026-12-19', time: '13:00', note: '', tags: [] },
   ] })] });
   assert.equal(r.result.done.reason, 'ok');
-  assert.equal(r.result.done.reply.actions.length, 1, 'the future entry is dropped');
-  const e = r.result.done.reply.actions[0];
+  const [e, later] = r.result.done.reply.actions;
+  assert.equal(later.input.time, '12:00', 'a time still to come is now');
   assert.equal(e.tool, 'entry.log');
   assert.deepEqual(Object.keys(e.input), ['habit', 'amount', 'date', 'time', 'note', 'tags']);
   assert.equal(e.input.habit, 60);
