@@ -208,7 +208,7 @@ import Store
         for line in lines { add(.entry(line.input), ticked: true, entryLine(line, journal)) }
         for id in hint?.named ?? [] {
             guard let habit = journal.habit(id) else { continue }
-            add(.entry(EntryLog.Input(habitId: id, quantity: 1)), ticked: false, "\(habit.name) · how many?")
+            add(.entry(EntryLog.Input(habitId: id, quantity: 1)), ticked: false, "\(habit.name) · \(ReviewItem.howMany)")
         }
         for (input, line) in moods(result) { add(.mood(input), ticked: true, line) }
         for weight in result.weights {
@@ -290,10 +290,12 @@ import Store
             }
             var applied = false
             if case .applied? = receipt?.outcome { applied = true }
+            // A meal's card finds the meal's own words in its line.
+            let said = if case .meal = item.kind { item.line } else { journal.words(item).receipt }
             blocks.append(
                 CoachBlock(
                     .receipt(
-                        words: applied ? item.line : (receipt?.words ?? "That wasn't saved. Try it again."),
+                        words: applied ? said : (receipt?.words ?? "That wasn't saved. Try it again."),
                         undo: applied ? receipt?.undo?.id : nil, refused: !applied), did: item.kind.did))
             // Where a meal leaves the day, under its receipt.
             if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {

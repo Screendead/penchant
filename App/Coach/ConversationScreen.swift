@@ -17,6 +17,7 @@ struct ConversationScreen: View {
     @State private var following = true
 
     private static let working = "working"
+    private static let trying = "trying"
 
     /// How far the head is pulled down before letting go closes the conversation.
     static let pull: CGFloat = 96
@@ -112,13 +113,13 @@ struct ConversationScreen: View {
                     VStack(alignment: .leading, spacing: Space.l) {
                         if conversation.messages.isEmpty {
                             Spacer(minLength: Space.xl)
-                            TryList().transition(.identity)
+                            TryList().id(Self.trying).transition(.identity)
                         } else {
                             ForEach(conversation.messages) { message in
                                 MessageView(message: message, last: message.id == conversation.messages.last?.id)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[message.id] = $0 }
                                     .id(message.id)
-                                    .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                                    .transition(look.transition(.offset(y: Space.xl).combined(with: .opacity)))
                             }
                         }
                         if let working = conversation.working {
@@ -133,6 +134,9 @@ struct ConversationScreen: View {
                 .contentMargins(.vertical, Space.m, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom)
+                // While a turn is followed only `settle` moves the thread: kept at its end, it would run past the
+                // start of a long reply and come back.
+                .defaultScrollAnchor(following ? .top : .bottom, for: .sizeChanges)
                 .changes(on: conversation.messages.count)
                 .onScrollPhaseChange { _, phase in if phase == .interacting { following = false } }
                 .onChange(of: heights) { settle(scroller, room: room) }
@@ -162,10 +166,14 @@ struct ConversationScreen: View {
     /// window while it fits, else its start at the head.
     private func settle(_ scroller: ScrollViewProxy, room: CGFloat) {
         let messages = conversation.messages
-        guard following, let last = messages.last else { return }
+        guard following else { return }
+        // Cleared: the place the thread was left at is past the end of the suggestions.
+        guard let last = messages.last else { return scroller.scrollTo(Self.trying, anchor: .bottom) }
         // Said unasked, the coach's own message is the turn.
         let unasked = last.from == .coach && last.answers == nil && last.answeredBy != .phone
         let from = unasked ? messages.count - 1 : messages.lastIndex { $0.from == .person } ?? messages.count - 1
+        // Not laid out yet: its height calls this again.
+        guard messages[from...].allSatisfy({ heights[$0.id] != nil }) else { return }
         var tall = messages[from...].reduce(CGFloat(messages.count - 1 - from) * Space.l) { $0 + (heights[$1.id] ?? 0) }
         if conversation.working != nil { tall += Space.l + (heights[Self.working] ?? 0) }
         withAnimation(look.change()) {

@@ -97,7 +97,7 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case text(String)
         /// A change made: its line, and Undo while `undo` names a live token. `refused`: quiet style, no Undo.
         case receipt(words: String, undo: String?, refused: Bool)
-        /// What was read when a phrase was not read whole: editable, then "Save ticked".
+        /// What was read when a phrase was not read whole: editable, then saved.
         case review(heard: String, items: [ReviewItem])
         /// A number said for mood: the wheel, starting near that number's side, until a word is picked.
         case moodWheel(said: Int, outOf: Int)
@@ -398,15 +398,20 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn = task
         let outcome = await task.value
         turn = nil
-        working = nil
         // Stop: the call is dropped, nothing is applied and nothing is said.
-        guard let outcome, outcome.reason != .stopped, isShown(messageID) else { return }
+        guard let outcome, outcome.reason != .stopped, isShown(messageID) else {
+            working = nil
+            return
+        }
+        // While a reply's changes are being made the row stays; the reply takes its place.
+        if outcome.reason != .ok { working = nil }
         coach.allowance.band = outcome.band
         if outcome.reason != .offline { forget(messageID) }
         switch outcome.reason {
         case .ok:
             let answered = coach.handler(for: outcome.ability ?? plan.ability)
             let blocks = await answered.blocks(outcome, ask: ask, context: context)
+            working = nil
             coach.recordRead(outcome.read, at: context.journal.clock())
             let message = append(
                 .coach, blocks.isEmpty ? fallback : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
@@ -563,10 +568,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         PhoneTier.repick(heard, items, word: word, habitID: habitID, journal: context.journal, settings: context.settings)
     }
 
-    /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
+    /// A review card's Save: logs the ticked rows and puts the receipts in place of the card.
     func saveReview(_ block: CoachBlock, _ rows: [ReviewItem]) async {
         let blocks = await PhoneTier.save(rows, spoken: spoken(before: block), journal: context.journal)
-        swap(block, for: blocks)
+        swap(block, for: blocks, andItsQuestion: true)
     }
 
     /// A word picked on a `moodWheel` block: saves the mood and puts its receipt in place of the wheel.
@@ -583,12 +588,15 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false
     }
 
-    private func swap(_ block: CoachBlock, for blocks: [CoachBlock]) {
+    /// `andItsQuestion`: with the "Is this right?" that stood over the card, answered by the tap.
+    private func swap(_ block: CoachBlock, for blocks: [CoachBlock], andItsQuestion: Bool = false) {
         guard !blocks.isEmpty else { return }
         if let m = messages.firstIndex(where: { $0.blocks.contains { $0.id == block.id } }),
             let b = messages[m].blocks.firstIndex(where: { $0.id == block.id })
         {
-            messages[m].blocks.replaceSubrange(b...b, with: blocks)
+            var from = b
+            if andItsQuestion, b > 0, case .text(let asked) = messages[m].blocks[b - 1].kind, asked.count < 60, asked.hasSuffix("?") { from = b - 1 }
+            messages[m].blocks.replaceSubrange(from...b, with: blocks)
             watchExpiry(blocks)
         } else {
             append(.coach, blocks)

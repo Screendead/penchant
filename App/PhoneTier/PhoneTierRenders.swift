@@ -89,7 +89,7 @@ enum PhoneTierRenders {
         }
     }
 
-    /// The thread after "Save ticked" on a card where the person picked a habit.
+    /// The thread after Save on a card where the person picked a habit.
     @MainActor static func learned(_ name: String, _ said: String, picking: (String, String)) -> RenderCase {
         RenderCase(
             name,

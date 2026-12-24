@@ -56,7 +56,8 @@ extension PhoneTier {
         let units = "(?:use|switch to|change to|show (?:me )?|show weights? in|set (?:my |the )?units to|change (?:my |the )?units to|switch (?:my |the )?units to|weights? in)"
         if whole("\(units) (?:pounds|lbs?)") != nil { return ([.units], .name("pounds")) }
         if whole("\(units) (?:kilos?|kilograms?|kgs?)") != nil { return ([.units], .name("kilograms")) }
-        if let named = whole("(?:use|switch to|change to|change (?:my |the )?theme to|set (?:my |the )?theme to|go) (?:the )?([a-z]+)(?: theme| look)?|(?:the )?([a-z]+) theme"),
+        if let named = whole("(?:use|switch to|change to|change (?:my |the )?theme to|set (?:my |the )?theme to|go) (?:the )?([a-z]+)(?: theme| look)?|(?:the )?([a-z]+) theme")
+            ?? whole("(\(Theme.all.map(\.id).joined(separator: "|")))(?: mode| look)?"),
             let theme = Theme.all.first(where: { named.contains($0.id) })
         {
             return ([.theme], .name(theme.id))

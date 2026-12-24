@@ -195,6 +195,8 @@ extension TalkReplyTests {
         XCTAssertTrue(conversation.canTakeBack(neon[0]))
         await conversation.takeBack(neon)
         XCTAssertEqual(settings.name(.theme), "paper")
+        _ = await PhoneTier().answer("Terminal", spoken: false, context: context)
+        XCTAssertEqual(settings.name(.theme), "terminal", "its name alone is enough")
 
         settings.set(.crashReports, .on(false))
         let asked = await PhoneTier().answer("turn on crash reports", spoken: false, context: context).blocks
@@ -205,15 +207,36 @@ extension TalkReplyTests {
         XCTAssertTrue(settings.isOn(.crashReports))
     }
 
-    /// "had a coffee at 9 after the gym": the note is what the entry does not already say.
-    func testANoteThatOnlyRepeatsTheEntryIsDropped() async throws {
+    /// "had a coffee at 9 after the gym": the note is what the entry does not already say, in the person's words.
+    func testANoteIsCutToWhatItAdds() async throws {
         let journal = await PreviewJournal.model()
         let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
-        for (note, keeps) in [
-            ("a coffee at 9", false), ("two cups of coffee", false), ("last night", false), ("after the gym", true), ("coffee with Sam", true),
+        for (said, kept) in [
+            ("a coffee at 9", nil), ("two cups of coffee", nil), ("last night", nil), ("after the gym", "after the gym"),
+            ("coffee with Sam", "with Sam"), ("cup of decaf at 10 last night", "decaf"), ("a coffee at 9 after the gym", "after the gym"),
         ] {
-            XCTAssertEqual(WordsToEntries.saysMore(note, than: coffee, journal), keeps, note)
+            XCTAssertEqual(WordsToEntries.note(said, beyond: coffee, journal), kept, said)
         }
+    }
+
+    /// "a coffee at 10 last night and two slices of pizza": the pizza was then too, and the card says so.
+    func testAMealSaidInTheSameBreathTakesTheSameTime() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(WordsToEntries.numbered(journal).first { journal.habit($0.habit.id)?.name == "Coffee" })
+        let yesterday = journal.today.adding(days: -1)
+        let said = "coffee at 10 last night and two slices of pizza"
+        let rows = WordsToEntries.review(
+            [
+                ProposedAction(tool: "entry.log", input: .object([
+                    "habit": .number(Double(coffee.number)), "amount": .number(1), "date": .string(yesterday.text), "time": .string("22:00"),
+                    "note": .string(""), "tags": .array([]),
+                ])),
+                ProposedAction(tool: "meal.log", input: .object([
+                    "day": .string(yesterday.text), "text": .string("two slices of pizza"), "items": .array([]),
+                ])),
+            ], text: said, journal: journal)
+        XCTAssertEqual(rows.map { journal.words($0).title }, ["Coffee, 1 cup", "Two slices of pizza"])
+        XCTAssertEqual(rows.map { journal.words($0).when }, Array(repeating: "22:00, \(journal.dayWords(yesterday))", count: 2))
     }
 }
 

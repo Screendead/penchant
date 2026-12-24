@@ -321,7 +321,7 @@ struct MealFlow: View {
                     ForEach(others) { row in
                         HStack(spacing: Space.s) {
                             if case .entry(let entry) = row.kind { HabitDot(slot: journal.slot(of: entry.habitId), diameter: 12) }
-                            Text(row.line).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+                            Text(journal.words(row).receipt).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if let trouble { Text(trouble).type(TypeScale.body, .muted) }

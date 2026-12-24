@@ -281,12 +281,14 @@ struct OneToSave: View {
     static func fits(_ items: [ReviewItem]) -> Bool { items.count == 1 && items[0].kind.did != nil }
 
     var body: some View {
+        let said = journal.words(item)
         CoachCard {
             HStack(spacing: Space.m) {
                 ChangeMarkView(mark: ChangeMark(item.kind.did, journal))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).type(TypeScale.rowTitle)
-                    if let detail { Text(detail).type(TypeScale.body, .muted) }
+                    Text(said.title).type(TypeScale.rowTitle)
+                    // A meal's figures have their own row below.
+                    if let detail = drawsFigures ? said.when : said.detail { Text(detail).type(TypeScale.body, .muted) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -314,22 +316,7 @@ struct OneToSave: View {
         }
     }
 
-    private var parts: [String] { item.line.components(separatedBy: " · ") }
-
-    private var title: String {
-        if case .meal(let input) = item.kind { return input.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return parts.first ?? item.line
-    }
-
-    private var detail: String? {
-        switch item.kind {
-        case .meal(let input):
-            let day = DayKey(parsing: input.day).flatMap { $0 == journal.today ? nil : journal.dayWords($0) }
-            let when = [day, input.time].compactMap { $0 }.joined(separator: ", ")
-            return when.isEmpty ? nil : when
-        default: return parts.count > 1 ? parts.dropFirst().joined(separator: " · ") : nil
-        }
-    }
+    private var drawsFigures: Bool { if case .meal = item.kind { true } else { false } }
 
     private func total(_ meal: MealLog.Input, _ key: String) -> Double? {
         let given = meal.items.compactMap { $0.nutrients?[key] }

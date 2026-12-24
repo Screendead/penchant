@@ -186,6 +186,7 @@ public struct HabitDot: View {
 /// answers ("Something else"): muted, never ticked.
 public struct ChoiceRow: View {
     let title: String
+    let detail: String?
     let habitSlot: Int?
     let selected: Bool?
     let quiet: Bool
@@ -197,10 +198,11 @@ public struct ChoiceRow: View {
     static let tick: CGFloat = 22
 
     public init(
-        _ title: String, habitSlot: Int? = nil, selected: Bool? = nil, quiet: Bool = false,
+        _ title: String, detail: String? = nil, habitSlot: Int? = nil, selected: Bool? = nil, quiet: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
+        self.detail = detail
         self.habitSlot = habitSlot
         self.selected = quiet ? nil : selected
         self.quiet = quiet
@@ -212,7 +214,12 @@ public struct ChoiceRow: View {
         Button(action: action) {
             HStack(spacing: Space.s) {
                 if let habitSlot { HabitDot(slot: habitSlot) }
-                Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text)
+                    if let detail { Text(detail).type(TypeScale.bodyS, .muted) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Space.xs)
                 if selected != nil {
                     let ring = look.dot
@@ -223,7 +230,7 @@ public struct ChoiceRow: View {
                 }
             }
             .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xs)
+            .padding(.vertical, detail == nil ? Space.xs : Space.s)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
             .overlay {
