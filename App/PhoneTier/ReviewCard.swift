@@ -3,7 +3,7 @@ import Kit
 import SwiftUI
 
 /// The editable card of what was read when a phrase was not read whole: a row per `ReviewItem` to tick or change,
-/// then "Save ticked". A word taken for an unknown habit offers the person's habits; `pick` gives the rows again with
+/// then Save. A word taken for an unknown habit offers the person's habits; `pick` gives the rows again with
 /// that word read as the one picked. `save` gets the rows as left.
 struct ReviewCard: View {
     let heard: String
@@ -13,6 +13,7 @@ struct ReviewCard: View {
 
     @State private var rows: [ReviewItem]
     @State private var saved = false
+    @State private var changing = false
     @Environment(\.look) private var look
     @Environment(JournalModel.self) private var journal
 
@@ -44,9 +45,10 @@ struct ReviewCard: View {
                         }
                     }
                 } else {
+                    let said = journal.words(row)
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        ChoiceRow(row.line, selected: row.ticked) { row.ticked.toggle() }
-                        if row.ticked, case .entry(let input) = row.kind {
+                        ChoiceRow(said.title, detail: said.detail, selected: row.ticked) { row.ticked.toggle() }
+                        if row.ticked, changing || row.asksHowMany, case .entry(let input) = row.kind {
                             AmountStepper(
                                 value: Binding(
                                     get: { input.quantity },
@@ -60,14 +62,32 @@ struct ReviewCard: View {
                     }
                 }
             }
-            PrimaryButton(saved ? "Saved" : "Save ticked", enabled: !saved && rows.contains(where: \.ticked)) {
+            PrimaryButton(saved ? "Saved" : saveWords, enabled: !saved && rows.contains(where: \.ticked)) {
                 saved = true
                 save(rows)
             }
+            if !saved, !changing, rows.contains(where: { $0.ticked && !$0.asksHowMany && $0.isEntry }) {
+                QuietButton("Change an amount") { changing = true }.frame(maxWidth: .infinity)
+            }
         }
+        .changes(on: changing)
         .padding(Space.l)
         .card()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(heard)
     }
+
+    private var saveWords: String {
+        let all = rows.filter(\.savable).count, ticked = rows.filter(\.ticked).count
+        return switch (ticked, all) {
+        case (_, 1): "Save"
+        case (2, 2): "Save both"
+        case (all, _): "Save all \(all)"
+        default: "Save \(ticked)"
+        }
+    }
+}
+
+extension ReviewItem {
+    fileprivate var isEntry: Bool { if case .entry = kind { true } else { false } }
 }

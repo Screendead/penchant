@@ -375,8 +375,8 @@ struct SetupWhenPage: View {
                             Text(day.1)
                                 .type(TypeScale.rowTitle, on ? .onAccent : .text)
                                 .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
-                                .background(on ? look.palette.accent.color : look.palette.surface.color, in: Circle())
-                                .overlay(Circle().strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
+                                .background(on ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
+                                .overlay(look.dot.strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(day.2)
@@ -492,6 +492,7 @@ struct TrainingSettingsScreen: View {
 
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(CoachCenter.self) private var coach
     @State private var editing: Editing?
     @State private var answers = SetupAnswers()
 
@@ -526,17 +527,32 @@ struct TrainingSettingsScreen: View {
                 }
                 LinkRow("Loads", value: loadsValue(profile)) { open(.loads, profile) }
                 LinkRow("Schedule", value: scheduleValue(profile)) { open(.when, profile) }
-                LinkRow("Programme", value: profile.startWeek.map { "From week \($0)" }) { navigator.start(.startWeek) }
+                LinkRow("Starting point", value: StartWeekFlow.levels.last { $0.week <= profile.startWeek ?? 0 }?.title) { navigator.start(.startWeek) }
                 SwitchRow(
-                    "Let the coach run my plan",
+                    "Let the coach run my plan", value: heldBack,
                     on: Binding(
                         get: { journal.coachState.runsPlan },
-                        set: { on in Task { await journal.run(CoachSetRunsPlan.self, .init(on: on), confirmed: true) } }))
+                        set: { on in
+                            Task {
+                                await journal.run(CoachSetRunsPlan.self, .init(on: on), confirmed: true)
+                                if on, !coach.consent.ticked(.training) { navigator.start(.consent) }
+                            }
+                        }))
+                if journal.coachState.runsPlan, !coach.consent.ticked(.training) {
+                    LinkRow("Let your coach read your training") { navigator.start(.consent) }
+                }
                 LinkRow("About you") { navigator.open(.trainingAbout) }
             }
             .padding(.top, Space.xxl)
             SessionCueSwitches().padding(.top, Space.xl)
         }
+    }
+
+    /// Why the coach is not writing the plan it was asked to run: the programme's own weeks carry on meanwhile.
+    private var heldBack: String? {
+        guard journal.coachState.runsPlan else { return nil }
+        if !journal.account.emailVerified { return "Starts once your email is verified" }
+        return coach.consent.ticked(.training) ? nil : "Your coach can't read your training yet"
     }
 
     private func scheduleValue(_ p: TrainingProfile) -> String {
@@ -622,7 +638,7 @@ struct LoadsPage: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Dumbbells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 5, 7.5, 10", text: $dumbbells).keyboardType(.decimalPad)
+                    KitField("For example 5, 7.5, 10", text: $dumbbells).keyboardType(.numbersAndPunctuation)
                     if stored("db")?["t"] == .string("plates") && dumbbells.isEmpty {
                         Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
                     }
@@ -630,7 +646,7 @@ struct LoadsPage: View {
                 SwitchRow("In pairs", on: $pairs)
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Kettlebells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 8, 12, 16", text: $kettlebells).keyboardType(.decimalPad)
+                    KitField("For example 8, 12, 16", text: $kettlebells).keyboardType(.numbersAndPunctuation)
                     if stored("kb")?["t"] == .string("plates") && kettlebells.isEmpty {
                         Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
                     }

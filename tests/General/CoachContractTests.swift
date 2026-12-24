@@ -33,7 +33,7 @@ import XCTest
         try check("menu.json", json(wholeMenu().map { m in
             Exercise(
                 id: m.exercise.id, name: m.exercise.name,
-                class: m.exercise.strength ? "strength" : ["mobility", "warm-up"].contains(m.exercise.id) ? "mobility" : "cardio",
+                class: m.exercise.strength ? "strength" : m.exercise.variantClass,
                 group: m.exercise.variantClass, needs: m.needs.map(\.rawValue).sorted(), perSide: m.exercise.perSide ? true : nil,
                 load: m.load?.rawValue)
         }))

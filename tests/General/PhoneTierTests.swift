@@ -40,19 +40,20 @@ import XCTest
         }
     }
 
-    /// Every suggestion in an empty conversation does something: the first two here, the third here or through Claude.
+    /// Every suggestion in an empty conversation does something: all here without Claude; with it, the question and the change go there.
     func testTheSuggestionsWork() async {
         for seed in [PreviewJournal.Seed.threeHabits, .switchBuild] {
             let journal = await PreviewJournal.model(seed)
             let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
-            for said in PhoneTier.suggestions(journal, asksClaude: false) {
+            for said in CoachTry.words(journal, asksClaude: false) {
                 let reply = await PhoneTier().answer(said, spoken: false, context: context)
                 XCTAssertNil(reply.handOff, said)
                 XCTAssertFalse(reply.blocks.isEmpty, said)
             }
-            let asked = PhoneTier.suggestions(journal, asksClaude: true).last!
-            let reply = await PhoneTier().answer(asked, spoken: false, context: context)
-            XCTAssertNotNil(reply.handOff, asked)
+            for asked in CoachTry.words(journal, asksClaude: true).dropFirst() {
+                let reply = await PhoneTier().answer(asked, spoken: false, context: context)
+                XCTAssertNotNil(reply.handOff, asked)
+            }
         }
     }
 

@@ -19,18 +19,17 @@ struct ShoppingScreen: View {
         let plan = journal.mealPlan(weekOf: journal.today)
         let toCheck = list.check
         Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
-            Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             HStack(spacing: Space.s) {
-                KitField("Add an item", text: $newLine)
-                    .submitLabel(.done)
-                    .onSubmit { Task { await add() } }
-                if !newLine.isEmpty { QuietButton("Add", ink: .text) { Task { await add() } } }
+                KitField("Add an item", text: $newLine).keepsTyping(add)
+                if !newLine.isEmpty { QuietButton("Add", ink: .text) { _ = add() } }
             }
             .padding(.top, Space.xl)
             if list.isEmpty, plan != nil { Text("Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l) }
             if !list.buy.isEmpty {
                 VStack(spacing: ChoiceRow.gap) {
-                    ForEach(list.buy) { line in
+                    // What was just typed sits under the field it was typed in, newest first.
+                    ForEach(list.buy.filter(\.byHand).reversed() + list.buy.filter { !$0.byHand }) { line in
                         ShopLineRow(name: line.name, amount: line.buyWords(journal.locale), ticked: line.ticked) {
                             Task { await toggle(line, planID: plan?.id) }
                         }
@@ -88,14 +87,17 @@ struct ShoppingScreen: View {
         }
     }
 
-    private func add() async {
+    private func add() -> Bool {
         let name = newLine.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !name.isEmpty else { return }
+        guard !name.isEmpty else { return false }
         newLine = ""
         let id = ActionContext.firestoreID()
-        if await applied(ShoppingAdd.self, .init(name: name, id: id)) {
-            offerUndo("Added \(name).") { await applied(ShoppingRemove.self, .init(id: id)) }
+        Task {
+            if await applied(ShoppingAdd.self, .init(name: name, id: id)) {
+                offerUndo("Added \(name).") { await applied(ShoppingRemove.self, .init(id: id)) }
+            }
         }
+        return true
     }
 
     private func remove(_ line: ShoppingLine) async {
@@ -127,14 +129,14 @@ private struct ShopLineRow: View {
         Button(action: action) {
             HStack(spacing: Space.s) {
                 AdaptiveRow(spacing: Space.xs) {
-                    Text(name).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
+                    Text(name.capitalizedFirst).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: Space.xs)
                     if let amount { Text(amount).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
                 }
-                Circle()
+                look.dot
                     .fill(ticked ? look.palette.accent.color : .clear)
-                    .overlay(Circle().strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
+                    .overlay(look.dot.strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
                     .overlay {
                         if ticked {
                             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(look.palette.onAccent.color)
@@ -323,31 +325,14 @@ struct ShopFlow: View {
         guard let amount else { return }
         saving = true
         defer { saving = false }
-        let at = shop?.entry.atMs ?? Int64(journal.clock().timeIntervalSince1970 * 1000)
-        let from = fromReceipt ? "receipt" : (shop?.entry.via.rawValue ?? "typed")
-        if let shop {
-            let was = SpendLog.Input(id: shop.id, total: shop.entry.total, at: shop.entry.atMs, from: shop.entry.via.rawValue)
-            guard await journal.run(SpendLog.self, .init(id: shop.id, total: amount, at: at, from: from))?.outcome == .applied else { return }
-            navigator.endFlow()
-            offerUndo("Shop changed: \(money(amount)).") { await journal.run(SpendLog.self, was) }
-        } else {
-            let id = ActionContext.firestoreID()
-            guard await journal.run(SpendLog.self, .init(total: amount, at: at, from: from), id: id)?.outcome == .applied else { return }
-            navigator.endFlow()
-            offerUndo("Shop logged: \(money(amount)).") { await journal.run(SpendDelete.self, .init(id: id)) }
-        }
+        let from = fromReceipt ? "receipt" : nil
+        guard await journal.run(SpendLog.self, .init(id: shop?.id, total: amount, from: from))?.outcome == .applied else { return }
+        navigator.endFlow()
     }
 
     private func delete() async {
         guard let shop else { return }
-        let was = SpendLog.Input(id: nil, total: shop.entry.total, at: shop.entry.atMs, from: shop.entry.via.rawValue)
-        guard await journal.run(SpendDelete.self, .init(id: shop.id))?.outcome == .applied else { return }
+        guard await journal.run(SpendDelete.self, .init(id: shop.id), confirmed: true)?.outcome == .applied else { return }
         navigator.endFlow()
-        let id = shop.id
-        offerUndo("Shop deleted.") { await journal.run(SpendLog.self, was, id: id) }
-    }
-
-    private func offerUndo(_ words: String, _ inverse: @escaping @MainActor () async -> Void) {
-        journal.offer(SettingChange(changes: [:], previous: [:]), words: words) { Task { await inverse() } }
     }
 }

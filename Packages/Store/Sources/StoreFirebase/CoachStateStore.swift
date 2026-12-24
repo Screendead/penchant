@@ -69,7 +69,7 @@ final class FirstStep: @unchecked Sendable {
 /// transaction never touches the local cache, so while intents wait the newest of them is the state.
 extension FirestoreStore {
     /// How long a caller waits for its transaction before it returns with the intent durable.
-    static let coachStateWait: Duration = .seconds(4)
+    static let coachStateWait: Duration = .seconds(1)
     /// How long one transaction may take before the drain stops and waits for the next reconnect. A transaction
     /// that commits after this is found on the server by the next drain and dropped.
     static let transactionWait: Duration = .seconds(20)
@@ -85,8 +85,8 @@ extension FirestoreStore {
 
     package func appState() async throws -> CoachStateRead? { try await revState(.appState) }
 
-    /// The newest waiting intent's state, else the stored document's (from the server when it can answer, so a
-    /// caller told `stale` reads what beat it). Nil when there is none; throws `WriteRefusal.locked` for a document
+    /// The newest waiting intent's state, else the stored document's: this phone's copy while an open listen keeps it
+    /// current, else the server's when it can answer, so a caller told `stale` reads what beat it. Nil when there is none; throws `WriteRefusal.locked` for a document
     /// this key cannot open, so nothing ever writes over another key's state.
     package func revState(_ c: StoreCollection) async throws -> CoachStateRead? {
         guard !streams.isClosed, auth.currentUser?.uid == uid else { throw StoreClosed() }
@@ -98,7 +98,9 @@ extension FirestoreStore {
         let read: CoachStateRead?
         let landed = landedLast[c]
         do {
-            let snapshot = try await revDoc(c).getDocument(source: .default)
+            var here: DocumentSnapshot?
+            if shown.isCurrent(c) { here = try? await revDoc(c).getDocument(source: .cache) }
+            let snapshot = if let here { here } else { try await Self.latest(revDoc(c)) }
             read = snapshot.exists ? try Self.open(FirestoreCoding.document(snapshot), c, uid: uid, sealer: sealer) : nil
         } catch let refusal as WriteRefusal {
             throw refusal
@@ -146,7 +148,13 @@ extension FirestoreStore {
         // While intents wait, the newest is the state; otherwise the transaction checks the server.
         if let tip = intents(write.collection).last, tip.rev != basedOn { return .stale }
         let intent = try outbox.appendIntent(write, basedOn: basedOn, action: action, input: input)
+        ownStates.changed(write.collection)
         guard !drainHeld else { return .waiting }
+        // Another still waits, so the server is not answering; this one lands after it.
+        guard outbox.intents().first?.sequence == intent.sequence else {
+            kickDrain()
+            return .waiting
+        }
         let outcome = await withCheckedContinuation { (c: CheckedContinuation<CoachStateLanding, Never>) in
             let claim = Claim(c)
             callers[intent.sequence] = claim
@@ -229,13 +237,15 @@ extension FirestoreStore {
                 {
                     landedLast[head.collection] = CoachStateRead(plaintext: plaintext, rev: head.rev)
                 }
+                ownStates.landed(head)
                 outbox.removeIntent(head.sequence)
                 settle(head, .landed)
             case .conflict, .refused:
-                for intent in intents(head.collection) {
-                    outbox.removeIntent(intent.sequence)
-                    settle(intent, step == .refused && intent == head ? .refused : .stale)
-                }
+                shown.doubt(head.collection)
+                let lost = intents(head.collection)
+                for intent in lost { outbox.removeIntent(intent.sequence) }
+                ownStates.changed(head.collection)
+                for intent in lost { settle(intent, step == .refused && intent == head ? .refused : .stale) }
             case .unreachable:
                 watchForReconnect()
                 return

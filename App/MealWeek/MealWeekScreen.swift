@@ -5,7 +5,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Week: this week's plan, a day a row, with Shopping under it.
+/// Food › Week: this week's dinners, a day a row, and next week's once this one is nearly done, with Shopping under
+/// them.
 struct MealWeekScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -13,47 +14,67 @@ struct MealWeekScreen: View {
 
     var body: some View {
         Page("Food", back: { navigator.back() }) {
-            let today = journal.today
-            let plan = journal.mealPlan(weekOf: today)
-            let rest = MealPlanning.restOfWeek(journal)
+            let weeks = weeks
+            let open = MealPlanning.open(weeks, journal: journal)
+            let unplanned = weeks.allSatisfy { journal.mealPlan(weekOf: $0) == nil }
             let planWithCoach = {
-                guard let first = rest.first else { return }
-                MealPlanning.days = rest
+                guard let first = open.first else { return }
+                MealPlanning.days = open
                 navigator.openCoach()
                 Task { await conversation.planDay(MealPlanning.ask(first, slots: [], another: false, journal: journal)) }
             }
-            Text("This week").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
-            if plan == nil, !rest.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
+            Text("Dinners").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+            if unplanned, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
+            ForEach(weeks, id: \.self) { monday in
+                if weeks.count > 1 {
+                    Text(monday == weeks[0] ? "This week" : "Next week").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                        .accessibilityAddTraits(.isHeader).padding(.top, Space.xl)
+                }
+                days(monday).padding(.top, weeks.count > 1 ? Space.xs : Space.xl)
+            }
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(0..<7, id: \.self) { offset in
-                    let day = today.monday.adding(days: offset)
-                    let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
-                    let typed = dinner == nil && day >= today ? journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue) : nil
-                    let open = dinner != nil || day >= today
-                    let name = dinner?.name ?? typed?.name
-                    LinkRow(
-                        name ?? "", lead: MealWeekWords.weekdays[offset],
-                        value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) }
-                            ?? MealWeekWords.value(dinner, day: day, today: today),
-                        ink: dinner == nil ? .muted : .text, chevron: open
-                    ) {
-                        if let plan, let dinner {
-                            let ref = PlannedMealRef(week: plan.value.weekStart, day: day.text, slot: .dinner, name: dinner.name)
-                            navigator.open(.recipe(planID: plan.id, mealID: ref.id))
-                        } else if open {
-                            navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue))
-                        }
-                    }
-                    .accessibilityLabel("\(journal.longDayWords(day)), no dinner\(open ? ", add one" : "")", isEnabled: name == nil)
+                if !unplanned, !open.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
+                LinkRow("Shopping") { navigator.open(.shopping) }
+                if journal.mealPlan(weekOf: weeks[0]) != nil {
+                    LinkRow("Who cooks and when") { navigator.start(.dinners(week: weeks[0])) }
                 }
             }
-            .padding(.top, Space.xl)
-            VStack(alignment: .leading, spacing: 0) {
-                if plan != nil, !rest.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
-                LinkRow("Shopping") { navigator.open(.shopping) }
-                if plan != nil { LinkRow("Who cooks and when") { navigator.start(.dinners(week: today.monday)) } }
-            }
             .padding(.top, Space.xxl)
+        }
+    }
+
+    /// Next week joins on Friday, when people shop for it, or as soon as it holds a plan.
+    private var weeks: [DayKey] {
+        let monday = journal.today.monday
+        let next = monday.adding(days: 7)
+        return journal.today.weekdayIndex >= 4 || journal.mealPlan(weekOf: next) != nil ? [monday, next] : [monday]
+    }
+
+    private func days(_ monday: DayKey) -> some View {
+        let today = journal.today
+        let plan = journal.mealPlan(weekOf: monday)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<7, id: \.self) { offset in
+                let day = monday.adding(days: offset)
+                let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
+                let typed = dinner == nil && day >= today ? journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue) : nil
+                let open = dinner != nil || day >= today
+                let name = dinner?.name ?? typed?.name
+                LinkRow(
+                    name ?? "", lead: MealWeekWords.weekdays[offset],
+                    value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) }
+                        ?? MealWeekWords.value(dinner, day: day, today: today),
+                    ink: dinner == nil ? .muted : .text, chevron: open
+                ) {
+                    if let plan, let dinner {
+                        let ref = PlannedMealRef(week: plan.value.weekStart, day: day.text, slot: .dinner, name: dinner.name)
+                        navigator.open(.recipe(planID: plan.id, mealID: ref.id))
+                    } else if open {
+                        navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue))
+                    }
+                }
+                .accessibilityLabel("\(journal.longDayWords(day)), no dinner\(open ? ", add one" : "")", isEnabled: name == nil)
+            }
         }
     }
 }
@@ -185,7 +206,7 @@ struct PlanSlotFlow: View {
                     }
                 }
                 Text("Type a name").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l).padding(.bottom, Space.xs)
-                KitField("Chilli", text: $typed)
+                KitField("Chilli", text: $typed).startsTyping(dishes.isEmpty)
                     .submitLabel(.done)
                     .onSubmit { if !name.isEmpty { add(name, replacing: replacing) } }
                     .onChange(of: typed) { _, now in if now.count > Self.longestName { typed = String(now.prefix(Self.longestName)) } }

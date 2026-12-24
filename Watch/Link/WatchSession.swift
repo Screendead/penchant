@@ -97,6 +97,7 @@ final class WatchSession: NSObject, WatchSending, @unchecked Sendable {
         Task { @MainActor in
             self.take(context, extras)
             WatchWorkout.shared.take(today)
+            WatchWorkout.shared.sayEnds(to: context.uid)
         }
     }
 }
@@ -112,10 +113,25 @@ extension WatchSession: WCSessionDelegate {
         received(applicationContext)
     }
 
-    /// The phone's cue by the second road, for when the mirrored session is down.
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        guard let data = message[LiveMessage.cueKey] as? Data, let cue = LiveMessage(data: data) else { return }
-        Task { @MainActor in WatchWorkout.shared.took(linked: cue) }
+    /// The phone's words by the second road, for when the mirrored session is down.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { word(message) }
+
+    /// The ones that must arrive whenever that is: a session's end, that one is logged, an account erased.
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        guard let uid = userInfo[LiveMessage.erasedKey] as? String else { return word(userInfo) }
+        Task { @MainActor in TrainFiles.ends.removeAll { $0.uid == uid } }
+        lock.withLock { waiting.removeAll { $0.uid == uid } }
+        for transfer in session.outstandingUserInfoTransfers {
+            let end = (transfer.userInfo[LiveMessage.endedKey] as? Data).flatMap(LiveMessage.init(data:))
+            if (end?.uid ?? WatchMessage(dictionary: transfer.userInfo)?.uid) == uid { transfer.cancel() }
+        }
+    }
+
+    private func word(_ dictionary: [String: Any]) {
+        guard let data = (dictionary[LiveMessage.cueKey] ?? dictionary[LiveMessage.wordKey]) as? Data,
+            let message = LiveMessage(data: data)
+        else { return }
+        Task { @MainActor in WatchWorkout.shared.took(linked: message) }
     }
 }
 

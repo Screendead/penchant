@@ -41,7 +41,7 @@ struct TrainingHero: View {
     @Environment(SessionHost.self) private var host
 
     var body: some View {
-        let next = journal.scheduled().first
+        let next = journal.scheduled(count: 14).first
         let today = journal.today
         let onToday = next.map { journal.days.day(containing: $0.at) == today } ?? false
         VStack(alignment: .leading, spacing: 0) {
@@ -58,21 +58,23 @@ struct TrainingHero: View {
                 figure(Fig.id(for: next.plan), moving: true)
                 Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
                     .padding(.top, Space.l)
-                title("\(next.plan.title), \(next.plan.minutes) min")
-                if next.swappedFrom != nil, let reason = journal.readiness.reasons.first {
-                    Text("Eased. \(reason)").type(TypeScale.body, .muted).padding(.top, Space.xs)
-                }
+                opening(next) { title("\(next.plan.title), \(next.plan.minutes) min") }
+                if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
+                ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
+                    QuietRow("\(other.plan.title), \(other.plan.minutes) min") {
+                        if let ref = other.ref { navigator.start(.plannedSession(ref: ref)) }
+                    }
+                    .padding(.top, Space.xs)
+                }
             } else {
                 let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
                 figure(next.map { Fig.id(for: $0.plan) } ?? "breathe", moving: false).opacity(0.55)
                 Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
-                title(done.map { "\(journal.sessionTitle($0)) done" } ?? "Rest day")
+                title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
                 if let next {
-                    Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted)
+                    opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
                         .padding(.top, Space.xs)
-                        .accessibilityAddTraits(.isButton)
-                        .onTapGesture { if let ref = next.ref { navigator.start(.plannedSession(ref: ref)) } }
                 }
             }
         }
@@ -88,6 +90,19 @@ struct TrainingHero: View {
 
     /// The figure's box; a drawing, so it keeps its size at every text size.
     static let stage: CGFloat = 220
+
+    /// A session's name leads to its page: its steps, and moving, skipping or changing it.
+    private func opening(_ s: ScheduledSession, @ViewBuilder _ words: () -> some View) -> some View {
+        Button { if let ref = s.ref { navigator.start(.plannedSession(ref: ref)) } } label: {
+            HStack(spacing: Space.s) {
+                words().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                if s.ref != nil { Chevron() }
+            }
+            .frame(minHeight: Sizes.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     private func title(_ words: String) -> some View {
         Text(words).type(TypeScale.displayXL).fixedSize(horizontal: false, vertical: true)
@@ -128,7 +143,12 @@ struct StripDay: Identifiable {
 }
 
 extension JournalModel {
-    /// Monday to Sunday of this week, each with what its sessions came to; a day's best state wins.
+    /// Why today's session is lighter than the plan's; nil when it is not.
+    func eased(_ s: ScheduledSession) -> String? {
+        s.swappedFrom == nil ? nil : readiness.reasons.first.map { "Eased. \($0)" }
+    }
+
+    /// Monday to Sunday of this week, each with what its sessions came to; a day with one left is not done yet.
     func stripDays() -> [StripDay] {
         let monday = today.monday
         let scheduled = scheduled(count: today.days(to: monday.adding(days: 7)))
@@ -140,15 +160,12 @@ extension JournalModel {
             let missed = status.filter { $0.key.day == day.text && [.owed, .missed, .writtenOff].contains($0.value) }
             let mark: StripDay.Mark
             var words: [String] = []
-            if !logs.isEmpty {
-                mark = .done
-                words = logs.map { "\(sessionTitle($0)) done" }
-            } else if !planned.isEmpty {
-                mark = .planned
-                words = planned.map(\.plan.title)
+            if !logs.isEmpty || !planned.isEmpty {
+                mark = planned.isEmpty ? .done : .planned
+                words = logs.map { "\(sessionTitle($0)) \($0.outcome == .partial ? "part done" : "done")" } + planned.map(\.plan.title)
             } else if !missed.isEmpty {
                 mark = .missed
-                words = ["missed"]
+                words = [day < today ? "missed" : "skipped"]
             } else {
                 mark = .none
                 words = ["rest"]
@@ -167,8 +184,6 @@ struct WeekStrip: View {
 
     var body: some View {
         let days = journal.stripDays()
-        let done = days.filter { $0.mark == .done }.count
-        let planned = days.filter { $0.mark != .none }.count
         Button {
             navigator.open(.trainingPlan)
         } label: {
@@ -183,7 +198,7 @@ struct WeekStrip: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("This week, \(done) of \(planned) done. " + days.map(\.words).joined(separator: "; "))
+        .accessibilityLabel("This week. " + days.map(\.words).joined(separator: "; "))
         .accessibilityHint("Opens the plan")
     }
 
@@ -191,7 +206,7 @@ struct WeekStrip: View {
         let isToday = d.day == journal.today
         return VStack(spacing: Space.xs) {
             Text(letter(d.day)).type(TypeScale.label, isToday ? .text : .muted)
-            let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
+            let shape = look.dot
             ZStack {
                 switch d.mark {
                 case .done: shape.fill(look.palette.accent.color)
@@ -368,7 +383,7 @@ struct TodaysSessionPage: View {
 
     var body: some View {
         let session = journal.scheduled(count: 1).first { ($0.ref ?? $0.plan.key) == need.id.subject }
-        let eased = session?.swappedFrom != nil ? journal.readiness.reasons.first.map { "Eased. \($0)" } : nil
+        let eased = session.flatMap(journal.eased)
         FlowPage(
             session.map { "\($0.plan.title), \($0.plan.minutes) min" } ?? need.title,
             eyebrow: session.map { "Today, \(journal.timeWords($0.at))" }, lead: eased,

@@ -314,6 +314,52 @@ private func collect<T: Sendable>(
         #expect(again.ledger().isEmpty)
     }
 
+    /// An entry from before the live window: no listen holds it, but the edit's own check read it.
+    @Test func anEditOfAnEntryNoListShowsCanStillBeToldLost() async throws {
+        let h = try Emulators.app("old-edit", persistent: true)
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        try await store.apply(
+            Writes.createHabit(Habit(id: "o-\(uid)", ownerID: uid, name: "Tea", unit: .item, category: .other), sealer: sealer),
+            action: "habit.create")
+        try await store.apply(
+            Writes.createEntry(
+                id: "old-\(uid)", ownerID: uid, viceID: "o-\(uid)", measure: Measure.whole(1).stored(),
+                createdAt: Date(timeIntervalSince1970: 1_700_000_000), content: EntryContent(JSONObject(), keepRest: true), sealer: sealer),
+            action: "entry.log")
+        #expect(try await settled(store) == .idle)
+        try await h.firestore.disableNetwork()
+        _ = try await store.currentEntry(id: "old-\(uid)")
+        try await store.apply(
+            Writes.updateEntry(id: "old-\(uid)", measure: Measure.whole(3).stored(), sealer: sealer), action: "entry.edit")
+        #expect(store.ledger().first?.replaced != nil)
+    }
+
+    /// An answer given again is a delete and a create of one document, which a batch's rules would refuse.
+    @Test func aDocumentReplacedLandsAndIsWhollyHeldHereFirst() async throws {
+        let h = try Emulators.app("replaced")
+        let uid = try await Emulators.signUp(h)
+        let sealer = JournalKey.generate().sealer
+        let store = try FirestoreStore(handles: h, uid: uid, sealer: sealer, outboxDirectory: outboxDir())
+        func answer(_ urge: Int64) throws -> DocumentWrite {
+            try Writes.createRecord(
+                .checkIns, id: "\(uid)_1797000000000", ownerID: uid, createdAt: Date(),
+                content: JSONObject([
+                    "strength": .int(urge), "promptedAt": .int(1_797_000_000_000), "zone": .string("Europe/London"),
+                    "answeredVia": .string("sheet"),
+                ]), sealer: sealer)
+        }
+        try await store.apply([try answer(1)], action: "checkIn.answer")
+        #expect(try await settled(store) == .idle)
+        try await store.apply(
+            [Writes.delete(.checkIns, id: "\(uid)_1797000000000"), try answer(4)], action: "checkIn.answer")
+        #expect(store.ledger().count == 2)
+        #expect(try await settled(store) == .idle)
+        let record = try #require(try await store.currentRecord(.checkIns, id: "\(uid)_1797000000000"))
+        #expect(record.opened?["strength"] == .int(4))
+    }
+
     @Test func aBatchLandsWholeOrNotAtAll() async throws {
         let h = try Emulators.app("batch")
         let uid = try await Emulators.signUp(h)

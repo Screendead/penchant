@@ -174,12 +174,15 @@ public struct TrainCue: Codable, Equatable, Sendable {
     public var more: Bool?
     /// False when the wearer turned the Watch's taps at each step off; absent otherwise.
     public var taps: Bool?
+    /// The iPhone keeps this recovery going up to this many seconds past its end while the heart is over `hi`; the
+    /// Watch waits as long before it moves on by itself.
+    public var hold: Int32?
 
     public init(
         n: Int64, title: String, label: String? = nil, ends: Double? = nil, left: Int32? = nil, total: Int32? = nil,
         set: Int32? = nil, sets: Int32? = nil, lo: Int32? = nil, hi: Int32? = nil, next: String? = nil,
         paused: Bool? = nil, s: String? = nil, now: String? = nil, ahead: [TrainStep]? = nil, more: Bool? = nil,
-        taps: Bool? = nil
+        taps: Bool? = nil, hold: Int32? = nil
     ) {
         self.n = n
         self.title = title
@@ -198,6 +201,7 @@ public struct TrainCue: Codable, Equatable, Sendable {
         self.ahead = ahead
         self.more = more
         self.taps = taps
+        self.hold = hold
     }
 
     /// The player's step as the Watch is told it. A held countdown sends its seconds left and no end; flags are
@@ -206,14 +210,14 @@ public struct TrainCue: Codable, Equatable, Sendable {
         n: Int64, title: String, label: String? = nil, endsAtMs: Int64? = nil, secondsLeft: Int32? = nil,
         totalSeconds: Int32? = nil, set: Int32? = nil, sets: Int32? = nil, bpmLow: Int32? = nil,
         bpmHigh: Int32? = nil, next: String? = nil, paused: Bool = false, step: String? = nil,
-        sayNow: String? = nil, ahead: [TrainStep] = [], more: Bool = false, taps: Bool = true
+        sayNow: String? = nil, ahead: [TrainStep] = [], more: Bool = false, taps: Bool = true, hold: Int32? = nil
     ) -> TrainCue {
         TrainCue(
             n: n, title: WireText.title(title), label: label,
             ends: secondsLeft == nil ? endsAtMs.map { Double($0) / 1000 } : nil, left: secondsLeft,
             total: totalSeconds, set: set, sets: sets, lo: bpmLow, hi: bpmHigh, next: next,
             paused: paused ? true : nil, s: step, now: sayNow, ahead: ahead.isEmpty ? nil : ahead,
-            more: more ? true : nil, taps: taps ? nil : false)
+            more: more ? true : nil, taps: taps ? nil : false, hold: hold)
     }
 }
 
@@ -226,10 +230,16 @@ public struct LiveMessage: Codable, Equatable, Sendable {
     public static let markKey = "trainMark"
     public static let stateKey = "trainState"
     public static let failedKey = "trainFailed"
+    /// A tap or a stop on the wrist, sent by both roads and acted on once.
+    public static let commandKey = "trainCommand"
+    /// The iPhone's other words, for when the mirror is down.
+    public static let wordKey = "trainWord"
+    /// The account that was erased on the iPhone: its uid. The Watch drops what it still holds for it.
+    public static let erasedKey = "trainErased"
 
     public enum Kind: String, Sendable {
-        // iPhone to Watch.
-        case hello, begin, cue, end, clear
+        // iPhone to Watch. `logged`: the end heard for `run` is dealt with, so the Watch need not say it again.
+        case hello, begin, cue, end, clear, logged
         // Watch to iPhone.
         case vitals = "v", state = "s", command = "c", stop, ended = "e", mark = "m", failed = "f"
     }
@@ -239,7 +249,13 @@ public struct LiveMessage: Codable, Equatable, Sendable {
     }
 
     public var t: String
+    /// The session as the plan names it, which a workout in Health carries.
     public var id: String?
+    /// This one workout, and the id of the log it leaves: made where the session starts, and the iPhone's `begin` gives
+    /// a workout it asked for its own. Absent from a Watch app older than 2026-12-23.
+    public var run: String?
+    /// The account the Watch showed when the workout started.
+    public var uid: String?
     /// When it happened, in seconds since the epoch.
     public var at: Double?
     public var bpm: Int32?
@@ -262,10 +278,11 @@ public struct LiveMessage: Codable, Equatable, Sendable {
     public var secs: Double?
     public var avg: Int32?
     public var peak: Int32?
-    /// A mark's step and which word: soon or now.
+    /// A mark's step and which word: soon or now. On a command, the step the wrist showed at the tap.
     public var s: String?
     public var w: String?
-    /// Why a start failed: health or failed.
+    /// Why a start failed: health or failed. On an end, `discarded` when the iPhone asked for nothing to be kept: a
+    /// false `save` alone may be a workout Health did not confirm.
     public var why: String?
 
     public init(_ kind: Kind) {
@@ -284,12 +301,15 @@ public struct LiveMessage: Codable, Equatable, Sendable {
         self = message
     }
 
+    public static let discarded = "discarded"
+
     /// A start from the iPhone: the session, its stop ceiling in bpm and the maximum the zones colour by.
     public static func begin(
-        id: String, title: String, kind: String, activity: String? = nil, ceiling: Int32?, max: Int32?
+        id: String, run: String? = nil, title: String, kind: String, activity: String? = nil, ceiling: Int32?, max: Int32?
     ) -> LiveMessage {
         var m = LiveMessage(.begin)
         m.id = id
+        m.run = run
         m.title = WireText.title(title)
         m.kind = kind
         m.activity = activity

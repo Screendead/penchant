@@ -119,9 +119,132 @@ enum TalkRenders {
             talk("coach-train-progress", "how am I doing?", seed: .switchBuild) { _ in
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])
             },
+        ] + round.flatMap(looks) + [
+            talk("reply-home", "spent forty at the shop, and Sam's gone off peas", seed: .mealWeek) { journal in
+                let meals = journal.mealPlans.first.map { plan in
+                    PlannedMealRef.all(in: plan.value).map(\.ref).filter { $0.day == journal.today.text }.map { WireValue.string($0.id) }
+                }
+                return Reply(
+                    text: "",
+                    actions: [
+                        action("spend.log", ["total": .number(40)]),
+                        action("child.draft", ["childId": .string("c1"), "dislikes": .string("Peas")]),
+                        action("child.offMeals", ["childId": .string("c1"), "planId": .string(journal.mealPlans.first?.id ?? ""), "meals": .array(meals ?? [])]),
+                        action("child.remove", ["childId": .string("c1")]),
+                        action("spend.delete", ["id": .string(journal.shops.last?.id ?? "")]),
+                    ])
+            },
+            RenderCase("reply-week-failed", seed: .switchBuild) { _ in
+                Threaded([ThreadLine(from: .coach, blocks: PlanTurn.failure(.busy), read: nil)]) { CoachShell() }
+            },
+            card("reply-week-card-knee", knee), card("reply-week-card-move") { journal in
+                let next = journal.scheduled().first { journal.days.day(containing: $0.at) > journal.today }?.ref ?? ""
+                let to = DayKey(parsing: String(next.prefix(10)))?.adding(days: 1).text ?? ""
+                return Reply(text: "", actions: [action("session.move", ["session": .string(next), "to": .string(to)])])
+            },
+            RenderCase("reply-try", seed: .switchBuild) { _ in Consented { CoachShell() } },
+            RenderCase("reply-sent", seed: .switchBuild) { _ in Arriving(reply: nil) },
+            RenderCase("reply-short", seed: .switchBuild) { _ in Arriving(reply: [CoachBlock(.text("Yes. Two, both on Friday."))]) },
+            RenderCase("reply-long", seed: .switchBuild) { _ in
+                Arriving(reply: [CoachBlock(.text(Array(repeating: "Squats load the knee most at the bottom, so they go first.", count: 24).joined(separator: " ")))])
+            },
             talk("coach-refused", "skip Tuesday's session", seed: .switchBuild) { _ in
                 Reply(text: "", actions: [action("session.skip", ["session": .string("2020-01-07/1"), "owed": .bool(false), "why": .string("Ill")])])
             },
+        ]
+    }
+
+    /// Recorded replies, played back: each in the three themes at an iPhone 18 Pro's width and a 13 Pro Max's.
+    @MainActor private static var round: [(name: String, said: String, reply: @MainActor (JournalModel) -> Reply)] {
+        [
+            ("knee", "my knee hurts on squats", knee),
+            ("beers", "couple of beers and a kebab last night, feeling flat", { _ in Reply(text: "") }),
+            ("photo", "I had 60 g of this", { journal in
+                Reply(text: "", actions: [meal("08:30", "Mühlental Vollkorn-Flakes", [("Mühlental Vollkorn-Flakes", 60, "g", 221, 6)], journal)])
+            }),
+            ("week", "make this week harder and add Sunday", { journal in
+                Reply(text: "Squats go up to 20 kg because you had two left on Monday. Everything stops one or two short.", actions: [week(journal)])
+            }),
+            ("dinner", "plan dinner for tomorrow", { _ in
+                Reply(
+                    text: "Tomorrow is a fish pie; it uses the cod in your freezer.",
+                    actions: FoodCoach.wire(planned(PreviewJournal.today.adding(days: 1))).map { [ProposedAction(tool: "mealPlan.editMeal", input: $0)] } ?? [])
+            }),
+            ("today", "I'll do my next session now instead", { journal in
+                let next = journal.scheduled().first { journal.days.day(containing: $0.at) > journal.today }?.ref ?? ""
+                return Reply(text: "", actions: [action("session.doToday", ["session": .string(next)])])
+            }),
+        ]
+    }
+
+    @MainActor private static func looks(_ one: (name: String, said: String, reply: @MainActor (JournalModel) -> Reply)) -> [RenderCase] {
+        let themes: [(String, Theme?)] = [("", nil), ("-neon", .neon), ("-terminal", .terminal)]
+        let widths: [(String, CGSize?)] = [("", nil), ("-428", RenderCase.proMax)]
+        let prepare: @MainActor (JournalModel) async -> Void = { journal in
+            if one.name != "week" { await ProgressRenders.seed(journal) }
+            let kit = action("training.setProfile", ["equipment": .array([.string("dumbbells")])])
+            _ = await TalkReply.apply(kit, journal: journal)
+        }
+        let save: @MainActor (JournalModel) async -> [CoachBlock] = { await PhoneTier.save(beers($0), spoken: false, journal: $0) }
+        var out: [RenderCase] = []
+        for (suffix, theme) in themes {
+            for (wide, size) in widths {
+                out.append(
+                    talk(
+                        "reply-\(one.name)\(suffix)\(wide)", one.said, seed: .switchBuild, theme: theme, size: size, prepare: prepare,
+                        after: one.name == "beers" ? save : nil, reply: one.reply))
+            }
+        }
+        return out
+    }
+
+    /// The last block of a reply alone: a week card whole.
+    @MainActor private static func card(_ name: String, _ reply: @escaping @MainActor (JournalModel) -> Reply) -> RenderCase {
+        RenderCase(
+            name, seed: .switchBuild,
+            prepare: { journal in
+                await ProgressRenders.seed(journal)
+                _ = await TalkReply.apply(action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), journal: journal)
+                let context = PhoneTierContext(
+                    journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
+                landed[name] = await TalkReply.blocks(reply(journal), heard: "", messageID: "m", context: context)
+            }
+        ) { _ in
+            ScrollView {
+                if let last = landed[name]?.last { BlockView(block: last) }
+            }
+            .contentMargins(Space.gutter, for: .scrollContent)
+            .ground()
+        }
+    }
+
+    /// Two swaps in one session and one in the next, this week and the one after.
+    @MainActor static func knee(_ journal: JournalModel) -> Reply {
+        let away = [("goblet-squat", "romanian-deadlift-db"), ("split-squat", "hip-thrust-db"), ("reverse-lunge", "one-leg-deadlift")]
+        var swaps: [ProposedAction] = []
+        for s in journal.scheduled(count: 14) {
+            guard let ref = s.ref, let spec = snapshotOf(s.plan)?.spec else { continue }
+            for x in spec.steps {
+                guard let to = away.first(where: { x.variant.hasPrefix($0.0) })?.1 else { continue }
+                swaps.append(action("session.swapExercise", ["session": .string(ref), "from": .string(x.variant), "to": .string(to)]))
+            }
+        }
+        return Reply(
+            text: "Squats, split squats and lunges are out of the coming sessions until the knee settles.",
+            actions: swaps + [action("intake.answer", ["id": .string("health.injuries"), "text": .string("Knee hurts on squats")])])
+    }
+
+    @MainActor private static func beers(_ journal: JournalModel) -> [ReviewItem] {
+        let wine = journal.habits.first { $0.name == "Wine" } ?? journal.habits[0]
+        let kebab = MealLog.Input(
+            day: journal.today.adding(days: -1).text, time: "22:30", text: "Kebab",
+            items: [MealItemInput(name: "Kebab", amount: 1, unit: "serving", nutrients: ["kcal": 900, "proteinG": 40])])
+        let entry = EntryLog.Input(habitId: wine.id, quantity: 2, at: journal.time(22 * 60, on: journal.today.adding(days: -1)))
+        let mood = MoodNew.Input(family: "sadness", word: "down")
+        return [
+            FoodCoach.review(.entry(entry), line: "\(wine.name) · \(journal.amountWords(2, of: wine)) · 22:00"),
+            FoodCoach.review(.meal(kebab), line: FoodCoach.mealLine(kebab, journal: journal)),
+            FoodCoach.review(.mood(mood), line: PhoneTier.moodLine(mood)),
         ]
     }
 
@@ -212,17 +335,44 @@ enum TalkRenders {
     @MainActor private static var landed: [String: [CoachBlock]] = [:]
 
     @MainActor static func talk(
-        _ name: String, _ said: String, seed: PreviewJournal.Seed = .threeHabits, theme: Theme? = nil, reply: @escaping @MainActor (JournalModel) -> Reply
+        _ name: String, _ said: String, seed: PreviewJournal.Seed = .threeHabits, theme: Theme? = nil, size: CGSize? = nil,
+        prepare: (@MainActor (JournalModel) async -> Void)? = nil, after: (@MainActor (JournalModel) async -> [CoachBlock])? = nil, reply: @escaping @MainActor (JournalModel) -> Reply
     ) -> RenderCase {
         RenderCase(
-            name, seed: seed, theme: theme,
+            name, seed: seed, theme: theme, size: size,
             prepare: { journal in
+                await prepare?(journal)
+                if let after {
+                    landed[name] = await after(journal)
+                    return
+                }
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
                 landed[name] = await TalkReply.blocks(reply(journal), heard: said, messageID: "m", context: context)
             }
         ) { _ in
             Threaded([.person(said), ThreadLine(from: .coach, blocks: landed[name] ?? [], read: ReadLine(areas: [.habits]))]) { CoachShell() }
+        }
+    }
+}
+
+/// A long thread open on screen, then a message sent into it and, with `reply`, its answer: where the thread stands after.
+struct Arriving: View {
+    let reply: [CoachBlock]?
+    @Environment(ConversationModel.self) private var conversation
+
+    var body: some View {
+        Threaded((1...8).flatMap { n in [ThreadLine.person("Question \(n)?"), .coach(.text("Answer \(n), which takes a line or two to read through before the next one."))] }) {
+            CoachShell()
+        }
+        .task {
+            try? await Task.sleep(for: .milliseconds(40))
+            let id = conversation.append(.person, [CoachBlock(.text("Did I train last week, and what should I do about my knee when I squat?"))])
+            conversation.hold(WorkingTurn(messageID: id))
+            guard let reply else { return }
+            try? await Task.sleep(for: .milliseconds(40))
+            conversation.hold(nil)
+            conversation.append(.coach, reply, answers: id)
         }
     }
 }

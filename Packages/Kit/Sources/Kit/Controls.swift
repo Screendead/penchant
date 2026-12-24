@@ -78,20 +78,25 @@ public struct RoundButton: View {
         .accessibilityLabel(says)
     }
 
-    private var ring: RoundOrSquare { RoundOrSquare(square: look.theme.square) }
+    private var ring: RoundOrSquare { look.dot }
 }
 
 /// A circle, or a square in a square theme.
-struct RoundOrSquare: InsettableShape {
+public struct RoundOrSquare: InsettableShape {
     let square: Bool
     var inset: CGFloat = 0
 
-    func path(in rect: CGRect) -> Path {
+    public func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: inset, dy: inset)
         return square ? Path(r) : Circle().path(in: r)
     }
 
-    func inset(by amount: CGFloat) -> RoundOrSquare { RoundOrSquare(square: square, inset: inset + amount) }
+    public func inset(by amount: CGFloat) -> RoundOrSquare { RoundOrSquare(square: square, inset: inset + amount) }
+}
+
+extension Look {
+    /// A dot, a tick or a day: round, or square in a theme that has no curves.
+    public var dot: RoundOrSquare { RoundOrSquare(square: theme.square) }
 }
 
 /// Back at a page's top left: a bare chevron, the theme's where the app supplies one.
@@ -170,7 +175,7 @@ public struct HabitDot: View {
     }
 
     public var body: some View {
-        RoundOrSquare(square: look.theme.square).fill(look.habitFill(slot: slot))
+        look.dot.fill(look.habitFill(slot: slot))
             .frame(width: diameter, height: diameter)
             .accessibilityHidden(true)
     }
@@ -181,6 +186,7 @@ public struct HabitDot: View {
 /// answers ("Something else"): muted, never ticked.
 public struct ChoiceRow: View {
     let title: String
+    let detail: String?
     let habitSlot: Int?
     let selected: Bool?
     let quiet: Bool
@@ -192,10 +198,11 @@ public struct ChoiceRow: View {
     static let tick: CGFloat = 22
 
     public init(
-        _ title: String, habitSlot: Int? = nil, selected: Bool? = nil, quiet: Bool = false,
+        _ title: String, detail: String? = nil, habitSlot: Int? = nil, selected: Bool? = nil, quiet: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
+        self.detail = detail
         self.habitSlot = habitSlot
         self.selected = quiet ? nil : selected
         self.quiet = quiet
@@ -207,10 +214,15 @@ public struct ChoiceRow: View {
         Button(action: action) {
             HStack(spacing: Space.s) {
                 if let habitSlot { HabitDot(slot: habitSlot) }
-                Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).type(TypeScale.rowTitle, quiet ? .muted : .text)
+                    if let detail { Text(detail).type(TypeScale.bodyS, .muted) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Space.xs)
                 if selected != nil {
-                    let ring = RoundOrSquare(square: look.theme.square)
+                    let ring = look.dot
                     ring.fill(on ? look.palette.accent.color : .clear)
                         .overlay(ring.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                         .frame(width: Self.tick, height: Self.tick)
@@ -218,7 +230,7 @@ public struct ChoiceRow: View {
                 }
             }
             .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xs)
+            .padding(.vertical, detail == nil ? Space.xs : Space.s)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
             .overlay {

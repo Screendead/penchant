@@ -18,7 +18,7 @@ struct StripLine: Hashable {
     let label: String?
     let opens: Opens
 
-    /// The days the plain comparison looks back over, ending yesterday so today's half-day never drags it down.
+    /// The days the plain comparison looks back over.
     static let comparisonDays = 7
 
     @MainActor static func choose(_ journal: JournalModel, _ models: ModelOutputs) -> StripLine? {
@@ -37,20 +37,26 @@ struct StripLine: Hashable {
     @MainActor static func comparison(_ journal: JournalModel) -> StripLine? { journal.derived.stripComparison.value }
 
     /// The habit furthest from its usual over the last week, when any is outside its usual band. It counts evenings, as
-    /// the habit page it opens does.
+    /// the habit page it opens does. The week that is judged ends yesterday, so a day half over never reads as less; the
+    /// one in the words ends today, so they never disagree with the tile above them.
     @MainActor static func compare(_ journal: JournalModel) -> StripLine? {
         let days = journal.derived.eveningDays.value
-        let last = journal.today.adding(days: -1)
-        let span = last.adding(days: 1 - comparisonDays)...last
-        var best: (habit: Habit, comparison: Comparison, gap: Double)?
+        let first = journal.today.adding(days: 1 - comparisonDays)
+        let finished = first.adding(days: -1)...journal.today.adding(days: -1)
+        var best: (habit: Habit, usual: Double, gap: Double)?
         for habit in journal.activeHabits where !habit.locked {
-            let c = days.plainComparison(habit.id, span: span)
-            guard let band = c.band, band != .aboutUsual, let usual = c.usualPerDay else { continue }
-            let gap: Double = abs(c.perDay - usual) / max(usual, 0.5)
-            if best.map({ gap > $0.gap }) ?? true { best = (habit, c, gap) }
+            let judged = days.plainComparison(habit.id, span: finished)
+            guard let band = judged.band, band != .aboutUsual, let usual = judged.usualPerDay,
+                days.plainComparison(habit.id, span: first...journal.today).band?.above == band.above
+            else { continue }
+            let gap: Double = abs(judged.perDay - usual) / max(usual, 0.5)
+            if best.map({ gap > $0.gap }) ?? true { best = (habit, usual, gap) }
         }
         guard let best else { return nil }
-        return StripLine(words: "\(best.habit.name), the last 7 days: \(best.comparison.line)", label: nil, opens: .habit(best.habit.id))
+        let total = days.total(best.habit.id, from: first, through: journal.today)
+        let had = total == 0 ? "No \(best.habit.name)" : WeekWords.phrase(total, best.habit, journal: journal)
+        return StripLine(
+            words: "\(had) in 7 days. Usually \(WeekWords.usual(best.usual * 7)).", label: nil, opens: .habit(best.habit.id))
     }
 
     /// One description, a different one each day, when no habit is outside its usual band.
@@ -149,8 +155,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Keeps this person's report current while Today is mounted: on launch once the journal's window is confirmed
-    /// by the server, then at most hourly. Each run reads the whole journal off the main actor.
+    /// Keeps this person's report current while Today is mounted: once a day, at the first launch whose window the
+    /// server has confirmed or as the day turns. Each run reads the whole journal off the main actor.
     func patternsUpkeep() -> some View { modifier(PatternsUpkeep()) }
 }
 

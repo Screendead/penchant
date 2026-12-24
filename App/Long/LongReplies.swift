@@ -53,9 +53,11 @@ struct WeekReply: Equatable {
 
     /// The phone's own digits check (`coach-brain.md` 7): every numeral in the words is one the phone sent, else
     /// the words are not shown. `sent`: every figure and day of the week as the phone wrote them.
-    func passes(sent: [String]) -> Bool {
-        let allowed = Set(sent.flatMap(Self.numerals))
-        return Self.numerals(verdict + "\n" + text).allSatisfy(allowed.contains)
+    func passes(sent: [String]) -> Bool { Self.passes(verdict + "\n" + text, sent: sent) }
+
+    static func passes(_ words: String, sent: [String]) -> Bool {
+        let allowed = Set(sent.flatMap(numerals))
+        return numerals(words).allSatisfy(allowed.contains)
     }
 
     static func numerals(_ s: String) -> [String] {

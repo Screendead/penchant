@@ -49,11 +49,11 @@ public struct Look: Sendable {
     /// How something arrives or leaves: `moving` normally, a plain fade under Reduce Motion.
     public func transition(_ moving: AnyTransition) -> AnyTransition { reduceMotion ? .opacity : moving }
 
-    /// A habit's fill by its place in creation order (archived habits counted). Slots past five reuse the hues.
-    public func habitFill(slot: Int) -> Color { palette.data[HabitMark.hue(slot: slot)].color }
+    /// A habit's fill by its place in creation order (archived habits counted).
+    public func habitFill(slot: Int) -> Color { palette.habit(slot, from: palette.data).color }
 
     /// A habit's hue as text and thin marks.
-    public func habitInk(slot: Int) -> Color { palette.dataInk[HabitMark.hue(slot: slot)].color }
+    public func habitInk(slot: Int) -> Color { palette.habit(slot, from: palette.dataInk).color }
 }
 
 extension EnvironmentValues {
@@ -159,6 +159,19 @@ extension View {
     /// Plays `haptic` each time `trigger` changes.
     public func haptic<T: Equatable>(_ haptic: Haptic, trigger: T) -> some View {
         modifier(Felt(haptic: haptic, trigger: trigger))
+    }
+}
+
+extension Palette {
+    /// Past five the hues come round again, half-way to the text's colour, so a sixth habit is never the first's double;
+    /// past ten, half-way to the muted one's.
+    func habit(_ slot: Int, from tones: [RGBA]) -> RGBA {
+        let tone = tones[HabitMark.hue(slot: slot)]
+        return switch (max(slot, 0) / 5) % 3 {
+        case 1: tone.mixed(text)
+        case 2: tone.mixed(muted)
+        default: tone
+        }
     }
 }
 

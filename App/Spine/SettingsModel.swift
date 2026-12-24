@@ -24,7 +24,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         }
     }
 
-    /// Whether "Turn off all reminders" turns it off.
+    /// Whether "Allow reminders" turns it off.
     var isReminder: Bool {
         switch self {
         case .checkInPace, .moodPrompts, .stillThereReminders, .weighInDay, .sessionReminders, .morningChecks: true
@@ -50,7 +50,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         }
     }
 
-    /// The value "Turn off all reminders" sets; nil for a key it leaves.
+    /// The value "Allow reminders", switched off, sets; nil for a key it leaves.
     var off: SettingValue? {
         switch self {
         case .checkInPace: .name(CheckInPace.off.rawValue)

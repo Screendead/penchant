@@ -4,7 +4,7 @@ import UIKit
 
 /// What sits under every place and pushed page: the coach row on a place's root, and the bar. After a change the
 /// offer to undo it stands where the coach's field was, so it covers nothing and nothing moves; a pushed page has no
-/// field, so there it comes in over the bar. The keyboard takes the row's and the bar's room while it is up.
+/// field, so there it lies over the page (`PageOffer`). The keyboard takes the row's and the bar's room while it is up.
 struct BottomChrome: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
@@ -13,7 +13,6 @@ struct BottomChrome: View {
     var body: some View {
         let root = navigator.path.isEmpty
         VStack(spacing: 0) {
-            if typing || !root { UndoSlot(gap: Space.xs) }
             if !typing {
                 VStack(spacing: 0) {
                     ReadTroubleLine()
@@ -30,8 +29,29 @@ struct BottomChrome: View {
             }
         }
         .changes(on: root)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        .followsKeyboard($typing)
+    }
+}
+
+/// The offer to undo where no coach field holds it: on a pushed page, and above the keyboard. It lies over the foot of
+/// the page, whose height and ground would jump if it took a row. An overlay on the page, since a touch on something
+/// hung outside the bar's own frame goes to the page under it.
+struct PageOffer: View {
+    @Environment(Navigator.self) private var navigator
+    @State private var typing = false
+
+    var body: some View {
+        ZStack {
+            if typing || !navigator.path.isEmpty { UndoSlot(gap: Space.xs) }
+        }
+        .followsKeyboard($typing)
+    }
+}
+
+extension View {
+    fileprivate func followsKeyboard(_ up: Binding<Bool>) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in up.wrappedValue = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in up.wrappedValue = false }
     }
 }
 
@@ -93,7 +113,7 @@ private struct CoachField: View {
             Button { navigator.openCoach(.typing) } label: {
                 HStack(spacing: Space.xs) {
                     if conversation.unseenReply {
-                        Circle().fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
+                        look.dot.fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
                     }
                     Text(Self.prompt).type(TypeScale.body, .muted).lineLimit(1).minimumScaleFactor(0.7)
                 }

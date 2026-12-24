@@ -76,6 +76,8 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         content.sound = n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
         content.interruptionLevel = .active
         content.categoryIdentifier = n.kind.rawValue
+        // The Watch keeps this thread quiet while it taps the steps itself (`WatchAppDelegate`).
+        if n.kind == .sessionStep { content.threadIdentifier = "train-player" }
         content.userInfo = [Self.kindKey: n.kind.rawValue]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: n.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)

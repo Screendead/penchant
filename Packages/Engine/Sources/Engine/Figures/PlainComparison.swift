@@ -6,6 +6,15 @@ import Store
 public struct Comparison: Hashable, Sendable {
     public enum Band: Hashable, Sendable {
         case aboutUsual, bitAbove, bitBelow, wellAbove, wellBelow
+
+        /// Nil about the usual.
+        public var above: Bool? {
+            switch self {
+            case .aboutUsual: nil
+            case .bitAbove, .wellAbove: true
+            case .bitBelow, .wellBelow: false
+            }
+        }
     }
 
     /// The fewest days of history before the span for a usual to be shown.

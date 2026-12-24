@@ -231,13 +231,13 @@ struct MoodMap: View {
                         let size = on ? Self.dot * 1.6 : Self.dot
                         Group {
                             if on || isRecent(point) {
-                                Circle().fill(hue.fill.color)
+                                look.dot.fill(hue.fill.color)
                             } else {
-                                Circle().strokeBorder(hue.fill.color, lineWidth: 2.5)
+                                look.dot.strokeBorder(hue.fill.color, lineWidth: 2.5)
                             }
                         }
                         .frame(width: size, height: size)
-                        .overlay { if on { Circle().strokeBorder(p.text.color, lineWidth: 2).padding(-4) } }
+                        .overlay { if on { look.dot.strokeBorder(p.text.color, lineWidth: 2).padding(-4) } }
                         .position(place(point, in: box.size))
                             .zIndex(on ? 1 : 0)
                     }
@@ -259,7 +259,7 @@ struct MoodMap: View {
             .accessibilityHidden(true)
             if let point = points.first(where: { $0.id == named }) {
                 HStack(spacing: Space.xs) {
-                    Circle().fill(p.mood.family(point.family).fill.color).frame(width: 10, height: 10)
+                    look.dot.fill(p.mood.family(point.family).fill.color).frame(width: 10, height: 10)
                     Text(point.name.prefix(1).uppercased() + point.name.dropFirst()).type(TypeScale.rowTitle)
                     Text("\(journal.dayWords(point.day)), \(journal.timeWords(point.at))").type(TypeScale.body, .muted)
                 }
@@ -277,7 +277,7 @@ struct MoodMap: View {
         return WordFlow(spacing: Space.s) {
             ForEach(families) { family in
                 HStack(spacing: Space.xxs) {
-                    Circle().fill(look.palette.mood.family(family.id).fill.color).frame(width: 10, height: 10)
+                    look.dot.fill(look.palette.mood.family(family.id).fill.color).frame(width: 10, height: 10)
                     Text(family.label).type(TypeScale.bodyS, .muted)
                 }
                 .padding(.trailing, Space.xs)

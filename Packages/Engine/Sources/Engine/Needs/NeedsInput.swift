@@ -135,7 +135,7 @@ public struct CheckInMoment: Hashable, Sendable {
     public let id: String
     public let at: Date
     public let answered: Bool
-    /// Withdrawn by "Turn off all reminders": never a Need.
+    /// Withdrawn with "Allow reminders" off: never a Need.
     public let withdrawn: Bool
 
     public init(id: String, at: Date, answered: Bool = false, withdrawn: Bool = false) {

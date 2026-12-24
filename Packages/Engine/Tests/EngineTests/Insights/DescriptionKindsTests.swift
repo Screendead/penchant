@@ -18,14 +18,32 @@ private func twoHabits() -> JournalDays {
 
 private let last90 = (0..<90).map { insightsToday.adding(days: -$0) }
 
+/// Wine on Fridays, Saturdays and Sundays, with coffee on Fridays, Saturdays and Mondays.
+private func weekends() -> JournalDays {
+    let since = insightsWhen(insightsToday.adding(days: -120), 7)
+    func uses(_ habit: String, _ weekdays: Set<Int>) -> [HabitUse] {
+        (0..<120).map { insightsToday.adding(days: -$0) }.filter { weekdays.contains($0.weekdayIndex) }
+            .map { HabitUse(habitID: habit, at: insightsWhen($0, 20), measure: 1) }
+    }
+    return JournalDays(
+        dayModel: insightsZone, habits: ["wine", "coffee"].map { HabitInfo(id: $0, createdAt: since, archived: false) },
+        uses: uses("wine", [4, 5, 6]) + uses("coffee", [4, 5, 0]))
+}
+
+private func count(_ weekdays: Set<Int>) -> Int { last90.filter { weekdays.contains($0.weekdayIndex) }.count }
+
 @Test func anotherHabitIsNamedOnlyWithItsNameAndAboveTheFloor() {
-    let journal = twoHabits()
+    let journal = weekends()
     let unnamed = InsightsInput(today: insightsToday, journal: journal)
     #expect(!unnamed.descriptions("wine").contains { if case .withHabit = $0.kind { true } else { false } })
     let named = InsightsInput(today: insightsToday, journal: journal, habitNames: ["coffee": "Coffee", "wine": "Wine"])
     let made = named.descriptions("wine").first { $0.kind == .withHabit("coffee") }
-    #expect(made?.text == "On 45 of the 90 days with an entry, Coffee was logged as well. Last 90 days.")
-    #expect(made?.sliceEntries == 45 && made?.entries == 90)
+    let both = count([4, 5]), wine = count([4, 5, 6])
+    #expect(made?.text == "On \(both) of the \(wine) days with an entry, Coffee was logged as well. Last 90 days.")
+    #expect(made?.sliceEntries == both && made?.entries == wine)
+    // Wine every day leaves no other days to set beside it.
+    let daily = InsightsInput(today: insightsToday, journal: twoHabits(), habitNames: ["coffee": "Coffee"])
+    #expect(!daily.descriptions("wine").contains { $0.kind == .withHabit("coffee") })
 }
 
 @Test func aMoodWordComparesOnlyDaysWithAMoodLogged() {
@@ -44,20 +62,20 @@ private let last90 = (0..<90).map { insightsToday.adding(days: -$0) }
 }
 
 @Test func aSavedFoodIsCountedOnTheHabitsDaysAndNeverAsTheHabitItself() {
-    let journal = insightsJournal()
+    let journal = weekends()
     let saturdays = last90.filter { $0.weekdayIndex == 5 }
     let pizza = saturdays.map { MealMoment(at: insightsWhen($0, 19), kinds: ["Pizza"]) }
     let input = InsightsInput(today: insightsToday, journal: journal, meals: pizza)
     let made = input.descriptions("wine").first { $0.kind == .mealKind("pizza") }
-    #expect(made?.text == "On \(saturdays.count) of the 90 days with an entry, you logged Pizza. Last 90 days.")
+    #expect(made?.text == "On \(saturdays.count) of the \(count([4, 5, 6])) days with an entry, you logged Pizza. Last 90 days.")
     let own = saturdays.map { MealMoment(at: insightsWhen($0, 19), countsAs: "wine", kinds: ["Red wine"]) }
     let circular = InsightsInput(today: insightsToday, journal: journal, meals: own)
     #expect(!circular.descriptions("wine").contains { if case .mealKind = $0.kind { true } else { false } })
 }
 
 @Test func eachNamedKindKeepsItsLargestTwo() {
-    let journal = insightsJournal()
-    let meals = last90.flatMap { day in
+    let journal = weekends()
+    let meals = last90.filter { [4, 5].contains($0.weekdayIndex) }.flatMap { day in
         ["Toast", "Eggs", "Beans"].map { MealMoment(at: insightsWhen(day, 8), kinds: [$0]) }
     }
     let kinds = InsightsInput(today: insightsToday, journal: journal, meals: meals).descriptions("wine")

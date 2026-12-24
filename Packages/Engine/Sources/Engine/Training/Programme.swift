@@ -983,7 +983,7 @@ private func stepOf(_ b: Block) -> StepSpec {
         let seconds = min(max(d, 10), maxStepSeconds)
         return StepSpec(
             variant: variant, name: cut(name, 60), seconds: seconds, zone: zone(b.target), cue: b.cue.map { cut($0, 120) },
-            moves: movesOf(b, seconds))
+            moves: movesOf(b, seconds), bounds: b.bounds?.stored)
     }
     var reps = (b.reps ?? "")
     if let r = reps.range(of: " each side") { reps.removeSubrange(r) }
@@ -991,7 +991,7 @@ private func stepOf(_ b: Block) -> StepSpec {
     return StepSpec(
         variant: variant, name: cut(name, 60), sets: min(max(b.sets ?? 1, 1), 6), reps: reps,
         restSec: b.restSeconds.map { min(max($0, 0), 600) }, zone: zone(b.target), cue: b.cue.map { cut($0, 120) },
-        kg: b.kg)
+        kg: b.kg, bounds: b.bounds?.stored)
 }
 
 /// Only a sequence the spec reads back: 2 to 8 moves of 10 to 600 seconds adding up to the step.
@@ -1021,9 +1021,9 @@ private func blockForStep(_ step: StepSpec) -> Block {
     let figure = lift?.0.figure ?? cardioFigureFor(step.variant)
     if let seconds = step.seconds {
         return Block(
-            name: name + zoneWord(step.zone), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
+            name: name + zoneWord(step.zone, after: name), seconds: seconds, target: target(step.zone), cue: step.cue ?? lift?.0.cue,
             figure: figure, howTo: lift?.0.howTo ?? [], variant: step.variant,
-            moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) })
+            moves: step.moves.map { BlockMove(variant: $0.id, seconds: $0.seconds) }, bounds: step.bounds.map(StepBounds.init))
     }
     let perSide = lift.map { $0.0.perSide ?? $0.1.perSide } ?? false
     let reps = step.reps ?? ""
@@ -1031,7 +1031,7 @@ private func blockForStep(_ step: StepSpec) -> Block {
         name: strengthBlockName(name, step.sets ?? 1, reps), sets: step.sets, reps: perSide ? "\(reps) each side" : reps,
         restSeconds: step.restSec ?? lift.map { $0.1.compound ? 120 : 60 } ?? 60, target: target(step.zone),
         needs: lift?.0.needs ?? [], cue: step.cue ?? lift?.0.cue, figure: figure, howTo: lift?.0.howTo ?? [],
-        variant: step.variant, kg: step.kg, load: lift?.0.load)
+        variant: step.variant, kg: step.kg, load: lift?.0.load, bounds: step.bounds.map(StepBounds.init))
 }
 
 private func cardioFigureFor(_ variant: String) -> String? {
@@ -1051,12 +1051,51 @@ private func target(_ z: Zone?) -> Target {
     }
 }
 
-private func zoneWord(_ z: Zone?) -> String {
-    guard let z else { return "" }
-    switch z.type {
-    case .hr: return " · \(z.low)–\(z.high) % of max"
-    case .rpe: return " · effort \(z.low)–\(z.high)"
-    case .rir: return ""
+/// How hard, unless the name says so already ("Easy walk").
+private func zoneWord(_ z: Zone?, after name: String) -> String {
+    guard let z, z.type != .rir else { return "" }
+    let middle = (z.low + z.high) / 2
+    let word = (z.type == .hr ? EffortWord(percentOfMax: middle) : EffortWord(borg: middle)).rawValue
+    return name.lowercased().contains(word) ? "" : " · \(word)"
+}
+
+/// How hard, in the words a workout logged by hand is asked in.
+public enum EffortWord: String, CaseIterable, Sendable {
+    case easy, steady, hard
+    case veryHard = "very hard"
+    case flatOut = "flat out"
+
+    /// Borg's 6 to 20.
+    public init(borg: Int) {
+        self = switch borg {
+        case ...10: .easy
+        case 11...13: .steady
+        case 14...16: .hard
+        case 17...18: .veryHard
+        default: .flatOut
+        }
+    }
+
+    /// A share of the most the heart can do, by the ACSM's bands.
+    init(percentOfMax p: Int) {
+        self = switch p {
+        case ..<64: .easy
+        case 64..<77: .steady
+        case 77..<90: .hard
+        case 90..<96: .veryHard
+        default: .flatOut
+        }
+    }
+
+    /// What a workout logged as this keeps.
+    public var borg: Int {
+        switch self {
+        case .easy: 9
+        case .steady: 12
+        case .hard: 15
+        case .veryHard: 17
+        case .flatOut: 19
+        }
     }
 }
 

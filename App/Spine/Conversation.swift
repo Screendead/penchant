@@ -97,7 +97,7 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case text(String)
         /// A change made: its line, and Undo while `undo` names a live token. `refused`: quiet style, no Undo.
         case receipt(words: String, undo: String?, refused: Bool)
-        /// What was read when a phrase was not read whole: editable, then "Save ticked".
+        /// What was read when a phrase was not read whole: editable, then saved.
         case review(heard: String, items: [ReviewItem])
         /// A number said for mood: the wheel, starting near that number's side, until a word is picked.
         case moodWheel(said: Int, outOf: Int)
@@ -153,11 +153,19 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
     var kind: Kind
     /// A receipt's "Change": where the change it reports can be edited.
     var change: BlockTarget?
+    /// A receipt's action: its mark in the card, and what is made again when a later one is taken back around it.
+    var did: ProposedAction?
+    /// A week card's marks.
+    var plan: PlanChange?
 
-    init(_ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil) {
+    init(
+        _ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil, did: ProposedAction? = nil, plan: PlanChange? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.change = change
+        self.did = did
+        self.plan = plan
     }
 }
 
@@ -290,6 +298,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     init(journal: JournalModel, settings: SettingsModel, navigator: Navigator, tier: (any PhoneAnswering)? = nil) {
         context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
         self.tier = tier ?? PhoneTier()
+        MealPlanning.open(journal)
     }
 
     /// Sends the person's words and appends the phone's answer.
@@ -389,15 +398,20 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn = task
         let outcome = await task.value
         turn = nil
-        working = nil
         // Stop: the call is dropped, nothing is applied and nothing is said.
-        guard let outcome, outcome.reason != .stopped, isShown(messageID) else { return }
+        guard let outcome, outcome.reason != .stopped, isShown(messageID) else {
+            working = nil
+            return
+        }
+        // While a reply's changes are being made the row stays; the reply takes its place.
+        if outcome.reason != .ok { working = nil }
         coach.allowance.band = outcome.band
         if outcome.reason != .offline { forget(messageID) }
         switch outcome.reason {
         case .ok:
             let answered = coach.handler(for: outcome.ability ?? plan.ability)
             let blocks = await answered.blocks(outcome, ask: ask, context: context)
+            working = nil
             coach.recordRead(outcome.read, at: context.journal.clock())
             let message = append(
                 .coach, blocks.isEmpty ? fallback : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
@@ -499,8 +513,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }.joined(separator: "\n")
     }
 
-    /// An empty conversation, for good: what was said is not read back, and an answer under way is dropped.
+    /// What `clear` took away, until something is said or the conversation is closed.
+    private(set) var cleared: (messages: [CoachMessage], before: Date?)?
+
+    /// An empty conversation: what was said is not read back, and an answer under way is dropped.
     func clear() {
+        cleared = (messages, context.settings.threadClearedAt)
         context.settings.threadClearedAt = context.journal.clock()
         messages = []
         next = []
@@ -508,6 +526,15 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn?.cancel()
         coach?.keepWaiting([])
     }
+
+    func takeBackClear() {
+        guard let cleared, messages.isEmpty else { return }
+        context.settings.threadClearedAt = cleared.before
+        messages = cleared.messages
+        self.cleared = nil
+    }
+
+    func forgetCleared() { cleared = nil }
 
     /// False once the message was cleared.
     private func isShown(_ messageID: String) -> Bool { messages.contains { $0.id == messageID } }
@@ -541,10 +568,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         PhoneTier.repick(heard, items, word: word, habitID: habitID, journal: context.journal, settings: context.settings)
     }
 
-    /// A review card's "Save ticked": logs the ticked rows and puts the receipts in place of the card.
+    /// A review card's Save: logs the ticked rows and puts the receipts in place of the card.
     func saveReview(_ block: CoachBlock, _ rows: [ReviewItem]) async {
         let blocks = await PhoneTier.save(rows, spoken: spoken(before: block), journal: context.journal)
-        swap(block, for: blocks)
+        swap(block, for: blocks, andItsQuestion: true)
     }
 
     /// A word picked on a `moodWheel` block: saves the mood and puts its receipt in place of the wheel.
@@ -561,25 +588,27 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         return at.flatMap { i in messages[..<i].last { $0.from == .person } }?.spoken ?? false
     }
 
-    private func swap(_ block: CoachBlock, for blocks: [CoachBlock]) {
+    /// `andItsQuestion`: with the "Is this right?" that stood over the card, answered by the tap.
+    private func swap(_ block: CoachBlock, for blocks: [CoachBlock], andItsQuestion: Bool = false) {
         guard !blocks.isEmpty else { return }
         if let m = messages.firstIndex(where: { $0.blocks.contains { $0.id == block.id } }),
             let b = messages[m].blocks.firstIndex(where: { $0.id == block.id })
         {
-            messages[m].blocks.replaceSubrange(b...b, with: blocks)
+            var from = b
+            if andItsQuestion, b > 0, case .text(let asked) = messages[m].blocks[b - 1].kind, asked.count < 60, asked.hasSuffix("?") { from = b - 1 }
+            messages[m].blocks.replaceSubrange(from...b, with: blocks)
             watchExpiry(blocks)
         } else {
             append(.coach, blocks)
         }
     }
 
-    /// A confirm card's button. A settings change also shows in the Undo bar; an action's receipt carries its Undo.
+    /// A confirm card's button: the receipt that takes its place carries its Undo.
     func confirm(_ block: CoachBlock) async {
         guard case .confirm(let proposal) = block.kind, !confirming.contains(block.id) else { return }
         switch proposal {
         case .settings(let p):
-            context.settings.set(p.changes, words: p.line, offerIn: context.journal)
-            replace(block.id, with: .receipt(words: p.line, undo: nil, refused: false))
+            swap(block, for: SettingChanges.make(p.changes, context.settings, confirmed: true))
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
@@ -611,6 +640,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         answeredBy: CoachMessage.Answerer = .phone, read: ReadLine? = nil, waitingSince: Date? = nil, answers: String? = nil,
         keptUntil: Date? = nil, id: String = UUID().uuidString
     ) -> String {
+        cleared = nil
         messages.append(
             CoachMessage(
                 id: id, from: from, at: context.journal.clock(), blocks: blocks, spoken: spoken, answeredBy: answeredBy,
@@ -639,7 +669,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         for message in new { watchExpiry(message.blocks) }
     }
 
-    /// A turn held mid-flight, for renders of the working row.
+    /// The working row for a turn run outside `askClaude` (`PlanTurn.retry`), and in renders.
     func hold(_ turn: WorkingTurn?) { working = turn }
 
     private func watchExpiry(_ blocks: [CoachBlock]) {
@@ -657,10 +687,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
     }
 
-    func replace(_ blockID: String, with kind: CoachBlock.Kind) {
+    func replace(_ blockID: String, with kind: CoachBlock.Kind, did: ProposedAction? = nil) {
         for m in messages.indices {
             for b in messages[m].blocks.indices where messages[m].blocks[b].id == blockID {
                 messages[m].blocks[b].kind = kind
+                if let did { messages[m].blocks[b].did = did }
             }
         }
     }

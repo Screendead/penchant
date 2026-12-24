@@ -2069,7 +2069,7 @@
       "expect": "shape"
     },
     {
-      "name": "a child the coach drafts, confirmed on its card",
+      "name": "a child the coach adds",
       "tool": "child.draft",
       "input": {
         "name": "Ali",
@@ -2476,6 +2476,75 @@
       "tool": "session.deleteLog",
       "input": {
         "logId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a shop's total, now",
+      "tool": "spend.log",
+      "input": {
+        "total": 40
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a shop for nothing",
+      "tool": "spend.log",
+      "input": {
+        "total": 0
+      },
+      "stateless": "amount",
+      "expect": "amount"
+    },
+    {
+      "name": "a shop that isn't there",
+      "tool": "spend.delete",
+      "input": {
+        "id": "s-none"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "the morning after a session that is not there",
+      "tool": "session.morningCheck",
+      "input": {
+        "logID": "nope",
+        "felt": "fine"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a morning felt in a word of its own",
+      "tool": "session.morningCheck",
+      "input": {
+        "logID": "nope",
+        "felt": "sore"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "a child off a plan that isn't there",
+      "tool": "child.offMeals",
+      "input": {
+        "childId": "c1",
+        "planId": "p-none",
+        "meals": [
+          "m1"
+        ]
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "remove a child who isn't there",
+      "tool": "child.remove",
+      "input": {
+        "childId": "c9"
       },
       "stateless": null,
       "expect": "gone"

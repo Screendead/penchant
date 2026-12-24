@@ -104,6 +104,15 @@ private struct NavDirectionSource: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.navDirection, navigator.direction) }
 }
 
+/// Lets a tap through to what is under a page from the moment the page starts to leave.
+private struct Touchable: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View { content.allowsHitTesting(on) }
+
+    static var untilLeaving: AnyTransition { .modifier(active: Touchable(on: false), identity: Touchable(on: true)) }
+}
+
 /// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.
 struct Shell: View {
     @Environment(Navigator.self) private var navigator
@@ -130,12 +139,13 @@ struct Shell: View {
                         route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
+                .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)
-                    .transition(look.transition(.move(edge: .bottom)))
+                    .transition(look.transition(.move(edge: .bottom)).combined(with: Touchable.untilLeaving))
                     .zIndex(1)
             }
         }

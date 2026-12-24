@@ -17,15 +17,17 @@ struct BlockView: View {
         switch block.kind {
         case .meal(let id): MealCard(mealID: id)
         case .aim: AimCard()
-        case .planPreview(let weekStart): WeekCard(start: weekStart)
+        case .planPreview(let weekStart): WeekCard(start: weekStart, change: block.plan)
         case .sessionPreview(let ref): SessionPreviewCard(ref: ref)
         case .progress: ProgressCard()
         case .medal(let id, let detail): MedalCard(id: id, detail: detail)
         case .pattern(let kind): PatternBlockView(block: kind, blockID: block.id)
         case .text(let words):
             TranscriptLine(words, role: .coach)
-        case .receipt(let words, let undo, let refused):
-            receipt(words, undo: undo, refused: refused)
+        case .receipt(let words, _, let refused):
+            if refused { Text(words).type(TypeScale.bodyL, .muted) } else { ChangesCard(rows: ChangeRow.rows([block])) }
+        case .review(_, let items) where OneToSave.fits(items):
+            OneToSave(item: items[0]) { row in Task { await conversation.saveReview(block, [row]) } }
         case .review(let heard, let items):
             ReviewCard(
                 heard: heard, items: items,
@@ -49,7 +51,9 @@ struct BlockView: View {
         case .replies(let options):
             AdaptiveRow(spacing: Space.l) {
                 if let first = options.first {
-                    Pill(first, filled: false) { Task { await conversation.send(first) } }
+                    Pill(first, filled: false) {
+                        Task { first == PlanTurn.again ? await PlanTurn.retry(conversation) : await conversation.send(first) }
+                    }
                 }
                 if options.count > 1 {
                     QuietButton(options[1]) { Task { await conversation.send(options[1]) } }
@@ -150,26 +154,6 @@ struct BlockView: View {
         let habit = action.input["habitId"]?.string
             ?? action.input["entryId"]?.string.flatMap { id in journal.entries.first { $0.id == id }?.viceID }
         return habit.flatMap(journal.habit).map { journal.slot(of: $0.id) }
-    }
-
-    @ViewBuilder private func receipt(_ words: String, undo: String?, refused: Bool) -> some View {
-        if refused {
-            Text(words).type(TypeScale.bodyL, .muted)
-        } else {
-            let canUndo = conversation.canUndo(block)
-            CoachCard {
-                split(words)
-                if canUndo || block.change != nil {
-                    AdaptiveRow(spacing: Space.l) {
-                        if canUndo {
-                            Pill("Undo", filled: false) { Task { await conversation.undo(block) } }
-                                .accessibilityIdentifier("coach.undo.\(words.prefix { $0 != " " })")
-                        }
-                        if let change = block.change { QuietButton("Change") { conversation.open(change) } }
-                    }
-                }
-            }
-        }
     }
 
     @ViewBuilder private func checkIn(_ promptID: String, closesAt: Date) -> some View {

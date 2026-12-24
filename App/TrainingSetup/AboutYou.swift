@@ -174,7 +174,8 @@ private struct IntakePage: View {
                 primary: FlowAction("Save", enabled: fits) { save(.init(id: question.id, number: value)) }, secondary: clear
             ) {
                 HStack(spacing: Space.s) {
-                    KitField(question.unit ?? "Number", text: $text).startsTyping().keyboardType(.decimalPad)
+                    KitField(question.unit == nil ? "Number" : "", text: $text).startsTyping().keyboardType(.decimalPad)
+                        .accessibilityLabel([question.text, question.unit].compactMap(\.self).joined(separator: " "))
                     if let unit = question.unit { Text(unit).type(TypeScale.bodyL, .muted) }
                 }
             }

@@ -46,13 +46,19 @@ import Store
         // The logs on the phone reach back eight weeks; an owed session older than this might only be missing its log.
         let from = journal.today.adding(days: -logDays).text
         let owed = journal.record(journal.sessionLogs).owed.filter { $0.ref.day >= from }.count
-        let value = WireValue.object([
+        var value: [String: WireValue] = [
             "setUp": .bool(true), "weekdays": .array(profile.weekdays.map { .number(Double($0)) }),
             "trainAt": .string(String(format: "%02d:%02d", at / 60, at % 60)),
             "equipment": .array(profile.equipment.map { .string($0.rawValue) }), "runsPlan": .bool(journal.coachState.runsPlan),
             "next": .array(next), "owed": .number(Double(owed)),
-        ])
-        return AttachedPart(.training, value, count: "your training at a glance")
+        ]
+        // Only while the morning-after question is open: `session.morningCheck` answers this log and no other.
+        if let asked = journal.needs.needs.first(where: { $0.kind == .nextMorningCheck })?.subjects.first {
+            value["morningCheck"] = .object([
+                "logID": .string(asked), "title": .string(cut(journal.sessionLogs.first { $0.id == asked }?.served?.spec.title ?? "a session", 60)),
+            ])
+        }
+        return AttachedPart(.training, .object(value), count: "your training at a glance")
     }
 
     // MARK: plan
@@ -147,8 +153,10 @@ import Store
     }
 
     /// The session under way, as a breach or in-session turn sends it: the frozen `liveJson`'s ref, step and spec.
-    static func live(ref: String, step: Int, spec: SessionSpec?) -> WireValue {
+    static func live(ref: String, step: Int, spec: SessionSpec?, on: String? = nil, next: String? = nil) -> WireValue {
         var o: [String: WireValue] = ["ref": .string(ref), "step": .number(Double(step))]
+        o["on"] = on.map(WireValue.string)
+        o["next"] = next.map(WireValue.string)
         if let spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
         return .object(o)
     }

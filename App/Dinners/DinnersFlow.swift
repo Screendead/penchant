@@ -437,6 +437,40 @@ struct DishFigures {
     func scaled(_ k: Double) -> DishFigures { DishFigures(kcal: kcal * k, proteinG: proteinG * k, carbG: carbG * k, fatG: fatG * k) }
 }
 
+/// A dish's ingredients, each amount at the right as a session's exercises have theirs, then its steps.
+struct RecipeLines: View {
+    let ingredients: [(name: String, amount: String)]
+    let steps: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xl) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                ForEach(ingredients.indices, id: \.self) { i in
+                    AdaptiveRow(spacing: Space.s) {
+                        Text(ingredients[i].name.capitalizedFirst).type(TypeScale.bodyL)
+                        Spacer(minLength: 0)
+                        Text(ingredients[i].amount).type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                ForEach(steps.indices, id: \.self) { n in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text("\(n + 1)").type(TypeScale.monoM, .muted)
+                        Text(steps[n]).type(TypeScale.bodyL)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "200 g"; "2" for things counted.
+    static func amount(_ number: String, _ unit: String) -> String { unit == "item" ? number : "\(number) \(unit)" }
+}
+
 /// One planned meal: its chips, figures and portions, the ingredients and the steps. A calendar block's link opens
 /// it; a phone that cannot open the plan says so.
 struct RecipeScreen: View {
@@ -452,19 +486,11 @@ struct RecipeScreen: View {
                     .type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
                 Text(found.meal.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.s)
                 DishDetail(planID: planID, ref: found.ref, meal: found.meal).padding(.top, Space.l)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    ForEach(found.meal.ingredients, id: \.name) { i in
-                        Text(i.unit == .item ? "\(journal.number(i.amount)) \(i.name)" : "\(journal.number(i.amount)) \(i.unit.rawValue) \(i.name)")
-                            .type(TypeScale.bodyL)
-                    }
-                }
+                RecipeLines(
+                    ingredients: found.meal.ingredients.map { ($0.name, RecipeLines.amount(journal.number($0.amount), $0.unit.rawValue)) },
+                    steps: found.meal.steps
+                )
                 .padding(.top, Space.xxl)
-                VStack(alignment: .leading, spacing: Space.s) {
-                    ForEach(Array(found.meal.steps.enumerated()), id: \.offset) { n, step in
-                        Text("\(n + 1). \(step)").type(TypeScale.bodyL)
-                    }
-                }
-                .padding(.top, Space.xl)
             } else {
                 Text("This recipe is not shared with you").type(TypeScale.displayL).padding(.top, Space.l)
             }

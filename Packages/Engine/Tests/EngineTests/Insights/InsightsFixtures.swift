@@ -23,3 +23,7 @@ func insightsJournal(days: Int = 120) -> JournalDays {
     let created = insightsWhen(insightsToday.adding(days: -days), 9)
     return JournalDays(dayModel: insightsZone, habits: [HabitInfo(id: "wine", createdAt: created, archived: false)], uses: uses)
 }
+
+extension InsightsInput {
+    func descriptions(_ habit: String) -> [Description] { descriptions().filter { $0.habitID == habit } }
+}

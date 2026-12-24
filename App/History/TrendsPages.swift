@@ -35,8 +35,7 @@ struct TrendsWhenScreen: View {
                         Text("Hours of the day").type(TypeScale.label, .muted).padding(.top, Space.xl)
                         HourRing(values: hours, ink: ink(selection))
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(
-                                hours.indices.max { hours[$0] < hours[$1] }.map { "Most from \(String(format: "%02d", $0)):00" } ?? "")
+                            .accessibilityLabel(HistoryTiles.hourWords(hours) ?? "")
                             .vouched(data.coverage)
                             .padding(.top, Space.m)
                         Text("Days of the week").type(TypeScale.label, .muted).padding(.top, Space.xxl)

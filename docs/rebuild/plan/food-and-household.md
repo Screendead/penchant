@@ -444,8 +444,8 @@ phone's alone.
 
 - Clinical fields (allergies, a ladder step, a dairy cut, who set them) are set **only on the Settings page, by the
   parent**. They are UI-only actions.
-- The coach may draft non-clinical fields (name, date of birth, snacks, dislikes, texture) for the parent to confirm on
-  a card.
+- The coach may change non-clinical fields (name, date of birth, snacks, dislikes, texture) at once, with Undo; take a
+  child off planned meals, the same way; and remove a child after a tap.
 - `dependents` is in the file-envelope set but not in `bornSealedCollections` (`../inputs-inventory.md:245`). The Swift
   store treats it as born sealed and never writes it in plaintext. Seam: `data-sync-and-sealing.md`.
 

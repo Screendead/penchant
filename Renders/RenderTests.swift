@@ -53,10 +53,26 @@ import XCTest
                     }
                     let name = "\(item.name)-\(style == .dark ? "dark" : "light")\(suffix).png"
                     try XCTUnwrap(image.pngData()).write(to: directory.appendingPathComponent(name))
+                    XCTAssertFalse(Self.blank(image), "\(name) drew nothing: its journal no longer holds what the page shows")
                     window.isHidden = true
                     journal.close()
                 }
             }
+        }
+    }
+
+    /// One flat colour all over.
+    private static func blank(_ image: UIImage) -> Bool {
+        let (w, h) = (60, 130)
+        var pixels = [UInt8](repeating: 0, count: w * h)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let drawn = image.cgImage,
+                let context = CGContext(
+                    data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return true }
+            context.draw(drawn, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return Int(bytes.max() ?? 0) - Int(bytes.min() ?? 0) < 6
         }
     }
 }

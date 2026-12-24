@@ -166,7 +166,7 @@ struct HabitEditFlow: View {
                 }
                 if unit == .own {
                     VStack(alignment: .leading, spacing: Space.s) {
-                        KitField("Several: sticks", text: $ownPlural)
+                        KitField("Several: sticks", text: $ownPlural).startsTyping()
                         KitField("One: stick", text: $ownSingular)
                     }
                     .padding(.top, Space.s)

@@ -5,7 +5,7 @@ import Foundation
 import Store
 
 // Owner 5. `log`: words the phone could not read whole, turned into entries by Claude and shown on the review
-// card. One entry per amount said, notes only as quoted; nothing is saved before "Save ticked".
+// card. One entry per amount said, notes only as quoted; nothing is saved before the card's Save.
 
 @MainActor struct WordsToEntries: AbilityHandling {
     /// How far back a sentence may place an entry (`logging-and-inputs.md` section 12: up to 14 days back).
@@ -80,6 +80,7 @@ import Store
             .object(JSONObject(["entries": .array(listed)])), mode: .days, text: text, now: now, days: days,
             habits: numbered(journal), model: journal.days)
         refused += checked.dropped
+        settle(&others, with: Set(checked.entries.map(\.at)), journal: journal)
         let ctx = journal.context(via: .coach)
         var rows: [ReviewItem] = []
         func add(_ kind: ReviewItem.Kind, ticked: Bool, _ line: String) {
@@ -89,13 +90,51 @@ import Store
             guard let habit = journal.habit(draft.habit.id) else { continue }
             let input = EntryLog.Input(
                 habitId: habit.id, quantity: draft.amount, at: draft.at,
-                tags: draft.triggers.isEmpty ? nil : draft.triggers, note: draft.note)
+                tags: draft.triggers.isEmpty ? nil : draft.triggers, note: draft.note.flatMap { note($0, beyond: habit, journal) })
             add(.entry(input), ticked: true, entryLine(input, habit, far: ctx.farAboveUsual(habit.id, draft.amount), journal))
         }
         for (kind, line) in others { add(kind, ticked: true, line) }
         if refused > 0 { add(.unread(""), ticked: false, "Left out \(refused) I couldn't match to your words") }
         return rows
     }
+
+    /// A meal with no time takes the one the rest of the sentence was said with ("a glass at 10 last night and two
+    /// slices of pizza"), or now for one had today, as an entry does.
+    private static func settle(_ others: inout [(ReviewItem.Kind, String)], with times: Set<Date>, journal: JournalModel) {
+        for i in others.indices {
+            guard case .meal(var meal) = others[i].0, meal.time == nil else { continue }
+            let said = times.count == 1 ? times.first : nil
+            if let said, journal.days.day(containing: said).text == meal.day {
+                meal.time = journal.timeWords(said)
+            } else if meal.day == journal.today.text {
+                meal.time = journal.timeWords(journal.clock())
+            }
+            others[i] = (.meal(meal), FoodCoach.mealLine(meal, journal: journal))
+        }
+    }
+
+    /// What a quoted note adds to its entry, its ends cut of the habit, the amount and the time: "glass of wine at 10
+    /// last night" gives "wine", "after the gym" stays; nil when nothing is left.
+    static func note(_ quoted: String, beyond habit: Habit, _ journal: JournalModel) -> String? {
+        let units = [1, 2].map { journal.amountWords($0, of: habit) }
+        let own = Set(([habit.name] + (habit.aliases ?? []) + units).flatMap { PhoneTier.words($0.lowercased()) })
+        let said = { (word: Substring) in
+            PhoneTier.words(word.lowercased()).allSatisfy { w in
+                w.contains(where: \.isNumber) || plain.contains(w) || own.contains(w) || own.contains { w == $0 + "s" || w == $0 + "es" }
+            }
+        }
+        var left = quoted.split(whereSeparator: \.isWhitespace)[...]
+        while let first = left.first, said(first) { left.removeFirst() }
+        while let last = left.last, said(last) { left.removeLast() }
+        return left.isEmpty ? nil : left.joined(separator: " ")
+    }
+
+    /// Words that count an entry or place it in time.
+    private static let plain: Set<String> = [
+        "a", "an", "the", "i", "had", "have", "of", "and", "some", "another", "one", "two", "three", "four", "five", "six", "couple", "few", "at",
+        "around", "about", "am", "pm", "last", "this", "night", "morning", "afternoon", "evening", "lunchtime", "noon", "midnight", "today", "tonight",
+        "yesterday", "o'clock", "then", "in", "on",
+    ]
 
     /// "Coffee · 2 cups · 08:10 · Thu 10 Dec · “after the gym”": the phone's own card's words, and the note.
     static func entryLine(_ input: EntryLog.Input, _ habit: Habit, far: Bool, _ journal: JournalModel) -> String {
@@ -244,5 +283,5 @@ import Store
 
 extension ReviewItem {
     /// A row that saves something when ticked.
-    fileprivate var savable: Bool { if case .unread = kind { false } else { true } }
+    var savable: Bool { if case .unread = kind { false } else { true } }
 }

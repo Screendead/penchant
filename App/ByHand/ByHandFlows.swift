@@ -1,4 +1,5 @@
 import Actions
+import Engine
 import Kit
 import Store
 import SwiftUI
@@ -21,7 +22,6 @@ struct DayNoteFlow: View {
     @State private var seeded = false
     @State private var saving = false
     @FocusState private var focused: Bool
-    @FocusState private var tagFocused: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
@@ -98,10 +98,7 @@ struct DayNoteFlow: View {
                     }
                 }
                 .changes(on: tags)
-                KitField("New tag", text: $newTag)
-                    .focused($tagFocused)
-                    .submitLabel(.done)
-                    .onSubmit(addNewTag)
+                KitField("New tag", text: $newTag).keepsTyping(addNewTag)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -143,12 +140,13 @@ struct DayNoteFlow: View {
         }
     }
 
-    private func addNewTag() {
+    private func addNewTag() -> Bool {
         let tag = String(newTag.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         newTag = ""
-        guard !tag.isEmpty, tags.count < Self.maxTags else { return }
+        guard !tag.isEmpty, tags.count < Self.maxTags else { return false }
         let known = choices.first { $0.caseInsensitiveCompare(tag) == .orderedSame } ?? tag
         if !tags.contains(known) { tags.append(known) }
+        return true
     }
 
     private func write(_ words: String) async {
@@ -223,7 +221,7 @@ struct WeightFlow: View {
                         value: Binding(get: { value ?? start }, set: { value = ($0 * 10).rounded() / 10 }), unit: unitWord,
                         in: range, step: 0.1, text: { journal.number($0) })
                 } else {
-                    KitField("Weight, \(unitWord)", text: $typed)
+                    KitField("Weight, \(unitWord)", text: $typed).startsTyping()
                         #if os(iOS)
                             .keyboardType(.decimalPad)
                         #endif
@@ -315,10 +313,7 @@ struct WeightFlow: View {
 struct WorkoutFlow: View {
     enum Step: Hashable { case kind, when, distance, effort, confirm }
 
-    /// Borg values behind the effort words.
-    static let efforts: [(words: String, borg: Int64)] = [
-        ("Easy", 9), ("Steady", 12), ("Hard", 15), ("Very hard", 17), ("Flat out", 19),
-    ]
+    static let efforts = EffortWord.allCases.map { (words: $0.rawValue.capitalizedFirst, borg: Int64($0.borg)) }
 
     @State private var step: Step
     @State private var kind: String

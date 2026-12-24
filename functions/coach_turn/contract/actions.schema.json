@@ -83,7 +83,7 @@
       }
     },
     "child.draft": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["bounds","clinical","day","gone","long","name","shape"],
       "input": {
         "type": "object",
@@ -130,6 +130,52 @@
         "required": [],
         "additionalProperties": false,
         "x-refusal": "clinical"
+      }
+    },
+    "child.offMeals": {
+      "policy": "now",
+      "refusals": ["changed","gone","not_reached","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "planId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 1500
+            },
+            "maxItems": 60
+          }
+        },
+        "required": ["childId","planId","meals"],
+        "additionalProperties": false
+      }
+    },
+    "child.remove": {
+      "policy": "confirm",
+      "refusals": ["gone","not_reached","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["childId"],
+        "additionalProperties": false
       }
     },
     "coach.setRunsPlan": {
@@ -3583,6 +3629,27 @@
         "additionalProperties": false
       }
     },
+    "session.morningCheck": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "logID": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "felt": {
+            "type": "string",
+            "enum": ["good","fine","drained","worse"]
+          }
+        },
+        "required": ["logID","felt"],
+        "additionalProperties": false
+      }
+    },
     "session.move": {
       "policy": "now",
       "refusals": ["amount","day","locked","logged","long","no_session","past","per_day","same_day","shape","too_far"],
@@ -3778,6 +3845,52 @@
           }
         },
         "required": ["line"],
+        "additionalProperties": false
+      }
+    },
+    "spend.delete": {
+      "policy": "confirm",
+      "refusals": ["amount","gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    "spend.log": {
+      "policy": "now",
+      "refusals": ["amount","future","gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          },
+          "total": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000.0,
+            "x-refusal": "amount"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "enum": ["typed","receipt"]
+          }
+        },
+        "required": ["total"],
         "additionalProperties": false
       }
     },
@@ -3988,5 +4101,6 @@
         "additionalProperties": false
       }
     }
-  }
+  },
+  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
 }

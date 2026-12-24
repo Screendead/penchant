@@ -15,7 +15,7 @@ struct KitchenScreen: View {
             "Food", back: { navigator.back() },
             trailing: { if !kitchen.isEmpty { FoodAddButton("Add an item") { navigator.start(.kitchenItem(id: nil)) } } }
         ) {
-            Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if kitchen.isEmpty {
                 PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)
             }
@@ -38,7 +38,7 @@ struct KitchenScreen: View {
             Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Space.xs)
             ForEach(items) { entry in
-                LinkRow(entry.item.name, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
+                LinkRow(entry.item.name.capitalizedFirst, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
             }
         }
         .padding(.top, Space.xl)
@@ -59,6 +59,32 @@ enum KitchenWords {
         case .g: "Grams"
         case .ml: "Millilitres"
         case .item: "Items"
+        }
+    }
+
+    /// One thing typed for the kitchen, with the amount it starts with.
+    struct Typed: Equatable {
+        var name: String
+        var amount: Double?
+        var unit: KitchenUnit?
+        /// As typed.
+        var words: String
+    }
+
+    /// "2 onions, 500 g rice, milk": one thing to a comma or a line.
+    static func read(_ text: String) -> [Typed] {
+        text.split(whereSeparator: { ",;\n".contains($0) }).compactMap { part in
+            let words = part.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !words.isEmpty else { return nil }
+            guard let m = words.wholeMatch(of: /(\d+(?:\.\d+)?) ?(kg|g|ml|litres?|liters?|l|x)? (.+)/.ignoresCase()), let n = Double(m.1), n > 0
+            else { return Typed(name: words, words: words) }
+            return switch m.2?.lowercased() {
+            case "kg": Typed(name: String(m.3), amount: n * 1000, unit: .g, words: words)
+            case "g": Typed(name: String(m.3), amount: n, unit: .g, words: words)
+            case "ml": Typed(name: String(m.3), amount: n, unit: .ml, words: words)
+            case nil, "x": Typed(name: String(m.3), amount: n, unit: .item, words: words)
+            default: Typed(name: String(m.3), amount: n * 1000, unit: .ml, words: words)
+            }
         }
     }
 
@@ -127,6 +153,10 @@ struct KitchenItemFlow: View {
     }
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
     private var nameValid: Bool { !trimmed.isEmpty && trimmed.utf16.count <= 60 }
+    /// What is being added: several at once go in with the amounts they were typed with, one asks for its own.
+    private var typed: [KitchenWords.Typed] { KitchenWords.read(name) }
+    private var several: Bool { adding && typed.count > 1 }
+    private var typedValid: Bool { !typed.isEmpty && typed.allSatisfy { $0.name.utf16.count <= 60 } }
     private var amountValid: Bool { unit == nil || amount != nil }
     private var useByText: String? { useBy.map { journal.days.day(containing: $0).text } }
 
@@ -151,7 +181,7 @@ struct KitchenItemFlow: View {
 
     private var itemPage: some View {
         FlowPage(
-            entry?.item.name ?? "No longer in the kitchen", eyebrow: entry.map { KitchenWords.place($0.item.place) },
+            entry?.item.name.capitalizedFirst ?? "No longer in the kitchen", eyebrow: entry.map { KitchenWords.place($0.item.place) },
             leave: leave,
             primary: entry.map { _ in FlowAction("Used it up", enabled: !saving) { Task { await useAll() } } },
             secondary: entry.map { _ in FlowAction("Remove", enabled: !saving, ink: .danger) { Task { await remove() } } }
@@ -177,27 +207,43 @@ struct KitchenItemFlow: View {
 
     private var namePage: some View {
         FlowPage(
-            "What is it?", page: 0, of: adding ? 3 : 1, back: adding ? nil : { step = .item }, leave: leave,
+            adding ? "What have you got?" : "What is it?", page: 0, of: pages, back: adding ? nil : { step = .item }, leave: leave,
             primary: adding
-                ? FlowAction("Next", enabled: nameValid) { step = .place }
+                ? FlowAction("Next", enabled: typedValid, action: named)
                 : FlowAction("Save", enabled: nameValid && !saving && trimmed != entry?.item.name) {
                     Task { await edit { $0.name = trimmed } }
                 }
         ) {
-            KitField("Oat milk", text: $name)
-                .focused($focused)
+            KitField(adding ? "Oat milk, 6 eggs, 500 g rice" : "Oat milk", text: $name)
+                .startsTyping()
                 .submitLabel(adding ? .next : .done)
-                .onSubmit { if adding && nameValid { step = .place } }
+                .onSubmit { if adding, typedValid { named() } }
         }
     }
 
+    private var pages: Int { !adding ? 1 : several ? 2 : 3 }
+
+    private func named() {
+        if let one = typed.first, typed.count == 1, one.amount != nil {
+            name = one.name
+            unit = one.unit
+            amountText = one.amount.map(fieldText) ?? ""
+        }
+        step = .place
+    }
+
     private var placePage: some View {
-        FlowPage("Where is it?", page: adding ? 1 : 0, of: adding ? 3 : 1, back: { step = adding ? .name : .item }, leave: leave) {
+        FlowPage(
+            several ? "Where are they?" : "Where is it?", lead: several ? typed.map(\.words).formatted(.list(type: .and).locale(journal.locale)) : nil,
+            page: adding ? 1 : 0, of: pages, back: { step = adding ? .name : .item }, leave: leave
+        ) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach([KitchenPlace.fridge, .freezer, .cupboard], id: \.self) { p in
                     ChoiceRow(KitchenWords.place(p), selected: place == p) {
                         place = p
-                        if adding {
+                        if several {
+                            Task { await add() }
+                        } else if adding {
                             step = .amount
                         } else if p != entry?.item.place {
                             Task { await edit { $0.place = p.rawValue } }
@@ -212,7 +258,7 @@ struct KitchenItemFlow: View {
 
     private var amountPage: some View {
         FlowPage(
-            "How much?", page: adding ? 2 : 0, of: adding ? 3 : 1, back: { step = adding ? .place : .item }, leave: leave,
+            "How much?", page: adding ? 2 : 0, of: pages, back: { step = adding ? .place : .item }, leave: leave,
             primary: adding
                 ? FlowAction("Add \(trimmed)", enabled: amountValid && !saving) { Task { await add() } }
                 : FlowAction("Save", enabled: amountValid && !saving) { Task { await saveAmount() } }
@@ -286,9 +332,11 @@ struct KitchenItemFlow: View {
         guard let place else { return }
         saving = true
         defer { saving = false }
-        let item = KitchenRules.ItemInput(
-            name: trimmed, place: place, amount: unit == nil ? nil : amount, unit: unit, useBy: useByText)
-        if await journal.run(KitchenAdd.self, .init(items: [item]))?.outcome == .applied { navigator.endFlow() }
+        let items =
+            several
+            ? typed.map { KitchenRules.ItemInput(name: $0.name, place: place, amount: $0.amount, unit: $0.unit) }
+            : [KitchenRules.ItemInput(name: trimmed, place: place, amount: unit == nil ? nil : amount, unit: unit, useBy: useByText)]
+        if await journal.run(KitchenAdd.self, .init(items: items))?.outcome == .applied { navigator.endFlow() }
     }
 
     /// Sends only what changed, so a use-by alone never rewrites the amount.

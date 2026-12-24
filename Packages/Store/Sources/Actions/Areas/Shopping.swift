@@ -439,11 +439,11 @@ public enum SpendLog: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var id: String?
         public var total: Double
-        /// Epoch milliseconds.
-        public var at: Int64
-        /// `typed` or `receipt`.
-        public var from: String
-        public init(id: String? = nil, total: Double, at: Int64, from: String) {
+        /// Nil: now, or a changed shop's own time.
+        public var at: Date?
+        /// `typed` or `receipt`; nil: `typed`, or how a changed shop was entered.
+        public var from: String?
+        public init(id: String? = nil, total: Double, at: Date? = nil, from: String? = nil) {
             self.id = id
             self.total = total
             self.at = at
@@ -452,19 +452,19 @@ public enum SpendLog: Action {
     }
 
     public static let id = ActionID("spend.log")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("log.shop")]
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("log.shop"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("id", .string(minUTF16: 1, maxUTF16: 128)),
             ("total", .number(exclusiveMinimum: 0, maximum: FoodSpend.maxTotal, refusal: .amount)),
-            ("at", .integer(minimum: 0)), ("from", .string(values: ["typed", "receipt"])),
-        ], required: ["total", "at", "from"])
+            ("at", .string(format: "date-time")), ("from", .string(values: ["typed", "receipt"])),
+        ], required: ["total"])
     public static let codes: [RefusalCode] = [.shape, .amount, .future, .gone, .long, .locked]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         if FoodSpend.boundedTotal(.double(i.total)) == nil { return [.amount] }
-        if i.at > ShoppingRules.ms(ctx.now) + 60_000 { return [.future] }
+        if let at = i.at, at > ctx.now.addingTimeInterval(60) { return [.future] }
         if let id = i.id, try await journal.foodShelves().doc(.foodSpend, id: id) == nil { return [.gone] }
         return []
     }
@@ -474,14 +474,15 @@ public enum SpendLog: Action {
         let total = FoodSpend.boundedTotal(.double(i.total))!
         let had = try await i.id.asyncMap { try await shelves.doc(.foodSpend, id: $0) } ?? nil
         var body = had?.body ?? JSONObject(["v": .int(1)])
-        body["at"] = .int(i.at)
+        if i.at != nil || had == nil { body["at"] = .int(ShoppingRules.ms(i.at ?? ctx.now)) }
         body["total"] = .double(total)
         if body["currency"]?.string == nil { body["currency"] = .string(ctx.locale.currency?.identifier ?? "GBP") }
-        body["via"] = .string(i.from)
-        try await shelves.apply(
-            [.put(.foodSpend, id: had?.id ?? i.id ?? ctx.newID(), body: body, basedOn: had?.rev, createdAtMs: had?.createdAtMs ?? ShoppingRules.ms(ctx.now))],
-            action: id.rawValue)
-        return Change(writes: [], refs: [], undo: nil)
+        if i.from != nil || had == nil { body["via"] = .string(i.from ?? "typed") }
+        let shop = had?.id ?? ctx.newID(), made = had?.createdAtMs ?? ShoppingRules.ms(ctx.now)
+        try await shelves.apply([.put(.foodSpend, id: shop, body: body, basedOn: had?.rev, createdAtMs: made)], action: id.rawValue)
+        return Change(
+            writes: [], refs: [],
+            undo: [.restoreShelves(ShelfUndo(rows: [.restore(.foodSpend, id: shop, was: had?.body, createdAtMs: made, left: body)]))])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -511,8 +512,8 @@ public enum SpendDelete: Action {
     }
 
     public static let id = ActionID("spend.delete")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("log.shop")]
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("log.shop"), .coach]
     public static let schema = Schema.object(properties: [("id", .string(minUTF16: 1, maxUTF16: 128))], required: ["id"])
     public static let codes: [RefusalCode] = [.shape, .gone, .long, .locked, .amount]
 
@@ -522,12 +523,16 @@ public enum SpendDelete: Action {
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
         let shelves = try await journal.foodShelves()
-        let had = try await shelves.doc(.foodSpend, id: i.id)
-        try await shelves.apply([.delete(.foodSpend, id: i.id, basedOn: had?.rev)], action: id.rawValue)
-        return Change(writes: [], refs: [], undo: nil)
+        guard let had = try await shelves.doc(.foodSpend, id: i.id) else { throw UndoGone() }
+        try await shelves.apply([.delete(.foodSpend, id: i.id, basedOn: had.rev)], action: id.rawValue)
+        let back = ShelfUndo.Row.restore(.foodSpend, id: i.id, was: had.body, createdAtMs: had.createdAtMs ?? ShoppingRules.ms(ctx.now), left: nil)
+        return Change(writes: [], refs: [], undo: [.restoreShelves(ShelfUndo(rows: [back]))])
     }
 
-    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Shop deleted." }
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        let had = try await journal.foodShelves().doc(.foodSpend, id: i.id).flatMap { FoodSpend.read(.object($0.body)) }
+        return had.map { "Shop deleted: \($0.total.formatted(.currency(code: $0.currency).locale(ctx.locale)))." } ?? "Shop deleted."
+    }
 
     public static func words(_ code: RefusalCode) -> String? {
         switch code {

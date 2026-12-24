@@ -57,6 +57,7 @@ extension LiveAccount {
             wipeApp: { items in
                 Self.wipeDefaults(uid: uid, items: items, in: .standard)
                 await Self.wipeSurfaces(items, watch: PhoneWatchLink.shared)
+                PhoneWatchLink.shared.erased(uid)
             })
     }
 

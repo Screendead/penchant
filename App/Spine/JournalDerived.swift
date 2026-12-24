@@ -213,6 +213,7 @@ struct EntryIndex {
         }
         dayLine = Derived(clock: clock) { now in
             _ = j.minute
+            if j.inSession { return ("Training now.", JournalModel.nextMinute(after: now)) }
             let line = StatusLine.make(
                 habits: j.habits.map(NeedsHabit.init(habit:)), days: j.derived.calendarDays.value,
                 sessionDoneToday: TrainingNeeds.doneToday(j), next: TrainingNeeds.next(j), now: now)

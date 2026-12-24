@@ -1,5 +1,6 @@
 import Actions
 import CoachPhone
+import Engine
 import Store
 import XCTest
 
@@ -100,8 +101,8 @@ import XCTest
                 action("entry.delete", ["entryId": .string("nope")]),
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
-        XCTAssertEqual(kinds.count, 3)
-        guard case .receipt(_, _?, false) = kinds[1], case .receipt(_, nil, true) = kinds[2] else { return XCTFail("\(kinds)") }
+        XCTAssertEqual(kinds.count, 2, "words written before the refusal are dropped")
+        guard case .receipt(_, _?, false)? = kinds.first, case .receipt(_, nil, true)? = kinds.last else { return XCTFail("\(kinds)") }
         await until { journal.dayNote(on: journal.today)?.text == "Slept badly" }
         XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
     }
@@ -118,6 +119,61 @@ import XCTest
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
         XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
+    }
+
+    /// "Redo next week and put the first one on today": the week written numbers its sessions afresh, and the coach names
+    /// the one to move as it was shown it.
+    func testASessionOfAWeekWrittenInTheSameReplyIsStillFound() async throws {
+        let (journal, _, context) = await open(.switchBuild)
+        let monday = journal.today.monday.adding(days: 7)
+        let first = try XCTUnwrap(journal.scheduled(count: 14).first { ($0.ref ?? "") >= monday.text })
+        let ref = try XCTUnwrap(first.ref)
+        let spec = WordsToEntries.wire(.object(try XCTUnwrap(snapshotOf(first.plan)).spec.json))
+        let reply = Reply(
+            text: "",
+            actions: [
+                action(
+                    "plan.setWeek",
+                    [
+                        "weekStart": .string(monday.text), "why": .string("Dumbbells first."),
+                        "sessions": .array([.object(["day": .string(String(ref.prefix(10))), "session": spec])]),
+                    ]),
+                action("session.doToday", ["session": .string(ref)]),
+            ])
+        _ = await TalkReply.apply(action("coach.setRunsPlan", ["on": .bool(true)]), journal: journal, confirmed: true)
+        await until { journal.coachState.runsPlan }
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
+        XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
+        XCTAssertTrue(journal.scheduled(count: 1).contains { $0.plan.title == first.plan.title })
+    }
+
+    /// The knee's swaps share sessions and weeks, and the store takes a plan change back only while it is its week's last.
+    /// Taking back the first row leaves the others made; taking back the rest leaves the plan as it was.
+    func testARowOfSwapsIsTakenBackWhateverCameAfterIt() async throws {
+        let (journal, conversation, context) = await open(.switchBuild)
+        await ProgressRenders.seed(journal)
+        _ = await TalkReply.apply(action("training.setProfile", ["equipment": .array([.string("dumbbells")])]), journal: journal)
+        let lifts = { () -> [String] in
+            journal.scheduled(count: 14).map { s in "\(s.ref ?? "") \(s.plan.groups.flatMap(\.blocks).map(\.name))" }
+        }
+        let before = lifts()
+        let blocks = await TalkReply.blocks(TalkRenders.knee(journal), heard: "", messageID: "m", context: context)
+        conversation.append(.coach, blocks)
+        let rows = { ChangeRow.rows(conversation.messages.last!.blocks).filter { ChangeRow.inPlan($0.blocks[0]) } }
+        XCTAssertGreaterThan(rows().count, 1)
+        XCTAssertGreaterThan(rows()[0].blocks.count, 1)
+        XCTAssertNotEqual(lifts(), before)
+
+        let made = lifts()
+        await conversation.takeBack(rows()[0].blocks)
+        await until { lifts() != made }
+        XCTAssertEqual(rows().map(\.isUndone), [true] + Array(repeating: false, count: rows().count - 1))
+        XCTAssertTrue(rows().dropFirst().flatMap(\.blocks).allSatisfy(conversation.canUndo))
+        XCTAssertNotEqual(lifts(), before)
+
+        for at in rows().indices.dropFirst() { await conversation.takeBack(rows()[at].blocks) }
+        await until { lifts() == before }
+        XCTAssertEqual(lifts(), before)
     }
 
     /// Every part a talk turn attaches or looks up is under one area, and none leaves with its area unticked.
@@ -150,5 +206,92 @@ import XCTest
         let link = WireBlock(type: "link", id: "t", alt: "", fields: .object(["target": .object(["route": .string("trends")])]))
         let unknown = await TalkReply.blocks(Reply(text: "Look.", blocks: [link]), heard: "", messageID: "m", context: context)
         XCTAssertEqual(unknown.map(\.kind), [.text("Look.")])
+    }
+}
+
+extension TalkReplyTests {
+    /// A setting is made when asked for and its row takes it back; only what sends more off the phone waits for a tap.
+    func testASettingAskedForIsMadeAndCanBeTakenBack() async throws {
+        let journal = await PreviewJournal.model()
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        let neon = await PhoneTier().answer("switch to the neon theme", spoken: false, context: context).blocks
+        XCTAssertEqual(settings.name(.theme), "neon")
+        conversation.append(.coach, neon)
+        XCTAssertTrue(conversation.canTakeBack(neon[0]))
+        await conversation.takeBack(neon)
+        XCTAssertEqual(settings.name(.theme), "paper")
+        _ = await PhoneTier().answer("Terminal", spoken: false, context: context)
+        XCTAssertEqual(settings.name(.theme), "terminal", "its name alone is enough")
+
+        settings.set(.crashReports, .on(false))
+        let asked = await PhoneTier().answer("turn on crash reports", spoken: false, context: context).blocks
+        XCTAssertFalse(settings.isOn(.crashReports))
+        guard case .confirm? = asked.first?.kind else { return XCTFail("\(asked)") }
+        conversation.append(.coach, asked)
+        await conversation.confirm(asked[0])
+        XCTAssertTrue(settings.isOn(.crashReports))
+    }
+
+    /// "had a coffee at 9 after the gym": the note is what the entry does not already say, in the person's words.
+    func testANoteIsCutToWhatItAdds() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
+        for (said, kept) in [
+            ("a coffee at 9", nil), ("two cups of coffee", nil), ("last night", nil), ("after the gym", "after the gym"),
+            ("coffee with Sam", "with Sam"), ("cup of decaf at 10 last night", "decaf"), ("a coffee at 9 after the gym", "after the gym"),
+        ] {
+            XCTAssertEqual(WordsToEntries.note(said, beyond: coffee, journal), kept, said)
+        }
+    }
+
+    /// "a coffee at 10 last night and two slices of pizza": the pizza was then too, and the card says so.
+    func testAMealSaidInTheSameBreathTakesTheSameTime() async throws {
+        let journal = await PreviewJournal.model()
+        let coffee = try XCTUnwrap(WordsToEntries.numbered(journal).first { journal.habit($0.habit.id)?.name == "Coffee" })
+        let yesterday = journal.today.adding(days: -1)
+        let said = "coffee at 10 last night and two slices of pizza"
+        let rows = WordsToEntries.review(
+            [
+                ProposedAction(tool: "entry.log", input: .object([
+                    "habit": .number(Double(coffee.number)), "amount": .number(1), "date": .string(yesterday.text), "time": .string("22:00"),
+                    "note": .string(""), "tags": .array([]),
+                ])),
+                ProposedAction(tool: "meal.log", input: .object([
+                    "day": .string(yesterday.text), "text": .string("two slices of pizza"), "items": .array([]),
+                ])),
+            ], text: said, journal: journal)
+        XCTAssertEqual(rows.map { journal.words($0).title }, ["Coffee, 1 cup", "Two slices of pizza"])
+        XCTAssertEqual(rows.map { journal.words($0).when }, Array(repeating: "22:00, \(journal.dayWords(yesterday))", count: 2))
+    }
+}
+
+extension TalkReplyTests {
+    /// What the food desk changes on the shelves: made at once under the coach's names, and taken back from its row.
+    func testAShopAndAChildsDislikesAreMadeAndTakenBack() async throws {
+        let journal = await PreviewJournal.model(.mealWeek)
+        let settings = SettingsModel(uid: journal.uid, defaults: nil), navigator = Navigator()
+        let conversation = ConversationModel(journal: journal, settings: settings, navigator: navigator)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        func settle(_ done: () -> Bool) async { for _ in 0..<60 where !done() { try? await Task.sleep(for: .milliseconds(50)) } }
+        let shops = journal.shops.count, dislikes = journal.children[0].value.dislikes
+        let reply = Reply(
+            text: "",
+            actions: [
+                ProposedAction(tool: "spend.log", input: .object(["total": .number(40)])),
+                ProposedAction(tool: "child.draft", input: .object(["childId": .string("c1"), "dislikes": .string("Peas")])),
+            ])
+        conversation.append(.coach, await TalkReply.blocks(reply, heard: "", messageID: "m", context: context))
+        await settle { journal.shops.count == shops + 1 && journal.children[0].value.dislikes == "Peas" }
+        XCTAssertEqual(journal.shops.count, shops + 1)
+        XCTAssertTrue(journal.shops.contains { $0.entry.total == 40 })
+        XCTAssertEqual(journal.children[0].value.dislikes, "Peas")
+        let rows = ChangeRow.rows(conversation.messages[0].blocks)
+        XCTAssertEqual(rows.count, 2)
+        for row in rows { await conversation.takeBack(row.blocks) }
+        await settle { journal.shops.count == shops && journal.children[0].value.dislikes == dislikes }
+        XCTAssertEqual(journal.shops.count, shops)
+        XCTAssertEqual(journal.children[0].value.dislikes, dislikes)
     }
 }

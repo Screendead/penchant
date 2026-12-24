@@ -137,7 +137,8 @@ public enum SessionDeleteLog: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Deleted that session."
+        let log = try await journal.record(.trainingSessions, id: i.logId)?.opened.flatMap { SessionLog.read(id: i.logId, $0) }
+        return "Deleted \(log?.served?.spec.title ?? "that session")."
     }
 
     public static func words(_ code: RefusalCode) -> String? { SessionRecordRules.words(code) }

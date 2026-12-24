@@ -57,18 +57,21 @@ extension JournalModel {
         }
     }
 
-    /// Everything `spec` reads, the journal before the window included: the range, the span before it, and the four
-    /// weeks before that the comparison line reads.
-    func chartHistory(_ spec: ChartSpec, units: MassUnits) async -> ChartHistory {
+    /// The first day `spec` reads: of the range, the span before it, or the four weeks before that the comparison line
+    /// reads. Nil: from the journal's start.
+    private func chartStart(_ spec: ChartSpec) -> DayKey? {
         let today = days.day(containing: clock())
-        let read: [Entry]
-        if let n = spec.rangeDays(today: today) {
-            var from = today.adding(days: -(max(1, n) - 1 + 28))
-            if spec.comparePrevious, let before = spec.previousRange(today: today) { from = min(from, before.start) }
-            read = await entries(from: from)
-        } else {
-            read = await allEntries()
-        }
+        guard let n = spec.rangeDays(today: today) else { return nil }
+        let from = today.adding(days: -(max(1, n) - 1 + 28))
+        return spec.comparePrevious ? spec.previousRange(today: today).map { min(from, $0.start) } ?? from : from
+    }
+
+    /// Whether the live window alone gives `spec`'s figures.
+    func windowHolds(_ spec: ChartSpec) -> Bool { chartStart(spec).map { $0 >= windowStart } ?? false }
+
+    /// Everything `spec` reads, the journal before the window included.
+    func chartHistory(_ spec: ChartSpec, units: MassUnits) async -> ChartHistory {
+        let read = if let from = chartStart(spec) { await entries(from: from) } else { await allEntries() }
         let kinds = Set((spec.series + (spec.compare.map { [$0] } ?? [])).map(\.kind))
         let moods = kinds.contains(.mood) ? moodDays(await allRecords(.moods)) : []
         let weights = kinds.contains(.weight) ? weightDays(await allRecords(.weighIns), units: units) : []
@@ -159,12 +162,13 @@ extension JournalModel {
             var read: WholeRead<Entry>?
             if marked, let cache = await cacheCoverage() {
                 read = await firstWithin(Self.markedRangeGrace, whole)
-                if read == nil, let cached = await cache.cachedEntries(from: from, to: .distantFuture) {
+                // Only what lies before the window: scanned whole, Firestore's cache still gives entries deleted since.
+                if read == nil, let older = await cache.cachedEntries(from: from, to: days.start(of: windowStart)) {
                     let live = entries
                     let ids = Set(live.map(\.id))
-                    let older = cached.filter { !ids.contains($0.id) }
-                    read = WholeRead(
-                        rows: (older + live).sorted { $0.createdAt.date < $1.createdAt.date }, confirmed: false)
+                    let copy = WholeRead(rows: older.filter { !ids.contains($0.id) } + live, confirmed: false)
+                    read = copy
+                    correct(copy, from: from, by: whole)
                 }
             }
             let answer: WholeRead<Entry>
@@ -185,6 +189,20 @@ extension JournalModel {
                 entries: rows, moods: moods ? moodDays(await allRecords(.moods)) : [],
                 weights: weights ? weightDays(await allRecords(.weighIns), units: units) : []),
             coverage: coverage)
+    }
+
+    /// The server's answer to a range already read from this phone's copy: what another device changed moves
+    /// `wholeRevision`, and the page reads again.
+    private func correct(_ copy: WholeRead<Entry>, from: Date, by whole: Task<WholeRead<Entry>, Never>) {
+        Task { [weak self] in
+            let answer = await whole.value
+            // An unconfirmed answer is followed by its own correction (`readOlder`).
+            guard let self, answer.confirmed else { return }
+            func byID(_ rows: [Entry]) -> [String: Entry] {
+                Dictionary(rows.filter { $0.createdAt.date >= from }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            }
+            if byID(copy.rows) != byID(answer.rows) { self.wholeRevision += 1 }
+        }
     }
 
     /// The range a Trends selection or a report reads: its days, the span before and the four weeks the comparison

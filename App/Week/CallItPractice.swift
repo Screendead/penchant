@@ -123,12 +123,13 @@ enum CallItRenders {
     }
 
     @MainActor private static func lastWeek(_ journal: JournalModel) -> some View {
-        CallItLastWeekPage(week: journal.today.monday.adding(days: -7), page: 2, of: 5, back: {}, skip: {}, next: {})
+        CallItLastWeekPage(
+            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), page: 1, of: 3, back: {}, close: FlowAction("Close") {}, next: {})
     }
 
     @MainActor private static func guess(_ journal: JournalModel, held: RangeLine.Held?) -> some View {
         CallItGuessPage(
-            week: journal.today.monday.adding(days: -7), headline: nil, page: 3, of: 5, back: {}, close: FlowAction("Close") {},
+            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), headline: nil, page: 2, of: 3, back: {}, close: FlowAction("Close") {},
             next: {}, shownHeld: held)
     }
 
@@ -158,7 +159,7 @@ enum CallItRenders {
             return ScoredCall(low: max(0, total - 3), high: max(0, total - 1), total: Double(total))
         }
         return CallItPractice(
-            habit: habit, days: days, today: journal.today, page: 2, of: 5, back: {}, leave: FlowAction("Skip the game") {},
+            habit: habit, days: days, today: journal.today, page: 2, of: 3, back: {}, leave: FlowAction("Close") {},
             done: {}, results: Array(results), revealed: revealed
         )
         .environment(model)

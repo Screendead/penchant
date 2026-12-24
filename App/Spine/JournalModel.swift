@@ -171,8 +171,9 @@ struct Flash: Equatable {
     @ObservationIgnored private var wholeRecords: [StoreCollection: Task<WholeRead<SealedRecord>, Never>] = [:]
     @ObservationIgnored private var recordReaders: [StoreCollection: WholeReader<SealedRecord>] = [:]
     @ObservationIgnored private var recordsUnconfirmed: Set<StoreCollection> = []
-    /// Moves each time a write patches a whole-journal read, so a page holding one reads again.
-    private(set) var wholeRevision = 0 {
+    /// Moves each time a whole-journal read is patched by a write or put right by the server, so a page holding one
+    /// reads again.
+    var wholeRevision = 0 {
         didSet {
             if logsWaiting || logsBeforeWindow != nil { readLedgerLogs() }
             if heardFromServer.contains(.weighIns) { readWeighIns() }
@@ -752,6 +753,12 @@ struct Flash: Equatable {
                     self.readWhatTheLockHeld()
                 }
             })
+        tasks.append(
+            Task { [source] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification).map({ _ in }) {
+                    source.reopened()
+                }
+            })
         for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
             tasks.append(
                 Task { [weak self] in
@@ -787,8 +794,10 @@ struct Flash: Equatable {
         offerTask?.cancel()
         offer = next
         if next.refused { refusals += 1 }
+        // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
+        let stays = next.undoable || next.refused ? Durations.undoWindow : Durations.noticeWindow
         offerTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(Durations.undoWindow))
+            try? await Task.sleep(for: .milliseconds(stays))
             guard !Task.isCancelled, let self, self.offer?.id == next.id else { return }
             self.offer = nil
         }
@@ -842,12 +851,19 @@ struct Flash: Equatable {
             let page = await source.habitEntries(habitID: habitID, through: through, limit: limit)
             guard let fault = page.fault, !Task.isCancelled else {
                 heardFault(Self.pageRead, nil)
-                return page
+                return page.fromCache ? withoutDeleted(page) : page
             }
             heardFault(Self.pageRead, fault)
             try? await Task.sleep(for: .seconds(min(60, pow(2, tries))))
             tries += 1
         }
+    }
+
+    /// Firestore's cache, scanned rather than listened to, still gives entries deleted since; the window knows better
+    /// for the days it holds.
+    private func withoutDeleted(_ page: Snapshot<Entry>) -> Snapshot<Entry> {
+        let start = days.start(of: windowStart)
+        return Snapshot(rows: page.rows.filter { $0.createdAt.date < start || entry($0.id) != nil }, fromCache: page.fromCache)
     }
 
     /// Entries from `day` on, oldest first: the window when it reaches back that far, else the whole-journal read.

@@ -66,6 +66,13 @@ import Store
             to += (items ?? []).map { "\($0.name), \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
             to.append(items.map { figures($0.map { named($0.nutrients ?? [:]) }, journal) } ?? nil)
             return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
+        case SpendDelete.id.rawValue:
+            guard let shop = journal.shops.first(where: { $0.id == id("id") })?.entry else { break }
+            let total = shop.total.formatted(.currency(code: shop.currency).locale(journal.locale))
+            return ("Delete the \(total) shop, \(when(Date(timeIntervalSince1970: Double(shop.atMs) / 1000), journal))?", "Delete")
+        case ChildRemove.id.rawValue:
+            let name = journal.children.first { $0.id == id("childId") }?.value.name ?? "this child"
+            return ("Remove \(name)?\nTheir page, allergies and milk ladder go too.", "Remove")
         case FoodSave.id.rawValue:
             return ("Save \([i["brand"]?.string, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
         case FoodEdit.id.rawValue: return ("Change \(id("food"))?" + detail([i["name"]?.string] + food(i, journal), lead: "To "), "Change")
@@ -97,9 +104,23 @@ import Store
         let said = input["text"]?.string ?? input["choices"]?.array.map { $0.compactMap(\.string).joined(separator: ", ") }
             ?? input["number"]?.number.map { n in "\(n.formatted())" + (scale.map { " out of \($0)" } ?? "") }
             ?? (input["yes"] == .bool(true) ? "yes" : input["yes"] == .bool(false) ? "no" : nil)
-        let about = ["push.overall": "Push you", "push.strength": "Push your strength", "push.food": "Push on food", "health.injuries": "Injuries", "schedule.days": "Days", "schedule.sessions": "Sessions a week"][id]
-        return [about ?? "Noted", said].compactMap { $0 }.joined(separator: ": ")
+        return [about[id] ?? "Noted", said].compactMap { $0 }.joined(separator: ": ")
     }
+
+    /// The questions the coach may answer for the person, by a short name.
+    private static let about = [
+        "goals.look": "Goals", "goals.main": "Goal", "goals.more": "Goals", "goals.sport": "Sport", "goals.number": "Number to hit",
+        "goals.date": "Date that matters", "health.conditions": "Conditions", "health.injuries": "Injuries", "health.meds": "Medicines",
+        "health.hrMeds": "Heart-rate medicine", "health.restingHr": "Resting heart rate", "body.sex": "Sex", "body.height": "Height, cm",
+        "body.goalWeight": "Goal weight", "diet.meals": "Meals a day", "diet.way": "Way of eating", "diet.pattern": "Way of eating",
+        "diet.avoid": "Won't eat", "diet.skill": "Cooking", "diet.weekday": "Cooking on a weekday", "diet.weekend": "Cooking at the weekend",
+        "diet.kit": "Cooking kit", "diet.cookFor": "Cooking for", "diet.leftovers": "The same dish twice", "diet.budget": "Food budget",
+        "schedule.days": "Days", "schedule.time": "Time of day", "schedule.minutes": "Minutes a session", "schedule.sessions": "Sessions a week",
+        "kit.have": "Kit", "kit.more": "Kit", "kit.gym": "Gym", "kit.gymKind": "Gym", "kit.budget": "Kit budget", "push.overall": "Push you",
+        "push.cardio": "Push on cardio", "push.strength": "Push your strength", "push.food": "Push on food", "push.sleep": "Push on sleep",
+        "push.habits": "Push on habits", "push.noExcuses": "No excuses", "style.tone": "Tone", "style.swearing": "Swearing",
+        "style.length": "Message length", "style.excuses": "Excuses", "style.praise": "Praise", "style.skip": "A skipped session",
+    ]
 
     // MARK: Words
 

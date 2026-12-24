@@ -103,6 +103,8 @@ public struct CallRange: Hashable, Sendable {
 
 public enum CallIt {
     public static let practiceWeeks = 8
+    /// How far back `lineTop` looks, further than the first practice week's own eight.
+    public static let lineWeeks = 26
     public static let leanFromWeeks = 4
 
     /// A guess can be made or changed any day of its week, and not after.
@@ -118,9 +120,9 @@ public enum CallIt {
         (1...practiceWeeks).reversed().map { today.monday.adding(days: -7 * $0) }
     }
 
-    /// The top of the range line: well past the busiest of the last 26 finished weeks, and never under 10.
+    /// The top of the range line: well past the busiest of the last `lineWeeks` finished weeks, and never under 10.
     public static func lineTop(_ habitID: String, journal: JournalDays, today: DayKey) -> Int {
-        let weeks = (1...26).map { n -> Double in
+        let weeks = (1...lineWeeks).map { n -> Double in
             let monday = today.monday.adding(days: -7 * n)
             return journal.total(habitID, from: monday, through: monday.adding(days: 6))
         }

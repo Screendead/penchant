@@ -24,7 +24,7 @@ struct ChildrenScreen: View {
                 }
             }
         ) {
-            Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if children.isEmpty {
                 PrimaryButton("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xl)
             } else {
@@ -102,7 +102,7 @@ struct ChildScreen: View {
     var body: some View {
         Page("Children", back: { navigator.back() }) {
             if let child = journal.children.first(where: { $0.id == childID })?.value {
-                Text(child.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+                Text(child.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 0) {
                     LinkRow("Born", value: ChildWords.age(child, journal)) { navigator.start(.childEdit(id: childID, at: .born)) }
                     LinkRow("Allergies", value: child.allergies.isEmpty ? "None" : child.allergies.map(\.name).joined(separator: ", ")) {
@@ -123,7 +123,7 @@ struct ChildScreen: View {
                     .confirmationDialog("Remove \(child.name)?", isPresented: $removing, titleVisibility: .visible) {
                         Button("Remove", role: .destructive) {
                             Task {
-                                let receipt = await journal.run(ChildRemove.self, .init(childId: childID))
+                                let receipt = await journal.run(ChildRemove.self, .init(childId: childID), confirmed: true)
                                 if receipt?.outcome == .applied { navigator.back() }
                             }
                         }
@@ -150,7 +150,7 @@ struct ChildEditFlow: View {
     @State private var other = ""
     @State private var mayContain: MayContain?
     @State private var texture: FoodTexture?
-    @State private var eats = true
+    @State private var eats: Bool?
     @State private var snacks: Int64?
     @State private var soya = "unset"
     @State private var bakedMilk = "unset"
@@ -181,7 +181,7 @@ struct ChildEditFlow: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var milk: Bool { allergies.contains { ChildFood.canonicalAllergen($0.name) == "milk" } }
     private var steps: [Step] {
-        [.name, .born, .eats, .snacks, .allergies] + (milk ? [.mayContain, .soya, .bakedMilk, .checked] : [])
+        [.name, .born, .eats] + (eats == false ? [] : [.snacks]) + [.allergies] + (milk ? [.mayContain, .soya, .bakedMilk, .checked] : [])
             + [.texture, .dislikes, .nameToCoach]
     }
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
@@ -247,9 +247,7 @@ struct ChildEditFlow: View {
                 ForEach(Self.common + typed, id: \.self) { word in
                     ChoiceRow(word, selected: allergies.contains { $0.name.lowercased() == word.lowercased() }) { toggle(word) }
                 }
-                KitField("Another", text: $other)
-                    .submitLabel(.done)
-                    .onSubmit(addOther)
+                KitField("Another", text: $other).keepsTyping(addOther)
                     .padding(.top, Space.s)
             }
         }
@@ -260,12 +258,13 @@ struct ChildEditFlow: View {
         allergies.map(\.name).filter { n in !Self.common.contains { $0.lowercased() == n.lowercased() } }
     }
 
-    private func addOther() {
+    private func addOther() -> Bool {
         let t = other.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty, !allergies.contains(where: { $0.name.lowercased() == t.lowercased() }) {
             allergies.append(.init(name: t, kind: "unknown"))
         }
         other = ""
+        return !t.isEmpty
     }
 
     private func toggle(_ word: String) {
@@ -340,11 +339,11 @@ struct ChildEditFlow: View {
                     ChoiceRow(item, selected: true) { checked.removeAll { $0 == item } }
                 }
                 KitField("A product, by name", text: $checkedInput)
-                    .submitLabel(.done)
-                    .onSubmit {
+                    .keepsTyping {
                         let t = checkedInput.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !t.isEmpty, !checked.contains(t), checked.count < DependentBounds.checked { checked.append(t) }
                         checkedInput = ""
+                        return !t.isEmpty
                     }
                     .padding(.top, Space.s)
             }
@@ -357,7 +356,7 @@ struct ChildEditFlow: View {
             primary: FlowAction(dislikes.trimmingCharacters(in: .whitespaces).isEmpty ? "None" : "Next", action: next),
             secondary: saveNow
         ) {
-            KitField("Mushrooms, peas", text: $dislikes)
+            KitField("Mushrooms, peas", text: $dislikes).startsTyping()
         }
     }
 
@@ -397,7 +396,7 @@ struct ChildEditFlow: View {
         defer { saving = false }
         let details = ChildDetails(
             name: trimmed, born: journal.days.day(containing: born).text, texture: texture?.rawValue, dislikes: dislikes,
-            snacks: snacks, eats: eats)
+            snacks: snacks, eats: eats ?? true)
         let clinical = ChildClinical(
             allergies: allergies, mayContain: milk ? mayContain?.rawValue : nil, soya: milk ? soya : nil,
             bakedMilk: milk ? bakedMilk : nil, checked: milk ? checked : nil, nameToCoach: nameToCoach)

@@ -72,6 +72,7 @@ struct ProteinRing: View {
                         .type(TypeScale.countXL, day.protein == nil && !day.food.meals.isEmpty ? .muted : .text)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("of \(day.aimWords)").type(TypeScale.bodyS, .muted).lineLimit(1)
+                    Text("protein").type(TypeScale.bodyS, .muted).lineLimit(1)
                 }
                 .padding(.horizontal, Space.xxl)
             }
@@ -120,9 +121,9 @@ struct ProteinRangeBar: View {
                         }
                         .offset(x: low)
                     if day.protein != nil {
-                        Circle()
+                        look.dot
                             .fill(look.palette.text.color)
-                            .overlay(Circle().strokeBorder(look.palette.bg.color, lineWidth: 2))
+                            .overlay(look.dot.strokeBorder(look.palette.bg.color, lineWidth: 2))
                             .frame(width: Self.point, height: Self.point)
                             .offset(x: min(max(x(eaten) - Self.point / 2, 0), bar.size.width - Self.point))
                     }

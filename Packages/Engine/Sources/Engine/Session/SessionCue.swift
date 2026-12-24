@@ -6,12 +6,18 @@ import Wire
 public struct LastDone: Codable, Equatable, Sendable {
     /// The last session's sets of it, in order.
     public var reps: [Int]
-    public var kg: Double?
+    /// What each was done with.
+    public var loads: [Double?]
 
-    public init(reps: [Int], kg: Double?) {
+    /// The last set's load: after one too heavy, the lighter one that went.
+    public var kg: Double? { loads.compactMap(\.self).last }
+
+    public init(reps: [Int], loads: [Double?]) {
         self.reps = reps
-        self.kg = kg
+        self.loads = loads
     }
+
+    public init(reps: [Int], kg: Double?) { self.init(reps: reps, loads: reps.map { _ in kg }) }
 }
 
 extension Array where Element == SessionLog {
@@ -23,10 +29,8 @@ extension Array where Element == SessionLog {
             var here: [String: LastDone] = [:]
             for set in log.results where steps.indices.contains(set.step) {
                 guard let reps = set.reps else { continue }
-                var done = here[steps[set.step].variant] ?? LastDone(reps: [], kg: nil)
-                done.reps.append(reps)
-                if let kg = set.kg { done.kg = Swift.max(done.kg ?? 0, kg) }
-                here[steps[set.step].variant] = done
+                here[steps[set.step].variant, default: LastDone(reps: [], loads: [])].reps.append(reps)
+                here[steps[set.step].variant]?.loads.append(set.kg)
             }
             out.merge(here) { newer, _ in newer }
         }
@@ -61,6 +65,18 @@ public enum SessionWords {
         return "\(whole.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))) \(pounds ? "lb" : "kg")"
     }
 
+    /// What each set came to, and with what: "3 × 12 at 14 kg", "12, 12, 10 at 14 kg", "4 at 20 kg, then 2 × 8 at 14 kg".
+    public static func sets(_ done: [(did: String, kg: Double?)], pounds: Bool) -> String {
+        var alike: [(did: [String], kg: Double?)] = []
+        for set in done {
+            if let last = alike.last, last.kg == set.kg { alike[alike.count - 1].did.append(set.did) } else { alike.append(([set.did], set.kg)) }
+        }
+        return alike.map { did, kg in
+            let words = did.count > 1 && Set(did).count == 1 ? "\(did.count) × \(did[0])" : did.joined(separator: ", ")
+            return kg.map { "\(words) at \(load($0, pounds: pounds))" } ?? words
+        }.joined(separator: ", then ")
+    }
+
     /// The fewest and most reps the plan asks of a set; nil where it gives no figure.
     public static func range(_ reps: String?) -> ClosedRange<Int>? {
         guard let reps, !reps.contains(" s"), let found = reps.firstMatch(of: /(\d+)(?:\s*[–-]\s*(\d+))?/),
@@ -84,27 +100,31 @@ extension SessionRun {
     // MARK: A set as offered
 
     /// The set at `i` as Done writes it with nothing changed: what was entered, else this session's last set of the
-    /// same step, else last time's reps held to the plan's range, with the plan's load or last time's.
+    /// same step, else last time's reps held to the plan's range, with the plan's load or last time's. A set the coach
+    /// has changed since the one before it is offered as the coach asks for it.
     public func draft(_ i: Int) -> SetLog? {
         guard steps.indices.contains(i), steps[i].kind == .set, let index = steps[i].stepIndex else { return nil }
         if let entered = entries[i] { return entered }
-        for j in stride(from: i - 1, through: 0, by: -1) where steps[j].stepIndex == index && confirmed.contains(j) {
-            if let before = entries[j], before.reps != nil { return SetLog(step: index, reps: before.reps, kg: before.kg) }
-        }
         let block = steps[i].block
-        let last = block.variant.flatMap { lastDone[$0] }
         let range = SessionWords.range(block.reps)
+        for j in stride(from: i - 1, through: 0, by: -1) where steps[j].stepIndex == index && confirmed.contains(j) {
+            guard let before = entries[j], let done = before.reps else { continue }
+            let changed = steps[j].block.kg != block.kg || steps[j].block.reps != block.reps
+            guard changed else { return SetLog(step: index, reps: done, kg: before.kg) }
+            return SetLog(
+                step: index, reps: range.map { Swift.min(Swift.max(done, $0.lowerBound), $0.upperBound) } ?? done, kg: block.kg ?? before.kg)
+        }
+        let last = block.variant.flatMap { lastDone[$0] }
         let set = steps[i].set ?? 1
         let before = last.flatMap { l in l.reps.indices.contains(set - 1) ? l.reps[set - 1] : l.reps.last }
         let reps = before.map { b in range.map { Swift.min(Swift.max(b, $0.lowerBound), $0.upperBound) } ?? b } ?? range?.lowerBound ?? 10
         return SetLog(step: index, reps: reps, kg: block.kg ?? (block.load == nil ? nil : last?.kg))
     }
 
-    /// Last time's sets of the current exercise: "12, 12, 10 × 14 kg".
+    /// Last time's sets of the current exercise: "12, 12, 10 at 14 kg".
     public var lastTime: String? {
         guard let block = current?.block, let last = block.variant.flatMap({ lastDone[$0] }), !last.reps.isEmpty else { return nil }
-        let reps = Set(last.reps).count == 1 && last.reps.count > 1 ? "\(last.reps.count) × \(last.reps[0])" : last.reps.map(String.init).joined(separator: ", ")
-        return last.kg.map { "\(reps) at \(SessionWords.load($0, pounds: inPounds))" } ?? reps
+        return SessionWords.sets(zip(last.reps, last.loads).map { (String($0), $1) }, pounds: inPounds)
     }
 
     /// "8–12 reps · 16 kg": what the plan asks of a set, its load being what Done would write.
@@ -171,11 +191,19 @@ extension SessionRun {
             switch s.kind {
             case .rest: [next.map { n in Self.stepName(n.block) + (n.set.map { ", set \($0) of \(n.sets ?? $0)" } ?? "") }]
             case .set: [s.section, target(i)]
-            case .timed: [s.section == Self.stepName(s.block) ? nil : s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" }, s.side.map { "Side \($0) of 2" },
-                s.block.target.type == .rpe ? "Effort \(Int(s.block.target.low))–\(Int(s.block.target.high))" : nil]
+            case .timed:
+                [Self.stepName(s.block).hasPrefix(s.section) ? nil : s.section, s.set.map { "Set \($0) of \(s.sets ?? $0)" },
+                    s.side.map { "Side \($0) of 2" }, effort(s)]
             }
         let words = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
         return words.isEmpty ? nil : words
+    }
+
+    /// How hard, where neither the step's name nor its part of the session says so.
+    private func effort(_ s: PlayerStep) -> String? {
+        guard s.block.target.type == .rpe else { return nil }
+        let word = EffortWord(borg: Int((s.block.target.low + s.block.target.high) / 2)).rawValue
+        return "\(Self.stepName(s.block)) \(s.section)".lowercased().contains(word) ? nil : word
     }
 
     /// What the voice says a few seconds before step `i` and as it begins.
@@ -258,7 +286,7 @@ extension SessionRun {
         let next = after.map { $0.kind == .rest ? "Rest" : Self.stepName($0.block) }
         if phase == .over {
             return TrainCue.make(
-                n: n, title: Self.stepName(s.block), label: "Over time", bpmLow: low, bpmHigh: high, paused: paused, step: "\(step).0")
+                n: n, title: Self.stepName(s.block), label: "Time's up", bpmLow: low, bpmHigh: high, paused: paused, step: "\(step).0")
         }
         let ahead = ahead(at: now)
         if s.kind == .set {
@@ -267,6 +295,7 @@ extension SessionRun {
                 bpmLow: low, bpmHigh: high, next: next, paused: paused, step: "\(step).0", sayNow: spoken(step).now)
         }
         let move = move(at: now)
+        let holds = s.boundsKind == .recovery && phase == .running && !paused && watch.judge.restHeld
         let left = move?.left ?? (phase == .leadIn ? s.seconds.map(Double.init) : remaining(at: now))
         let ends: Date? =
             if let move, phase == .running { now.addingTimeInterval(move.left) } else {
@@ -278,7 +307,8 @@ extension SessionRun {
             endsAtMs: paused ? nil : ends.map(ms), secondsLeft: paused ? left.map { Int32($0.rounded(.up)) } : nil,
             totalSeconds: (move?.seconds ?? s.seconds).map { Int32($0) }, bpmLow: s.kind == .rest ? nil : low,
             bpmHigh: s.kind == .rest ? nil : high, next: move?.next ?? next, paused: paused, step: "\(step).\(move?.index ?? 0)",
-            sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more)
+            sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more,
+            hold: holds ? Int32(Bounds.restExtensionSec) : nil)
     }
 
     public static func words(_ kind: BreachKind) -> String { breachTitle(kind) }

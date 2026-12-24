@@ -42,6 +42,36 @@ import Wire
         #expect(again.draft(again.step) == SetLog(step: 1, reps: 10, kg: 16))
     }
 
+    /// "Drop to 14 kg": the next set comes up as the coach asked for it, not as a copy of the one that was too heavy.
+    @Test func aSetTheCoachChangedIsOfferedAsAskedFor() throws {
+        var heavy = plan()
+        heavy.groups[0].blocks[0].kg = 20
+        var run = SessionRun(id: "a", ref: nil, plan: heavy, startedAt: t0, hrMax: 180)
+        run.apply(.coach(reachable: true), at: t0)
+        run.pass(at: t0 + 200)
+        run.apply(.setDone(SetLog(step: 1, reps: 4, kg: 20)), at: t0 + 230)
+        #expect(run.breach?.askUntil != nil)
+        heavy.groups[0].blocks[0].kg = 14
+        run.apply(.revise(heavy), at: t0 + 233)
+        run.apply(.decide(.ease, restSeconds: nil), at: t0 + 233)
+        run.apply(.next, at: t0 + 240)
+        #expect(run.draft(run.step) == SetLog(step: 1, reps: 8, kg: 14))
+        run.apply(.setDone(SetLog(step: 1, reps: 10, kg: 14)), at: t0 + 270)
+        #expect(run.breach == nil)
+        run.apply(.next, at: t0 + 280)
+        #expect(run.draft(run.step) == SetLog(step: 1, reps: 10, kg: 14))
+
+        run.apply(.end, at: t0 + 300)
+        let log = try #require(run.log(outcome: .partial, at: t0 + 300, zone: .gmt))
+        let last = try #require([log].lastDone["goblet-squat-db"])
+        #expect(last == LastDone(reps: [4, 10], loads: [20, 14]) && last.kg == 14)
+        var again = self.run(last: ["goblet-squat-db": last])
+        again.pass(at: t0 + 200)
+        #expect(again.lastTime == "4 at 20 kg, then 10 at 14 kg")
+        #expect(SessionWords.sets([("12", 14), ("12", 14), ("12", 14)], pounds: false) == "3 × 12 at 14 kg")
+        #expect(SessionWords.sets([("12", nil), ("9", nil)], pounds: false) == "12, 9")
+    }
+
     @Test func theWatchCanFollowTheClockAlone() throws {
         let started = run()
         let cue = try #require(started.cue(at: t0))
@@ -78,6 +108,43 @@ import Wire
         tally.ended(avg: 138, peak: 171)
         #expect(tally.summary?.avgBpm == 138 && tally.summary?.maxBpm == 171)
         #expect(tally.reading(at: t0 + 180) == 150 && tally.reading(at: t0 + 400) == nil)
+    }
+
+    /// The wrist is told to wait while a recovery would be held for the heart, and not once it has come down.
+    @Test func aHeldRecoveryIsHeldOnTheWristToo() throws {
+        var hard = Block(name: "Hard")
+        hard.seconds = 30
+        var easy = Block(name: "Easy")
+        easy.seconds = 60
+        let plan = SessionPlan(key: "i", kind: .intervals, title: "Intervals", minutes: 4, groups: [BlockGroup(blocks: [hard, easy], iterations: 2)])
+        var run = SessionRun(id: "a", ref: nil, plan: plan, startedAt: t0, hrMax: 180)
+        run.apply(.heart(bpm: 160), at: t0 + 50)
+        #expect(run.current?.boundsKind == .recovery)
+        #expect(run.cue(at: t0 + 50)?.hold == 60)
+        run.apply(.heart(bpm: 160), at: t0 + 97)
+        #expect(run.current?.boundsKind == .recovery, "past its end, the phone is still on it")
+        run.apply(.heart(bpm: 110), at: t0 + 110)
+        #expect(run.current?.boundsKind != .recovery && run.cue(at: t0 + 110)?.hold == nil)
+    }
+
+    /// The coach's own ceiling on a step holds, on a heart-rate medicine too, where the defaults ask nothing.
+    @Test func aStepIsHeldToTheCoachsOwnLimits() throws {
+        func breach(_ bounds: Store.StepBounds?, bpm: Int, hrMeds: Bool = false) -> BreachKind? {
+            let step = StepSpec(variant: "walk", seconds: 1200, bounds: bounds)
+            let plan = planFromSnapshot(
+                SessionSnapshot(key: "c", spec: SessionSpec(kind: .easy, title: "Walk", groups: [GroupSpec(steps: [step])]), minutes: 20))
+            // As a session's device file keeps it.
+            let kept = planFromSnapshot(SessionSnapshot.read(.object(snapshotOf(plan)!.json))!)
+            var run = SessionRun(id: "a", ref: nil, plan: kept, startedAt: t0, hrMax: 180, hrMeds: hrMeds)
+            for i in stride(from: 5, through: 600, by: 5) where run.breaches.isEmpty { run.apply(.heart(bpm: bpm), at: t0 + Double(i)) }
+            return run.breaches.first?.kind
+        }
+        let low = Store.StepBounds(hr: BoundsRange(high: 55))
+        // 110 of 180 is 61 %: inside an easy step's own 57 to 70.
+        #expect(breach(low, bpm: 110) == .hrHigh)
+        #expect(breach(low, bpm: 110, hrMeds: true) == .hrHigh)
+        #expect(breach(nil, bpm: 110) == nil)
+        #expect(breach(nil, bpm: 135) == .hrHigh)
     }
 
     /// The stop ceiling goes to a wrist that judges beats, not the percentage a session stores.

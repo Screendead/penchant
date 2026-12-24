@@ -22,6 +22,7 @@ struct SessionPreviewCard: View {
                             .type(TypeScale.body, .muted)
                     }
                 }
+                if today, let eased = journal.eased(planned) { Text(eased).type(TypeScale.body, .muted) }
                 HStack(spacing: Space.s) {
                     if today, host.run == nil {
                         PrimaryButton("Start") {

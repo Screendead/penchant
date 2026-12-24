@@ -147,10 +147,12 @@ import Store
     }
 
     static let maxKitchen = 200
+    static let maxShops = 10
     static let maxChildren = 4
 
-    /// `{items, plans}`: the kitchen by id, and this week's and next week's planned meals with the ids `mealPlan.had`,
-    /// `mealPlan.setCook` and a replacing `mealPlan.editMeal` name. Nil when both are empty.
+    /// `{items, plans, shops}`: the kitchen by id; this week's and next week's planned meals with the ids `mealPlan.had`,
+    /// `mealPlan.setCook`, `child.offMeals` and a replacing `mealPlan.editMeal` name; and what the latest shops cost.
+    /// Nil when all are empty.
     static func kitchen(_ journal: JournalModel) -> AttachedPart? {
         let items = journal.kitchen.prefix(maxKitchen).map { entry -> WireValue in
             let item = entry.item
@@ -165,6 +167,7 @@ import Store
             if let useBy = item.useBy { o["useBy"] = .string(useBy) }
             return .object(o)
         }
+        let aliases = CoachAliases(journal)
         let monday = journal.today.monday
         let plans = [monday, monday.adding(days: 7)].compactMap { journal.mealPlan(weekOf: $0) }.map { plan -> WireValue in
             let meals = plan.value.days.flatMap { day in
@@ -176,14 +179,23 @@ import Store
                     ]
                     if meal.made != nil { o["had"] = .bool(true) }
                     if meal.leftover != nil { o["leftover"] = .bool(true) }
+                    let kids = meal.children.compactMap { aliases.alias($0.id) }
+                    if !kids.isEmpty { o["children"] = .array(kids.map(WireValue.string)) }
                     return .object(o)
                 }
             }
             return .object(["planID": .string(plan.id), "weekStart": .string(plan.value.weekStart), "meals": .array(meals)])
         }
-        guard !items.isEmpty || !plans.isEmpty else { return nil }
+        let shops = journal.shops.prefix(maxShops).map { s -> WireValue in
+            .object([
+                "id": .string(s.id), "at": TalkParts.local(Date(timeIntervalSince1970: Double(s.entry.atMs) / 1000), journal),
+                "total": .number(s.entry.total), "currency": .string(s.entry.currency),
+            ])
+        }
+        guard !items.isEmpty || !plans.isEmpty || !shops.isEmpty else { return nil }
         let count = items.count == 1 ? "1 kitchen item" : "\(items.count) kitchen items"
-        return AttachedPart(.food, .object(["items": .array(items), "plans": .array(plans)]), count: plans.isEmpty ? count : "\(count) and the plan")
+        return AttachedPart(.food, .object(["items": .array(items), "plans": .array(plans), "shops": .array(shops)]),
+            count: plans.isEmpty ? count : "\(count) and the plan")
     }
 
     /// `{members, children}`: who eats, by the names in `CoachAliases`: members as `you` and `partner`, a child as

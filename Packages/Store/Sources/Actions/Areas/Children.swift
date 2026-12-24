@@ -2,7 +2,7 @@ import Foundation
 import Store
 
 extension ActionArea {
-    /// `child.draft`: non-clinical fields only, from the coach, for the parent to confirm on a card. Allergies, the
+    /// The coach's are `child.draft` (non-clinical fields only), `child.offMeals` and `child.remove`. Allergies, the
     /// ladder step, the dairy cut and who set them are set only on the child's page, by actions with no coach entry.
     static var children: ActionArea {
         ActionArea(
@@ -54,7 +54,17 @@ enum ChildRules {
                 [.put(.dependents, id: id, body: body, basedOn: doc?.rev, createdAtMs: doc?.createdAtMs ?? ms(ctx))],
                 action: action.rawValue)
         }
-        return Change(writes: [], refs: [], undo: nil)
+        return back(.dependents, id: id, doc: doc, left: body, ctx: ctx)
+    }
+
+    /// A shelf change that Undo puts back as `doc` was.
+    static func back(_ shelf: FoodShelf, id: String, doc: ShelfDoc?, left: JSONObject?, ctx: ActionContext) -> Change {
+        let row = ShelfUndo.Row.restore(shelf, id: id, was: doc?.body, createdAtMs: doc?.createdAtMs ?? ms(ctx), left: left)
+        return Change(writes: [], refs: [], undo: [.restoreShelves(ShelfUndo(rows: [row]))])
+    }
+
+    static func name(_ id: String, in journal: Journal) async throws -> String? {
+        try await doc(id, in: journal).flatMap { Dependent.read(.object($0.body))?.name }
     }
 
     /// A household's write offline is refused as `notReached`, so the page can tell it from any other failure.
@@ -125,7 +135,7 @@ public struct ChildDetails: Codable, Sendable, Equatable {
     }
 }
 
-/// `child.draft`: the coach's card adding a child or changing what they eat, never what keeps them safe. Its schema
+/// `child.draft`: the coach adding a child or changing what they eat, never what keeps them safe. Its schema
 /// holds no clinical key, so a draft carrying allergies or a ladder step is refused whole.
 public enum ChildDraft: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -156,7 +166,7 @@ public enum ChildDraft: Action {
     }
 
     public static let id = ActionID("child.draft")
-    public static let policy = ApplyPolicy.confirm(undo: 0)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("children"), .coach]
     public static let schema = Schema.object(
         properties: [("childId", RecordRules.id)] + ChildDetails.properties, required: [], refusal: .clinical)
@@ -171,7 +181,17 @@ public enum ChildDraft: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        i.childId == nil ? "Added \(i.name ?? "a child")." : "Saved."
+        var said: [String] = []
+        if i.childId != nil, let name = i.name { said.append("now \(name)") }
+        if let born = i.born.flatMap({ DayKey(parsing: $0) }) { said.append("born \(Wording.day(born, ctx: ctx))") }
+        if let texture = i.texture { said.append("\(texture) food") }
+        if let dislikes = i.dislikes { said.append(dislikes.isEmpty ? "dislikes nothing" : "dislikes \(dislikes)") }
+        if let snacks = i.snacks { said.append(snacks == 1 ? "1 snack a day" : "\(snacks) snacks a day") }
+        if let eats = i.eats { said.append(eats ? "eats with you" : "not eating with you") }
+        if let notes = i.notes { said.append(notes) }
+        var who = i.name ?? "A child"
+        if let id = i.childId { who = try await ChildRules.name(id, in: journal) ?? "A child" }
+        return said.isEmpty ? who : "\(who) · \(said.joined(separator: ", "))"
     }
 
     public static func words(_ code: RefusalCode) -> String? { ChildRules.words(code) }
@@ -444,8 +464,8 @@ public enum ChildOffMeals: Action {
     }
 
     public static let id = ActionID("child.offMeals")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("children")]
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("children"), .coach]
     public static let schema = Schema.object(
         properties: [("childId", RecordRules.id), ("planId", RecordRules.id), ("meals", .array(items: RecordRules.id, maxItems: 60))],
         required: ["childId", "planId", "meals"])
@@ -491,7 +511,6 @@ public enum ChildOffMeals: Action {
     }
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
-        guard ChildRules.fromPage(ctx) else { return [.shape] }
         return try await journal.foodShelves().doc(.mealPlans, id: i.planId) == nil ? [.gone] : []
     }
 
@@ -505,11 +524,14 @@ public enum ChildOffMeals: Action {
                 [.put(.mealPlans, id: i.planId, body: body, basedOn: doc.rev, createdAtMs: doc.createdAtMs ?? ChildRules.ms(ctx))],
                 action: id.rawValue)
         }
-        return Change(writes: [], refs: [], undo: nil)
+        return ChildRules.back(.mealPlans, id: i.planId, doc: doc, left: body, ctx: ctx)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        i.meals.count == 1 ? "Taken off 1 meal." : "Taken off \(i.meals.count) meals."
+        let plan = try await journal.foodShelves().doc(.mealPlans, id: i.planId).flatMap { MealPlan.read(.object($0.body)) }
+        let off = plan.map { PlannedMealRef.all(in: $0).map(\.ref).filter { i.meals.contains($0.id) }.map(\.name) } ?? []
+        let who = try await ChildRules.name(i.childId, in: journal) ?? "Your child"
+        return "\(who) · off \(off.isEmpty ? "\(i.meals.count) meals" : off.joined(separator: ", "))"
     }
 
     public static func words(_ code: RefusalCode) -> String? {
@@ -529,26 +551,28 @@ public enum ChildRemove: Action {
     }
 
     public static let id = ActionID("child.remove")
-    public static let policy = ApplyPolicy.uiOnly
-    public static let entryPoints: [EntryPoint] = [.route("children")]
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("children"), .coach]
     public static let schema = Schema.object(properties: [("childId", RecordRules.id)], required: ["childId"])
-    public static let codes: [RefusalCode] = [.shape, .gone]
+    public static let codes: [RefusalCode] = [.shape, .gone, .notReached]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
-        guard ChildRules.fromPage(ctx) else { return [.shape] }
         return try await ChildRules.doc(i.childId, in: journal) == nil ? [.gone] : []
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
         guard let doc = try await ChildRules.doc(i.childId, in: journal) else { throw UndoGone() }
-        try await journal.foodShelves().apply([.delete(.dependents, id: i.childId, basedOn: doc.rev)], action: id.rawValue)
-        return Change(writes: [], refs: [], undo: nil)
+        try await ChildRules.reaching {
+            try await journal.foodShelves().apply([.delete(.dependents, id: i.childId, basedOn: doc.rev)], action: id.rawValue)
+        }
+        return ChildRules.back(.dependents, id: i.childId, doc: doc, left: nil, ctx: ctx)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        let name = try await ChildRules.doc(i.childId, in: journal).flatMap { Dependent.read(.object($0.body))?.name }
-        return "Removed \(name ?? "the child")."
+        "Removed \(try await ChildRules.name(i.childId, in: journal) ?? "the child")."
     }
 
-    public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "child") }
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .notReached ? "A household's change needs a connection." : RecordRules.words(code, thing: "child")
+    }
 }

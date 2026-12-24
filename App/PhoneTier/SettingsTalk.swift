@@ -1,19 +1,14 @@
 import Foundation
 import Kit
 
-/// A setting changed by saying it: a whole request in one of these shapes becomes a confirm card. Anything beside the
+/// A setting changed by saying it: a whole request in one of these shapes is made. Anything beside the
 /// request leaves it to Claude.
 extension PhoneTier {
     static func settings(_ said: String, _ settings: SettingsModel) -> [CoachBlock]? {
         guard let (keys, value) = settingAsked(said) else { return nil }
         var changes: [SettingKey: SettingValue] = [:]
         for key in keys { if let v = value ?? key.off, settings[key] != v { changes[key] = v } }
-        let line = SettingKey.allCases.compactMap { key in
-            changes[key].map { SettingWords.line(key, from: settings[key], to: $0) }
-        }.joined(separator: "\n")
-        if let proposal = SettingProposal(changes: changes, line: line) {
-            return [CoachBlock(.confirm(.settings(proposal)))]
-        }
+        if !changes.isEmpty { return SettingChanges.make(changes, settings) }
         guard keys.count == 1 else { return [CoachBlock(.text("Reminders: already off."))] }
         return [CoachBlock(.text("\(SettingWords.name(keys[0])): already \(SettingWords.value(keys[0], settings[keys[0]])).")) ]
     }
@@ -61,7 +56,8 @@ extension PhoneTier {
         let units = "(?:use|switch to|change to|show (?:me )?|show weights? in|set (?:my |the )?units to|change (?:my |the )?units to|switch (?:my |the )?units to|weights? in)"
         if whole("\(units) (?:pounds|lbs?)") != nil { return ([.units], .name("pounds")) }
         if whole("\(units) (?:kilos?|kilograms?|kgs?)") != nil { return ([.units], .name("kilograms")) }
-        if let named = whole("(?:use|switch to|change to|change (?:my |the )?theme to|set (?:my |the )?theme to|go) (?:the )?([a-z]+)(?: theme| look)?|(?:the )?([a-z]+) theme"),
+        if let named = whole("(?:use|switch to|change to|change (?:my |the )?theme to|set (?:my |the )?theme to|go) (?:the )?([a-z]+)(?: theme| look)?|(?:the )?([a-z]+) theme")
+            ?? whole("(\(Theme.all.map(\.id).joined(separator: "|")))(?: mode| look)?"),
             let theme = Theme.all.first(where: { named.contains($0.id) })
         {
             return ([.theme], .name(theme.id))

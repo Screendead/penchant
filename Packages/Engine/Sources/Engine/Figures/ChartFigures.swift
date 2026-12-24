@@ -159,13 +159,13 @@ public struct ChartFigures: Hashable, Sendable {
         self.previousLabel = previousFigure == nil ? nil : previousWords
         let labelWords = [name, rangeWords].compactMap { $0 }.joined(separator: ", ")
         label = labelWords.prefix(1).uppercased() + labelWords.dropFirst()
+        func total(_ s: ChartSpec.Series) -> Double {
+            guard case .amount(let t) = book.value(s.measure == .spend ? .spend : .rangeTotal, s, rangeDays: rangeDays, at: .now)
+            else { return 0 }
+            return t
+        }
         if !headline.isEmpty {
-            let total = headline.reduce(0.0) { sum, s in
-                guard case .amount(let t) = book.value(s.measure == .spend ? .spend : .rangeTotal, s, rangeDays: rangeDays, at: .now)
-                else { return sum }
-                return sum + t
-            }
-            figure = Self.amount(total, words, locale: locale)
+            figure = Self.amount(headline.map(total).reduce(0, +), words, locale: locale)
             comparison = headline.count == 1
                 ? {
                     if case .comparison(let c) = book.value(.comparison, headline[0], rangeDays: rangeDays, at: .now) { return c }
@@ -176,7 +176,11 @@ public struct ChartFigures: Hashable, Sendable {
             figure = ""
             comparison = nil
         }
-        summary = Self.summary(label: label, figure: figure, comparison: comparison, series: series, view: spec.view)
+        // Counted in different words they have no figure between them, so each is spoken with its own.
+        let each = !headline.isEmpty || counted.count < 2 ? nil : counted.map {
+            "\(Self.name($0, book)) \(Self.amount(total($0), Self.words($0, book), locale: locale))"
+        }.joined(separator: ", ")
+        summary = Self.summary(label: label, figure: each ?? figure, comparison: comparison, series: series, view: spec.view)
     }
 
     static func series(

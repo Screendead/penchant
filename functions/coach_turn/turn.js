@@ -68,14 +68,20 @@ function numeralsFromSent(text, sent) {
   return nums.every((n) => sent.includes(n));
 }
 
-const ANSWERED_BY_VIEW = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
+// Changes to what was done, not to the plan: like the journal's, they need no words.
+const ON_LOG = new Set(['session.logWithoutPlayer', 'session.fixSet', 'session.deleteLog', 'session.feedback', 'session.morningCheck']);
+
+const ASKS_A_FIGURE = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
+const COMPARES = /\b(compared?|than|versus|vs|or|between|against|differ\w*|more|less|fewer|usually|usual|average|normal|change[ds]?)\b/i;
+// A figure or a day is on the view; which of two is the more is not.
+const answeredByView = (asked) => ASKS_A_FIGURE.test(asked) && !COMPARES.test(asked);
 
 // For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
 const PLACE = /\b(above|below|beneath|underneath)\b/i;
-function withoutPlaceWords(text) {
-  const sentences = text.match(/[^.?!]+(?:[.?!]+|$)/g) || [];
-  return sentences.filter((s) => !PLACE.test(s)).join('').trim();
-}
+const without = (what, text) => (text.match(/[^.?!]+(?:[.?!]+|$)/g) || []).filter((s) => !what.test(s)).join('').trim();
+const withoutPlaceWords = (text) => without(PLACE, text);
+// Beside a change: a sentence about the card that asks for their tap says what the card does.
+const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 
 // A photo goes to the model once; later rounds carry words in its place, so the carry stays inside its cap.
 const withoutPhotos = (messages) => messages.map((m) => ({
@@ -628,6 +634,7 @@ async function runTools(ctx, req, ability, short) {
   let messages;
   let shortened = false;
   let nudged = false;
+  let explained = false;
   let calls = 0;
   let blocks = [];
   let actions = [];
@@ -667,6 +674,7 @@ async function runTools(ctx, req, ability, short) {
   };
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
+  const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, spec, messages, { stream: spec.streams && !shortened });
@@ -707,10 +715,8 @@ async function runTools(ctx, req, ability, short) {
       }
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
-      // is asked for them.
-      const planned = actions.some((a) => /^(plan|session|training)\./.test(a.tool));
-      // "Now next week." beside a call is not yet the message.
-      const silent = variant !== 'breach' && (planned ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
+      // is asked for them. "Now next week." beside a call is not yet the message.
+      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
       if (!ends || silent || (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek'))) continue;
     }
     if (variant === 'breach') {
@@ -721,6 +727,13 @@ async function runTools(ctx, req, ability, short) {
       if (nudged) return { reason: 'other' };
       nudged = true;
       messages.push({ role: 'user', content: [{ type: 'text', text: 'End with set_week.' }] });
+      continue;
+    }
+    // Given only its tools' results, a model may end there without a word.
+    if (ability === 'talk' && text === '' && planned() && !explained) {
+      explained = true;
+      if (content.length === 0) messages.pop();
+      messages.push({ role: 'user', content: [{ type: 'text', text: 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -740,7 +753,7 @@ async function runTools(ctx, req, ability, short) {
       const sound = numeralsFromSent(text, sent) && placed !== '';
       // The view alone answers how many or when; and words beside one are dropped when nothing was counted yet, which makes
       // a verdict a guess, or when they give a figure the phone never sent.
-      if (blocks.length > 0) text = sound && counted && !ANSWERED_BY_VIEW.test(req.text ?? '') ? placed : '';
+      if (blocks.length > 0) text = sound && counted && !answeredByView(req.text ?? '') ? placed : '';
       else if (text !== '') text = sound ? placed : 'I can\'t answer that from your journal.';
       for (const b of blocks) {
         const alt = withoutPlaceWords(b.alt);
@@ -750,7 +763,11 @@ async function runTools(ctx, req, ability, short) {
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
     // A question, or what could not be done, stays.
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
-    if (variant === 'general' && ability === 'talk' && actions.length > 0 && blocks.length === 0 && !matters.test(text)) text = '';
+    if (ability === 'talk' && actions.length > 0) {
+      if (CARD.test(text)) text = without(CARD, text);
+      const alone = variant === 'general' || (variant === 'train' && !planned());
+      if (alone && blocks.length === 0 && !matters.test(text)) text = '';
+    }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && actions.length === 0) return { reason: 'other' };
     return finish(text);
@@ -796,6 +813,10 @@ async function readConsent(db, uid) {
   return c.areas.filter((a) => AREAS.includes(a));
 }
 
+// A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
+// network lets go of a silent connection.
+const QUIET_MS = 15000;
+
 // The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
 // -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
 // answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
@@ -808,7 +829,14 @@ async function invoke(request, response, deps, kind) {
     modelCalls: 0, phoneTools: 0, serverTools: 0, refused: 0, dropped: 0, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0,
     routed: false, charged: false, shortened: false, trimmed: false, streamed: false,
   };
-  const chunks = response && request.acceptsStreaming ? (c) => response.sendChunk(c) : null;
+  let quiet = null;
+  let status = null;
+  const chunks = response && request.acceptsStreaming ? (c) => {
+    if (c.type === 'status') status = c;
+    clearTimeout(quiet);
+    if (status) quiet = setTimeout(() => chunks(status), deps.quietMs ?? QUIET_MS);
+    return response.sendChunk(c);
+  } : null;
   const ctx = {
     client: deps.client,
     signal: response?.signal,
@@ -906,6 +934,7 @@ async function invoke(request, response, deps, kind) {
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
     return done('apiError', { ability });
   } finally {
+    clearTimeout(quiet);
     if (timer) clearTimeout(timer);
   }
 }

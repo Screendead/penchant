@@ -78,8 +78,8 @@ struct PreviewCalendar: CalendarSource {
     /// Weeks that finished with no open before the next one did: no grade.
     var weeksSkipped: Set<DayKey> = []
     var calendarAccess: CalendarAccess
-    /// The coach's read of each week's card this launch, so reopening it sends nothing again.
-    @ObservationIgnored var weekReads: [DayKey: WeekCoachWords] = [:]
+    /// The coach's words on each week's card.
+    @ObservationIgnored var weekWords: [DayKey: String] = [:]
 
     @ObservationIgnored let records: any LookBackRecords
     @ObservationIgnored let calendar: any CalendarSource

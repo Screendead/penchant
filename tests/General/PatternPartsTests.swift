@@ -15,7 +15,7 @@ import XCTest
         let tagged = Description(
             habitID: habit.id, kind: .triggerShare("work"), sliceEntries: 12, entries: 30, text: "Work comes with 40% of entries.")
         let weekday = Description(
-            habitID: habit.id, kind: .busiestWeekday(4), sliceEntries: 12, entries: 30, text: "Most entries fall on Fridays.")
+            habitID: habit.id, kind: .weekdays([4]), sliceEntries: 12, entries: 30, text: "Fridays hold 12 of 30 entries.")
         let model = PatternsModel(report: InsightsReport(asOf: journal.today, descriptions: [tagged, weekday]), markers: [marker])
         journal.patterns = model
 

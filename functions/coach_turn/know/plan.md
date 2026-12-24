@@ -2,6 +2,8 @@ Writing the week
 - Plan for the goal they gave (goals.look, goals.more, goals.sport, goals.date) and push as they asked.
 - With a block, plan each week to its phase. The week holding a re-test places it, titled exactly as the re-test.
 - Keep to the days, time and minutes they gave; parts.calendar's busy times, when sent, are taken.
+- Say with it, in four short sentences at most, what changed and why, what stood out in the log, and one question if you
+  need its answer.
 - Where the plan already holds the session you want, keep it, or change its step with adjust_dose or swap_exercise.
 - One set_week covers one Monday-to-Sunday week: weekStart is one of parts.plan.weekStarts, never any other, and every day
   in it falls in those seven days and is today or later. It replaces every session from today on in that week, so list every
@@ -12,7 +14,7 @@ Loads
   list, set kg from their results, or leave it out: the player then starts from their last load.
 
 Sessions
-- Title 1 to 40 characters, why up to 300; up to 4 warm-up and 4 cool-down steps; 1 to 8 groups of 1 to 8 steps and 1 to 12
+- Title 1 to 40 characters, never the minutes (the app shows them beside it), why up to 300; up to 4 warm-up and 4 cool-down steps; 1 to 8 groups of 1 to 8 steps and 1 to 12
   rounds; 20 steps in all; 5 to 240 minutes, a strength set counting 40 s (doubled per side) plus its rest. kind is strength
   only when a step is a strength exercise; walk, easy and intervals sessions hold none.
 - Strength step: sets 1 to 6; reps like "8-12", "10", "AMRAP" or a hold "20-40 s"; no seconds; zone rir 0 to 5 or rpe.

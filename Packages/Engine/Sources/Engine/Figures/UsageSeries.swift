@@ -137,20 +137,21 @@ public struct Figures: Sendable {
             guard day >= start, day < end else { continue }
             hours[dayModel.clockMinutes(of: use.at) / 60] += use.measure
         }
-        var busiestStart = 0
-        var busiest: Double = -1
-        for h in 0..<24 {
-            let sum = hours[h] + hours[(h + 1) % 24] + hours[(h + 2) % 24]
-            if sum > busiest {
-                busiest = sum
-                busiestStart = h
-            }
-        }
         let total = hours.reduce(0, +)
         let morning = hours[0..<12].reduce(0, +)
         return HourProfile(
-            hours: hours, total: total, busiestStart: busiestStart,
+            hours: hours, total: total, busiestStart: Self.busiestStart(hours),
             beforeNoonPercent: total == 0 ? 0 : Int((morning / total * 100).rounded()))
+    }
+
+    /// The first of the three hours in a row, wrapping past midnight, that hold the most; the earliest on a tie.
+    public static func busiestStart(_ hours: [Double]) -> Int {
+        var start = 0, most: Double = -1
+        for h in 0..<24 {
+            let sum: Double = hours[h] + hours[(h + 1) % 24] + hours[(h + 2) % 24]
+            if sum > most { (start, most) = (h, sum) }
+        }
+        return start
     }
 
     /// When in the week the uses fall, over the hour profile's days. Each weekday is averaged over how often it

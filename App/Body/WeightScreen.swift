@@ -165,9 +165,9 @@ private struct WeightChart: View {
                 ForEach(shown) { p in
                     PointMark(x: .value("When", p.at), y: .value("Weight", p.kg))
                         .symbol {
-                            Circle()
+                            look.dot
                                 .fill(p.health ? Color.clear : look.palette.text.color)
-                                .overlay(Circle().strokeBorder(look.palette.text.color, lineWidth: 1.5))
+                                .overlay(look.dot.strokeBorder(look.palette.text.color, lineWidth: 1.5))
                                 .frame(width: 8, height: 8)
                         }
                         .accessibilityLabel(p.health ? "From Health" : "Weigh-in")
@@ -199,9 +199,9 @@ private struct WeightChart: View {
 
     @ViewBuilder private func keys(_ chart: ChartLook, _ shown: [Shown]) -> some View {
         key(Capsule().fill(chart.line).frame(width: 16, height: 3), "Trend")
-        key(Circle().fill(look.palette.text.color).frame(width: 8, height: 8), "Weigh-in")
+        key(look.dot.fill(look.palette.text.color).frame(width: 8, height: 8), "Weigh-in")
         if shown.contains(where: \.health) {
-            key(Circle().strokeBorder(look.palette.text.color, lineWidth: 1.5).frame(width: 8, height: 8), "From Health")
+            key(look.dot.strokeBorder(look.palette.text.color, lineWidth: 1.5).frame(width: 8, height: 8), "From Health")
         }
     }
 
@@ -258,7 +258,7 @@ struct WhenYouEatScreen: View {
     var body: some View {
         let clock = EatingClock.of(journal.meals.map(\.meal), today: journal.today, zone: journal.timeZone)
         Page("Food", back: { navigator.back() }) {
-            Text("When you eat").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("When you eat").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let usual = clock.usual {
                 Text("Usually").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xl)
                 Text("\(BodyWords.clock(usual.first)) to \(BodyWords.clock(usual.last))").type(TypeScale.displayL)

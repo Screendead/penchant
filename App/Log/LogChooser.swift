@@ -21,6 +21,7 @@ struct LogChooser: View {
     /// A locked habit takes no entries, so it is not offered.
     private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
     private var eats: Bool { journal.chosen.contains(.food) }
+    private var feels: Bool { journal.picked?.contains(.mood) != false || !journal.moods.isEmpty }
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
@@ -45,7 +46,7 @@ struct LogChooser: View {
                     if eats {
                         LogTile("A meal", { AppIcon(.food) }) { navigator.start(.meal(day: day)) }
                     }
-                    if journal.picked?.contains(.mood) != false || !journal.moods.isEmpty {
+                    if feels {
                         LogTile("Mood", { MoodMark() }) { navigator.start(.mood(entryID: nil)) }
                     }
                 }
@@ -58,6 +59,7 @@ struct LogChooser: View {
             // Each row's flow belongs to its own owner; the chooser only routes.
             VStack(spacing: ChoiceRow.gap) {
                 if !eats { ChoiceRow("A meal") { navigator.start(.meal(day: day)) } }
+                if !feels { ChoiceRow("A mood") { navigator.start(.mood(entryID: nil)) } }
                 // A household's shelves keep no shops yet; the spine routes them to the person's own.
                 if !journal.shelfHome.shared { ChoiceRow("A shop") { navigator.start(.shop(id: nil)) } }
                 ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }

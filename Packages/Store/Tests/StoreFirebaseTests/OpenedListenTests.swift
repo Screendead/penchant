@@ -104,11 +104,31 @@ private func until(_ done: @Sendable () -> Bool) async {
     #expect(views.last?.fault == nil)
 
     let shelves = Log<FoodShelvesView>()
-    let listen = ShelvesListen { shelves.add($0) }
+    let listen = ShelvesListen(ShelvesHeard()) { shelves.add($0) }
     listen.membership(7)
     #expect(shelves.last?.fault == 7)
     listen.membership(nil)
     #expect(shelves.last?.fault == nil)
+}
+
+@Test func aShelfIsReadHereOnlyWhileTheLiveViewIsKnownToBeCurrent() {
+    let heard = ShelvesHeard()
+    let view = ShelvesListen(heard) { _ in }
+    let g = view.begin(HouseholdStanding.none, home: .own(uid: "u"), listens: [FoodShelf.shopping.rawValue])
+    let hears = { (fromCache: Bool) in view.update(g, FoodShelf.shopping.rawValue, fromCache: fromCache) { _ in } }
+    hears(true)
+    #expect(!heard.knows(.shopping), "a cached answer is not the server's")
+    hears(false)
+    #expect(heard.knows(.shopping))
+    heard.doubt(.shopping)
+    #expect(!heard.knows(.shopping), "another device came first")
+    hears(false)
+    #expect(heard.knows(.shopping))
+    heard.reopened()
+    #expect(!heard.knows(.shopping), "the app has just come back")
+    #expect(heard.standing == HouseholdStanding.none)
+    view.stop()
+    #expect(heard.standing == nil)
 }
 
 private final class Log<T: Sendable>: @unchecked Sendable {

@@ -61,7 +61,7 @@ import Store
         case .mealKind: [.food]
         case .sessionDays: [.training]
         case .busyEvenings: [.calendar]
-        case .busiestWeekday, .busiestHour, .withHabit: []
+        case .weekdays, .hours, .withHabit: []
         }
     }
 

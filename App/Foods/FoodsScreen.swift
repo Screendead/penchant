@@ -15,7 +15,7 @@ struct FoodsScreen: View {
             "Food", back: { navigator.back() },
             trailing: { if !foods.isEmpty { FoodAddButton("Add a food") { navigator.start(.foodEdit(id: nil)) } } }
         ) {
-            Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.l)
+            Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if foods.isEmpty {
                 PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
             } else {

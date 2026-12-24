@@ -11,6 +11,13 @@ struct ConversationScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var pulled: CGFloat = 0
     @State private var photo: CoachPhoto?
+    /// Each message's height, and the working row's under `working`.
+    @State private var heights: [String: CGFloat] = [:]
+    /// The thread keeps the newest turn in place until it has settled or the person scrolls.
+    @State private var following = true
+
+    private static let working = "working"
+    private static let trying = "trying"
 
     /// How far the head is pulled down before letting go closes the conversation.
     static let pull: CGFloat = 96
@@ -42,6 +49,7 @@ struct ConversationScreen: View {
         .accessibilityAction(.escape) { navigator.closeCoach() }
         // The thread is seen whenever it is on screen with the app in front.
         .onAppear { seen() }
+        .onDisappear { conversation.forgetCleared() }
         .onChange(of: scenePhase) { seen() }
         .onChange(of: conversation.unseenReply) { seen() }
     }
@@ -49,6 +57,8 @@ struct ConversationScreen: View {
     private func send(_ words: String, spoken: Bool) {
         let with = photo
         photo = nil
+        // The reply gets the whole window; Send, unlike Return, leaves the keyboard up.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task { await conversation.send(words, spoken: spoken, photo: with) }
     }
 
@@ -71,6 +81,9 @@ struct ConversationScreen: View {
             if !conversation.messages.isEmpty {
                 QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
                     .accessibilityIdentifier("coach.clear")
+            } else if conversation.cleared != nil {
+                QuietButton("Undo") { withAnimation(look.change()) { conversation.takeBackClear() } }
+                    .accessibilityIdentifier("coach.unclear")
             }
         }
         .frame(minHeight: Sizes.hitTarget)
@@ -94,35 +107,80 @@ struct ConversationScreen: View {
 
     private var thread: some View {
         GeometryReader { frame in
+            let room = frame.size.height - 2 * Space.m
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
                         if conversation.messages.isEmpty {
                             Spacer(minLength: Space.xl)
-                            TryList().transition(.identity)
+                            TryList().id(Self.trying).transition(.identity)
                         } else {
                             ForEach(conversation.messages) { message in
-                                MessageView(message: message)
+                                MessageView(message: message, last: message.id == conversation.messages.last?.id)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[message.id] = $0 }
                                     .id(message.id)
-                                    .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                                    .transition(look.transition(.offset(y: Space.xl).combined(with: .opacity)))
                             }
                         }
-                        if let working = conversation.working { WorkingRow(turn: working).id("working") }
+                        if let working = conversation.working {
+                            WorkingRow(turn: working)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[Self.working] = $0 }
+                                .id(Self.working)
+                        }
                     }
                     .padding(.horizontal, Space.gutter)
-                    .padding(.vertical, Space.m)
-                    .frame(minHeight: frame.size.height, alignment: .top)
+                    .frame(minHeight: max(room, 0), alignment: .top)
                 }
+                .contentMargins(.vertical, Space.m, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom)
+                // While a turn is followed only `settle` moves the thread: kept at its end, it would run past the
+                // start of a long reply and come back.
+                .defaultScrollAnchor(following ? .top : .bottom, for: .sizeChanges)
                 .changes(on: conversation.messages.count)
-                .onChange(of: conversation.working) {
-                    if conversation.working != nil { withAnimation(look.change()) { scroller.scrollTo("working", anchor: .bottom) } }
+                .onScrollPhaseChange { _, phase in if phase == .interacting { following = false } }
+                .onChange(of: heights) { settle(scroller, room: room) }
+                .onChange(of: room) { settle(scroller, room: room) }
+                // A message or its reply came, or the coach began on one.
+                .task(id: turn) {
+                    following = true
+                    settle(scroller, room: room)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
+                    // Once more when the arrival has come to rest: a scroll during it can stop short.
+                    settle(scroller, room: room)
+                    if conversation.working == nil { following = false }
                 }
-                .onChange(of: conversation.messages.last?.blocks) {
-                    guard let last = conversation.messages.last?.id else { return }
-                    withAnimation(look.change()) { scroller.scrollTo(last, anchor: .bottom) }
-                }
+            }
+        }
+    }
+
+    private struct Turn: Equatable {
+        let last: String?
+        let working: String?
+    }
+
+    private var turn: Turn { Turn(last: conversation.messages.last?.id, working: conversation.working?.messageID) }
+
+    /// The newest turn, from the person's words to the end of the reply or the working row: its end at the foot of the
+    /// window while it fits, else its start at the head.
+    private func settle(_ scroller: ScrollViewProxy, room: CGFloat) {
+        let messages = conversation.messages
+        guard following else { return }
+        // Cleared: the place the thread was left at is past the end of the suggestions.
+        guard let last = messages.last else { return scroller.scrollTo(Self.trying, anchor: .bottom) }
+        // Said unasked, the coach's own message is the turn.
+        let unasked = last.from == .coach && last.answers == nil && last.answeredBy != .phone
+        let from = unasked ? messages.count - 1 : messages.lastIndex { $0.from == .person } ?? messages.count - 1
+        // Not laid out yet: its height calls this again.
+        guard messages[from...].allSatisfy({ heights[$0.id] != nil }) else { return }
+        var tall = messages[from...].reduce(CGFloat(messages.count - 1 - from) * Space.l) { $0 + (heights[$1.id] ?? 0) }
+        if conversation.working != nil { tall += Space.l + (heights[Self.working] ?? 0) }
+        withAnimation(look.change()) {
+            if tall > room, conversation.working.map({ $0.prose.isEmpty && $0.blocks.isEmpty }) != true {
+                scroller.scrollTo(messages[from].id, anchor: .top)
+            } else {
+                scroller.scrollTo(conversation.working == nil ? last.id : Self.working, anchor: .bottom)
             }
         }
     }
@@ -131,6 +189,8 @@ struct ConversationScreen: View {
 /// One message: the person's words in a bubble on the right, the coach's blocks on the left.
 private struct MessageView: View {
     let message: CoachMessage
+    /// The small print, what it read and the way to say it missed, sits under the newest reply alone.
+    let last: Bool
     @Environment(\.look) private var look
 
     var body: some View {
@@ -150,12 +210,29 @@ private struct MessageView: View {
             }
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
-                ForEach(message.blocks) { BlockView(block: $0) }
-                // Only a Claude reply says what it read; a phone reply has no footer.
-                if let read = message.read { ReadFooter(read: read) }
-                ReplyRecovery(message: message)
+                ReplyView(blocks: standing)
+                if last {
+                    // Only a Claude reply says what it read; a phone reply has no footer.
+                    if let read = message.read { ReadFooter(read: read) }
+                    ReplyRecovery(message: message)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// A suggestion stands until something else is said, and the drawing of a week or a session until its change is taken
+    /// back: both draw the plan as it is now.
+    private var standing: [CoachBlock] {
+        let undone = message.blocks.contains {
+            if case .receipt(let words, _, _) = $0.kind { words.hasPrefix(ChangeRow.undone) } else { false }
+        }
+        return message.blocks.filter {
+            switch $0.kind {
+            case .replies: last
+            case .planPreview, .sessionPreview: !undone
+            default: true
+            }
         }
     }
 
@@ -178,7 +255,7 @@ private struct KeptLine: View {
     }
 }
 
-/// Three things the phone answers at once, for an empty thread. Each sends its words.
+/// `CoachTry`'s three, for an empty thread. Each sends its words.
 private struct TryList: View {
     @Environment(ConversationModel.self) private var conversation
     @Environment(CoachCenter.self) private var coach
@@ -210,5 +287,5 @@ private struct TryList: View {
         }
     }
 
-    private var suggestions: [String] { PhoneTier.suggestions(journal, asksClaude: coach.consent.given) }
+    private var suggestions: [String] { CoachTry.words(journal, asksClaude: coach.consent.given) }
 }

@@ -197,17 +197,31 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **In, and used on the Simulator** (signed in, 10,468 entries, an iPhone 13 Pro Max's size): Today with every habit
-     and the next thing to do on its card; one-tap logging; the label reader (tilted photos, raised decimal points,
-     per 100 g beside per pack); the three themes dressed; dragged amounts and times; keys, sync and outbox faults; the
-     hidden statistics model deleted; places kept alive; the player, and a whole session run from the phone alone.
-   - **Joined, never met the hardware**: training with the Watch (`SessionHost` with a stand-in Watch only), the
-     camera reading by itself, sounds, reminders, the Lock Screen player. No watchOS Simulator runtime is installed.
-   - **In flight**: the coach (its server half is `coachTurn` on `master`; its phone half on `rework-coach`); Food,
-     Goals, the plan, History, Patterns and Look back drawn instead of listed (`rework-places`).
-   - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
-     on the Watch before a Watch claim. Say what has not been seen working. Pictures and tests all passed while the
-     app killed itself on a big journal.
+   - **Where it stands (2026-12-23, midnight).** Every fault of the check is fixed or waits on hardware, with a dozen
+     found while driving. Nothing is on Jack's phone: "Wait for the coach" (19:31), so he is asked again, with clips.
+   - **In, and used on the Simulator** with the real coach on a journal of 5,000 to 10,000 entries: Today, one-tap
+     logging, the label reader, the three themes, food, dinners and shopping, the plan, a whole session on the phone
+     alone and another on the Watch alone, History, the weekly review, Call it, the letter, and the coach changing all
+     of it by talk with Undo. A change shows at once with the server frozen (`ShelvesHeard`, `OwnStates`).
+   - **Never met the hardware**: phone and Watch as one session (`SessionHost` against a stand-in Watch only: Apple's
+     Simulator joins neither WatchConnectivity nor HealthKit mirroring), the camera reading by itself, chime and voice
+     through a speaker or with the phone locked, Screen Time, Health with a passcode.
+   - **The model of what goes with what** (`Packages/Engine/Sources/Engine/Insights/Model/`) shows only at Settings ›
+     About › Diagnostics. On made-up people it finds nothing before three months and about half the strong links by
+     twelve, 6 in 100 of them wrong. Jack judges it on his own journal before it goes on the Patterns page.
+   - **How it is run**, since 13 of the 134 faults were in how it was made, not in the code:
+     - **Built means used**: end to end on a journal of about 10,000 entries, with the real coach where it answers, and
+       on the Watch before a Watch claim. Pictures and tests all passed while the app killed itself on a big journal.
+     - One person owns the assembled app and drives it, with two or three owners of pieces beside them, never more on
+       this Mac. Pieces merge behind one run of the checks.
+     - In the order Jack uses it: habits and labels, food, training with the Watch, the coach. Nothing new starts while
+       something he will open first has not been driven.
+     - A fault seen in one's own picture is fixed or put on the next page Jack is sent, never only noted.
+     - Each milestone gets one short clip and one question, and the next waits for the answer.
+     - Every message to Jack says what has not been seen working and what has never met production.
+     - After any install: launch it, read that launch's log for `failed-precondition`, `permission-denied` and
+       `unavailable`, and see each main list arrive from the server, before telling him it is ready.
+     - A picture is "the one he picked" only where the record shows him picking it.
    - **Timing a tap**: launch a Debug build with `PENCHANT_LATENCY_PROBE=1` (and `PENCHANT_LATENCY_PROFILE=1` for where
      the time went) and read the log's `com.screendead.penchant.latency` (`App/Spine/LatencyHarness.swift`).
    - Jack's phone keeps the Flutter app until he says to install; the Swift app has the same bundle id and replaces it.

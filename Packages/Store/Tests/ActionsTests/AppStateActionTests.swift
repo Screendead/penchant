@@ -19,6 +19,22 @@ import Testing
     #expect(await j.docs[.coachState] == nil)
 }
 
+@Test func undoPutsTheEarlierAnswerBackUnlessItWasAnsweredAgain() async throws {
+    let (j, run) = try await World.journal()
+    let answered = { (text: String) in
+        try await run.run(IntakeAnswerSave.self, .init(id: "health.injuries", text: text), ctx: World.ctx(), confirmed: true)
+    }
+    let kept = { try await j.appState()?.state.intake.answers.first { $0.id == "health.injuries" }?.answer.text }
+    let first = try await answered("Knee")
+    let second = try await answered("Knee and shoulder")
+    #expect(try await run.undo(try #require(first.undo), ctx: World.ctx()).outcome == .refused([.changed]))
+    #expect(try await run.undo(try #require(second.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await kept() == "Knee")
+    #expect(try await j.appState()?.state.intake.history.isEmpty == true, "the answer put back is not also in its history")
+    #expect(try await run.undo(try #require(first.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await kept() == nil)
+}
+
 @Test func choosingFoodRecordsTheChoiceAndUndoPutsItBack() async throws {
     let (j, run) = try await World.journal()
     let off = try await run.run(AreasSet.self, .init(area: .food, on: false), ctx: World.ctx())

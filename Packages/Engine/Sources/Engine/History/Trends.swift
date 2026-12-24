@@ -91,8 +91,6 @@ public struct TrendsFigures: Hashable, Sendable {
     public let basis: String
     /// "Usually 1.4."; nil where there is no usual yet.
     public let usual: String?
-    /// One description, shown under "description, not a finding"; nil when the journal gives none.
-    public let description: String?
     /// One line on what a unit is, on the Units view only.
     public let unitNote: String?
     /// Habits a units group leaves out for having no strength: "Cider has no strength, so it's not in this total".
@@ -101,13 +99,11 @@ public struct TrendsFigures: Hashable, Sendable {
     public let summary: String
 
     public init(
-        figure: String, basis: String, usual: String?, description: String?, unitNote: String?, leftOut: [String],
-        summary: String
+        figure: String, basis: String, usual: String?, unitNote: String?, leftOut: [String], summary: String
     ) {
         self.figure = figure
         self.basis = basis
         self.usual = usual
-        self.description = description
         self.unitNote = unitNote
         self.leftOut = leftOut
         self.summary = summary
@@ -128,7 +124,7 @@ public struct TrendsFigures: Hashable, Sendable {
         // A group in unlike measures gets no sum.
         guard !members.isEmpty, subject.kind == .habit || words != nil, let first = chart.starts.first else {
             return TrendsFigures(
-                figure: "", basis: "", usual: nil, description: nil, unitNote: nil, leftOut: leftOut, summary: chart.summary)
+                figure: "", basis: "", usual: nil, unitNote: nil, leftOut: leftOut, summary: chart.summary)
         }
         let days = spec.rangeDays(today: book.today) == nil
             ? min(chart.starts.count * chart.stepDays, book.wholeDays([subject])) : chart.starts.count * chart.stepDays
@@ -143,14 +139,10 @@ public struct TrendsFigures: Hashable, Sendable {
             basis = words.map { (figure == "1" ? $0.one : $0.other) + " a day" } ?? "a day"
         }
         let usual = book.merged(subject).plainComparison(FigureBook.mergedID, span: first...book.today).usualPerDay
-        let description = subject.kind == .habit
-            ? subject.id.flatMap {
-                book.days.descriptions($0, today: book.today, span: min(days, Description.lookbackDays)).first?.text
-            } : nil
         return TrendsFigures(
             figure: figure, basis: basis,
             usual: usual.map { "Usually \(words?.currency == true ? $0.formatted(.currency(code: words!.one).locale(locale)) : Comparison.number($0))." },
-            description: description, unitNote: subject.measure == .units ? unitNote(members) : nil, leftOut: leftOut,
+            unitNote: subject.measure == .units ? unitNote(members) : nil, leftOut: leftOut,
             summary: chart.summary)
     }
 

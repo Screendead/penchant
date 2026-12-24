@@ -31,7 +31,7 @@ function fakeDb(docs = {}) {
 }
 
 // A client whose replies come from a queue; records every request.
-function fakeClient(replies) {
+function fakeClient(replies, slowMs = 0) {
   const requests = [];
   return {
     requests,
@@ -43,6 +43,7 @@ function fakeClient(replies) {
         return {
           on(ev, fn) { handlers[ev] = fn; return this; },
           async finalMessage() {
+            if (slowMs) await new Promise((r) => { setTimeout(r, slowMs); });
             if (next instanceof Error) throw next;
             const text = (next.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
             if (handlers.text && text) handlers.text(text);
@@ -77,18 +78,30 @@ function data(extra = {}) {
 const verified = { uid: 'u1', token: { email_verified: true, firebase: { sign_in_provider: 'password' } } };
 const consent = { 'accountState/u1': { consent: { version: 1, areas: ['habits', 'notes'], at: NOW } } };
 
-async function run({ reqData = data(), replies = [], docs = consent, auth = verified, app = {}, signal, streaming = true } = {}) {
+async function run({ reqData = data(), replies = [], docs = consent, auth = verified, app = {}, signal, streaming = true, slowMs, quietMs } = {}) {
   const db = fakeDb(docs);
-  const client = replies === null ? null : fakeClient(replies);
+  const client = replies === null ? null : fakeClient(replies, slowMs);
   const chunks = [];
   const logs = [];
   const result = await coachTurn(
     { auth, app, data: reqData, acceptsStreaming: streaming },
     { sendChunk: async (c) => chunks.push(c), signal },
-    { db, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: (f) => logs.push(f) },
+    { db, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: (f) => logs.push(f), quietMs },
   );
   return { result, db, client, chunks, logs };
 }
+
+test('a quiet stream says its last status again, as data: the phone drops a turn on the callable\'s own heartbeat', async () => {
+  const quiet = await run({ replies: [routed('talk'), text('Two coffees.')], slowMs: 60, quietMs: 15 });
+  const stages = quiet.chunks.filter((c) => c.type === 'status').map((c) => c.stage);
+  assert.ok(stages.length >= 4, `${stages}`);
+  const before = quiet.chunks.length;
+  await new Promise((r) => { setTimeout(r, 40); });
+  assert.equal(quiet.chunks.length, before);
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
+  assert.match(index, /const STREAMED = \{ \.\.\.CALLABLE, heartbeatSeconds: null \};/);
+  for (const name of ['coachTurn', 'coachLong']) assert.match(index, new RegExp(`exports\\.${name} = onCall\\(\\{ \\.\\.\\.STREAMED,`));
+});
 
 test('gates in order', async () => {
   assert.equal((await run({ app: null })).result.done.reason, 'appCheck');
@@ -208,6 +221,25 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   assert.equal(second.result.done.reply.blocks[0].type, 'table');
   assert.equal(second.client.requests[0].messages.at(-1).content[0].tool_use_id, 'q1');
   assert.equal(second.db.store.get('allowances/u1').used, 2);
+});
+
+test('a figure asked for is left to the view, a comparison is answered in words too', async () => {
+  const answered = async (asked) => {
+    const first = await run({ reqData: data({ ability: 'ask', text: asked }), replies: [
+      { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+    ] });
+    const output = { results: [{ id: 'a', rows: 2, columns: ['weekend', 'cups'], first: [0, 4] }] };
+    const second = await run({
+      reqData: data({ ability: 'ask', text: asked, round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output, areas: ['habits'], refused: null }] }),
+      replies: [
+        { stop_reason: 'tool_use', content: [{ type: 'text', text: 'About the same, 4 a day.' }, { type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Coffee by day' } }] },
+      ],
+    });
+    assert.equal(second.result.done.reply.blocks.length, 1);
+    return second.result.done.reply.text;
+  };
+  assert.equal(await answered('how much coffee did I have yesterday?'), '');
+  assert.equal(await answered('how much coffee do I have on weekdays compared to weekends?'), 'About the same, 4 a day.');
 });
 
 test('a later round with no ability takes the carry\'s, as the phone sends it', async () => {

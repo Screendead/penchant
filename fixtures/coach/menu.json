@@ -64,7 +64,16 @@
   },
   {
     "class" : "mobility",
-    "group" : "cardio",
+    "group" : "mobility",
+    "id" : "breathe",
+    "name" : "Breathe slowly",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
     "id" : "mobility",
     "name" : "Breathe and stretch",
     "needs" : [
@@ -73,9 +82,162 @@
   },
   {
     "class" : "mobility",
-    "group" : "cardio",
+    "group" : "mobility",
+    "id" : "stretch",
+    "name" : "Stretch",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
     "id" : "warm-up",
     "name" : "Warm-up",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "march",
+    "name" : "March on the spot",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "arm-circles",
+    "name" : "Arm circles",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "shoulder-rolls",
+    "name" : "Shoulder rolls",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "leg-swings",
+    "name" : "Leg swings",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "hip-circles",
+    "name" : "Hip circles",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "torso-twist",
+    "name" : "Torso twist",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "side-bend",
+    "name" : "Side bend",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "ankle-bounces",
+    "name" : "Ankle bounces",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "inchworm",
+    "name" : "Inchworm",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "worlds-greatest-stretch",
+    "name" : "World’s greatest stretch",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "cat-cow",
+    "name" : "Cat cow",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "childs-pose",
+    "name" : "Child’s pose",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "down-dog",
+    "name" : "Downward dog",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "hip-flexor-stretch",
+    "name" : "Kneeling hip-flexor stretch",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "hamstring-stretch",
+    "name" : "Hamstring stretch",
+    "needs" : [
+
+    ]
+  },
+  {
+    "class" : "mobility",
+    "group" : "mobility",
+    "id" : "open-book",
+    "name" : "Open book",
     "needs" : [
 
     ]

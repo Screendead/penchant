@@ -312,7 +312,7 @@ public enum IntakeAnswerSave: Action {
     }
 
     public static let id = ActionID("intake.answer")
-    public static let policy = ApplyPolicy.now(undo: 0)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [
         .route("training.about"), .route("training.setup"), .need("anythingChanged"), .coach,
     ]
@@ -344,16 +344,19 @@ public enum IntakeAnswerSave: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
+        var was: JSONValue?
+        let left = answer(i, at: RecordRules.ms(ctx.now))
         try await AppStateEdit.write(
             { doc in
                 var intake = CoachStateEdit.object(doc["intake"])
                 var answers = CoachStateEdit.object(intake["answers"])
+                was = answers[i.id]
                 if let previous = answers[i.id], i.skipped != true {
                     var history = CoachStateEdit.object(intake["history"])
                     history[i.id] = .array(Array(((history[i.id]?.array ?? []) + [previous]).suffix(6)))
                     intake["history"] = .object(history)
                 }
-                answers[i.id] = answer(i, at: RecordRules.ms(ctx.now))
+                answers[i.id] = left
                 intake["answers"] = .object(answers)
                 if var stale = intake["stale"]?.object {
                     stale[i.id] = nil
@@ -361,7 +364,31 @@ public enum IntakeAnswerSave: Action {
                 }
                 doc["intake"] = .object(intake)
             }, action: id, in: journal, ctx: ctx, sealer: sealer)
-        return Change(writes: [], refs: [RecordRef(.appState, ctx.person)], undo: nil)
+        return Change(
+            writes: [], refs: [RecordRef(.appState, ctx.person)], undo: [.restoreAnswer(id: i.id, was: was, left: left)])
+    }
+
+    /// The answer under `id` as it is kept.
+    static func stored(_ id: String, in journal: Journal) async throws -> JSONValue? {
+        let doc = try await journal.appState().flatMap { try? JSON.decode($0.plaintext).object }
+        return CoachStateEdit.object(CoachStateEdit.object(doc?["intake"])["answers"])[id]
+    }
+
+    /// Puts `was` back, and takes it off the history it went to when it was replaced.
+    static func restore(_ id: String, _ was: JSONValue?, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws {
+        try await AppStateEdit.write(
+            { doc in
+                var intake = CoachStateEdit.object(doc["intake"])
+                var answers = CoachStateEdit.object(intake["answers"])
+                answers[id] = was
+                intake["answers"] = .object(answers)
+                var history = CoachStateEdit.object(intake["history"])
+                if let was, let kept = history[id]?.array, kept.last == was {
+                    history[id] = kept.count == 1 ? nil : .array(Array(kept.dropLast()))
+                    intake["history"] = .object(history)
+                }
+                doc["intake"] = .object(intake)
+            }, action: UndoAction.id, in: journal, ctx: ctx, sealer: sealer)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

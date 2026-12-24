@@ -27,8 +27,8 @@ public enum Catalogue {
 
     // MARK: actions.schema.json
 
-    /// What the server reads: each coach tool's input schema, policy and refusal codes. The UI-only actions are
-    /// left out, so the server can never offer them as tools.
+    /// What the server reads: each coach tool's input schema, policy and refusal codes. The UI-only actions are only
+    /// named, in `pageOnly`, so the server can never offer them as tools and its test asks why each is left out.
     public static var schemaFile: JSONValue {
         var actions = JSONObject()
         for a in infos.sorted(by: { $0.id < $1.id }) where a.entryPoints.contains(.coach) {
@@ -46,6 +46,7 @@ public enum Catalogue {
                     "Generated from the Swift action types (Packages/Store, target Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
                 ),
                 "actions": .object(actions),
+                "pageOnly": .array(infos.filter { $0.policy == .uiOnly }.map(\.id).sorted().map { .string($0.rawValue) }),
             ]))
     }
 

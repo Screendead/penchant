@@ -47,6 +47,14 @@ final class PhoneWatchLink: NSObject, WatchLinking, @unchecked Sendable {
         hand(intake.signedIn(as: context.uid))
     }
 
+    /// The account was erased: what the wrist logged for it goes here, and on the Watch when it next hears.
+    func erased(_ uid: String) {
+        intake.erased(uid)
+        if let session, session.activationState == .activated, session.isWatchAppInstalled {
+            session.transferUserInfo([LiveMessage.erasedKey: uid])
+        }
+    }
+
     func requests() -> AsyncStream<ActionRequest> { requestStream }
     func finished(_ request: ActionRequest) {
         intake.finished(request)
@@ -134,12 +142,14 @@ extension PhoneWatchLink: WCSessionDelegate {
     func sessionWatchStateDidChange(_ session: WCSession) { send() }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        if let data = userInfo[LiveMessage.endedKey] as? Data {
-            Task { @MainActor in LiveMirror.shared.ended(data) }
-            return
-        }
-        if let data = userInfo[LiveMessage.failedKey] as? Data {
-            Task { @MainActor in LiveMirror.shared.failed(data) }
+        if let data = (userInfo[LiveMessage.endedKey] ?? userInfo[LiveMessage.failedKey]) as? Data {
+            Task { @MainActor in
+                // Woken for it, the app needs time to open the journal and write the log.
+                WatchWake.begin()
+                LiveMirror.shared.heard(data)
+                try? await Task.sleep(for: .seconds(20))
+                WatchWake.end()
+            }
             return
         }
         guard let message = WatchMessage(dictionary: userInfo) else { return }
@@ -153,12 +163,11 @@ extension PhoneWatchLink: WCSessionDelegate {
         }
     }
 
-    /// The workout's second road, sent with no reply: marks, the Watch's state with no mirror, a failed start.
+    /// The workout's second road, sent with no reply: marks, taps, the Watch's state with no mirror, a failed start.
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        if let data = message[LiveMessage.failedKey] as? Data {
-            Task { @MainActor in LiveMirror.shared.failed(data) }
-        } else if let data = (message[LiveMessage.markKey] ?? message[LiveMessage.stateKey]) as? Data {
-            Task { @MainActor in LiveMirror.shared.marked(data) }
+        for key in [LiveMessage.failedKey, LiveMessage.markKey, LiveMessage.stateKey, LiveMessage.commandKey] {
+            guard let data = message[key] as? Data else { continue }
+            Task { @MainActor in LiveMirror.shared.heard(data) }
         }
     }
 

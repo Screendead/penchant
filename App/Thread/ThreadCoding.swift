@@ -175,13 +175,21 @@ enum ThreadCoding {
             for (k, v) in kind.stored.fields { f[k] = v }
         }
         if let change = b.change.flatMap(target) { f["change"] = change }
+        if let did = b.did, let input = value(did.input) { f["did"] = .object(JSONObject(["tool": .string(did.tool), "input": input])) }
+        if let plan = b.plan.flatMap(value) { f["plan"] = plan }
         return ThreadMessage.Block(type: type, id: b.id, alt: alt, fields: f)
     }
 
     static func block(_ b: ThreadMessage.Block) -> CoachBlock? {
         let f = b.fields
         let change = f["change"].flatMap(target)
-        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change) }
+        let did = f["did"]?.object.flatMap { o in
+            o["tool"]?.string.flatMap { tool in
+                o["input"].flatMap { decode(WireValue.self, $0) }.map { ProposedAction(tool: tool, input: $0) }
+            }
+        }
+        let plan = f["plan"].flatMap { decode(PlanChange.self, $0) }
+        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change, did: did, plan: plan) }
         let kind: CoachBlock.Kind? =
             switch b.type {
             case "text": .text(f["text"]?.string ?? b.alt)

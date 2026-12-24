@@ -288,7 +288,7 @@ private struct Bead: View {
         let d = 2 * DialLayout.beadRadius * scale
         let hue = HabitMark.hue(slot: bead.slot)
         let dark = look.brightness == .dark
-        let shape = RoundOrSquare(square: look.theme.square)
+        let shape = look.dot
         ZStack {
             shape
                 .fill(look.habitFill(slot: bead.slot))

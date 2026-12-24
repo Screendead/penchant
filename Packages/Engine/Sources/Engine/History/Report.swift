@@ -246,7 +246,7 @@ public struct ReportData: Hashable, Sendable {
         if case .hours(let profile) = book.value(.hourProfile, series, rangeDays: n, at: .now) {
             hours = profile.hours
             if profile.total > 0 {
-                busiest = String(format: "Busiest %02d:00 to %02d:00", profile.busiestStart, (profile.busiestStart + 3) % 24)
+                busiest = "Busiest \(Description.hourWords(profile.busiestStart, "to"))"
             }
         }
         let periodWords = "the " + options.period.name.lowercased()

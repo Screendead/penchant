@@ -69,11 +69,14 @@ public struct WeekState: Codable, Hashable, Sendable {
     public var opened: Set<DayKey>
     /// Weeks that finished without an open before the next one did.
     public var skipped: Set<DayKey>
+    /// The coach's words on a week, so a card opened again sends nothing.
+    public var words: [DayKey: String]
 
-    public init(lastBuilt: DayKey? = nil, opened: Set<DayKey> = [], skipped: Set<DayKey> = []) {
+    public init(lastBuilt: DayKey? = nil, opened: Set<DayKey> = [], skipped: Set<DayKey> = [], words: [DayKey: String] = [:]) {
         self.lastBuilt = lastBuilt
         self.opened = opened
         self.skipped = skipped
+        self.words = words
     }
 
     /// The week whose card waits on the strip.
@@ -90,10 +93,11 @@ public struct WeekState: Codable, Hashable, Sendable {
         let floor = week.adding(days: -7 * 53)
         opened = opened.filter { $0 >= floor }
         skipped = skipped.filter { $0 >= floor }
+        words = words.filter { $0.key >= floor }
         return true
     }
 
-    private enum Key: String, CodingKey { case lastBuilt, opened, skipped }
+    private enum Key: String, CodingKey { case lastBuilt, opened, skipped, words }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -103,6 +107,9 @@ public struct WeekState: Codable, Hashable, Sendable {
         lastBuilt = try c.decodeIfPresent(String.self, forKey: .lastBuilt).flatMap(DayKey.init(parsing:))
         opened = try days(.opened)
         skipped = try days(.skipped)
+        words = Dictionary(
+            (try c.decodeIfPresent([String: String].self, forKey: .words) ?? [:]).compactMap { k, v in DayKey(parsing: k).map { ($0, v) } },
+            uniquingKeysWith: { a, _ in a })
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -110,6 +117,7 @@ public struct WeekState: Codable, Hashable, Sendable {
         try c.encodeIfPresent(lastBuilt?.text, forKey: .lastBuilt)
         try c.encode(opened.sorted().map(\.text), forKey: .opened)
         try c.encode(skipped.sorted().map(\.text), forKey: .skipped)
+        try c.encode(Dictionary(uniqueKeysWithValues: words.map { ($0.key.text, $0.value) }), forKey: .words)
     }
 }
 

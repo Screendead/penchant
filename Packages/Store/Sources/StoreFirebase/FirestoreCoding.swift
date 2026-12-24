@@ -40,7 +40,7 @@ public enum FirestoreCoding {
         case .timestamp(let s, let n): FirebaseFirestore.Timestamp(seconds: s, nanoseconds: Int32(n))
         case .bytes(let d): d
         case .array(let a): a.map(firestore)
-        case .map(let m): Dictionary(m.map { ($0.key, firestore($0.value)) }) { $1 }
+        case .map(let m): data(m)
         }
     }
 
@@ -50,6 +50,10 @@ public enum FirestoreCoding {
         case .serverTime: FieldValue.serverTimestamp()
         case .delete: FieldValue.delete()
         }
+    }
+
+    static func data(_ fields: StoredFields) -> [String: Any] {
+        Dictionary(fields.map { ($0.key, firestore($0.value)) }) { $1 }
     }
 
     /// A write as Firestore takes it. Public for the emulator rules test, which adds a field the store never would.

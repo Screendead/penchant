@@ -55,42 +55,11 @@ protocol AccountSource: Sendable {
     func markRecoveryKeySaved() async -> Bool
 }
 
-/// A backup file made from the server's copy and opened again with this phone's key before it is offered.
-struct BackupDraft: Equatable, Sendable {
-    let file: Data
-    let createdAt: Date
-    /// "Penchant backup 2026-12-19.penchant"
-    let fileName: String
-    /// How many documents each collection holds, for the page that says what is in it.
-    let counts: [BackupCount]
-}
-
-struct BackupCount: Equatable, Sendable, Identifiable {
-    let collection: String
-    let documents: Int
-    var id: String { collection }
-}
-
-enum BackupProblem: Error, Equatable, Sendable {
-    case offline
-    /// This many changes have not reached the server yet.
-    case unsynced(Int)
-    case noRecoveryKey
-    case failed
-}
-
-enum RestoreEvent: Equatable, Sendable {
-    case progress(done: Int, total: Int)
-    /// Documents restored, and how many were skipped for each reason, in words.
-    case finished(restored: Int, skipped: [String: Int])
-    case failed(BackupProblem)
-}
-
 /// Backup and restore in format 2 (`data-sync-and-sealing.md` section 10). Restore never adopts the backup's key.
 protocol BackupSource: Sendable {
     func make() async -> Result<BackupDraft, BackupProblem>
-    /// Restore needs an empty account. Nil when the server could not be asked.
-    func accountIsEmpty() async -> Bool?
+    /// Restore needs an empty account.
+    func accountIsEmpty() async -> Result<Bool, BackupProblem>
     /// Reseals each document of `backup` under this account's key; resumes after a quit.
     func restore(_ backup: OpenedBackup) -> AsyncStream<RestoreEvent>
 }
@@ -124,6 +93,8 @@ protocol JournalSource: AccountSource {
     /// The kitchen, plans, children and what hangs off them as last heard: the household's while the person is in
     /// one that opens, else their own. Nil where they are not read.
     func foodShelves() -> AsyncStream<FoodShelvesView>?
+    /// The app is in front again after being away.
+    func reopened()
     /// Start, pair, join and leave. Nil where households cannot be changed.
     var householdDoor: (any HouseholdDoor)? { get }
     /// Export my data. Nil where the server's copy cannot be read.
@@ -138,6 +109,7 @@ extension JournalSource {
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>? { nil }
     func putHouseholdSummary(_ summary: HouseholdSummary, in opened: HouseholdOpened, exists: Bool) async -> Bool { false }
     func foodShelves() -> AsyncStream<FoodShelvesView>? { nil }
+    func reopened() {}
     var householdDoor: (any HouseholdDoor)? { nil }
     var exports: (any ExportSource)? { nil }
 }

@@ -7,7 +7,8 @@ import SwiftUI
 // The Trends chart component and its place in a reply. Every mark and the caption come from the engine's figure
 // functions; the model names a spec and never a number. What it reads is in `App/Spine/HistoryReads.swift`.
 
-/// The chart's figures, from the live window on the first frame and from everything the spec reads once that is in.
+/// The chart's figures. `whole`: from everything the spec reads; before that the live window's, which are short of a
+/// range that starts before it.
 private struct ChartReading<Content: View>: View {
     let spec: ChartSpec
     @ViewBuilder let content: (ChartFigures, _ whole: Bool) -> Content
@@ -27,7 +28,7 @@ private struct ChartReading<Content: View>: View {
 
     var body: some View {
         let units = settings?.units ?? .kilograms
-        content(journal.chartFigures(spec, history: history, units: units), history != nil)
+        content(journal.chartFigures(spec, history: history, units: units), history != nil || journal.windowHolds(spec))
             .task(
                 id: Key(
                     spec: spec, units: units, entries: journal.entries.count, last: journal.entries.last?.id,
@@ -40,7 +41,8 @@ private struct ChartReading<Content: View>: View {
     }
 }
 
-/// The chart reply: a label, one large figure, the comparison line, one chart.
+/// The chart reply: a label, one large figure, the comparison line, one chart. A figure shows once it is the whole
+/// range's.
 struct ChartBlock: View {
     let spec: ChartSpec
     @Environment(\.look) private var look
@@ -51,23 +53,27 @@ struct ChartBlock: View {
         ChartReading(spec: spec) { figures, whole in
             CoachCard {
                 Text(figures.label).type(TypeScale.bodyL, .muted)
-                if !figures.figure.isEmpty {
-                    Text(figures.figure).type(TypeScale.displayM)
+                Group {
+                    if !figures.figure.isEmpty {
+                        Text(figures.figure).type(TypeScale.displayM)
+                    }
+                    if let before = figures.previousFigure, let name = figures.previousLabel {
+                        Text("\(name): \(before)").type(TypeScale.bodyL, .muted)
+                    }
+                    if let line = figures.comparison?.line {
+                        Text(line).type(TypeScale.bodyL)
+                    }
+                    if whole, let snapshot = spec.snapshot, figures.changed(since: snapshot) {
+                        Text(snapshot.figure.isEmpty ? "Updated since this reply" : "Updated since this reply. Was \(snapshot.figure).")
+                            .type(TypeScale.bodyS, .muted)
+                    }
+                    ChartMarks(figures: figures, spec: spec)
                 }
-                if let before = figures.previousFigure, let name = figures.previousLabel {
-                    Text("\(name): \(before)").type(TypeScale.bodyL, .muted)
-                }
-                if let line = figures.comparison?.line {
-                    Text(line).type(TypeScale.bodyL)
-                }
-                if whole, let snapshot = spec.snapshot, figures.changed(since: snapshot) {
-                    Text(snapshot.figure.isEmpty ? "Updated since this reply" : "Updated since this reply. Was \(snapshot.figure).")
-                        .type(TypeScale.bodyS, .muted)
-                }
-                ChartMarks(figures: figures, spec: spec)
+                .opacity(whole ? 1 : 0)
             }
+            .changes(on: whole)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(figures.summary)
+            .accessibilityLabel(whole ? figures.summary : figures.label)
             .accessibilityIdentifier("coach.chart")
             // A habit's or a group's chart opens Trends on what the card drew; mood and weight alone have no Trends.
             .onTapGesture {
@@ -378,9 +384,11 @@ struct ChartMarks: View {
         }
     }
 
-    /// "8 Dec" inside one year; "Dec 2024" once the chart reaches into another.
+    /// "8 Dec"; "Dec 2024" on a chart that reaches into another year and is too long for the day to matter.
     private func dateWords(_ day: DayKey) -> String {
-        guard let first = figures.starts.first, first.year != journal.today.year else { return journal.chartDay(day) }
+        guard let first = figures.starts.first, first.year != journal.today.year, first < journal.today.adding(days: -180) else {
+            return journal.chartDay(day)
+        }
         var style = Date.FormatStyle(locale: journal.locale, timeZone: journal.timeZone).month(.abbreviated).year()
         style.calendar = Calendar(identifier: .gregorian)
         return journal.days.start(of: day).addingTimeInterval(12 * 3600).formatted(style)

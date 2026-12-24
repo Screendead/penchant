@@ -130,7 +130,7 @@ struct RangeLine: View {
         let n = end == .low ? range.low : range.high
         let fill = look.palette.bg.color
         let ink = look.palette.text.color
-        let shape = look.theme.square ? AnyShape(Rectangle()) : AnyShape(Circle())
+        let shape = look.dot
         let left: CGFloat = x(n, width) - Self.inset
         return shape.fill(fill)
             .overlay(shape.stroke(ink, lineWidth: 3).padding(1.5))
