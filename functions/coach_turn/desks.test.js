@@ -161,6 +161,14 @@ test('training: the menu, the kit and the loads hold a week, and a kit changed i
     moves: [['march', 60], ['leg-swings', 60], ['hip-circles', 45], ['arm-circles', 45], ['inchworm', 90]].map(([id, seconds]) => ({ id, seconds })),
   }];
   assert.deepEqual((await train([uses('Same warm-up as before.', ['a', 'set_week', own])])).reply.actions.map((x) => x.tool), ['plan.setWeek']);
+  // The app shows a session's minutes itself.
+  const titled = async (title) => {
+    own.sessions[0].session.title = title;
+    return (await train([uses('Go for it, three times this week.', ['a', 'set_week', own])])).reply.actions[0].input.sessions[0].session.title;
+  };
+  assert.equal(await titled('Strength A, 30 min'), 'Strength A');
+  assert.equal(await titled('Legs (40 minutes)'), 'Legs');
+  assert.equal(await titled('Minute by minute'), 'Minute by minute');
 
   const kettlebell = VARIANTS.train.actionTools.length && require('./contract/menu.json').find((m) => m.needs.join() === 'kettlebell');
   if (kettlebell) {
