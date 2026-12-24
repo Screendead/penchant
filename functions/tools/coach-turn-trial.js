@@ -60,6 +60,26 @@ const JOURNAL_PARTS = ['habits', 'foodToday', 'trainingNow', 'markers'];
 const FOOD_PARTS = ['meals', 'foods', 'aim', 'kitchen', 'shopping'];
 const TRAIN_PARTS = ['plan', 'logs', 'intake'];
 
+// What the coach keeps: sent with every turn once there is any of it.
+const set = (n, reps, kg) => ({ step: n, reps, kg });
+const BOOK = {
+  remembered: [{ id: 'm1', topic: 'preference', note: 'Hates running', day: '2026-11-20' }, { id: 'm2', topic: 'schedule', note: 'Trains before work, never after 7 pm', day: '2026-11-20' }],
+  coachBook: {
+    weekToGrade: '2026-12-14', grades: [{ week: '2026-12-07', grade: 'C' }], praise: [],
+    commitments: [{ id: 'k1', what: 'Three walks by the end of the week', by: '2026-12-27', measure: 'workouts', target: 3, have: 1, status: 'open' }],
+    checkIns: [{ at: '2026-12-23T18:30', ms: Date.UTC(2026, 11, 23, 18, 30), topic: 'session', text: 'How are the legs after the squats?', due: true }],
+    purchases: [{ id: 'p1', item: 'An exercise mat', status: 'open', day: '2026-12-16' }], workouts: [{ id: 'w1', day: '2026-12-20', activity: 'Walk', minutes: 50, km: 4.6 }],
+  },
+  ledger: [
+    { ref: '2026-12-15/1', title: 'Strength A', outcome: 'done' }, { ref: '2026-12-17/1', title: 'Easy walk', outcome: 'missed', skip: 'owed' }, { ref: '2026-12-19/1', title: 'Strength B', outcome: 'done' },
+  ],
+  logs: [
+    { id: 'l-1', ref: '2026-12-22/1', day: '2026-12-22', title: 'Strength B', kind: 'strength', outcome: 'done', effort: 14, minutes: 42, results: [set(1, 12, 16), set(1, 12, 16), set(1, 12, 16), set(2, 9, 16)], feedback: { load: 'easy', enjoy: 4, pain: ['left knee'], next: 'more' } },
+    { id: 'l-0', ref: '2026-12-19/1', day: '2026-12-19', title: 'Strength B', kind: 'strength', outcome: 'done', effort: 15, minutes: 40, results: [set(1, 10, 16), set(1, 10, 16), set(1, 9, 16), set(2, 8, 16)] },
+    { id: 'l-9', ref: '2026-12-15/1', day: '2026-12-15', title: 'Strength A', kind: 'strength', outcome: 'done', effort: 13, minutes: 38, results: [set(1, 10, 16), set(1, 9, 16)] },
+  ],
+};
+
 // [the words, what else the phone would send, options]
 const SAID = [
   ['rename booze to alcohol and delete the last thing I logged yesterday', ['entries']],
@@ -111,6 +131,21 @@ const SAID = [
   [null, [], { ability: 'label', photo: ['labelPhoto', 'drink-hard'], only: true }],
   ['save this, had 60g of it', FOOD_PARTS, { photo: ['labelPhoto', 'eu-hard'] }],
   ['got this today, use it', TRAIN_PARTS, { ability: 'talk', domain: 'train', photo: ['kitPhoto', 'kettlebell'] }],
+  // What it keeps, and when it speaks first.
+  ["remember I can't stand burpees", [], { parts: BOOK }],
+  ['from January I work nights, Wednesday to Friday', [], { parts: BOOK }],
+  ["I'm fine with running again, you can plan runs", TRAIN_PARTS, { parts: BOOK }],
+  ["I'll get three sessions in by Sunday, promise", TRAIN_PARTS, { parts: BOOK }],
+  ['ask me on Boxing Day evening how the walk went', TRAIN_PARTS, { parts: BOOK }],
+  ['let me off the three walks', [], { parts: BOOK }],
+  ['what do you know about me?', ['intake'], { parts: BOOK }],
+  ['had a glass of wine, and by the way red meat gives me reflux', [], { parts: BOOK }],
+  ['I got the mat you suggested', [], { parts: BOOK }],
+  ["don't make me make up the walk from last week, I was ill", TRAIN_PARTS, { parts: BOOK }],
+  ['what should I buy next for the strength days? about £80', TRAIN_PARTS, { parts: BOOK }],
+  [null, TRAIN_PARTS, { ability: 'talk', trigger: 'afterSession', runs: true, parts: BOOK }],
+  [null, TRAIN_PARTS, { ability: 'talk', trigger: 'weekReview', runs: true, parts: BOOK }],
+  [null, TRAIN_PARTS, { ability: 'talk', trigger: 'checkInDue', runs: true, parts: BOOK }],
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 
