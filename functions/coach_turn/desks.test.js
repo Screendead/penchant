@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { coachTurn, decodeCarry } = require('./turn.js');
+const { Allowance } = require('./allowance.js');
 const { SPECIALISTS, VARIANTS } = require('./abilities.js');
 const { zoned } = require('./desks.js');
 const { AREAS } = require('./wire.js');
@@ -13,18 +14,6 @@ const CAPS = require('./contract/caps.json');
 
 const NOW = Date.UTC(2026, 11, 19, 12, 0, 0); // a Saturday; this week's Monday is 2026-12-14
 const TURN = '0b9a3c1e-5f2d-4c7a-9e1b-2d3f4a5b6c7d';
-
-const consentOf = (areas) => ({ 'accountState/u1': { consent: { version: 1, areas, at: NOW } } });
-
-function fakeDb(docs) {
-  const store = new Map(Object.entries(docs));
-  const ref = (key) => ({ key, get: async () => ({ exists: store.has(key), data: () => store.get(key), get: (f) => store.get(key)?.[f] }) });
-  return {
-    store,
-    collection: (c) => ({ doc: (id) => ref(`${c}/${id}`) }),
-    runTransaction: (fn) => fn({ get: (r) => r.get(), set: (r, d) => store.set(r.key, d) }),
-  };
-}
 
 function fakeClient(replies) {
   const requests = [];
@@ -74,16 +63,16 @@ const data = (extra = {}) => ({
   ...extra,
 });
 
-async function run(replies, reqData = data(), docs = consentOf(AREAS)) {
+async function run(replies, asked = data(), areas = AREAS) {
   const client = fakeClient(replies);
-  const db = fakeDb(docs);
+  const reqData = { ...asked, card: { ...asked.card, areas } };
   const chunks = [];
   const result = await coachTurn(
     { auth: { uid: 'u1', token: { email_verified: true, firebase: { sign_in_provider: 'password' } } }, app: {}, data: reqData, acceptsStreaming: true },
     { sendChunk: (c) => chunks.push(c) },
-    { db, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: () => {} },
+    { allowance: new Allowance(), client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: () => {} },
   );
-  return { result, done: result.done, reply: result.done?.reply, client, chunks, db };
+  return { result, done: result.done, reply: result.done?.reply, client, chunks };
 }
 const answers = (r, i = 1) => r.client.requests[i].messages.at(-1).content;
 
@@ -256,7 +245,7 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
   assert.match(last.at(-1).content[0].text, /what you changed and why/);
 
   const parts = { ...PARTS, plan: { ...PARTS.plan, live: { ref: '2026-12-20/1', step: 0, spec: SQUATS, on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3' } }, breach: { kind: 'reps_high', step: 0, value: 20, bpm: null } };
-  const breach = (replies, docs) => run(replies, data({ trigger: 'breach', text: null, domain: undefined, parts }), docs);
+  const breach = (replies, areas) => run(replies, data({ trigger: 'breach', text: null, domain: undefined, parts }), areas);
   const r = await breach([uses(['d', 'decide', { verdict: 'push', why: 'Too light. 20 kg next.' }], ['e', 'adjust_dose', { session: '2026-12-20/1', step: 0, kg: 20 }])]);
   assert.equal(r.client.requests.length, 1);
   const sent = JSON.stringify(r.client.requests[0].messages);
@@ -264,7 +253,7 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
   assert.equal(r.reply.text, 'Too light. 20 kg next.');
   assert.deepEqual(r.reply.actions.map((a) => a.tool), ['session.decide', 'session.adjustDose']);
   assert.equal((await breach([text('Keep going.')])).done.reason, 'other');
-  assert.equal((await breach([], consentOf(['habits', 'training', 'food', 'notes', 'findings']))).done.reason, 'areaMissing');
+  assert.equal((await breach([], ['habits', 'training', 'food', 'notes', 'findings'])).done.reason, 'areaMissing');
   const was = VARIANTS.breach.limitMs;
   VARIANTS.breach.limitMs = 20;
   try {
@@ -282,29 +271,64 @@ test('a photo goes to the model once and skips the router; a label\'s figures co
   assert.equal(JSON.stringify(decodeCarry(r.result.carry)).includes(photo), false);
 
   const figures = [{ of: 'per100', what: 'kcal', value: 443 }, { of: 'whole', what: 'abv', value: 5 }, { of: 'per100', what: 'fatG', value: 400 }, { of: 'per100', what: 'abv', value: 5 }];
-  const label = (reply, parts = { labelPhoto: photo }, docs) => run([text(JSON.stringify(reply))], data({ ability: 'label', domain: undefined, text: null, parts }), docs);
+  const label = (reply, parts = { labelPhoto: photo }, areas) => run([text(JSON.stringify(reply))], data({ ability: 'label', domain: undefined, text: null, parts }), areas);
   const read = await label({ readable: true, name: 'Granola', figures });
   assert.deepEqual(read.reply.actions, [{ tool: 'label.read', input: { per100: { kcal: 443 }, perServing: {}, name: 'Granola', abv: 5 } }]);
   assert.equal((await label({ readable: false, name: '', figures: [] })).done.reason, 'unclear');
   assert.equal((await label({}, { ...PARTS, labelPhoto: photo })).done.reason, 'invalid');
-  assert.equal((await label({}, undefined, consentOf(['habits']))).done.reason, 'areaMissing');
+  assert.equal((await label({}, undefined, ['habits'])).done.reason, 'areaMissing');
 });
 
 test('log: meals and moods beside entries, each only under its tick; words that record nothing go to talk', async () => {
   const out = {
     entries: [{ habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: 'a couple of beers', tags: [] }],
-    meals: [{ day: '2026-12-18', time: null, text: 'a kebab', items: [{ name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } }] }],
-    moods: [{ day: '2026-12-19', time: null, family: 'fear', word: 'anxious', strength: 4 }, { day: '2026-12-19', time: null, family: 'nope', word: null, strength: null }],
+    meals: [{ date: '2026-12-18', time: '', text: 'a kebab', items: [{ name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } }] }],
+    moods: [{ date: '2026-12-19', time: '', family: 'fear', word: 'anxious', strength: 4 }, { date: '2026-12-19', time: '', family: 'nope', word: '', strength: 0 }],
+    weighIns: [{ value: 83.6, unit: 'kg', date: '2026-12-19', time: '' }, { value: 8, unit: 'kg', date: '2026-12-19', time: '' }],
+    rest: 'none',
   };
   const req = data({ ability: null, domain: undefined, parts: {}, text: 'a couple of beers and a kebab last night, feeling anxious' });
   const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], req);
-  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['entry.log', 'meal.log', 'mood.log']);
+  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['entry.log', 'meal.log', 'mood.log', 'weight.log']);
   assert.equal(r.reply.actions[0].input.note, '');
   assert.deepEqual(r.reply.actions[2].input, { family: 'fear', word: 'anxious', strength: 4 });
-  const fewer = await run([routed('log', 'habits'), text(JSON.stringify(out))], req, consentOf(['habits']));
-  assert.deepEqual(fewer.reply.actions.map((a) => a.tool), ['entry.log']);
+  const fewer = await run([routed('log', 'habits'), text(JSON.stringify(out))], req, ['habits']);
+  assert.deepEqual(fewer.reply.actions.map((a) => a.tool), ['entry.log', 'weight.log']);
   const nothing = await run([routed('log', 'habits'), text(JSON.stringify({ entries: [], meals: [], moods: [] })), text('Go anyway.')], req);
   assert.equal(nothing.reply.text, 'Go anyway.');
+});
+
+test('log: a row with a gap is mended, never lost without a word', async () => {
+  const said = 'beers and a kebab last night, then toast';
+  const kebab = { name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } };
+  const out = {
+    entries: [
+      { habit: 1, amount: 2, date: '2026-12-18', time: '', note: 'not their words', tags: 'none' },
+      { habit: 1, amount: 1, date: '2027-01-01', time: '23:59', note: '', tags: [] },
+      { habit: 99, amount: 1, date: '2026-12-18', time: '21:00', note: '', tags: [] },
+    ],
+    meals: [
+      { date: '2026-12-18', time: '', text: 'Kebab', items: [kebab] },
+      { date: '2026-12-18', time: '', text: 'Toast', items: [{ ...kebab, name: 'Toast', nutrients: { ...kebab.nutrients, kcal: 99999 } }] },
+    ],
+    moods: [], weighIns: [], rest: 'none',
+  };
+  const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], data({ ability: null, domain: undefined, parts: {}, text: said }));
+  const [night, now, meal] = r.reply.actions.map((a) => a.input);
+  assert.deepEqual(night, { habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: '', tags: [] });
+  assert.deepEqual([now.date, now.time], ['2026-12-19', '12:00']);
+  assert.equal(r.reply.actions.length, 3);
+  assert.equal(meal.text, 'Kebab, Toast');
+  assert.deepEqual(meal.items.map((i) => i.name), ['Kebab', 'Toast']);
+  assert.equal(meal.items[1].nutrients, undefined);
+});
+
+test('log: what no row holds takes the whole message to its desk', async () => {
+  const out = { entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] }], meals: [], moods: [], weighIns: [], rest: 'training' };
+  const req = data({ ability: null, domain: undefined, text: '5k this morning then two coffees' });
+  const r = await run([routed('log', 'habits'), text(JSON.stringify(out)), text('Which did you run?')], req);
+  assert.equal(r.done.ability, 'talk');
+  assert.equal(r.done.variant, 'train');
 });
 
 test('the log line keeps the desk, the model and the trigger as codes', () => {

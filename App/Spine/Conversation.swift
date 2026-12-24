@@ -322,6 +322,33 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
     }
 
+    /// The thread as it is shown. A card that asked for something first, or said a turn failed, is over once its
+    /// message has been asked again, and so is the consent card once the consent is given: it goes, with the phone's own
+    /// reading beside it unless that was saved.
+    var shown: [CoachMessage] {
+        let given = coach?.consent.given ?? false
+        var askedAgain: Set<String> = working.map { [$0.messageID] } ?? []
+        var out: [CoachMessage] = []
+        for message in messages.reversed() {
+            guard message.from == .coach, let asked = message.answers else {
+                out.append(message)
+                continue
+            }
+            let over = askedAgain.contains(asked)
+            var left = message
+            left.blocks.removeAll { block in
+                switch block.kind {
+                case .consent: over || given
+                case .gate, .clarify, .review: over
+                default: false
+                }
+            }
+            if !left.blocks.isEmpty || message.blocks.isEmpty { out.append(left) }
+            askedAgain.insert(asked)
+        }
+        return out.reversed()
+    }
+
     // MARK: Claude
 
     /// Sends a person's message to Claude: the gates, then one turn. `ability` set skips the router ("Ask Claude

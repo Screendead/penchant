@@ -78,7 +78,7 @@ struct ConversationScreen: View {
             .accessibilityLabel("Close")
             .accessibilityIdentifier("coach.close")
             Spacer(minLength: 0)
-            if !conversation.messages.isEmpty {
+            if !conversation.shown.isEmpty {
                 QuietButton("Clear") { withAnimation(look.change()) { conversation.clear() } }
                     .accessibilityIdentifier("coach.clear")
             } else if conversation.cleared != nil {
@@ -106,17 +106,18 @@ struct ConversationScreen: View {
     }
 
     private var thread: some View {
-        GeometryReader { frame in
+        let shown = conversation.shown
+        return GeometryReader { frame in
             let room = frame.size.height - 2 * Space.m
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
-                        if conversation.messages.isEmpty {
+                        if shown.isEmpty {
                             Spacer(minLength: Space.xl)
                             TryList().id(Self.trying).transition(.identity)
                         } else {
-                            ForEach(conversation.messages) { message in
-                                MessageView(message: message, last: message.id == conversation.messages.last?.id)
+                            ForEach(shown) { message in
+                                MessageView(message: message, last: message.id == shown.last?.id)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[message.id] = $0 }
                                     .id(message.id)
                                     .transition(look.transition(.offset(y: Space.xl).combined(with: .opacity)))
@@ -137,7 +138,7 @@ struct ConversationScreen: View {
                 // While a turn is followed only `settle` moves the thread: kept at its end, it would run past the
                 // start of a long reply and come back.
                 .defaultScrollAnchor(following ? .top : .bottom, for: .sizeChanges)
-                .changes(on: conversation.messages.count)
+                .changes(on: shown.count)
                 .onScrollPhaseChange { _, phase in if phase == .interacting { following = false } }
                 .onChange(of: heights) { settle(scroller, room: room) }
                 .onChange(of: room) { settle(scroller, room: room) }
@@ -160,12 +161,12 @@ struct ConversationScreen: View {
         let working: String?
     }
 
-    private var turn: Turn { Turn(last: conversation.messages.last?.id, working: conversation.working?.messageID) }
+    private var turn: Turn { Turn(last: conversation.shown.last?.id, working: conversation.working?.messageID) }
 
     /// The newest turn, from the person's words to the end of the reply or the working row: its end at the foot of the
     /// window while it fits, else its start at the head.
     private func settle(_ scroller: ScrollViewProxy, room: CGFloat) {
-        let messages = conversation.messages
+        let messages = conversation.shown
         guard following else { return }
         // Cleared: the place the thread was left at is past the end of the suggestions.
         guard let last = messages.last else { return scroller.scrollTo(Self.trying, anchor: .bottom) }

@@ -12,24 +12,6 @@ const { SPECIALISTS, ROUTER } = require('./abilities.js');
 const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
 const TURN = '0b9a3c1e-5f2d-4c7a-9e1b-2d3f4a5b6c7d';
 
-function fakeDb(docs = {}) {
-  const store = new Map(Object.entries(docs));
-  const docRef = (key) => ({
-    key,
-    async get() {
-      const data = store.get(key);
-      return { exists: data !== undefined, data: () => data, get: (f) => data?.[f] };
-    },
-  });
-  return {
-    store,
-    collection: (c) => ({ doc: (id) => docRef(`${c}/${id}`) }),
-    async runTransaction(fn) {
-      return fn({ get: (ref) => ref.get(), set: (ref, data) => store.set(ref.key, data) });
-    },
-  };
-}
-
 // A client whose replies come from a queue; records every request.
 function fakeClient(replies, slowMs = 0) {
   const requests = [];
@@ -76,19 +58,19 @@ function data(extra = {}) {
 }
 
 const verified = { uid: 'u1', token: { email_verified: true, firebase: { sign_in_provider: 'password' } } };
-const consent = { 'accountState/u1': { consent: { version: 1, areas: ['habits', 'notes'], at: NOW } } };
 
-async function run({ reqData = data(), replies = [], docs = consent, auth = verified, app = {}, signal, streaming = true, slowMs, quietMs } = {}) {
-  const db = fakeDb(docs);
+async function run({ reqData = data(), replies = [], spent = 0, auth = verified, app = {}, signal, streaming = true, slowMs, quietMs } = {}) {
+  const points = new allowance.Allowance();
+  if (spent > 0) points.charge('u1', 'earlier', spent, NOW);
   const client = replies === null ? null : fakeClient(replies, slowMs);
   const chunks = [];
   const logs = [];
   const result = await coachTurn(
     { auth, app, data: reqData, acceptsStreaming: streaming },
     { sendChunk: async (c) => chunks.push(c), signal },
-    { db, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: (f) => logs.push(f), quietMs },
+    { allowance: points, client, now: () => NOW, requireAppCheck: true, unauthenticated: () => new Error('unauthenticated'), log: (f) => logs.push(f), quietMs },
   );
-  return { result, db, client, chunks, logs };
+  return { result, used: points.read('u1', NOW).used - spent, client, chunks, logs };
 }
 
 test('a quiet stream says its last status again, as data: the phone drops a turn on the callable\'s own heartbeat', async () => {
@@ -103,6 +85,14 @@ test('a quiet stream says its last status again, as data: the phone drops a turn
   for (const name of ['coachTurn', 'coachLong']) assert.match(index, new RegExp(`exports\\.${name} = onCall\\(\\{ \\.\\.\\.STREAMED,`));
 });
 
+test('the coach opens no database: its identity holds no role on one, which the emulators never show', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
+  assert.doesNotMatch(index.slice(index.indexOf('exports.coachTurn')), /getFirestore/);
+  for (const f of fs.readdirSync(__dirname).filter((n) => n.endsWith('.js') && !n.endsWith('.test.js'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, f), 'utf8'), /firebase-admin/, f);
+  }
+});
+
 test('gates in order', async () => {
   assert.equal((await run({ app: null })).result.done.reason, 'appCheck');
   await assert.rejects(run({ auth: null }), /unauthenticated/);
@@ -112,20 +102,17 @@ test('gates in order', async () => {
   assert.equal((await run({ reqData: { ...data(), v: 2 } })).result.done.reason, 'invalid');
   assert.equal((await run({ reqData: data({ caps: [] }) })).result.done.reason, 'needsUpdate');
   assert.equal((await run({ replies: null })).result.done.reason, 'noKey');
-  assert.equal((await run({ docs: {} })).result.done.reason, 'noConsent');
-  const noNotes = { 'accountState/u1': { consent: { version: 1, areas: ['habits'], at: NOW } } };
-  const withNote = data({ ability: 'notes', trigger: 'note', parts: { note: { text: 'at the pub' } } });
-  assert.equal((await run({ reqData: withNote, docs: noNotes })).result.done.reason, 'areaMissing');
-  const spent = { ...consent, 'allowances/u1': { day: '2026-12-19', used: 200, turns: [] } };
-  const r = await run({ docs: spent });
+  const withNote = data({ ability: 'notes', trigger: 'note', parts: { note: { text: 'at the pub' } }, card: card({ areas: ['habits'] }) });
+  assert.equal((await run({ reqData: withNote })).result.done.reason, 'areaMissing');
+  const r = await run({ spent: 200 });
   assert.equal(r.result.done.reason, 'enough');
   assert.equal(r.result.done.left.level, 'spent');
   assert.equal(r.result.done.left.returnsAt, Date.UTC(2026, 11, 20));
 });
 
-test('routes a log to haiku and charges once per turnId', async () => {
+test('routes a log to haiku and charges it', async () => {
   const replies = [routed('log'), json({ entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] }] })];
-  const { result, db, client, chunks } = await run({ replies });
+  const { result, used, client, chunks } = await run({ replies });
   assert.equal(result.done.reason, 'ok');
   assert.equal(result.done.ability, 'log');
   assert.deepEqual(result.done.reply.blocks, []);
@@ -137,23 +124,23 @@ test('routes a log to haiku and charges once per turnId', async () => {
   assert.equal(client.requests[0].model, ROUTER.model);
   assert.equal(client.requests[0].output_config.effort, 'low');
   assert.equal(client.requests[1].model, 'claude-haiku-5-5');
-  assert.deepEqual(db.store.get('allowances/u1'), { day: '2026-12-19', used: 2, turns: [TURN] });
+  assert.equal(used, 2);
   assert.equal(chunks[0].type, 'status');
-  const again = await allowance.charge(db, 'u1', TURN, 2, NOW);
-  assert.equal(again.used, 2);
 });
 
 test('a clarify, a refusal and a failure are not charged', async () => {
   const unsure = await run({ replies: [routed('log', { sure: 'no', clarify: ['log', 'ask'], clarifyQuestion: 'Log it or ask?' })] });
   assert.equal(unsure.result.done.reason, 'clarify');
   assert.deepEqual(unsure.result.done.clarify, { question: 'Log it or ask?', options: ['log', 'ask'] });
-  assert.equal(unsure.db.store.get('allowances/u1'), undefined);
+  assert.equal(unsure.used, 0);
   const refused = await run({ reqData: data({ ability: 'talk' }), replies: [{ stop_reason: 'refusal', content: [] }] });
   assert.equal(refused.result.done.reason, 'refusal');
-  assert.equal(refused.db.store.get('allowances/u1'), undefined);
+  assert.equal(refused.used, 0);
   const failed = await run({ reqData: data({ ability: 'talk' }), replies: [Object.assign(new Error('x'), { status: 529 })] });
   assert.equal(failed.result.done.reason, 'apiError');
-  assert.equal(failed.db.store.get('allowances/u1'), undefined);
+  const full = Object.assign(new Error('x'), { status: 529, error: { error: { type: 'overloaded_error' } } });
+  assert.equal((await run({ reqData: data({ ability: 'talk' }), replies: [full] })).result.done.reason, 'busy');
+  assert.equal(failed.used, 0);
 });
 
 test('a stopped turn is not charged', async () => {
@@ -161,7 +148,7 @@ test('a stopped turn is not charged', async () => {
   ac.abort();
   const r = await run({ reqData: data({ ability: 'talk' }), replies: [text('Hi.')], signal: ac.signal });
   assert.equal(r.result.done.reason, 'stopped');
-  assert.equal(r.db.store.get('allowances/u1'), undefined);
+  assert.equal(r.used, 0);
 });
 
 test('router none maps to its reason', async () => {
@@ -206,7 +193,7 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   assert.equal(first.result.type, 'need');
   assert.equal(first.result.ability, 'ask');
   assert.equal(first.result.tools[0].tool, 'run_queries');
-  assert.equal(first.db.store.get('allowances/u1'), undefined);
+  assert.equal(first.used, 0);
   const carried = decodeCarry(first.result.carry);
   assert.equal(carried.m.at(-1).content[0].type, 'thinking');
   const second = await run({
@@ -220,7 +207,7 @@ test('ask asks the phone for queries, then answers from the carry', async () => 
   assert.equal(second.result.done.reply.text, '');
   assert.equal(second.result.done.reply.blocks[0].type, 'table');
   assert.equal(second.client.requests[0].messages.at(-1).content[0].tool_use_id, 'q1');
-  assert.equal(second.db.store.get('allowances/u1').used, 2);
+  assert.equal(second.used, 2);
 });
 
 test('a figure asked for is left to the view, a comparison is answered in words too', async () => {
@@ -328,7 +315,7 @@ test('names: router skipped, lowercase, at most ten, never its own name, weight 
   assert.ok(!out.input.names.includes('coffee'));
   assert.ok(out.input.names.every((n) => n === n.toLowerCase()));
   assert.equal(r.client.requests.length, 1);
-  assert.equal(r.db.store.get('allowances/u1').used, 1);
+  assert.equal(r.used, 1);
   const extra = data({ trigger: 'habitNames', ability: null, text: null, parts: { habit: { name: 'Coffee', unit: 'cups' }, notes: [] } });
   assert.equal((await run({ reqData: extra })).result.done.reason, 'invalid');
 });
@@ -344,13 +331,23 @@ test('notes keeps the frozen reader checks', async () => {
   assert.deepEqual(r.result.done.reply.blocks, [
     { type: 'question', id: 'b1', alt: 'Who suggested the pub?', question: 'Who suggested the pub?', quote: 'at the pub' },
   ]);
-  assert.equal(r.db.store.get('allowances/u1').used, 1);
+  assert.equal(r.used, 1);
 });
 
 test('a retry trigger is not charged', async () => {
   const r = await run({ reqData: data({ ability: 'talk', trigger: 'retry' }), replies: [text('Hi.')] });
   assert.equal(r.result.done.reason, 'ok');
-  assert.equal(r.db.store.get('allowances/u1'), undefined);
+  assert.equal(r.used, 0);
+});
+
+test('the allowance charges a turn once and starts again each UTC day', () => {
+  const points = new allowance.Allowance();
+  points.charge('u1', TURN, 150, NOW);
+  assert.equal(points.charge('u1', TURN, 150, NOW).used, 150);
+  assert.equal(points.read('u2', NOW).used, 0);
+  assert.equal(allowance.admits(points.read('u1', NOW), 'next', 60), false);
+  assert.equal(allowance.admits(points.read('u1', NOW), TURN, 60), true);
+  assert.equal(points.read('u1', Date.UTC(2026, 11, 20)).used, 0);
 });
 
 test('allowance bands', () => {
@@ -361,7 +358,6 @@ test('allowance bands', () => {
   assert.equal(allowance.band(200, NOW).share, 'spent');
   assert.equal(allowance.band(161, NOW).level, 'low');
   assert.equal(allowance.band(200, NOW).level, 'spent');
-  assert.deepEqual(allowance.today({ day: '2026-12-18', used: 150, turns: ['x'] }, NOW), { day: '2026-12-19', used: 0, turns: [] });
 });
 
 test('reply text is plain', () => {
@@ -415,8 +411,8 @@ test('log reads parts.log as the phone sends it and proposes entry.log in the re
     { habit: 60, amount: 1, date: '2026-12-19', time: '13:00', note: '', tags: [] },
   ] })] });
   assert.equal(r.result.done.reason, 'ok');
-  assert.equal(r.result.done.reply.actions.length, 1, 'the future entry is dropped');
-  const e = r.result.done.reply.actions[0];
+  const [e, later] = r.result.done.reply.actions;
+  assert.equal(later.input.time, '12:00', 'a time still to come is now');
   assert.equal(e.tool, 'entry.log');
   assert.deepEqual(Object.keys(e.input), ['habit', 'amount', 'date', 'time', 'note', 'tags']);
   assert.equal(e.input.habit, 60);
@@ -518,14 +514,14 @@ test('tags: labels are Notes; tags.merge names its target as to', async () => {
     { tool: 'tags.merge', input: { from: ['stressed', 'stress'], to: 'stress' } },
     { tool: 'tags.merge', input: { from: ['tired'], to: 'body/tired' } },
   ]);
-  const habitsOnly = { 'accountState/u1': { consent: { version: 1, areas: ['habits'], at: NOW } } };
-  assert.equal((await run({ reqData, docs: habitsOnly })).result.done.reason, 'areaMissing');
+  const habitsOnly = { ...reqData, card: { ...reqData.card, areas: ['habits'] } };
+  assert.equal((await run({ reqData: habitsOnly })).result.done.reason, 'areaMissing');
 });
 
 test('names: the phone\'s exact request, with nil fields left out', async () => {
   const reqData = {
     v: 1, caps: ['coach1'], turnId: TURN, round: 0, ability: 'names', trigger: 'habitNames',
-    card: { now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: [], has: {}, needs: [], recent: [] },
+    card: { now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: ['habits'], has: {}, needs: [], recent: [] },
     parts: { habit: { name: 'Coffee', unit: '1 cup' } }, toolResults: [],
   };
   const r = await run({ reqData, replies: [json({ names: ['brew'] })] });

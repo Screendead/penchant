@@ -5,12 +5,13 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { ACTS_CAP, DESKS, DESK_NAMES, MOODS, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, logSpec, settingValue } = require('./abilities.js');
+const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, settingValue } = require('./abilities.js');
+const { logRows, logSpec } = require('./log_rows.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { openGuides } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -305,9 +306,7 @@ async function runStructured(ctx, req, ability) {
   } else if (ability === 'log') {
     logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
     if (logInput == null) return { reason: 'invalid' };
-    spec = logSpec(logInput);
-    if (ctx.mealsOn) spec = withMeals(spec);
-    if (ctx.moodsOn) spec = withMoods(spec);
+    spec = logSpec(logInput, ctx);
     const words = entryReader.messageRequest(logInput).messages[0].content;
     const read = logInput.read == null ? '' : `\nAlready read (habit by number):\n${JSON.stringify(logInput.read)}`;
     input = [{ role: 'user', content: words + read }];
@@ -358,110 +357,20 @@ async function runStructured(ctx, req, ability) {
     text = 'Read.';
   } else {
     // The review card is built on the phone from these actions.
-    const { entries, dropped } = entryReader.checkEntries(out.entries, logInput);
+    const { rows, dropped, rest } = logRows(out, logInput, { ...ctx, view: checkView(req.parts, req.card, []) });
     ctx.stats.dropped += dropped;
-    const meals = ctx.mealsOn ? checkMeals(out.meals, logInput, req, ctx.stats) : [];
-    const moods = ctx.moodsOn ? checkMoods(out.moods, logInput) : [];
-    // Words routed here that record nothing were about something else.
-    if (entries.length === 0 && meals.length === 0 && moods.length === 0) {
-      return ctx.stats.routed && !ctx.handedOff ? { handOff: 'talk' } : { reason: 'unclear' };
+    // What no row can hold, or words that record nothing, go to a desk, which logs it all in one go.
+    if (rows.length === 0 || rest != null) {
+      if (ctx.stats.routed && !ctx.handedOff) {
+        ctx.domain = rest ?? ctx.domain;
+        return { handOff: 'talk' };
+      }
+      if (rows.length === 0) return { reason: 'unclear' };
     }
-    for (const e of entries) actions.push({ tool: 'entry.log', input: { ...e, note: ONLY_AMOUNT.test(e.note ?? '') ? '' : e.note } });
-    for (const m of meals) actions.push({ tool: 'meal.log', input: m });
-    for (const m of moods) actions.push({ tool: 'mood.log', input: m });
+    actions.push(...rows);
     text = 'Is this right?';
   }
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
-}
-
-// "a couple of beers" is the entry itself, not what was going on.
-const ONLY_AMOUNT = /^(last night|yesterday|today|tonight|this morning|earlier)$|^(had |drank |ate )?(a|an|one|two|three|four|five|six|\d+|some|a couple|a few|couple|few)( more)?( of)?( \S+){1,2}$/i;
-
-const MEAL_RULE = [
-  'Also give meals: each meal or snack they say they ate, one per time they name, with day from the dates listed,',
-  'time HH:mm or null when they name none, text what it was in a few words ("Kebab", "Whey and a banana"), and items: each',
-  'food with name, amount, unit (g, ml, serving or pack) and nutrients, your estimate for that whole amount.',
-  'Habit entries stay entries as before; meals [] when none.',
-].join(' ');
-
-const MEAL_ITEM = {
-  type: 'object',
-  properties: {
-    name: { type: 'string' },
-    amount: { type: 'number' },
-    unit: { type: 'string', enum: ['g', 'ml', 'serving', 'pack'] },
-    nutrients: {
-      type: 'object',
-      properties: Object.fromEntries(['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'].map((k) => [k, { type: 'number' }])),
-      required: ['kcal', 'proteinG', 'carbG', 'fatG', 'fibreG'],
-      additionalProperties: false,
-    },
-  },
-  required: ['name', 'amount', 'unit', 'nutrients'],
-  additionalProperties: false,
-};
-const MEAL = {
-  type: 'object',
-  properties: {
-    day: { type: 'string' },
-    time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    text: { type: 'string' },
-    items: { type: 'array', items: MEAL_ITEM },
-  },
-  required: ['day', 'time', 'text', 'items'],
-  additionalProperties: false,
-};
-
-// The log specialist with meals beside its entries.
-function withMeals(spec) {
-  const schema = {
-    ...spec.schema,
-    properties: { ...spec.schema.properties, meals: { type: 'array', items: MEAL } },
-    required: [...spec.schema.required, 'meals'],
-  };
-  return { ...spec, schema, system: [...spec.system.slice(0, -1), MEAL_RULE, spec.system.at(-1)] };
-}
-
-const MOOD_RULE = [
-  'Also give moods: each feeling they say they have or had, one per time, with day from the dates listed, time HH:mm or',
-  'null, family and the closest word of that family, or null when none is close. "Feeling rough", "wiped out" and "good day"',
-  'are feelings too, a pain is not; strength 1 to 5 only when they give a number; moods [] when they name none.',
-  `Families and words: ${MOODS.map((f) => `${f.id}: ${f.words.join(' ')}`).join('; ')}.`,
-].join(' ');
-const MOOD = {
-  type: 'object',
-  properties: {
-    day: { type: 'string' },
-    time: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    family: { type: 'string', enum: MOODS.map((f) => f.id) },
-    word: { anyOf: [{ type: 'string' }, { type: 'null' }] },
-    strength: { anyOf: [{ type: 'integer', enum: [1, 2, 3, 4, 5] }, { type: 'null' }] },
-  },
-  required: ['day', 'time', 'family', 'word', 'strength'],
-  additionalProperties: false,
-};
-function withMoods(spec) {
-  const schema = {
-    ...spec.schema,
-    properties: { ...spec.schema.properties, moods: { type: 'array', items: MOOD } },
-    required: [...spec.schema.required, 'moods'],
-  };
-  return { ...spec, schema, system: [...spec.system.slice(0, -1), MOOD_RULE, spec.system.at(-1)] };
-}
-
-// mood.log proposals as the phone's review card reads them: a date it was sent, a family and a word of that family.
-function checkMoods(raw, logInput) {
-  const days = new Set(logInput.dates.map((d) => d.date));
-  return (Array.isArray(raw) ? raw : []).filter((m) => m != null && typeof m === 'object' && days.has(m.day)).slice(0, 4).flatMap((m) => {
-    const family = MOODS.find((f) => f.id === m.family);
-    if (family == null) return [];
-    const word = {
-      ...(family.words.includes(m.word) ? { word: m.word } : {}), ...(Number.isInteger(m.strength) && m.strength >= 1 && m.strength <= 5 ? { strength: m.strength } : {}),
-    };
-    // The phone reads a date with a time, or neither, which is now.
-    const at = typeof m.time === 'string' && TIME.test(m.time) ? { date: m.day, time: m.time } : m.day === logInput.now.slice(0, 10) ? {} : { date: m.day };
-    return [{ family: family.id, ...word, ...at }];
-  });
 }
 
 // The label's rows as the page's figures; one outside what a label can say is dropped.
@@ -478,31 +387,6 @@ function labelFigures(out) {
     else read[of][what] = value;
   }
   return read;
-}
-
-const MEAL_TOOL = DESKS.food.find((t) => t.id === 'meal.log');
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-// meal.log proposals from the log specialist: a day it was sent, the first meal of each time, each passing meal.log's check.
-function checkMeals(raw, logInput, req, stats) {
-  const days = new Set(logInput.dates.map((d) => d.date));
-  const view = checkView(req.parts, req.card, []);
-  const seen = new Set();
-  const out = [];
-  for (const m of Array.isArray(raw) ? raw : []) {
-    const time = m?.time == null ? null : m.time;
-    const ok = m != null && typeof m === 'object' && days.has(m.day) && (time === null || (typeof time === 'string' && TIME.test(time))) &&
-      typeof m.text === 'string' && m.text.trim() !== '' && m.text.length <= 300 && Array.isArray(m.items) &&
-      m.items.length >= 1 && m.items.length <= 12 && !seen.has(`${m.day} ${time}`);
-    const input = ok ? { day: m.day, ...(time ? { time } : {}), text: m.text, items: m.items } : null;
-    if (input == null || refusal(MEAL_TOOL, input, view) != null || out.length >= MAX_ACTIONS) {
-      stats.dropped++;
-      continue;
-    }
-    seen.add(`${m.day} ${time}`);
-    out.push(input);
-  }
-  return out;
 }
 
 // The tools the server answers itself, each {content, error?}. A shown block or a proposed action joins the turn.
@@ -805,21 +689,16 @@ async function runAbility(ctx, req, ability, short) {
   return SPECIALISTS[ability].tools ? runTools(ctx, req, ability, short) : runStructured(ctx, req, ability);
 }
 
-// The consent record on accountState/{uid}, or null.
-async function readConsent(db, uid) {
-  const snap = await db.collection('accountState').doc(uid).get();
-  const c = snap.exists ? snap.get('consent') : null;
-  if (c == null || typeof c !== 'object' || c.version !== 1 || !Array.isArray(c.areas)) return null;
-  return c.areas.filter((a) => AREAS.includes(a));
-}
-
 // A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
 // network lets go of a silent connection.
 const QUIET_MS = 15000;
 
+// Claude's own words for too many calls at once; every other failure is not Claude being busy.
+const BUSY = ['rate_limit_error', 'overloaded_error'];
+
 // The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
 // -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
-// answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
+// answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {allowance, client (null if not configured), now(),
 // requireAppCheck, unauthenticated() -> the error to throw, log(fields)}. Returns the final result; streams status
 // and talk prose.
 async function invoke(request, response, deps, kind) {
@@ -876,15 +755,15 @@ async function invoke(request, response, deps, kind) {
   if (deps.requireAppCheck && !request.app) return done('appCheck');
   if (!request.auth) throw deps.unauthenticated();
   const uid = request.auth.uid;
-  state = await allowance.read(deps.db, uid, now);
+  state = deps.allowance.read(uid, now);
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = kind.validate(request.data);
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');
-  const ticked = await readConsent(deps.db, uid);
-  if (ticked == null) return done('noConsent');
+  // What the person ticked, as their phone states it: the phone holds the consent and sends nothing outside it.
+  const ticked = req.card.areas;
   kind.setup(ctx, req, ticked);
   const missing = (ability) =>
     [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : []), ...kind.areas(ctx, ability)]
@@ -924,7 +803,7 @@ async function invoke(request, response, deps, kind) {
     if (ctx.timedOut) return done('timeout', { ability });
     if (ctx.signal?.aborted) return done('stopped', { ability });
     if (!(kind.uncharged ?? UNCHARGED_TRIGGERS).includes(req.trigger)) {
-      state = await allowance.charge(deps.db, uid, req.turnId, allowance.WEIGHTS[ability], now);
+      state = deps.allowance.charge(uid, req.turnId, allowance.WEIGHTS[ability], now);
       stats.charged = true;
     }
     return done('ok', { ability, reply: out.reply });
@@ -932,7 +811,7 @@ async function invoke(request, response, deps, kind) {
     if (ctx.timedOut) return done('timeout', { ability });
     if (e instanceof Stopped || ctx.signal?.aborted) return done('stopped', { ability });
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
-    return done('apiError', { ability });
+    return done(BUSY.includes(ctx.stats.apiError) ? 'busy' : 'apiError', { ability });
   } finally {
     clearTimeout(quiet);
     if (timer) clearTimeout(timer);
@@ -1000,5 +879,5 @@ const coachTurn = (request, response, deps) => invoke(request, response, deps, T
 
 module.exports = {
   Stopped, callModel, capQueries, coachTurn, countQueries, decodeCarry, encodeCarry, firstSentence, invoke, modelRequest, numeralsFromSent, parseJson,
-  plainText, readConsent, withoutPlaceWords,
+  plainText, withoutPlaceWords,
 };

@@ -81,6 +81,23 @@ import XCTest
         XCTAssertTrue(conversation.messages.contains { $0.from == .coach && $0.answers == asked.id })
     }
 
+    /// A failure is over once its message is asked again, and the consent card once the consent is given: what is left is
+    /// what was said and its answer. Neither is taken out of the stored thread.
+    func testACardThatIsOverLeavesTheScreen() async throws {
+        let (_, conversation, _) = await open(transport: ScriptedCoachTransport(failures: [.broken, .broken]))
+        let asked = conversation.append(.person, [CoachBlock(.text("had a mug of mulled wine"))])
+        conversation.append(.coach, [CoachBlock(.consent)], answers: asked)
+        XCTAssertEqual(conversation.shown.map(\.id), [asked])
+
+        await conversation.askClaude(asked)
+        XCTAssertEqual(conversation.shown.last?.blocks.map(\.kind), [.gate(.failed(.apiError, messageID: asked))])
+
+        await conversation.askClaude(asked, trigger: .retry)
+        XCTAssertEqual(conversation.shown.count, 2)
+        XCTAssertNotNil(conversation.shown.last?.read)
+        XCTAssertEqual(conversation.messages.count, 4)
+    }
+
     /// The phone sends the question unrouted; the server's router picks ask. Its queries must run on the phone's
     /// ask side, not the general coach's, and its chart block must reach the reply.
     func testAnUnroutedQuestionRoutedToAskRunsItsQueriesAndShowsItsChart() async throws {

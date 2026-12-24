@@ -11,20 +11,18 @@ import SwiftUI
 
 // MARK: Consent
 
-/// Where the consent record lives. It is switches, not journal content: plaintext, one per account. The server reads
-/// `{version, areas, at}` from `accountState/{uid}.consent`; `AccountConsentStore` (App/Live) keeps it there.
+/// Where the consent record lives. It is switches, not journal content: plaintext `{version, areas, at}`, one per
+/// account, in `accountState/{uid}.consent` (`AccountConsentStore`, App/Live). `CoachClient` holds every request to it;
+/// the coach's server never reads it.
 protocol ConsentStoring: Sendable {
     func load() -> ConsentRecord?
     func save(_ record: ConsentRecord?)
     /// The record as the server holds it, each time it changes there: another phone, or the first read.
     func changes() -> AsyncStream<ConsentRecord?>
-    /// Returns once the last save has reached the server, has failed, or has taken too long.
-    func settle() async
 }
 
 extension ConsentStoring {
     func changes() -> AsyncStream<ConsentRecord?> { AsyncStream { $0.finish() } }
-    func settle() async {}
 }
 
 struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
@@ -77,9 +75,6 @@ struct DeviceConsentStore: ConsentStoring, @unchecked Sendable {
     }
 
     deinit { listener?.cancel() }
-
-    /// Waits for the last change to reach the server, so a turn sent straight after Enable or Allow is not refused.
-    func settle() async { await store.settle() }
 
     var given: Bool { record != nil }
     func ticked(_ area: CoachArea) -> Bool { record?.areas.contains(area) ?? false }
@@ -330,7 +325,6 @@ struct KeptMessage: Codable, Equatable, Sendable {
     }
 
     func gate(needs: Set<CoachArea>) async -> Gate {
-        await consent.settle()
         return await client.gate(
             verified: journal.account.emailVerified, consent: consent.record, needs: needs, online: reach.online)
     }

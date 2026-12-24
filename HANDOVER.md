@@ -38,9 +38,14 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0 (4327) from `rebuild` at 343d4b5b, installed 2026-12-24 on his "Yes, install
-  it" (item 0m), over the Flutter app's 0.2.0 (3351), which goes back on from `master` if he asks. His Mac keeps
-  Flutter build 3155.
+- Jack's iPhone: the Swift app, 0.3.0, first installed 2026-12-24 on his "Yes, install it" (item 0m), over the Flutter
+  app's 0.2.0 (3351), which goes back on from `master` if he asks. His Mac keeps Flutter build 3155.
+- **The coach first answered on the live server on 2026-12-24.** Jack's first message failed ("Claude is busy"): since
+  its first deploy on 19 December `coachTurn` had read Firestore as an identity with no role there, and every local
+  drive passed, because the emulators check no access. Asked for the role, Jack said "why would it need that when the
+  old app works fine?"; it does not, so the coach now opens no database (#842, `docs/architecture/server.md`). His words
+  would also have lost the drink in them: it now logs everything it is told (#843; `coach-log-trial.js` scores it).
+  Before saying a function works live, read its identity's roles and find one live call that worked.
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
@@ -289,7 +294,8 @@ old file); `second-phone-1`, **update it** (current `master` Ad Hoc); `ladder-ch
 (not the dietitian's: one widely used published UK chart, copied word for word, checked by Jack before it acts);
 `typed-dinner-1`, **Coach fills the recipe**; `ladder-offline-1`, **act on it at once**; `milk-form-1`, **carry the
 form over**; `saved-in-picker-1`, **after the old app retires**; `delete-proof-1`, **hold it back** (Delete account
-stays out of his phone's build until a throwaway-account test runs on it); `create-words-1`, **point to sign-in**
+stays out of his phone's build until a throwaway-account test runs on it; when it does, drop erase's `allowance` step,
+then `allowances` from the rules and the sweep, and `eraseAllowance`: nothing writes that collection); `create-words-1`, **point to sign-in**
 ("Couldn't create that account. If you already have one, sign in."); `falls-rises-1`, **shown untested**;
 `not-clear-1`, **closest pair and why**; `screen-calendar-1`, **Screen Time from 90 days**; `made-up-people-1`,
 **rewrite it for the new app**; `model-gate-1`, **ship the rest**.

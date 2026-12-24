@@ -5,6 +5,8 @@ public enum TransportError: Error, Equatable, Sendable {
     /// The token may be stale: refreshed once, then retried.
     case permissionDenied
     case unavailable, deadline
+    /// The server threw: its fault, never Claude's.
+    case broken
     case resourceExhausted
     case other(String)
 }
@@ -201,12 +203,12 @@ public actor CoachClient {
                     retried = true
                     if await refreshToken() { continue }
                     return finish(.unverified)
-                case .unavailable where !retried:
+                case .unavailable where !retried, .broken where !retried:
                     retried = true
                     continue
                 case .offline: return finish(.offline)
                 case .deadline: return finish(.timeout)
-                case .unavailable: return finish(.busy)
+                case .unavailable, .broken: return finish(.apiError)
                 case .resourceExhausted: return finish(.enough)
                 case .permissionDenied: return finish(.unverified)
                 case .other: return finish(.other)

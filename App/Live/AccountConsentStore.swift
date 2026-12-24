@@ -2,7 +2,7 @@ import CoachPhone
 @preconcurrency import FirebaseFirestore
 import Foundation
 
-/// The consent in `accountState/{uid}.consent`, where coachTurn reads it, with this phone's copy so the gates
+/// The consent in `accountState/{uid}.consent`, one for all the person's devices, with this phone's copy so the gates
 /// answer offline. Plaintext `{version, areas, at}`; withdrawing deletes the field and keeps the document.
 final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
     private let uid: String
@@ -10,9 +10,6 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
     private let cache: DeviceConsentStore
     private let lock = NSLock()
     private var last: Task<Void, Never>?
-
-    /// How long a turn waits for a consent change to reach the server before it is sent anyway.
-    static let patience: Duration = .seconds(5)
 
     init(uid: String, firestore: Firestore, cache: DeviceConsentStore) {
         self.uid = uid
@@ -35,11 +32,6 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
         cache.save(record)
         setFlag(dirtyKey, true)
         push(record)
-    }
-
-    func settle() async {
-        guard let pending = lock.withLock({ last }) else { return }
-        _ = await firstWithin(Self.patience, pending)
     }
 
     func changes() -> AsyncStream<ConsentRecord?> {
