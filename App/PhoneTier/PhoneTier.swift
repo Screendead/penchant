@@ -5,7 +5,8 @@ import Foundation
 import struct Kit.Theme
 import Store
 
-/// The phone tier's answers, no Claude. It answers only what it reads whole: an entry by words through `WordsParser`,
+/// The phone tier's answers, no Claude. It answers only what it reads whole: an entry by words through `WordsParser`
+/// (a drink whose food it does not know goes to Claude for that, and is logged here alone when Claude cannot be asked),
 /// today's count, "what's next", a page to open, a setting (`SettingsTalk.swift`), History (`HistoryTalk.swift`), the kept
 /// report (`PatternTalk.swift`) and where something is in the app (`AppGuide`). Everything else goes to Claude, with what
 /// was read as the hint, and as the review card shown only when Claude cannot be asked.
@@ -25,10 +26,16 @@ import Store
         var fallback: [CoachBlock] = []
         switch result.outcome {
         case .handled(let lines, let confirm):
-            if !confirm.isEmpty {
-                return PhoneReply([CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels)
+            let alone: @MainActor @Sendable () async -> [CoachBlock] = {
+                guard confirm.isEmpty else {
+                    return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels
+                }
+                return await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
             }
-            let blocks = await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
+            if lines.contains(where: { journal.isEaten($0.input.habitId) && journal.knownFood($0) == nil }) {
+                return PhoneReply([], handOff: PhoneReply.HandOff(whole: ReadWhole(read: result, spoken: spoken, alone: alone)))
+            }
+            let blocks = await alone()
             if !blocks.isEmpty { return PhoneReply(blocks) }
         case .clarify(let question, let chips):
             fallback = [CoachBlock(.text(question)), CoachBlock(.replies(Array(Self.replies(text, chips, journal).prefix(2))))]
@@ -163,6 +170,11 @@ import Store
             }
         }
         for line in lines {
+            if let food = journal.knownFood(line) {
+                let row = ReviewItem(id: "", kind: .meal(food), ticked: true, line: FoodCoach.mealLine(food, journal: journal))
+                receipts += await saved(row, via: via, journal: journal)
+                continue
+            }
             let before = journal.count(of: line.input.habitId, on: line.day)
             let receipt = await journal.run(EntryLog.self, line.input, via: via)
             add(receipt, entryLine(line, journal), .entry(line.input))
@@ -205,7 +217,13 @@ import Store
         func add(_ kind: ReviewItem.Kind, ticked: Bool, _ line: String) {
             items.append(ReviewItem(id: "\(items.count)", kind: kind, ticked: ticked, line: line))
         }
-        for line in lines { add(.entry(line.input), ticked: true, entryLine(line, journal)) }
+        for line in lines {
+            if let food = journal.knownFood(line) {
+                add(.meal(food), ticked: true, FoodCoach.mealLine(food, journal: journal))
+            } else {
+                add(.entry(line.input), ticked: true, entryLine(line, journal))
+            }
+        }
         for id in hint?.named ?? [] {
             guard let habit = journal.habit(id) else { continue }
             add(.entry(EntryLog.Input(habitId: id, quantity: 1)), ticked: false, "\(habit.name) · \(ReviewItem.howMany)")
@@ -275,40 +293,44 @@ import Store
 
     /// Saves the rows ticked on a review card, as one "Logged." with a receipt each.
     static func save(_ items: [ReviewItem], spoken: Bool, journal: JournalModel) async -> [CoachBlock] {
-        let via: LoggedVia = spoken ? .spoken : .coach
         var blocks: [CoachBlock] = []
-        for item in items where item.ticked {
-            let receipt: ActionReceipt?
-            switch item.kind {
-            case .entry(let input): receipt = await journal.run(EntryLog.self, input, via: via)
-            case .mood(let input): receipt = await journal.run(MoodNew.self, input, via: via)
-            case .urge(let input): receipt = await journal.run(UrgeLog.self, input, via: via)
-            case .weight(let input): receipt = await journal.run(WeightLog.self, input, via: via)
-            case .meal(let input): receipt = await journal.run(MealLog.self, input, via: via)
-            case .note(let input): receipt = await journal.run(DayNoteSet.self, input, via: via)
-            case .unread: continue
-            }
-            var applied = false
-            if case .applied? = receipt?.outcome { applied = true }
-            // A meal's card finds the meal's own words in its line.
-            let said = if case .meal = item.kind { item.line } else { journal.words(item).receipt }
-            blocks.append(
-                CoachBlock(
-                    .receipt(
-                        words: applied ? said : (receipt?.words ?? "That wasn't saved. Try it again."),
-                        undo: applied ? receipt?.undo?.id : nil, refused: !applied), did: item.kind.did))
-            // Where a meal leaves the day, under its receipt.
-            if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
-                blocks.append(CoachBlock(.meal(id: id)))
-            }
-            if applied, let word = item.learn, case .entry(let input) = item.kind,
-                let learned = await learn(word, for: input.habitId, via: via, journal: journal)
-            {
-                blocks.append(learned)
-            }
-        }
+        for item in items where item.ticked { blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal) }
         journal.dismissOffer()
         return blocks.isEmpty ? [] : [CoachBlock(.text("Logged."))] + blocks
+    }
+
+    /// One row saved: its receipt, and what goes under it.
+    private static func saved(_ item: ReviewItem, via: LoggedVia, journal: JournalModel) async -> [CoachBlock] {
+        let receipt: ActionReceipt?
+        switch item.kind {
+        case .entry(let input): receipt = await journal.run(EntryLog.self, input, via: via)
+        case .mood(let input): receipt = await journal.run(MoodNew.self, input, via: via)
+        case .urge(let input): receipt = await journal.run(UrgeLog.self, input, via: via)
+        case .weight(let input): receipt = await journal.run(WeightLog.self, input, via: via)
+        case .meal(let input): receipt = await journal.run(MealLog.self, input, via: via)
+        case .note(let input): receipt = await journal.run(DayNoteSet.self, input, via: via)
+        case .unread: return []
+        }
+        var applied = false
+        if case .applied? = receipt?.outcome { applied = true }
+        // A meal's card finds the meal's own words in its line.
+        let said = if case .meal = item.kind { item.line } else { journal.words(item).receipt }
+        var blocks = [
+            CoachBlock(
+                .receipt(
+                    words: applied ? said : (receipt?.words ?? "That wasn't saved. Try it again."),
+                    undo: applied ? receipt?.undo?.id : nil, refused: !applied), did: item.kind.did)
+        ]
+        // Where a meal leaves the day, under its receipt.
+        if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
+            blocks.append(CoachBlock(.meal(id: id)))
+        }
+        if applied, let word = item.learn, case .entry(let input) = item.kind,
+            let learned = await learn(word, for: input.habitId, via: via, journal: journal)
+        {
+            blocks.append(learned)
+        }
+        return blocks
     }
 
     /// Adds `word` to the habit's other names, dropping the oldest when the list is full. Nil when it already has it

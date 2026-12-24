@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Foundation
 import Store
@@ -8,13 +9,16 @@ struct ReviewWords {
     var title: String
     /// "22:00, Wed 23 Dec".
     var when: String?
-    /// "well above usual", the note, a meal's figures.
+    /// "well above usual", the note, a meal's size and figures.
     var more: [String] = []
+    /// "Booze, 1 drink": what a drink counts as, on a line of its own.
+    var counts: String?
 
     /// A figure keeps its unit when the line breaks.
     var detail: String? {
         let parts = [when].compactMap { $0 } + more.map { $0.count > 24 ? $0 : $0.replacing(" ", with: "\u{00A0}") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        let lines = [counts, parts.isEmpty ? nil : parts.joined(separator: " · ")].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
     /// The change once saved, as `ChangeRow` reads a receipt: the title, then the rest.
     var receipt: String { [title, when].compactMap { $0 }.joined(separator: " · ") }
@@ -27,6 +31,17 @@ extension ReviewItem {
 }
 
 extension JournalModel {
+    func words(_ meal: MealLog.Input) -> ReviewWords {
+        let day = DayKey(parsing: meal.day).flatMap { $0 == today ? nil : dayWords($0) }
+        let when = [meal.time, day].compactMap { $0 }.joined(separator: ", ")
+        let known = meal.items.contains { $0.nutrients?.isEmpty == false }
+        let figures = known ? MealWords.figures(meal.items, journal: self).components(separatedBy: " · ") : []
+        let notes = meal.items.flatMap { $0.counts ?? [] }.compactMap(\.note).filter { !$0.isEmpty }.map { "“\($0)”" }
+        return ReviewWords(
+            title: meal.text.trimmingCharacters(in: .whitespacesAndNewlines).capitalizedFirst, when: when.isEmpty ? nil : when,
+            more: [MealWords.size(meal.items, journal: self)].compactMap { $0 } + figures + notes, counts: countWords(meal.items))
+    }
+
     func words(_ row: ReviewItem) -> ReviewWords {
         switch row.kind {
         case .entry(let input):
@@ -40,13 +55,7 @@ extension JournalModel {
             if context(via: .coach).farAboveUsual(habit.id, input.quantity) { said.more.append("well above usual") }
             if let note = input.note, !note.isEmpty { said.more.append("“\(note)”") }
             return said
-        case .meal(let input):
-            let day = DayKey(parsing: input.day).flatMap { $0 == today ? nil : dayWords($0) }
-            let when = [input.time, day].compactMap { $0 }.joined(separator: ", ")
-            let known = input.items.contains { $0.nutrients?.isEmpty == false }
-            return ReviewWords(
-                title: input.text.trimmingCharacters(in: .whitespacesAndNewlines).capitalizedFirst, when: when.isEmpty ? nil : when,
-                more: known ? MealWords.figures(input.items, journal: self).components(separatedBy: " · ") : [])
+        case .meal(let input): return words(input)
         case .mood, .urge, .weight, .note, .unread: break
         }
         let parts = row.line.components(separatedBy: " · ")

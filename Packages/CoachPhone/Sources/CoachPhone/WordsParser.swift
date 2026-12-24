@@ -17,6 +17,8 @@ public struct LogLine: Sendable, Equatable {
     public var scale: Double = 1
     /// Nil when no time was said: today means now; an earlier day takes noon and the confirm card.
     public var timeWords: String?
+    /// The words that named its habit ("flat whites"); nil when only its unit did ("a pint").
+    public var name: String?
 }
 
 public enum ConfirmReason: String, Sendable, Comparable {
@@ -666,6 +668,7 @@ public struct WordsParser: Sendable {
             var amount: Double
             var amountWords: String
             var habitIds: [String]?
+            var name: String?
             var unknown: [String] = []
             var clause: Int
             var scale: Double = 1
@@ -681,10 +684,11 @@ public struct WordsParser: Sendable {
             var unitIds: [String]?
             // A name said before its amount ("vaped twice", "coffee x2").
             var pending: [String]?
+            var pendingName: String?
             var named: [String] = []
             func flushPending() {
                 if let p = pending { named += p.prefix(1) }
-                pending = nil
+                (pending, pendingName) = (nil, nil)
             }
             func close() {
                 if var d = current {
@@ -702,8 +706,8 @@ public struct WordsParser: Sendable {
                     clause += 1
                 case .amount(let n, let words):
                     close()
-                    current = Draft(amount: n, amountWords: words, habitIds: pending, clause: clause)
-                    pending = nil
+                    current = Draft(amount: n, amountWords: words, habitIds: pending, name: pendingName, clause: clause)
+                    (pending, pendingName) = (nil, nil)
                 case .of:
                     if current == nil || unitIds == nil && current?.habitIds != nil { unread.append("of") }
                 case .name(let n, let words):
@@ -736,7 +740,7 @@ public struct WordsParser: Sendable {
                     }
                     guard current != nil, current!.habitIds == nil else {
                         if pending == nil, !n.isUnit || n.habitIds.count == 1 {
-                            pending = n.habitIds
+                            (pending, pendingName) = (n.habitIds, n.isUnit ? nil : words)
                         } else {
                             unread.append(words)
                         }
@@ -752,6 +756,7 @@ public struct WordsParser: Sendable {
                     } else {
                         let ids = unitIds.map { u in n.habitIds.filter(u.contains) } ?? n.habitIds
                         current!.habitIds = ids
+                        current!.name = words
                         unitIds = nil
                         if ids.isEmpty { unread.append(words) }
                     }
@@ -813,7 +818,7 @@ public struct WordsParser: Sendable {
                     lines.append(
                         LogLine(
                             input: EntryLog.Input(habitId: id, quantity: d.amount * d.scale, at: explicit ? at : nil),
-                            day: day, amountWords: d.amountWords, scale: d.scale, timeWords: time?.1))
+                            day: day, amountWords: d.amountWords, scale: d.scale, timeWords: time?.1, name: d.name))
                 case .ambiguous(let readings)?:
                     let f = DateFormatter()
                     f.timeZone = parser.model.timeZone

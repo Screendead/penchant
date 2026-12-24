@@ -209,6 +209,7 @@ struct WorkingTurn: Equatable, Sendable {
 struct PhoneReply: Sendable {
     struct HandOff: Sendable {
         var hint: ParseHint?
+        var whole: ReadWhole?
     }
 
     var blocks: [CoachBlock]
@@ -218,6 +219,19 @@ struct PhoneReply: Sendable {
         self.blocks = blocks
         self.handOff = handOff
     }
+
+    /// The answer with no Claude to ask.
+    @MainActor func byPhone() async -> [CoachBlock] {
+        if let whole = handOff?.whole { await whole.alone() } else { blocks }
+    }
+}
+
+/// A message the phone read word for word, which waits on Claude only for the food in it.
+struct ReadWhole: Sendable {
+    var read: WordsResult
+    var spoken: Bool
+    /// The phone's own doing of it, food left out: for when Claude cannot be asked, so a drink is always logged.
+    var alone: @MainActor @Sendable () async -> [CoachBlock]
 }
 
 struct CoachMessage: Equatable, Identifiable, Sendable {
@@ -291,7 +305,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let trigger: Trigger
         let hint: ParseHint?
         let fallback: [CoachBlock]
+        let whole: ReadWhole?
     }
+    /// How long a message the phone could log by itself waits for its food.
+    static let foodWait: Duration = .seconds(10)
+    /// The message whose food took longer than that.
+    @ObservationIgnored private var late: String?
     @ObservationIgnored private var next: [Asked] = []
     @ObservationIgnored private var asking = false
 
@@ -315,11 +334,43 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let reply = await tier.answer(words, spoken: spoken, context: context)
         answers -= 1
         guard isShown(id) else { return }
+        if let whole = reply.handOff?.whole {
+            // With Food not ticked there is only the entry to log, and the words stay here.
+            guard coach?.consent.record?.areas.isSuperset(of: [.habits, .food]) == true else { return await alone(whole, id) }
+            return await askClaude(id, ability: .log, whole: whole)
+        }
         guard let handOff = reply.handOff, coach != nil else {
             append(.coach, reply.blocks.isEmpty ? [CoachBlock(.notice("I didn't follow that."))] : reply.blocks, answers: id)
             return
         }
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
+    }
+
+    /// The thread as it is shown. A card that asked for something first, or said a turn failed, is over once its
+    /// message has been asked again, and so is the consent card once the consent is given: it goes, with the phone's own
+    /// reading beside it unless that was saved.
+    var shown: [CoachMessage] {
+        let given = coach?.consent.given ?? false
+        var askedAgain: Set<String> = working.map { [$0.messageID] } ?? []
+        var out: [CoachMessage] = []
+        for message in messages.reversed() {
+            guard message.from == .coach, let asked = message.answers else {
+                out.append(message)
+                continue
+            }
+            let over = askedAgain.contains(asked)
+            var left = message
+            left.blocks.removeAll { block in
+                switch block.kind {
+                case .consent: over || given
+                case .gate, .clarify, .review: over
+                default: false
+                }
+            }
+            if !left.blocks.isEmpty || message.blocks.isEmpty { out.append(left) }
+            askedAgain.insert(asked)
+        }
+        return out.reversed()
     }
 
     // MARK: Claude
@@ -329,10 +380,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// One at a time: a message sent while another is being answered goes when that one is done.
     func askClaude(
         _ messageID: String, ability: Ability? = nil, trigger: Trigger = .message, hint: ParseHint? = nil,
-        fallback: [CoachBlock] = []
+        fallback: [CoachBlock] = [], whole: ReadWhole? = nil
     ) async {
         next.removeAll { $0.messageID == messageID }
-        next.append(Asked(messageID: messageID, ability: ability, trigger: trigger, hint: hint, fallback: fallback))
+        next.append(
+            Asked(messageID: messageID, ability: ability, trigger: trigger, hint: hint, fallback: fallback, whole: whole))
         guard !asking else { return }
         asking = true
         while !next.isEmpty { await ask(next.removeFirst()) }
@@ -342,7 +394,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     private func ask(_ asked: Asked) async {
         let (messageID, trigger, hint, fallback) = (asked.messageID, asked.trigger, asked.hint, asked.fallback)
         guard let coach, let text = words(of: messageID) else { return }
-        var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint)
+        var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint, whole: asked.whole)
         let plan = coach.router.plan(ask, ability: asked.ability, context: context)
         let photo = messages.first { $0.id == messageID }?.photo
         let domain = photo == nil ? plan.domain : CoachPhoto.domain(text)
@@ -354,6 +406,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
         if gate != .open && gate != .offline { forget(messageID) }
+        if gate != .open, let whole = asked.whole { return await alone(whole, messageID) }
         switch gate {
         case .verify: return reply([CoachBlock(.gate(.verify))] + fallback, to: messageID)
         case .consent: return reply([CoachBlock(.consent)] + fallback, to: messageID)
@@ -396,8 +449,23 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             return nil
         }
         turn = task
+        let limit = asked.whole.map { _ in
+            Task { [weak self] in
+                try? await Task.sleep(for: Self.foodWait)
+                guard !Task.isCancelled else { return }
+                self?.late = messageID
+                task.cancel()
+            }
+        }
         let outcome = await task.value
+        limit?.cancel()
         turn = nil
+        if let whole = asked.whole, late == messageID || outcome.map({ $0.reason != .ok && $0.reason != .stopped }) == true {
+            (late, working) = (nil, nil)
+            if let outcome, outcome.reason != .stopped { coach.allowance.band = outcome.band }
+            guard isShown(messageID) else { return }
+            return await alone(whole, messageID)
+        }
         // Stop: the call is dropped, nothing is applied and nothing is said.
         guard let outcome, outcome.reason != .stopped, isShown(messageID) else {
             working = nil
@@ -410,12 +478,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         switch outcome.reason {
         case .ok:
             let answered = coach.handler(for: outcome.ability ?? plan.ability)
-            let blocks = await answered.blocks(outcome, ask: ask, context: context)
+            var blocks = await answered.blocks(outcome, ask: ask, context: context)
+            if blocks.isEmpty { blocks = await asked.whole?.alone() ?? fallback }
             working = nil
             coach.recordRead(outcome.read, at: context.journal.clock())
             let message = append(
-                .coach, blocks.isEmpty ? fallback : blocks, answeredBy: .claude(outcome.ability), read: outcome.read,
-                answers: messageID)
+                .coach, blocks, answeredBy: .claude(outcome.ability), read: outcome.read, answers: messageID)
             if let landed = messages.first(where: { $0.id == message }) { replyLanded?(landed) }
         case .clarify:
             let clarify = outcome.clarify ?? Clarify(question: "", options: [])
@@ -506,6 +574,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     private func reply(_ blocks: [CoachBlock], to messageID: String) {
         append(.coach, blocks, answers: messageID)
     }
+
+    private func alone(_ whole: ReadWhole, _ messageID: String) async { reply(await whole.alone(), to: messageID) }
 
     /// The text of a person's message.
     func words(of messageID: String) -> String? {

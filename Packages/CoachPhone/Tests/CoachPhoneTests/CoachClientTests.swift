@@ -156,8 +156,11 @@ private final class Seen: PhoneTools, @unchecked Sendable {
         #expect(result?.reason == reason)
         #expect(result?.reply == nil)
     }
-    let twice = CoachClient(transport: ScriptedCoachTransport(failures: [.unavailable, .unavailable]))
-    #expect(await outcome(twice.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))?.reason == .busy)
+    for failure in [TransportError.unavailable, .broken] {
+        let twice = CoachClient(transport: ScriptedCoachTransport(failures: [failure, failure]))
+        let result = await outcome(twice.run(TurnInput(ability: .talk, text: "hello", card: card()), consent: consent))
+        #expect(result?.reason == .apiError)
+    }
 }
 
 @Test func theServersBandIsKeptAndGatesTheNextTurn() async {

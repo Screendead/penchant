@@ -81,6 +81,7 @@ struct LiveCoachCalls: CoachTransport {
         case .offline: "offline"
         case .permissionDenied: "permissionDenied"
         case .unavailable: "unavailable"
+        case .broken: "internal"
         case .deadline: "deadline"
         case .resourceExhausted: "resourceExhausted"
         case .other(let s): s
@@ -95,7 +96,8 @@ struct LiveCoachCalls: CoachTransport {
         }
         switch code {
         case .permissionDenied, .unauthenticated: return .permissionDenied
-        case .unavailable, .internal: return .unavailable
+        case .unavailable: return .unavailable
+        case .internal: return .broken
         case .deadlineExceeded: return .deadline
         case .resourceExhausted: return .resourceExhausted
         default: return .other("functions_\(code.rawValue)")

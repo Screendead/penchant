@@ -45,6 +45,12 @@ enum Words {
     #expect(confirm.isEmpty)
 }
 
+/// What it was is kept as it was said, for the food of it; "a pint" alone does not say.
+@Test func theWordsThatNamedAHabitAreKept() throws {
+    #expect(try #require(Words.handled("a glass of wine, 2 pints, had two flat whites and coffee x2")).0.map(\.name)
+        == ["wine", nil, "flat whites", "coffee"])
+}
+
 @Test func aCoupleIsTwoAndAFewThree() throws {
     #expect(try #require(Words.handled("a couple of coffees")).0.map(\.input.quantity) == [2])
     #expect(try #require(Words.handled("a few coffees")).0.map(\.input.quantity) == [3])

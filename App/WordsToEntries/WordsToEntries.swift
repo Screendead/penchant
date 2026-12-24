@@ -33,6 +33,10 @@ import Store
         let rows = Self.review(proposed, text: ask.text, journal: context.journal)
         // Nothing survived the checks: an empty answer lets the conversation show the phone's own card instead.
         guard rows.contains(where: \.savable) else { return ReplyBlocks.plain(others) }
+        // The phone and Claude each read every word and read the same: there is nothing to check.
+        if let whole = ask.whole, let same = Self.agreed(rows, with: whole.read, journal: context.journal) {
+            return await PhoneTier.save(same, spoken: whole.spoken, journal: context.journal) + PhoneTier.wheels(whole.read)
+        }
         let prose = reply.text.isEmpty ? [] : [CoachBlock(.text(reply.text))]
         return prose + [CoachBlock(.review(heard: ask.text, items: rows))]
     }
@@ -67,8 +71,9 @@ import Store
             case "weight.log":
                 if let row = weight(action.input, days: days, journal: journal) { others.append(row) } else { refused += 1 }
             case MealLog.id.rawValue:
-                if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                if let (input, lost) = meal(action.input, text: text, now: now, days: days, journal: journal) {
                     others.append((.meal(input), FoodCoach.mealLine(input, journal: journal)))
+                    refused += lost
                 } else {
                     refused += 1
                 }
@@ -96,6 +101,81 @@ import Store
         for (kind, line) in others { add(kind, ticked: true, line) }
         if refused > 0 { add(.unread(""), ticked: false, "Left out \(refused) I couldn't match to your words") }
         return rows
+    }
+
+    /// A meal, each thing in it counted to the habit its number names once that passes an entry's own checks, and how many
+    /// did not.
+    static func meal(_ input: WireValue, text: String, now: Date, days: [DayKey], journal: JournalModel) -> (MealLog.Input, lost: Int)? {
+        guard case .object(var o) = input else { return nil }
+        let items = o["items"]?.array ?? []
+        o["items"] = .array(items.map { item in
+            guard case .object(var i) = item else { return item }
+            i["counts"] = nil
+            return .object(i)
+        })
+        guard var meal = FoodCoach.decode(MealLog.Input.self, .object(o)) else { return nil }
+        var lost = 0
+        for (n, item) in items.enumerated() {
+            for count in item["counts"]?.array ?? [] {
+                guard case .object(var said) = count else { continue }
+                said["date"] = o["day"]
+                said["time"] = o["time"]
+                let checked = EntryChecks.check(
+                    .object(JSONObject(["entries": .array([entry(.object(said), now: now, journal: journal)])])), mode: .days,
+                    text: text, now: now, days: days, habits: numbered(journal), model: journal.days)
+                guard let draft = checked.entries.first, let habit = journal.habit(draft.habit.id) else {
+                    lost += 1
+                    continue
+                }
+                meal.items[n].counts = (meal.items[n].counts ?? []) + [
+                    MealCountInput(
+                        habitId: habit.id, quantity: draft.amount, tags: draft.triggers.isEmpty ? nil : draft.triggers,
+                        note: draft.note.flatMap { note($0, beyond: habit, journal) })
+                ]
+            }
+        }
+        return (meal, lost)
+    }
+
+    /// Claude's rows when they are what the phone read, habit for habit and number for number, each at the time the phone
+    /// read. Nil when they differ, or the phone would have asked too: those go on the card.
+    static func agreed(_ rows: [ReviewItem], with read: WordsResult, journal: JournalModel) -> [ReviewItem]? {
+        guard case .handled(let lines, let confirm) = read.outcome, confirm.isEmpty else { return nil }
+        var counted: [String: Double] = [:]
+        var (moods, weights) = (0, 0)
+        for row in rows {
+            switch row.kind {
+            case .entry(let input): counted[input.habitId, default: 0] += input.quantity
+            case .meal(let input):
+                guard input.items.allSatisfy({ $0.counts?.isEmpty == false }) else { return nil }
+                for count in input.items.flatMap({ $0.counts ?? [] }) { counted[count.habitId, default: 0] += count.quantity }
+            case .mood: moods += 1
+            case .weight: weights += 1
+            case .urge, .note, .unread: return nil
+            }
+        }
+        let said = Dictionary(lines.map { ($0.input.habitId, $0.input.quantity) }, uniquingKeysWith: +)
+        guard moods == read.moods.count, weights == read.weights.count, said.count == counted.count,
+            said.allSatisfy({ abs((counted[$0.key] ?? 0) - $0.value) < 0.01 })
+        else { return nil }
+        return rows.map { row in
+            var row = row
+            switch row.kind {
+            case .entry(var input):
+                let mine = lines.filter { $0.input.habitId == input.habitId }
+                if mine.count == 1 { input.at = mine[0].input.at }
+                row.kind = .entry(input)
+            case .meal(var meal):
+                let mine = lines.filter { $0.input.habitId == meal.counted?.count.habitId }
+                guard mine.count == 1 else { break }
+                meal.day = mine[0].day.text
+                meal.time = journal.timeWords(mine[0].input.at ?? journal.clock())
+                row.kind = .meal(meal)
+                row.line = FoodCoach.mealLine(meal, journal: journal)
+            default: break
+            }
+            return row
+        }
     }
 
     /// A meal with no time takes the one the rest of the sentence was said with ("a glass at 10 last night and two

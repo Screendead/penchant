@@ -4,8 +4,8 @@ import SwiftUI
 
 // Owner 1. The consent in the thread: the card where a request first needs Claude, and the card for one missing area.
 
-/// The consent card. Jack's sentence is the page's; the card only opens it. Once the consent is given (here or
-/// anywhere else) its buttons go, so an old card cannot send anything.
+/// The consent card. Jack's sentence is the page's; the card only opens it. Once the consent is given, here or
+/// anywhere else, the card is not shown (`ConversationModel.shown`).
 struct ConsentCard: View {
     @Environment(CoachCenter.self) private var coach
     @Environment(Navigator.self) private var navigator
@@ -13,9 +13,7 @@ struct ConsentCard: View {
 
     var body: some View {
         CoachCard {
-            if coach.consent.given {
-                Text("Your coach can read your journal.").type(TypeScale.body, .muted)
-            } else if declined {
+            if declined {
                 Text("Your coach can't read your journal.").type(TypeScale.body, .muted)
                 Pill("Turn on", filled: false) { navigator.start(.consent) }
             } else {

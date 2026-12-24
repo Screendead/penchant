@@ -18,6 +18,27 @@ enum WordsRenders {
                         ])], read: ReadLine(areas: [.habits])),
                 ]) { CoachShell() }
             },
+            RenderCase("words-claude-drink") { journal in
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
+                return Threaded([
+                    .person(said),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
+                ]) { CoachShell() }
+            },
+            RenderCase("words-claude-drink-neon", theme: .neon) { journal in
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
+                return Threaded([
+                    .person(said),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
+                ]) { CoachShell() }
+            },
+            RenderCase("words-claude-drink-terminal", theme: .terminal) { journal in
+                let said = "A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)"
+                return Threaded([
+                    .person(said),
+                    .claude("", blocks: [review(said, journal, [drink(journal, "Wine"), biscuits(journal)])], read: ReadLine(areas: [.habits, .food])),
+                ]) { CoachShell() }
+            },
             RenderCase("words-claude-left-out") { journal in
                 let said = "3 vapes on the walk home and a nicotine pouch, weighed 81.4 this morning"
                 return Threaded([
@@ -65,6 +86,30 @@ enum WordsRenders {
     }
 
     /// An `entry.log` proposal as the server sends it: the habit by the card's number, the day and clock time.
+    /// A drink one of the habits counts, as `log` sends it.
+    @MainActor private static func drink(_ journal: JournalModel, _ habit: String) -> ProposedAction {
+        let n = (journal.habits.firstIndex { $0.name == habit } ?? -1) + 1
+        return meal(journal, "Spiced wine", 250, "ml", ["kcal": 228, "proteinG": 0, "carbG": 22, "alcoholG": 20], counts: [
+            .object(["habit": .number(Double(n)), "quantity": .number(1), "note": .string(""), "tags": .array([])])
+        ])
+    }
+
+    @MainActor private static func biscuits(_ journal: JournalModel) -> ProposedAction {
+        meal(journal, "Ginger biscuits", 75, "g", ["kcal": 300, "proteinG": 5, "carbG": 52, "fatG": 8], counts: [])
+    }
+
+    @MainActor private static func meal(
+        _ journal: JournalModel, _ name: String, _ amount: Double, _ unit: String, _ nutrients: [String: Double], counts: [WireValue]
+    ) -> ProposedAction {
+        ProposedAction(tool: "meal.log", input: .object([
+            "day": .string(journal.today.text), "time": .string(journal.timeWords(journal.clock())), "text": .string(name),
+            "items": .array([.object([
+                "name": .string(name), "amount": .number(amount), "unit": .string(unit),
+                "nutrients": .object(nutrients.mapValues(WireValue.number)), "counts": .array(counts),
+            ])]),
+        ]))
+    }
+
     @MainActor private static func entry(
         _ journal: JournalModel, _ name: String, _ amount: Double, daysAgo: Int = 0, minutesAgo: Double = 0,
         time: String? = nil, note: String = ""

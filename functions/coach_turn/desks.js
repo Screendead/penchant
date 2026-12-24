@@ -23,13 +23,15 @@ const ACTS_CAP = 'acts1';
 const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
 
 // [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
+const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`];
+const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
   ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names.'],
   ['habit.setLine', 'habit_set_line', 'Set the line they want to stay under: amount for each period (day or week); amount null takes it away.'],
   ['habit.archive', 'habit_archive', 'Put a habit away: its entries stay.'],
   ['habit.unarchive', 'habit_unarchive', 'Bring an archived habit back.'],
-  ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`],
+  ENTRY,
   ['entry.edit', 'entry_edit', 'Correct a logged entry by its id in parts.entries: quantity, at (yyyy-MM-ddTHH:mm on their clock), abv or caffeineMg.'],
   ['entry.delete', 'entry_delete', 'Delete a logged entry by its id in parts.entries.'],
   ['entry.setContext', 'entry_context', 'Say what was going on for an entry by its id: note, tags, or urge 1 to 5.'],
@@ -44,13 +46,14 @@ const JOURNAL = [
   ['marker.add', 'mark_date', 'Mark a date they name ("the day I started the new job"): day, name in a few words of theirs, habitId only when they tie it to one habit.'],
   ['marker.remove', 'unmark_date', 'Remove a marked date by its id in parts.markers.'],
   ['callIt.guess', 'call_it', 'Their guess for this week ("about 10 coffees this week"): week is this week\'s Monday, low and high whole numbers, the same for one number.'],
+  MEAL,
 ];
 const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
 const AREAS_SET = ['areas.set', 'set_area', 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.'];
 const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you about themselves under the question it answers: exactly one of text, choices, number or yes, as that question takes.'];
 
 const FOOD = [
-  ['meal.log', 'log_meal', 'Log a meal they had: day, time (HH:mm) when they say, text their words, items.'],
+  MEAL,
   ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list.'],
   ['meal.delete', 'meal_delete', 'Delete a logged meal by its id in parts.meals.'],
   ['meal.countAs', 'meal_count_as', 'Count a logged meal\'s drink or snack as a habit too, or stop with habitId left out.'],
@@ -75,7 +78,7 @@ const FOOD = [
   ['child.draft', 'child_draft', 'Add a child, or change one\'s everyday details by childId from parts.household. dislikes and notes replace what they say: keep what still holds.'],
   ['child.offMeals', 'child_off_meals', 'Take a child off planned meals: planId and meals (each mealID) from parts.kitchen.plans.'],
   ['child.remove', 'child_remove', 'Take a child out of the app by childId from parts.household.'],
-  WEIGHT, AREAS_SET, ANSWER,
+  ENTRY, WEIGHT, AREAS_SET, ANSWER,
 ];
 
 const TRAINING = [
@@ -97,7 +100,7 @@ const TRAINING = [
   ['training.setLoads', 'set_loads', 'The weights they own, in kg: dumbbells, kettlebells, and pairs true when they have two of each dumbbell.'],
   ['training.setStartWeek', 'set_start_week', 'Start the table programme afresh at one of its weeks, when they ask for the programme rather than your own weeks.'],
   ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once.'],
-  WEIGHT, ANSWER,
+  ENTRY, WEIGHT, ANSWER,
 ];
 
 // Every action no desk holds, and why.
@@ -194,7 +197,10 @@ function idRefusal(input, sent) {
     if (v == null) continue;
     for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
   }
-  if (Array.isArray(input.items)) for (const i of input.items) if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+  for (const i of Array.isArray(input.items) ? input.items : []) {
+    if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+    for (const c of Array.isArray(i?.counts) ? i.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
+  }
   return null;
 }
 
@@ -223,8 +229,13 @@ function checkView(parts, card, actions) {
   let live = plan.live ?? null;
   if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
   const at = { date: now.day, time: now.time };
+  // A drink's entry and the meal of that one thing change together, so a turn changes one of them.
+  const twins = (parts.meals?.meals ?? []).filter((m) => m?.items?.length === 1)
+    .flatMap((m) => (m.items[0].counts ?? []).map((c) => ({ mealId: m.id, entryId: c.entryId })));
   return {
     now: at,
+    twins,
+    changing: new Set(actions.filter((a) => /^entry\.(edit|delete)$/.test(a.tool)).map((a) => a.input.entryId)),
     zone: card.timeZone,
     habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
     sent: stringsIn(parts),
@@ -302,6 +313,8 @@ function refusalCode(tool, input, view) {
     const unknown = idRefusal(input, view.sent);
     if (unknown) return unknown;
   }
+  if ((id === 'meal.fix' || id === 'meal.delete') &&
+    view.twins.some((t) => t.mealId === input.mealId && view.changing.has(t.entryId))) return 'follows';
   if (tool.frozen) {
     if (!view.setUp && id !== 'session.decide') return 'no_plan';
     const refs = view.context.specs;
@@ -355,6 +368,7 @@ const HINTS = {
   unknown_habit: 'use a habit\'s id as parts.habits gives it',
   gone: 'use an id or name the phone sent; look_up the part that lists it',
   no_item: 'use an id parts.kitchen lists',
+  follows: 'you already change that drink\'s entry, and its food follows',
   no_session: 'use a session\'s ref as parts.plan gives it',
   same_name: 'they already have a habit of that name',
   future: 'that day is still to come',

@@ -45,6 +45,46 @@ import XCTest
         XCTAssertTrue(coach.kept.isEmpty)
     }
 
+    private func has(_ conversation: ConversationModel, _ test: (CoachBlock.Kind) -> Bool) -> Bool {
+        conversation.messages.last?.blocks.contains { test($0.kind) } == true
+    }
+    private func isReceipt(_ kind: CoachBlock.Kind) -> Bool { if case .receipt(_, .some, false) = kind { true } else { false } }
+    private func isCard(_ kind: CoachBlock.Kind) -> Bool {
+        switch kind {
+        case .review, .gate, .consent, .clarify: true
+        default: false
+        }
+    }
+
+    /// A drink the phone can read is logged whether or not Claude can be asked for its food, with no word about Claude.
+    func testADrinkIsLoggedWhenClaudeCannotBeAsked() async throws {
+        let down = ScriptedCoachTransport(failures: Array(repeating: .broken, count: 3)), idle = ScriptedCoachTransport()
+        let cases: [(ScriptedCoachTransport, Set<CoachArea>)] = [(down, Set(CoachArea.allCases)), (idle, [.habits])]
+        for (transport, areas) in cases {
+            let (journal, conversation, coach) = await open(transport: transport)
+            coach.consent.save(areas)
+            let before = journal.entries.count
+            await conversation.send("a glass of wine")
+            for _ in 0..<100 where journal.entries.count == before { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(journal.entries.count, before + 1)
+            XCTAssertTrue(has(conversation, isReceipt))
+            XCTAssertFalse(has(conversation, isCard))
+            XCTAssertTrue(conversation.waiting.isEmpty)
+        }
+        XCTAssertTrue(idle.requests.isEmpty, "with Food not ticked the words stay on the phone")
+    }
+
+    /// The script reads two coffees whatever was said: saved at once when the phone read the same, a card when it did not.
+    func testWhatThePhoneAndClaudeBothReadIsNotAskedAbout() async throws {
+        let (_, conversation, _) = await open()
+        await conversation.send("2 coffees")
+        XCTAssertTrue(has(conversation, isReceipt))
+        XCTAssertFalse(has(conversation, isCard))
+        await conversation.send("3 coffees")
+        XCTAssertFalse(has(conversation, isReceipt))
+        XCTAssertTrue(has(conversation, isCard))
+    }
+
     func testDiscardForgetsTheAllowanceTime() async throws {
         let (journal, conversation, coach) = await open()
         let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
@@ -79,6 +119,23 @@ import XCTest
         await conversation.send("turn off check-ins")
         let asked = try XCTUnwrap(conversation.messages.first { $0.from == .person })
         XCTAssertTrue(conversation.messages.contains { $0.from == .coach && $0.answers == asked.id })
+    }
+
+    /// A failure is over once its message is asked again, and the consent card once the consent is given: what is left is
+    /// what was said and its answer. Neither is taken out of the stored thread.
+    func testACardThatIsOverLeavesTheScreen() async throws {
+        let (_, conversation, _) = await open(transport: ScriptedCoachTransport(failures: [.broken, .broken]))
+        let asked = conversation.append(.person, [CoachBlock(.text("had a mug of spiced wine"))])
+        conversation.append(.coach, [CoachBlock(.consent)], answers: asked)
+        XCTAssertEqual(conversation.shown.map(\.id), [asked])
+
+        await conversation.askClaude(asked)
+        XCTAssertEqual(conversation.shown.last?.blocks.map(\.kind), [.gate(.failed(.apiError, messageID: asked))])
+
+        await conversation.askClaude(asked, trigger: .retry)
+        XCTAssertEqual(conversation.shown.count, 2)
+        XCTAssertNotNil(conversation.shown.last?.read)
+        XCTAssertEqual(conversation.messages.count, 4)
     }
 
     /// The phone sends the question unrouted; the server's router picks ask. Its queries must run on the phone's

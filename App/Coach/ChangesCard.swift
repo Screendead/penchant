@@ -103,10 +103,13 @@ struct ChangeRow: Identifiable {
 struct ChangesCard: View {
     let rows: [ChangeRow]
 
+    @Environment(JournalModel.self) private var journal
+
     var body: some View {
+        let last = rows.last { ($0.meal(journal)?.items ?? []).contains { ($0.nutrients.values[.proteinG] ?? 0) >= 0.5 } }?.id
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                ChangeRowView(row: row)
+                ChangeRowView(row: row, showsDay: row.id == last)
                 if row.id != rows.last?.id { LineRule() }
             }
         }
@@ -118,8 +121,16 @@ struct ChangesCard: View {
     }
 }
 
+extension ChangeRow {
+    fileprivate var mealID: String? { under.compactMap { if case .meal(let id) = $0.kind { id } else { nil } }.first }
+    /// The meal it logged, while it is there.
+    @MainActor fileprivate func meal(_ journal: JournalModel) -> Meal? { mealID.flatMap { id in journal.meals.first { $0.id == id }?.meal } }
+}
+
 private struct ChangeRowView: View {
     let row: ChangeRow
+    /// Where the day's protein stands is said once, under the last meal that adds to it.
+    let showsDay: Bool
     @Environment(ConversationModel.self) private var conversation
     @Environment(JournalModel.self) private var journal
     @State private var busy = false
@@ -150,7 +161,7 @@ private struct ChangeRowView: View {
                     .accessibilityIdentifier("coach.undo.\(words.title.prefix { $0 != " " })")
                 }
             }
-            if let meal, let day = DayKey(parsing: meal.day) {
+            if showsDay, let meal, let day = DayKey(parsing: meal.day) {
                 ProteinRangeBar(day: ProteinDay(food: journal.foodDay(day), aim: journal.mealGuide.aim))
             }
         }
@@ -181,20 +192,25 @@ private struct ChangeRowView: View {
     }
 
     private func details(_ words: ChangeRow.Words) -> [String] {
+        // A meal in the words of its card, as it is now.
+        if let input = meal.map(MealLog.Input.init) ?? logged {
+            let said = journal.words(input)
+            return [said.counts, said.when, said.more.joined(separator: " · ")].compactMap { $0 }.filter { !$0.isEmpty }
+        }
         let stats: [String] = row.isUndone ? [] : row.under.compactMap { if case .stat(let s) = $0.kind { s } else { nil } }
-        let mealDay = meal.flatMap { DayKey(parsing: $0.day) }.flatMap { $0 == journal.today ? nil : journal.dayWords($0) }
-        let when = [mealDay, words.time].compactMap { $0 }.joined(separator: " ")
-        let own: [String] = [when.isEmpty ? nil : when, words.detail, row.sessions(journal)].compactMap { $0 }
+        let own: [String] = [words.time, words.detail, row.sessions(journal)].compactMap { $0 }
         return own + stats
     }
 
-    private var mealID: String? { row.under.compactMap { if case .meal(let id) = $0.kind { id } else { nil } }.first }
-    private var meal: Meal? { mealID.flatMap { id in journal.meals.first { $0.id == id }?.meal } }
+    private var meal: Meal? { row.meal(journal) }
+    private var logged: MealLog.Input? {
+        row.did.flatMap { $0.tool == MealLog.id.rawValue ? FoodCoach.decode(MealLog.Input.self, $0.input) : nil }
+    }
 
     /// Where the change can be changed again.
     private var opens: BlockTarget? {
         if row.isUndone { return nil }
-        if let mealID, meal != nil { return .flow(.mealEdit(id: mealID)) }
+        if let id = row.mealID, meal != nil { return .flow(.mealEdit(id: id)) }
         return row.blocks.first?.change
     }
 }
@@ -216,7 +232,10 @@ enum ChangeMark: Equatable {
             var felt = input?["family"]?.string
             if felt == nil, let id = input?["moodId"]?.string, case .log(let log)? = journal.mood(id)?.content { felt = log.feelings.first?.family }
             self = felt.map { .mood(family: $0) } ?? .glyph(.log)
-        case "meal", "food", "mealPlan", "kitchen", "shopping", "dinner", "dinners", "child", "spend": self = .glyph(.food)
+        case "meal", "food", "mealPlan", "kitchen", "shopping", "dinner", "dinners", "child", "spend":
+            let counted = (input?["items"]?.array ?? []).compactMap { $0["counts"]?.array?.first?["habitId"]?.string }
+            let habit = counted.first.flatMap(journal.habit)
+            self = habit.map { .habit(slot: journal.slot(of: $0.id)) } ?? .glyph(.food)
         case "session":
             self = input?["to"]?.string.flatMap { menuName($0) == nil ? nil : .move($0) } ?? .glyph(.training)
         case "plan", "training", "workout": self = .glyph(.training)
@@ -287,25 +306,11 @@ struct OneToSave: View {
                 ChangeMarkView(mark: ChangeMark(item.kind.did, journal))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(said.title).type(TypeScale.rowTitle)
-                    // A meal's figures have their own row below.
-                    if let detail = drawsFigures ? said.when : said.detail { Text(detail).type(TypeScale.body, .muted) }
+                    if let detail = said.detail { Text(detail).type(TypeScale.body, .muted) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            switch item.kind {
-            case .meal(let input): MealFigures(kcal: total(input, "kcal"), protein: total(input, "proteinG"))
-            case .entry(let input):
-                AmountStepper(
-                    value: Binding(
-                        get: { input.quantity },
-                        set: { q in
-                            var next = input
-                            next.quantity = q
-                            item.kind = .entry(next)
-                        }),
-                    unit: "", in: 0.5...99, step: 0.5, compact: true)
-            default: EmptyView()
-            }
+            CountStepper(row: $item)
             Pill(saved ? "Saved" : "Save", filled: true) {
                 saved = true
                 var ticked = item
@@ -314,13 +319,6 @@ struct OneToSave: View {
             }
             .disabled(saved)
         }
-    }
-
-    private var drawsFigures: Bool { if case .meal = item.kind { true } else { false } }
-
-    private func total(_ meal: MealLog.Input, _ key: String) -> Double? {
-        let given = meal.items.compactMap { $0.nutrients?[key] }
-        return given.isEmpty ? nil : given.reduce(0, +)
     }
 }
 

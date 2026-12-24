@@ -26,10 +26,12 @@ public struct MealItemInput: Codable, Sendable, Equatable {
     public var nutrients: [String: Double]?
     /// It came from the saved food called `name`.
     public var food: Bool?
+    /// The habits it counts to: an entry each, made with the meal.
+    public var counts: [MealCountInput]?
 
     public init(
         name: String, amount: Double, unit: String, est: Bool? = nil, nutrients: [String: Double]? = nil,
-        food: Bool? = nil
+        food: Bool? = nil, counts: [MealCountInput]? = nil
     ) {
         self.name = name
         self.amount = amount
@@ -37,15 +39,19 @@ public struct MealItemInput: Codable, Sendable, Equatable {
         self.est = est
         self.nutrients = nutrients
         self.food = food
+        self.counts = counts
     }
 
+    /// Had again, it counts as it did.
     public init(_ item: MealItem) {
         self.init(
             name: item.name, amount: item.amount, unit: item.unit.rawValue, est: item.est,
             nutrients: Dictionary(uniqueKeysWithValues: item.nutrients.values.map { ($0.key.rawValue, $0.value) }),
-            food: item.saved ? true : nil)
+            food: item.saved ? true : nil,
+            counts: item.counts.map { $0.map { MealCountInput(habitId: $0.habit, quantity: $0.amount) } })
     }
 
+    /// As stored, without what it counts as: that names entries, which `OneEvent` makes.
     var json: JSONObject {
         var n = JSONObject()
         for k in Nutrient.allCases { if let v = nutrients?[k.rawValue] { n[k.rawValue] = MealRules.number(v) } }
@@ -92,6 +98,7 @@ enum MealRules {
             ("amount", .number(exclusiveMinimum: 0, maximum: 5000, refusal: .amount)),
             ("unit", .string(values: ["g", "ml", "serving", "pack"], refusal: .unit)),
             ("est", .boolean), ("nutrients", nutrients), ("food", .boolean),
+            ("counts", .array(items: MealCountInput.schema, maxItems: 4)),
         ], required: ["name", "amount", "unit"])
 
     static let items = Schema.array(items: item, maxItems: maxItems)
@@ -149,6 +156,19 @@ enum MealRules {
         return String(format: "%02d:%02d", p.hour ?? 0, p.minute ?? 0)
     }
 
+    /// The stored meal with the entries its items name, by the item's place.
+    static func linked(_ content: JSONObject, _ links: [Int: [ItemCount]]) -> JSONObject {
+        guard !links.isEmpty else { return content }
+        var content = content
+        content["items"] = .array(
+            (content["items"]?.array ?? []).enumerated().map { n, v in
+                guard let counts = links[n], var item = v.object else { return v }
+                item["counts"] = .array(counts.map { .object($0.json) })
+                return .object(item)
+            })
+        return content
+    }
+
     /// Nil when the frozen reader would drop it or an item, or it would not fit its envelope: what this build
     /// writes, every build reads.
     static func readable(_ o: JSONObject) -> Bool {
@@ -163,6 +183,7 @@ enum MealRules {
         case .unit: "Give the amount in grams, millilitres, servings or packs."
         case .long: "That meal is too long to save. Split it in two."
         case .already: "That meal already counts as a habit entry. Change the entry instead."
+        case .unknownHabit, .archived, .tooManyTags: EntryRules.sharedWords[code]
         default: RecordRules.words(code, thing: "meal")
         }
     }
@@ -182,8 +203,8 @@ enum MealRules {
     }
 }
 
-/// `meal.log` (alias `log_meal`): one meal with its words and items. Words with no items is a meal whose figures
-/// are not known.
+/// `meal.log` (alias `log_meal`): one meal with its words and items, and an entry for each habit an item counts to.
+/// Words with no items is a meal whose figures are not known.
 public enum MealLog: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var day: String
@@ -206,13 +227,17 @@ public enum MealLog: Action {
         properties: [
             ("day", RecordRules.day), ("time", MealRules.time), ("text", MealRules.text), ("items", MealRules.items),
         ], required: ["day", "text", "items"])
-    public static let codes: [RefusalCode] = [.shape, .future, .unit, .amount, .changed, .long]
+    public static let codes: [RefusalCode] = [
+        .shape, .future, .unit, .amount, .changed, .long, .unknownHabit, .archived, .locked, .tooManyTags,
+    ]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         let when = MealRules.whenCodes(day: i.day, time: i.time, ctx: ctx)
         if !when.isEmpty { return when }
         let items = MealRules.itemCodes(i.items)
         if !items.isEmpty { return items }
+        let habits = try await OneEvent.codes(i.items, in: journal, ctx: ctx)
+        if !habits.isEmpty { return habits }
         return MealRules.readable(content(i, ctx: ctx)) ? [] : [.long]
     }
 
@@ -231,25 +256,37 @@ public enum MealLog: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        let content = content(i, ctx: ctx)
+        var content = content(i, ctx: ctx)
+        guard let meal = Meal.read(.object(content)) else { throw WriteRefusal.badShape }
+        let made = try await OneEvent.entries(
+            Array(i.items.enumerated()), at: MealCountAs.at(meal, ctx: ctx), in: journal, ctx: ctx, sealer: sealer)
+        content = MealRules.linked(content, made.links)
         guard MealRules.readable(content) else { throw WriteRefusal.badShape }
-        let id = ctx.newID()
+        let id = made.first ?? ctx.newID()
         let write = try Writes.createRecord(
             .meals, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
         let ref = RecordRef(.meals, id)
-        return Change(writes: [write], refs: [ref], undo: [.deleteRecord(ref)])
+        return Change(
+            writes: made.change.writes + [write], refs: [ref] + made.change.refs,
+            undo: (made.change.undo ?? []) + [.deleteRecord(ref)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        let protein = i.items.compactMap { $0.nutrients?[Nutrient.proteinG.rawValue] }
-        let tail = protein.isEmpty ? "" : " \(Wording.number(protein.reduce(0, +).rounded(), ctx: ctx)) g protein."
-        return "Logged: \(i.text.trimmingCharacters(in: .whitespacesAndNewlines))." + tail
+        let habits = try await journal.habits()
+        let counts = i.items.flatMap { $0.counts ?? [] }.compactMap { c in
+            habits.first { $0.id == c.habitId }.map { " \(Wording.logged(c.quantity, of: $0, ctx: ctx))." }
+        }
+        // A drink's "0 g protein" says nothing.
+        let protein = i.items.compactMap { $0.nutrients?[Nutrient.proteinG.rawValue] }.reduce(0, +)
+        let tail = protein < 0.5 ? "" : " \(Wording.number(protein.rounded(), ctx: ctx)) g protein."
+        return "Logged: \(i.text.trimmingCharacters(in: .whitespacesAndNewlines))." + counts.joined() + tail
     }
 
     public static func words(_ code: RefusalCode) -> String? { MealRules.words(code) }
 }
 
-/// `meal.fix` (alias `fix_meal`): a meal's day, time, words or items. Anything left out stays as stored.
+/// `meal.fix` (alias `fix_meal`): a meal's day, time, words or items. Anything left out stays as stored, and the entries its
+/// items count as follow it.
 public enum MealFix: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var mealId: String
@@ -276,7 +313,9 @@ public enum MealFix: Action {
             ("mealId", RecordRules.id), ("day", RecordRules.day), ("time", MealRules.time), ("text", MealRules.text),
             ("items", MealRules.items),
         ], required: ["mealId"])
-    public static let codes: [RefusalCode] = [.shape, .gone, .locked, .future, .unit, .amount, .changed, .long]
+    public static let codes: [RefusalCode] = [
+        .shape, .gone, .locked, .future, .unit, .amount, .changed, .long, .unknownHabit, .archived, .tooManyTags,
+    ]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         let found = try await MealRules.existingCodes(i.mealId, in: journal)
@@ -287,9 +326,14 @@ public enum MealFix: Action {
         if let items = i.items {
             let codes = MealRules.itemCodes(items)
             if !codes.isEmpty { return codes }
+            let habits = try await OneEvent.codes(items.filter { !kept($0, in: meal) }, in: journal, ctx: ctx)
+            if !habits.isEmpty { return habits }
         }
         return MealRules.readable(content(i, stored)) ? [] : [.long]
     }
+
+    /// An item the meal already holds by that name keeps what it counts as; a new one is counted as given.
+    static func kept(_ item: MealItemInput, in meal: Meal) -> Bool { meal.items.contains { $0.name == item.name && $0.counts != nil } }
 
     /// The stored meal with the change; untouched fields keep the keys a later build stored on them.
     static func content(_ i: Input, _ old: JSONObject) -> JSONObject {
@@ -315,11 +359,40 @@ public enum MealFix: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        guard let (old, stored, _) = try await MealRules.existing(i.mealId, in: journal) else { throw UndoGone() }
-        let changed = content(i, stored)
+        guard let (old, stored, meal) = try await MealRules.existing(i.mealId, in: journal) else { throw UndoGone() }
+        var changed = content(i, stored)
+        guard let next = Meal.read(.object(changed)) else { throw WriteRefusal.badShape }
+        var change = Change(writes: [], refs: [RecordRef(.meals, old.id)], undo: [.restoreRecord(old, exists: true)])
+        let at = MealCountAs.at(next, ctx: ctx)
+        let moved = i.day != nil || i.time != nil ? at : nil
+        let entries = try await OneEvent.entries(of: meal, in: journal)
+        var still: Set<String> = []
+        for (n, item) in next.items.enumerated() {
+            guard let counts = item.counts, !counts.isEmpty else { continue }
+            // Two servings where there was one is twice the count; 500 ml of it is still one glass.
+            let was = meal.items.first { $0.name == item.name && $0.unit == item.unit }?.amount
+            let counted = item.unit == .serving || item.unit == .pack
+            let k = was.flatMap { counted && $0 > 0 && $0 != item.amount ? item.amount / $0 : nil }
+            if let k {
+                changed = MealRules.linked(
+                    changed, [n: counts.map { ItemCount(habit: $0.habit, amount: ($0.amount * k * 100).rounded() / 100, entry: $0.entry) }])
+            }
+            for id in counts.map(\.entry) {
+                still.insert(id)
+                if let entry = entries.first(where: { $0.id == id }) {
+                    try OneEvent.follow(entry, by: k, at: moved, sealer: sealer, in: &change)
+                }
+            }
+        }
+        OneEvent.delete(entries.filter { !still.contains($0.id) }, from: &change)
+        let new = (i.items ?? []).enumerated().filter { !kept($0.element, in: meal) }
+        let made = try await OneEvent.entries(new.map { ($0.offset, $0.element) }, at: at, in: journal, ctx: ctx, sealer: sealer)
+        changed = MealRules.linked(changed, made.links)
         guard MealRules.readable(changed) else { throw WriteRefusal.badShape }
-        let write = try Writes.updateRecord(.meals, id: old.id, content: changed, sealer: sealer)
-        return Change(writes: [write], refs: [RecordRef(.meals, old.id)], undo: [.restoreRecord(old, exists: true)])
+        change.writes += made.change.writes + [try Writes.updateRecord(.meals, id: old.id, content: changed, sealer: sealer)]
+        change.refs += made.change.refs
+        change.undo? += made.change.undo ?? []
+        return change
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -329,7 +402,7 @@ public enum MealFix: Action {
     public static func words(_ code: RefusalCode) -> String? { MealRules.words(code) }
 }
 
-/// `meal.delete`. A habit entry the meal counted as stays: it is its own record.
+/// `meal.delete`: the meal and the entries its items count as.
 public enum MealDelete: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var mealId: String
@@ -350,13 +423,21 @@ public enum MealDelete: Action {
         -> Change
     {
         guard let old = try await journal.record(.meals, id: i.mealId) else { throw UndoGone() }
-        return Change(
+        var change = Change(
             writes: [Writes.delete(.meals, id: old.id)], refs: [RecordRef(.meals, old.id)],
             undo: old.locked ? nil : [.restoreRecord(old, exists: false)])
+        if let (_, _, meal) = try await MealRules.existing(i.mealId, in: journal) {
+            OneEvent.delete(try await OneEvent.entries(of: meal, in: journal), from: &change)
+        }
+        return change
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Deleted that meal."
+        guard let (_, _, meal) = try await MealRules.existing(i.mealId, in: journal) else { return "Deleted that meal." }
+        let entries = try await OneEvent.entries(of: meal, in: journal)
+        let habits = try await journal.habits().filter { h in entries.contains { $0.viceID == h.id } }.map(\.name)
+        guard !habits.isEmpty else { return "Deleted that meal." }
+        return "Deleted \(meal.text) and its \(habits.formatted(.list(type: .and))) entry."
     }
 
     public static func words(_ code: RefusalCode) -> String? { MealRules.words(code) }
@@ -396,12 +477,14 @@ public enum MealCountAs: Action {
         return try await EntryLog.check(EntryLog.Input(habitId: habitId, quantity: 1), in: journal, ctx: ctx)
     }
 
-    /// The meal's day at its time, else when it was logged; never later than now.
+    /// The meal's day at its time; with none, when it was logged for today and noon of an earlier day. Never later than now.
     static func at(_ meal: Meal, ctx: ActionContext) -> Date {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = ctx.timeZone
         let logged = Date(timeIntervalSince1970: Double(meal.atMs) / 1000)
-        guard let day = DayKey(parsing: meal.day), let time = meal.time else { return min(logged, ctx.now) }
+        guard let day = DayKey(parsing: meal.day), let time = meal.time ?? (day < ctx.today ? "12:00" : nil) else {
+            return min(logged, ctx.now)
+        }
         let hm = time.split(separator: ":").compactMap { Int($0) }
         guard hm.count == 2 else { return min(logged, ctx.now) }
         let date = c.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hm[0], minute: hm[1]))

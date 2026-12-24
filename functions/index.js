@@ -23,7 +23,7 @@ const analyst = require('./analyst.js');
 const coachTalk = require('./coach_talk.js');
 const coachTurn = require('./coach_turn/turn.js');
 const coachLong = require('./coach_turn/long.js');
-const { eraseAllowance } = require('./coach_turn/erase.js');
+const { Allowance } = require('./coach_turn/allowance.js');
 
 initializeApp();
 
@@ -561,16 +561,17 @@ exports.readEntries = onCall({ ...CALLABLE, timeoutSeconds: 50 }, async (request
 });
 
 // The Swift app's coach: one streaming turn, routed then answered, gated by
-// consent and the daily allowance (coach_turn/). The frozen app never calls it.
+// the daily allowance (coach_turn/). The frozen app never calls it.
 // Logs only codes, counts and booleans (coach_turn/log.js).
 // Firebase's iOS library takes the callable's heartbeat, a line without data, for a corrupt answer and drops the turn,
 // so both streams keep themselves alive (coach_turn/turn.js, QUIET_MS).
 const STREAMED = { ...CALLABLE, heartbeatSeconds: null };
 const COACH_TURN_SDK_TIMEOUT_MS = 240000;
+const coachAllowance = new Allowance();
 exports.coachTurn = onCall({ ...STREAMED, timeoutSeconds: 270, memory: '512MiB' }, async (request, response) => {
   const client = anthropicClient(COACH_TURN_SDK_TIMEOUT_MS);
   return coachTurn.coachTurn(request, response, {
-    db: getFirestore(),
+    allowance: coachAllowance,
     client: client && UAT_KEY ? uat.metered(client, 'coachTurn', uatMeter) : client,
     requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
@@ -584,7 +585,7 @@ const COACH_LONG_SDK_TIMEOUT_MS = 340000;
 exports.coachLong = onCall({ ...STREAMED, timeoutSeconds: 360, memory: '1GiB' }, async (request, response) => {
   const client = anthropicClient(COACH_LONG_SDK_TIMEOUT_MS);
   return coachLong.coachLong(request, response, {
-    db: getFirestore(),
+    allowance: coachAllowance,
     client: client && UAT_KEY ? uat.metered(client, 'coachLong', uatMeter) : client,
     requireAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
     unauthenticated: () => new HttpsError('unauthenticated', 'Sign in to talk to your coach.'),
@@ -592,12 +593,9 @@ exports.coachLong = onCall({ ...STREAMED, timeoutSeconds: 360, memory: '1GiB' },
   });
 });
 
-// Part of the Swift app's account erase, run after it deletes keys/{uid}
-// (coach_turn/erase.js). Logs only the outcome code.
-exports.eraseAllowance = onCall(CALLABLE, async (request) => {
-  const outcome = await eraseAllowance(request.auth?.uid, getFirestore());
-  logger.info('eraseAllowance', { outcome: outcome ?? 'ok' });
-  if (outcome === 'unauthenticated') throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (outcome === 'keyPresent') throw new HttpsError('failed-precondition', 'Delete the journal key first.');
+// A step of the Swift app's account erase with nothing left to erase: the allowance is never stored. It stays because a
+// deploy refuses to drop a live function.
+exports.eraseAllowance = onCall(CALLABLE, (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   return { ok: true };
 });

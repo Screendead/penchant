@@ -79,6 +79,12 @@ public struct ItemCount: Equatable, Sendable {
     public var amount: Double
     public var entry: String
 
+    public init(habit: String, amount: Double, entry: String) {
+        self.habit = habit
+        self.amount = amount
+        self.entry = entry
+    }
+
     static func read(_ v: JSONValue) -> ItemCount? {
         let m = CoachRead.map(v)
         guard let habit = CoachRead.text(m["habit"], 128), let amount = countIn(m["amount"]),
@@ -87,7 +93,7 @@ public struct ItemCount: Equatable, Sendable {
         return ItemCount(habit: habit, amount: amount, entry: entry)
     }
 
-    var json: JSONObject { JSONObject(["habit": .string(habit), "amount": numberOut(amount), "entry": .string(entry)]) }
+    public var json: JSONObject { JSONObject(["habit": .string(habit), "amount": numberOut(amount), "entry": .string(entry)]) }
 }
 
 public struct MealItem: Equatable, Sendable {

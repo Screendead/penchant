@@ -229,10 +229,10 @@ and `createdAt` only, an update changing `sealed` alone, read by `ownerID` with 
 (index `ownerID` asc, `createdAt` desc, checked by `IndexCoverageTests`). `accountState/{uid}`:
 `ownerID` and `createdAt`, and optionally the file envelope (at most 256 KiB), `level` (an integer from 1 that never
 falls) and the plaintext `consent` map `{version, areas, at}` (`version` an integer from 1, `areas` each of habits,
-food, training, mood, notes, health, calendar, findings at most once, `at` integer milliseconds), which `coachTurn`
-reads with the Admin SDK; only the owner writes, removing `consent` withdraws it, and a get by uid is allowed whether
-or not it exists. `allowances/{uid}`: plaintext `{day, used}`, written only by the server, which bypasses the rules;
-the owner may get it, and every client write, delete included, is refused. `screenDays`: one a day, which Screen Time
+food, training, mood, notes, health, calendar, findings at most once, `at` integer milliseconds), which the phone
+holds the coach to; only the owner writes, removing `consent` withdraws it, and a get by uid is allowed whether
+or not it exists. `allowances/{uid}`: nothing writes it (the coach counts in memory); the owner may get it, and every
+client write, delete included, is refused. `screenDays`: one a day, which Screen Time
 steps (15 to 180 minutes) were passed, born sealed in the field envelope with plaintext `ownerID` and `createdAt` only,
 an update changing `sealed` alone as steps are added (index as `coachThread`). `appState/{uid}`: the Swift app's own
 intake answers and chosen areas, shaped as `coachState` (file envelope, plaintext `rev` raised by one on each write, a

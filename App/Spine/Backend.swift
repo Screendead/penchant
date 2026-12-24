@@ -84,7 +84,7 @@ protocol JournalSource: AccountSource {
     var deviceFiles: URL? { get }
     /// Nil where backups cannot be made.
     var backups: (any BackupSource)? { get }
-    /// The consent kept where the server reads it, with `cache` as this phone's copy. Nil keeps it on this phone.
+    /// The consent kept with the account, with `cache` as this phone's copy. Nil keeps it on this phone.
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)?
     /// The household this account is in, its plans read from `sinceWeek`'s Monday. Nil where households are not read.
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>?

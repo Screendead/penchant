@@ -199,9 +199,11 @@ public enum EntryEdit: Action {
             content = c
         }
         let write = try Writes.updateEntry(id: old.id, measure: measure, createdAt: i.at, content: content, sealer: sealer)
-        return Change(
+        var change = Change(
             writes: [write], refs: [RecordRef(.activities, old.id)],
             undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: content != nil)])
+        try await OneEvent.foodFollows(old, quantity: i.quantity, at: i.at, in: journal, ctx: ctx, sealer: sealer, change: &change)
+        return change
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -238,9 +240,11 @@ public enum EntryDelete: Action {
     {
         guard let old = try await journal.entry(id: i.entryId) else { throw UndoGone() }
         // A locked entry's content is unknown here, so it cannot be made again: no undo.
-        return Change(
+        var change = Change(
             writes: [Writes.delete(.activities, id: old.id)], refs: [RecordRef(.activities, old.id)],
             undo: old.locked ? nil : [.recreateEntry(old)])
+        try await OneEvent.foodGoes(old.id, in: journal, sealer: sealer, change: &change)
+        return change
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

@@ -126,6 +126,9 @@ struct EntryPages: View {
                     if habit.strength != nil || strengthLine != nil || [.alcohol, .caffeine].contains(habit.category) {
                         LinkRow("Strength", value: strengthLine ?? "Read a label") { step = .label }
                     }
+                    if let editing, let (mealID, item) = journal.food(of: editing.id) {
+                        LinkRow(item.name, value: MealWords.figures([MealItemInput(item)], journal: journal)) { navigator.start(.mealEdit(id: mealID)) }
+                    }
                     if let editing {
                         LinkRow("What was going on", value: contextLine(journal.entry(editing.id) ?? editing)) { step = .context }
                     }

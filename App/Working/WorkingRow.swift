@@ -47,7 +47,7 @@ enum WorkingWords {
         case .timeout: "That took too long."
         case .busy: "Claude is busy."
         case .full: "That's too much to send at once."
-        case .noKey, .apiError, .appCheck: "Claude can't be reached."
+        case .noKey, .apiError, .appCheck: "The coach isn't working right now."
         case .enough: "You've used today's Claude time."
         case .refusal, .unsafe: "Claude won't answer that."
         case .notAboutJournalOrApp: "That isn't about your journal or the app."
@@ -103,6 +103,10 @@ struct FailureCard: View {
     var body: some View {
         CoachCard {
             Text(WorkingWords.failure(reason)).type(TypeScale.rowTitle)
+            // They may have been logging: a question needs no telling.
+            if WorkingWords.retries(reason), let messageID, let words = conversation.words(of: messageID), !words.hasSuffix("?") {
+                Text("Nothing was logged.").type(TypeScale.bodyL, .muted)
+            }
             if reason == .unverified || reason == .guest {
                 Pill("Verify", filled: true) { navigator.start(.needs) }
             } else if let messageID, WorkingWords.retries(reason) {
