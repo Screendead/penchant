@@ -252,7 +252,17 @@ function zoned(text, timeZone) {
 }
 const MOMENTS = ['at', 'start'];
 const TIMED = new Set(['entry.log', 'entry.edit', 'spend.log', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer']);
+// "Strength A, 30 min": the app shows a session's minutes beside its title.
+const MINUTES = /[\s,·(–-]*\b\d{1,3}[\s-]?min(?:ute)?s?\b\)?\s*$/i;
+function untimed(v) {
+  if (Array.isArray(v)) return v.map(untimed);
+  if (v == null || typeof v !== 'object') return v;
+  const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, untimed(x)]));
+  if (typeof v.title === 'string' && Array.isArray(v.groups)) out.title = v.title.replace(MINUTES, '') || v.title;
+  return out;
+}
 function readInput(tool, input, view) {
+  if (tool.id === 'plan.setWeek') return untimed(input);
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
 }
