@@ -104,9 +104,23 @@ import Store
         let said = input["text"]?.string ?? input["choices"]?.array.map { $0.compactMap(\.string).joined(separator: ", ") }
             ?? input["number"]?.number.map { n in "\(n.formatted())" + (scale.map { " out of \($0)" } ?? "") }
             ?? (input["yes"] == .bool(true) ? "yes" : input["yes"] == .bool(false) ? "no" : nil)
-        let about = ["push.overall": "Push you", "push.strength": "Push your strength", "push.food": "Push on food", "health.injuries": "Injuries", "schedule.days": "Days", "schedule.sessions": "Sessions a week"][id]
-        return [about ?? "Noted", said].compactMap { $0 }.joined(separator: ": ")
+        return [about[id] ?? "Noted", said].compactMap { $0 }.joined(separator: ": ")
     }
+
+    /// The questions the coach may answer for the person, by a short name.
+    private static let about = [
+        "goals.look": "Goals", "goals.main": "Goal", "goals.more": "Goals", "goals.sport": "Sport", "goals.number": "Number to hit",
+        "goals.date": "Date that matters", "health.conditions": "Conditions", "health.injuries": "Injuries", "health.meds": "Medicines",
+        "health.hrMeds": "Heart-rate medicine", "health.restingHr": "Resting heart rate", "body.sex": "Sex", "body.height": "Height, cm",
+        "body.goalWeight": "Goal weight", "diet.meals": "Meals a day", "diet.way": "Way of eating", "diet.pattern": "Way of eating",
+        "diet.avoid": "Won't eat", "diet.skill": "Cooking", "diet.weekday": "Cooking on a weekday", "diet.weekend": "Cooking at the weekend",
+        "diet.kit": "Cooking kit", "diet.cookFor": "Cooking for", "diet.leftovers": "The same dish twice", "diet.budget": "Food budget",
+        "schedule.days": "Days", "schedule.time": "Time of day", "schedule.minutes": "Minutes a session", "schedule.sessions": "Sessions a week",
+        "kit.have": "Kit", "kit.more": "Kit", "kit.gym": "Gym", "kit.gymKind": "Gym", "kit.budget": "Kit budget", "push.overall": "Push you",
+        "push.cardio": "Push on cardio", "push.strength": "Push your strength", "push.food": "Push on food", "push.sleep": "Push on sleep",
+        "push.habits": "Push on habits", "push.noExcuses": "No excuses", "style.tone": "Tone", "style.swearing": "Swearing",
+        "style.length": "Message length", "style.excuses": "Excuses", "style.praise": "Praise", "style.skip": "A skipped session",
+    ]
 
     // MARK: Words
 

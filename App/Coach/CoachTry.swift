@@ -26,6 +26,7 @@ import Store
 
     private static func change(_ journal: JournalModel) -> String {
         let lift = journal.scheduled().lazy.compactMap { snapshotOf($0.plan)?.spec.steps.first { $0.sets != nil && $0.variant != "warm-up" } }.first
-        return lift.map { "Swap the \(StepWords.name($0).lowercased()) for something else" } ?? "What should I eat tonight?"
+        let name = lift.map(StepWords.name).map { $0.hasPrefix("Romanian") ? $0 : $0.lowercased() }
+        return name.map { "Swap the \($0) for something else" } ?? "What should I eat tonight?"
     }
 }

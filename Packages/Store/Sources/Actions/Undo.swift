@@ -21,6 +21,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreRecord(SealedRecord, exists: Bool)
     /// `appState.areas` as it was; nil: the person had not chosen.
     case restoreAreas([String]?)
+    /// One intake answer as it was (nil: not answered), while it is still the one the action left.
+    case restoreAnswer(id: String, was: JSONValue?, left: JSONValue)
     /// The coach state's saved foods and usuals as they were, written over the `rev` read.
     case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
     /// The coach state's plan parts as a plan or session action found them.
@@ -177,15 +179,20 @@ public enum UndoAction: Action {
         guard let t = ctx.shelf?.token(input.token) else { return [.gone] }
         if ctx.now > t.expires { return [.expired] }
         let restoresFoods = t.steps.contains { if case .restoreFoods = $0 { true } else { false } }
+        let restoresAreas = t.steps.contains { if case .restoreAreas = $0 { true } else { false } }
         for (ref, expected) in t.expect {
-            // The coach state's fingerprint is the foods'; a plan step's own parts check is `stillAsLeft`, below.
+            // The coach state's fingerprint is the foods' and the app state's the areas'; other parts are checked below.
             if ref.collection == .coachState && !restoresFoods { continue }
+            if ref.collection == .appState && !restoresAreas { continue }
             let now = try await Fingerprint.current(ref, in: journal)
             if now == expected { continue }
             return [expected != nil && now == nil ? .gone : .changed]
         }
         for case .deleteHabit(let id) in t.steps where try await journal.hasEntries(habitID: id) {
             return [.hasEntries]
+        }
+        for case .restoreAnswer(let id, _, let left) in t.steps where try await IntakeAnswerSave.stored(id, in: journal) != left {
+            return [.changed]
         }
         for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         for case .restoreShelves(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
@@ -234,6 +241,8 @@ public enum UndoAction: Action {
                         : try Writes.recreateRecord(r, sealer: sealer))
             case .restoreAreas(let areas):
                 try await AreasSet.restore(areas, in: journal, ctx: ctx, sealer: sealer)
+            case .restoreAnswer(let id, let was, _):
+                try await IntakeAnswerSave.restore(id, was, in: journal, ctx: ctx, sealer: sealer)
             case .restoreFoods(let foods, let usuals):
                 try await FoodRules.commit(UndoAction.id, in: journal, ctx: ctx, sealer: sealer) { s in
                     s.foods = foods
