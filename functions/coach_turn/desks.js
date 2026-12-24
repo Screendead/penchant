@@ -261,7 +261,13 @@ function untimed(v) {
   if (typeof v.title === 'string' && Array.isArray(v.groups)) out.title = v.title.replace(MINUTES, '') || v.title;
   return out;
 }
-function readInput(tool, input, view) {
+// "Knee fine as of 2026-12-24": what is written down for a person to read has its days in words.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const inWords = (s) => s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (day, y, m, d) => (realDay(day) && MONTHS[m - 1] ? `${Number(d)} ${MONTHS[m - 1]} ${y}` : day));
+const READ = ['text', 'why', 'note'];
+const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, READ.includes(k) && typeof v === 'string' ? inWords(v) : v]));
+function readInput(tool, raw, view) {
+  const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
   if (tool.id === 'plan.setWeek') return untimed(input);
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
