@@ -1,15 +1,17 @@
+import Actions
 import CoachPhone
 import XCTest
 
 @testable import Penchant
 
-/// Who answers a sentence: logged here at once, answered here, or Claude. Nothing half-read is answered by the phone.
+/// Who answers a sentence: logged here at once, logged here once Claude has found its food, answered here, or Claude.
+/// Nothing half-read is answered by the phone.
 @MainActor final class PhoneTierTests: XCTestCase {
-    private enum Does { case logs, card, answers, claude }
+    private enum Does { case logs, food, foodCard, answers, claude }
 
     private static let sentences: [(String, Does)] = [
-        ("2 coffees", .logs), ("had a couple of coffees", .logs), ("a glass of wine", .logs), ("Had two coffees and a vape", .logs),
-        ("2 glasses of wine last night", .card),
+        ("2 vapes", .logs), ("2 coffees", .food), ("had a couple of coffees", .food), ("a glass of wine", .food),
+        ("Had two coffees and a vape", .food), ("2 glasses of wine last night", .foodCard),
         ("What\u{2019}s next today?", .answers), ("what's next", .answers), ("what do I need to do today?", .answers),
         ("how many coffees today?", .answers), ("open settings", .answers), ("how do I add a habit?", .answers),
         ("where is the shopping list?", .answers), ("turn on check-ins", .answers), ("check in with me twice a day", .answers),
@@ -30,9 +32,13 @@ import XCTest
             let before = journal.entries.count
             let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
             let reply = await PhoneTier().answer(said, spoken: false, context: context)
-            let logged = reply.blocks.contains { if case .receipt(_, _?, false) = $0.kind { true } else { false } }
-            let card = reply.blocks.contains { if case .review = $0.kind { true } else { false } }
-            let got: Does = reply.handOff != nil ? .claude : logged ? .logs : card ? .card : .answers
+            let whole = reply.handOff?.whole != nil
+            if whole { XCTAssertEqual(journal.entries.count, before, "\(said) waits for its food") }
+            // What the phone does by itself, which is all there is with no Claude.
+            let blocks = await reply.byPhone()
+            let logged = blocks.contains { if case .receipt(_, _?, false) = $0.kind { true } else { false } }
+            let card = blocks.contains { if case .review = $0.kind { true } else { false } }
+            let got: Does = whole ? (logged ? .food : card ? .foodCard : .claude) : reply.handOff != nil ? .claude : logged ? .logs : .answers
             XCTAssertEqual(got, does, said)
             if does != .answers || reply.handOff != nil { continue }
             XCTAssertFalse(reply.blocks.isEmpty, said)
@@ -47,14 +53,37 @@ import XCTest
             let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
             for said in CoachTry.words(journal, asksClaude: false) {
                 let reply = await PhoneTier().answer(said, spoken: false, context: context)
-                XCTAssertNil(reply.handOff, said)
-                XCTAssertFalse(reply.blocks.isEmpty, said)
+                XCTAssertTrue(reply.handOff == nil || reply.handOff?.whole != nil, said)
+                let blocks = await reply.byPhone()
+                XCTAssertFalse(blocks.isEmpty, said)
             }
             for asked in CoachTry.words(journal, asksClaude: true).dropFirst() {
                 let reply = await PhoneTier().answer(asked, spoken: false, context: context)
                 XCTAssertNotNil(reply.handOff, asked)
             }
         }
+    }
+
+    /// Had again, a drink is what it was last time, as many times over, with nobody asked.
+    func testADrinkHadBeforeIsLoggedAtOnceWithItsFood() async throws {
+        let journal = await PreviewJournal.model()
+        let wine = try XCTUnwrap(journal.habits.first { $0.name == "Wine" })
+        let glass = MealItemInput(
+            name: "Wine", amount: 175, unit: "ml", nutrients: ["kcal": 140, "alcoholG": 18],
+            counts: [MealCountInput(habitId: wine.id, quantity: 1, note: "with Sam")])
+        _ = await journal.run(MealLog.self, MealLog.Input(day: journal.today.text, time: "08:00", text: "Wine", items: [glass]), via: .coach)
+        for _ in 0..<100 where journal.meals.last?.meal.text != "Wine" { try await Task.sleep(for: .milliseconds(20)) }
+
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        let reply = await PhoneTier().answer("3 glasses of wine", spoken: false, context: context)
+        XCTAssertNil(reply.handOff)
+        guard case .meal(let again)? = reply.blocks.lazy.compactMap({ block -> ReviewItem.Kind? in
+            block.did.flatMap { FoodCoach.decode(MealLog.Input.self, $0.input) }.map { .meal($0) }
+        }).first else { return XCTFail("\(reply.blocks)") }
+        XCTAssertEqual(again.items.map(\.amount), [525])
+        XCTAssertEqual(again.items[0].nutrients?["kcal"], 420)
+        XCTAssertEqual(again.items[0].counts, [MealCountInput(habitId: wine.id, quantity: 3)])
+        XCTAssertEqual(again.time, journal.timeWords(journal.clock()))
     }
 
     /// With no Claude to ask, what the phone did read is still there to tick; words that change something are not

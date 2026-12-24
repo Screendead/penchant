@@ -21,6 +21,9 @@ import AVFoundation
     static var voiceOn: Bool { on(Key.voice, unset: true) }
     static var speakerOn: Bool { on(Key.speaker, unset: false) }
 
+    /// Tests run whole sessions, on a Mac someone is using.
+    private static let mute = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     private let synthesizer = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -67,6 +70,7 @@ import AVFoundation
     }
 
     private func borrow() -> Bool {
+        guard !Self.mute else { return false }
         quiet?.cancel()
         let session = AVAudioSession.sharedInstance()
         do {

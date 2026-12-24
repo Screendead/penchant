@@ -46,7 +46,7 @@ enum PhoneTierRenders {
                 journal.patterns = model
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
-                answers[name] = await PhoneTier().answer(said, spoken: false, context: context).blocks
+                answers[name] = await PhoneTier().answer(said, spoken: false, context: context).byPhone()
             }
         ) { _ in
             Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }.environment(held[name] ?? PatternsModel())
@@ -127,7 +127,7 @@ enum PhoneTierRenders {
             prepare: { journal in
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
-                answers[name] = await PhoneTier().answer(said, spoken: false, context: context).blocks
+                answers[name] = await PhoneTier().answer(said, spoken: false, context: context).byPhone()
             }
         ) { _ in
             Thread(said: said, blocks: answers[name] ?? []) { EmptyView() }
@@ -141,7 +141,7 @@ enum PhoneTierRenders {
             prepare: { journal in
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())
-                var blocks = await PhoneTier().answer(said, spoken: false, context: context).blocks
+                var blocks = await PhoneTier().answer(said, spoken: false, context: context).byPhone()
                 if let i = blocks.firstIndex(where: { if case .moodWheel = $0.kind { true } else { false } }),
                     case .moodWheel(let n, let outOf) = blocks[i].kind, let w = MoodVocabulary.shared.word(word)
                 {

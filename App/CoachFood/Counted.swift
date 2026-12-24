@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Engine
 import Foundation
 import Store
@@ -42,6 +43,46 @@ extension JournalModel {
             if let item = meal.items.first(where: { ($0.counts ?? []).contains { $0.entry == entryID } }) { return (id, item) }
         }
         return nil
+    }
+
+    /// Whether the habit counts something eaten or drunk: its kind says so, its name does where it has none, or the food
+    /// log has something it counted.
+    func isEaten(_ habitID: String) -> Bool {
+        guard let habit = habit(habitID) else { return false }
+        switch habit.category == .other ? BackupRestore.guessCategory(habit.name) : habit.category {
+        case .alcohol, .caffeine, .food: return true
+        default: return meals.contains { $0.meal.items.contains { ($0.counts ?? []).contains { $0.habit == habitID } } }
+        }
+    }
+
+    /// What a line read on the phone is as food: the last thing of that name its habit counted, or the saved food that
+    /// counts to it, as many times over. Nil leaves its figures to Claude: the phone never guesses one.
+    func knownFood(_ line: LogLine) -> MealLog.Input? {
+        guard let said = line.name, let item = lastFood(said, line.input.habitId) ?? savedFood(said, line.input.habitId) else { return nil }
+        let meal = MealLog.Input(
+            day: line.day.text, time: timeWords(line.input.at ?? clock()), text: item.name, items: [item]
+        ).counted(line.input.quantity)
+        // Past what one item may hold, the count is still right alone.
+        guard meal.items[0].amount <= 5000, (meal.items[0].nutrients?[Nutrient.kcal.rawValue] ?? 0) <= 8000 else { return nil }
+        return meal
+    }
+
+    private func lastFood(_ said: String, _ habitID: String) -> MealItemInput? {
+        meals.reversed().lazy.flatMap(\.meal.items).first { item in
+            guard let counts = item.counts, counts.count == 1, counts[0].habit == habitID, counts[0].amount > 0 else { return false }
+            return !item.nutrients.values.isEmpty && FoodMatcher.same(item.name, said)
+        }.map { MealItemInput($0) }
+    }
+
+    private func savedFood(_ said: String, _ habitID: String) -> MealItemInput? {
+        guard let food = coachState.foods.first(where: { FoodMatcher.same($0.name, said) }), !food.weightless,
+            let counts = food.counts, counts.habits.count == 1, counts.habits[0].habit == habitID, counts.habits[0].amount > 0
+        else { return nil }
+        let figures = food.per100.scaled(counts.size / 100).values
+        return MealItemInput(
+            name: food.name, amount: counts.size, unit: food.unit.rawValue, est: food.source == .estimate,
+            nutrients: Dictionary(uniqueKeysWithValues: figures.map { ($0.key.rawValue, $0.value) }), food: true,
+            counts: [MealCountInput(habitId: habitID, quantity: counts.habits[0].amount)])
     }
 
     /// "Booze, 1 drink", for each habit `items` count to.

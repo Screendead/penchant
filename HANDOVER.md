@@ -50,9 +50,10 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 - **A drink is food and a habit's entry, one event** (Jack, 2026-12-24: "it's also a food, so it has nutrients and amounts
   and stuff. the previous app's coach did that"; the plan said so and it was never built). `OneEvent` (Actions) saves,
   changes, moves, deletes and undoes the two together; a meal has its first entry's id. The coach sends each such thing as
-  one `meal.log` whose item carries `counts`. Not brought over from the older app: "counted by what it holds" for food
-  typed on the Food page without the coach, matching a tap to what the coach is told after it, and a habit's usual food
-  (cut by the plan).
+  one `meal.log` whose item carries `counts`. A short line the phone reads itself ("glass of wine") goes in at once with
+  the food it had last time, asks Claude for it the first time, and goes in as the entry alone when Claude cannot be
+  asked. Not brought over from the older app: "counted by what it holds" for food typed on the Food page without the
+  coach, matching a tap to what the coach is told after it, and a habit's usual food (cut by the plan).
 - The simulated user test of 2026-12-17 is done: `docs/uat/2026-12-17/README.md` (index, themes, limits). Its
   harness is on the `tools/uat`, `tools/uat-harness`, `tools/uat-health` and `tools/uat-functions` branches.
 - Rebuild: plan approved 2026-12-18 (`docs/rebuild/plan/`); milestones in Next. The second person's phone keeps the
@@ -209,10 +210,21 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **Where it stands (2026-12-24, 15:40).** Every fault of the check is fixed or waits on hardware, with 44 more
-     found while driving. The build is on Jack's phone ("Yes, install it"); its first 75 seconds logged no refused read
-     or write, and production has every index it needs. Next: his ten minutes with the Watch on, then whatever they
-     turn up, before anything new.
+   - **Where it stands (2026-12-24, 23:00).** The Swift app was on Jack's phone from 15:32 to 22:21. What sent it back
+     was the coach: it had never worked live, then it left part of a sentence out, then logged a drink without its
+     food. All three are fixed (#842 to #844 on `master`, #841 here). It goes back when he says so, then his ten minutes
+     with the Watch on.
+   - **What the older coach does and this one cannot**, found that night by comparing the two servers' tools. The approved
+     plan keeps every one (`coach-kit-and-actions.md` 3.4, "Coach-only records"; `coach-brain.md` 3):
+     - remember or forget a note, and use the ones the older coach kept (`coachState.memory` is stored and restored,
+       never sent, and "What your coach remembers" has no page);
+     - look something up on the web;
+     - speak first about a session just logged (`know/debrief.md` is read only when the person brings it up);
+     - commend, and grade a finished week;
+     - take a commitment, and settle it;
+     - suggest something to buy;
+     - set itself a check-in; ask its own intake question or mark an answer out of date.
+     Before any rebuilt area is called done, read what the older app does (`docs/product/` on `master`) and try both.
    - **In, and used on the Simulator** with the real coach on a journal of 5,000 to 10,000 entries: Today, one-tap
      logging, the label reader, the three themes, food, dinners and shopping, the plan, a whole session on the phone
      alone and another on the Watch alone, History, the weekly review, Call it, the letter, and the coach changing all

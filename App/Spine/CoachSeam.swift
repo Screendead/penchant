@@ -196,6 +196,8 @@ struct CoachAsk: Sendable {
     var hint: ParseHint?
     /// Which of talk's coaches the words are for, when they make it plain.
     var domain: TalkDomain?
+    /// Set when the phone read every word and only the food is asked for.
+    var whole: ReadWhole?
 }
 
 /// What the router decided on the phone. `ability` nil: the server's router chooses.
