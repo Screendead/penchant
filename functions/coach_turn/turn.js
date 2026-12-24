@@ -509,6 +509,13 @@ function propose(turn, call, no) {
   const target = SUBJECT[act.id];
   const again = target ? actions.findIndex((a) => a.tool === act.id && target.every((k) => a.input[k] === input[k])) : -1;
   if (again >= 0) actions.splice(again, 1);
+  // A drink's entry carries its food with it, so a change to the food alone, made before, gives way.
+  if (act.id === 'entry.edit' || act.id === 'entry.delete') {
+    const food = view.twins.filter((t) => t.entryId === input.entryId).map((t) => t.mealId);
+    for (let i = actions.length - 1; i >= 0; i--) {
+      if (/^meal\.(fix|delete)$/.test(actions[i].tool) && food.includes(actions[i].input.mealId)) actions.splice(i, 1);
+    }
+  }
   actions.push({ tool: act.id, input });
   return { content: proposed };
 }

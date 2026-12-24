@@ -24,7 +24,7 @@ const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
 
 // [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
 const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`];
-const MEAL = ['meal.log', 'log_meal', 'Log a meal they had: day, time (HH:mm) when they say, text their words, items.'];
+const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
   ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names.'],
@@ -197,7 +197,10 @@ function idRefusal(input, sent) {
     if (v == null) continue;
     for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
   }
-  if (Array.isArray(input.items)) for (const i of input.items) if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+  for (const i of Array.isArray(input.items) ? input.items : []) {
+    if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+    for (const c of Array.isArray(i?.counts) ? i.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
+  }
   return null;
 }
 
@@ -226,8 +229,13 @@ function checkView(parts, card, actions) {
   let live = plan.live ?? null;
   if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
   const at = { date: now.day, time: now.time };
+  // A drink's entry and the meal of that one thing change together, so a turn changes one of them.
+  const twins = (parts.meals?.meals ?? []).filter((m) => m?.items?.length === 1)
+    .flatMap((m) => (m.items[0].counts ?? []).map((c) => ({ mealId: m.id, entryId: c.entryId })));
   return {
     now: at,
+    twins,
+    changing: new Set(actions.filter((a) => /^entry\.(edit|delete)$/.test(a.tool)).map((a) => a.input.entryId)),
     zone: card.timeZone,
     habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
     sent: stringsIn(parts),
@@ -305,6 +313,8 @@ function refusalCode(tool, input, view) {
     const unknown = idRefusal(input, view.sent);
     if (unknown) return unknown;
   }
+  if ((id === 'meal.fix' || id === 'meal.delete') &&
+    view.twins.some((t) => t.mealId === input.mealId && view.changing.has(t.entryId))) return 'follows';
   if (tool.frozen) {
     if (!view.setUp && id !== 'session.decide') return 'no_plan';
     const refs = view.context.specs;
@@ -358,6 +368,7 @@ const HINTS = {
   unknown_habit: 'use a habit\'s id as parts.habits gives it',
   gone: 'use an id or name the phone sent; look_up the part that lists it',
   no_item: 'use an id parts.kitchen lists',
+  follows: 'you already change that drink\'s entry, and its food follows',
   no_session: 'use a session\'s ref as parts.plan gives it',
   same_name: 'they already have a habit of that name',
   future: 'that day is still to come',

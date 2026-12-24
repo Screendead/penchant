@@ -1,7 +1,8 @@
 'use strict';
 
 // Says everyday logging sentences to coachTurn and scores what it would log: every habit the words name is there in the
-// right amount, nothing is logged that was not said, and the food is there too. Prints each miss and the share right.
+// right amount, nothing is logged that was not said, the food is there too, and what a habit counts that is eaten or drunk
+// is one row with its figures, never two. Prints each miss and the share right.
 // Run: ANTHROPIC_API_KEY=... UAT_SPEND_FILE=... UAT_SPEND_CAP_USD=2 node functions/tools/coach-log-trial.js [times] [only words containing]
 
 const Anthropic = require('@anthropic-ai/sdk');
@@ -80,14 +81,30 @@ const SAID = [
 function misses(want, foods, extra, habits, r) {
   const out = [];
   // The log specialist names a habit by its number, a desk by its id.
-  const logs = r.actions.filter((a) => a.tool === 'entry.log').map(({ input: e }) => ({ ...e, habit: e.habit ?? habits.findIndex(([id]) => id === e.habitId) + 1, amount: e.amount ?? e.quantity }));
-  const meals = JSON.stringify(r.actions.filter((a) => a.tool === 'meal.log').map((a) => [a.input.text, (a.input.items ?? []).map((i) => i.name)]));
+  const number = (e) => e.habit ?? habits.findIndex(([id]) => id === e.habitId) + 1;
+  const meals = r.actions.filter((a) => a.tool === 'meal.log').map((a) => a.input);
+  const counted = meals.flatMap((m) => m.items.flatMap((item) => (item.counts ?? [])
+    .map((c) => ({ habit: number(c), amount: c.quantity, date: m.day, time: m.time ?? '19:05', item }))));
+  const alone = r.actions.filter((a) => a.tool === 'entry.log').map(({ input: e }) => ({ ...e, habit: number(e), amount: e.amount ?? e.quantity }));
+  const logs = [...counted, ...alone];
+  const eaten = JSON.stringify(meals.map((m) => [m.text, m.items.map((i) => i.name)]));
   habits.forEach(([, name], i) => {
     const got = logs.filter((e) => e.habit === i + 1).reduce((n, e) => n + e.amount, 0);
     const [least, most] = [want[name] ?? 0].flat().length === 2 ? want[name] : [want[name] ?? 0, want[name] ?? 0];
     if (got < least || got > most) out.push(`${name} ${got}, not ${least === most ? least : `${least} to ${most}`}`);
   });
-  for (const f of foods) if (!f.test(meals)) out.push(`no ${f.source} eaten`);
+  for (const f of foods) if (!f.test(eaten)) out.push(`no ${f.source} eaten`);
+  const holds = { alcohol: ['alcoholG', 2], caffeine: ['caffeineMg', 20], sugar: ['kcal', 20] };
+  for (const [i, [, name, , category]] of habits.entries()) {
+    const [key, least] = holds[category] ?? [];
+    if (key) for (const e of alone.filter((x) => x.habit === i + 1)) out.push(`${name} ${e.amount} with no food`);
+    for (const { item } of counted.filter((x) => x.habit === i + 1)) {
+      if (!key) out.push(`${item.name} is not food`);
+      else if (!((item.nutrients?.[key] ?? 0) >= least && item.nutrients.kcal > 0)) out.push(`${item.name} has ${JSON.stringify(item.nutrients)}`);
+    }
+  }
+  const named = meals.flatMap((m) => m.items.map((i) => i.name.toLowerCase()));
+  if (new Set(named).size < named.length) out.push(`twice: ${named}`);
   const day = new Date(Date.UTC(2026, 11, 23) - (extra?.day ?? 0) * 86400000).toISOString().slice(0, 10);
   const when = logs.map((e) => (e.at ?? `${e.date}T${e.time}`).slice(0, 16));
   if (when.some((w) => w.slice(0, 10) !== day && /^\d{4}/.test(w))) out.push(`on ${when}, not ${day}`);
