@@ -27,6 +27,7 @@ struct PlanScreen: View {
             }
             PlanStrip(days: days, sessions: sessions, picked: $picked).padding(.top, Space.xl)
             list(sessions)
+            YouSaid()
             TimelineView(.everyMinute) { t in ChangedToday(minute: t.date) }
             AddButton("Add a session") { navigator.start(.addSession) }.padding(.top, Space.s)
         }

@@ -394,7 +394,10 @@ enum TrackArea: String, CaseIterable, Sendable {
         let health = services.health, files = journal.healthFiles
         Task { await health.refresh(files) }
         let conversation = conversation
-        Task { await RecordKeeper.keep(journal, conversation) }
+        Task {
+            await RecordKeeper.keep(journal, conversation)
+            if let conversation, let coach { await CoachOpens.open(conversation, coach) { self.sessionHost.run != nil } }
+        }
     }
 
     /// The conversation and the coach for an open journal, with everything that sends or writes for them.
@@ -419,6 +422,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         HabitNames.attach(model, coach)
         TypedDinnerFiller.attach(model, coach)
         PlanTurn.attach(conversation, coach)
+        CoachOpens.attach(conversation, coach) { [weak self] in self?.sessionHost.run != nil }
         coach.session = SessionCoach(context: conversation.context, coach: coach)
         sessionHost.coach = coach.session
         return conversation

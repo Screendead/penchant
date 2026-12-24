@@ -94,6 +94,9 @@ public enum Trigger: String, Codable, Sendable {
     case breach
     /// The coach runs the plan and a week it serves is not written, or the setup questions were just finished.
     case weekStart, intakeDone
+    /// The coach speaks first: about a session just logged, with the verdict on a week that is over, or because a check-in
+    /// it set came due.
+    case afterSession, weekReview, checkInDue
 }
 
 public enum CoachCallable: String, Sendable { case coachTurn, coachLong }

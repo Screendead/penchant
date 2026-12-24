@@ -25,7 +25,13 @@ struct BlockView: View {
         case .text(let words):
             TranscriptLine(words, role: .coach)
         case .receipt(let words, _, let refused):
-            if refused { Text(words).type(TypeScale.bodyL, .muted) } else { ChangesCard(rows: ChangeRow.rows([block])) }
+            if refused {
+                Text(words).type(TypeScale.bodyL, .muted)
+            } else if BookCard.draws(block) {
+                BookCard(block: block)
+            } else {
+                ChangesCard(rows: ChangeRow.rows([block]))
+            }
         case .review(_, let items) where OneToSave.fits(items):
             OneToSave(item: items[0]) { row in Task { await conversation.saveReview(block, [row]) } }
         case .review(let heard, let items):

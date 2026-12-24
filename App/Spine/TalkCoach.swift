@@ -7,8 +7,8 @@ struct TalkCoach: AbilityHandling {
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] {
         let journal = context.journal
         // One day of the meal plan is asked for by the phone itself, and reads food only.
-        guard ask.trigger != .planDay else { return await TalkParts.parts(TalkParts.food + ["intake"], journal: journal) }
-        var names = Set(["habits", "foodToday", "trainingNow", "checkIns"]).union(attach)
+        guard ask.trigger != .planDay else { return await TalkParts.parts(TalkParts.food + ["intake", "remembered"], journal: journal) }
+        var names = Set(["habits", "foodToday", "trainingNow", "checkIns", "remembered", "coachBook"]).union(attach)
         if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
         if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food + ["intake"]) }
         if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake"]) }

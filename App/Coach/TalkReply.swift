@@ -151,7 +151,10 @@ import Store
             return (action.input["logID"] ?? action.input["logId"])?.string.map { .route(.sessionLog(id: $0)) }
         case "child": return .route(action.input["childId"]?.string.map { .child(id: $0) } ?? .children)
         case "spend": return .route(.shopping)
-        case "plan", "session": return .route(.trainingPlan)
+        case "coach" where [CoachRemember.id, CoachForget.id, CoachAskQuestion.id].contains(where: { $0.rawValue == action.tool }), "reminder":
+            return .route(.trainingAbout)
+        case "plan", "session", "commitment": return .route(.trainingPlan)
+        case "owed", "workout": return .route(.trainingProgress)
         case "training", "coach": return .route(.trainingSettings)
         case "intake": return .route(.trainingAbout)
         case "shopping": return .route(.shopping)

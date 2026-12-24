@@ -10,7 +10,7 @@ import Foundation
             let domain: TalkDomain? =
                 switch ask.trigger {
                 case .planDay: .food
-                case .breach, .weekStart, .intakeDone: .train
+                case .breach, .weekStart, .intakeDone, .afterSession, .weekReview, .checkInDue: .train
                 default: ability == .talk ? Self.domain(PhoneTier.plain(ask.text)) : nil
                 }
             return RoutePlan(
@@ -34,7 +34,7 @@ import Foundation
         case .note, .olderNotes: .notes
         case .tidyTags: .tags
         case .habitNames: .names
-        case .planDay, .breach, .weekStart, .intakeDone: .talk
+        case .planDay, .breach, .weekStart, .intakeDone, .afterSession, .weekReview, .checkInDue: .talk
         case .escalate: .look
         case .weekReady: .week
         case .message, .retry, .notWhatIMeant: nil

@@ -37,7 +37,7 @@ struct ChangeRow: Identifiable {
         var follows = false
         for block in blocks {
             switch block.kind {
-            case .receipt(let words, _, false):
+            case .receipt(let words, _, false) where !BookCard.draws(block):
                 if inPlan(block), let at = rows.firstIndex(where: { inPlan($0.blocks[0]) && $0.words == Self.words(block, words) }) {
                     rows[at].blocks.append(block)
                 } else {

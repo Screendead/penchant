@@ -102,8 +102,10 @@ struct AboutYouScreen: View {
         let answers = answers
         let age = journal.trainingProfile.map { journal.today.year - Int($0.birthYear) }
         FlowSteps(asking) { asked in
-            if let question = IntakeItem.all.first(where: { $0.id == asked }) {
+            if let asked, let question = IntakeItem.all.first(where: { $0.id == asked }) ?? own(asked) {
                 IntakePage(question: question, given: answers[question.id]) { asking = nil }
+            } else if let asked, KeptPage.holds(asked, journal.coachState) {
+                KeptPage(id: asked) { asking = nil }
             } else {
                 SettingsPage(title: "About you") {
                     RowGroup {
@@ -112,10 +114,13 @@ struct AboutYouScreen: View {
                             LinkRow(q.title, value: q.words(answers[q.id])) { asking = q.id }
                         }
                     }
+                    CoachKeeps { asking = $0 }
                 }
             }
         }
     }
+
+    private func own(_ id: String) -> IntakeItem? { journal.appState.intake.coachQuestions.first { $0.id == id }.map(IntakeItem.init) }
 
     private var weight: String? {
         journal.weighIns.max { $0.weighIn.atMs < $1.weighIn.atMs }.map { BodyWords.mass($0.weighIn.kg, settings.units, journal) }

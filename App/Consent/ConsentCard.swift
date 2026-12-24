@@ -73,7 +73,7 @@ enum ConsentWords {
         switch area {
         case .habits: "Habits and urges: names, amounts, times"
         case .food: "Food: meals, kitchen, plan"
-        case .training: "Training: plan, sessions, weights"
+        case .training: "Training: plan, sessions, weights, what your coach has noted"
         case .mood: "Mood: check-ins and words"
         case .notes: "Notes: what you wrote, on entries and days"
         case .health: "Health: daily summaries (sleep, steps, heart rate, workouts)"
@@ -87,7 +87,7 @@ enum ConsentWords {
         switch area {
         case .habits: "Each entry and urge with its time. \"Coffee, 3 cups, 08:10\""
         case .food: "Meals, what is in the kitchen, the week's plan. \"Lunch: chicken wrap, 540 kcal\""
-        case .training: "The plan and each session's sets. \"Squat 3×5 at 80 kg, felt easy\""
+        case .training: "The plan, each session's sets, and what you told your coach to remember. \"Squat 3×5 at 80 kg, felt easy\""
         case .mood: "Each check-in's words and time. \"Low, tired at 21:00\""
         case .notes: "Notes as you wrote them. \"Long day, skipped lunch\""
         case .health: "One summary a day, never single readings. \"Slept 6 h 40, 8,200 steps\""

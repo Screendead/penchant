@@ -2,8 +2,8 @@ import Engine
 import Store
 import SwiftUI
 
-/// A notification at each planned session's time, and at 09:00 "How do you feel today?" the morning after one was done.
-/// They name no exercise: a Lock Screen is read by others.
+/// A notification at each planned session's time, at 09:00 "How do you feel today?" the morning after one was done, and at
+/// each time the coach said it would ask after them. They name no exercise: a Lock Screen is read by others.
 @MainActor struct SessionReminders {
     let journal: JournalModel
     let settings: SettingsModel
@@ -15,15 +15,21 @@ import SwiftUI
         guard await notifier.permission() == .allowed else { return }
         let wanted = planned()
         let ids = Set(wanted.map(\.id))
-        let stale = await notifier.pending().filter { [.sessionDue, .morningCheck].contains($0.kind) && !ids.contains($0.id) }
+        let stale = await notifier.pending().filter { [.sessionDue, .morningCheck, .coachCheckIn].contains($0.kind) && !ids.contains($0.id) }
         if !stale.isEmpty { await notifier.cancel(ids: stale.map(\.id)) }
         for notification in wanted { await notifier.scheduleWithinBudget(notification, days: journal.days) }
     }
 
     func planned() -> [PlannedNotification] {
-        guard let profile = journal.trainingProfile else { return [] }
         let now = journal.clock()
         var out: [PlannedNotification] = []
+        if !settings.allRemindersOff {
+            for c in journal.coachState.checkIns where c.at > now {
+                guard let text = c.text else { continue }
+                out.append(PlannedNotification(id: "coach-\(c.atMs)", kind: .coachCheckIn, fireAt: c.at, title: "Your coach", body: text))
+            }
+        }
+        guard let profile = journal.trainingProfile else { return out }
         if settings.isOn(.sessionReminders), profile.notify {
             let coming = journal.scheduled().filter { $0.at > now && $0.plan.kind != .snack && $0.ref != nil }
             // Two sessions at one time are one reminder.
