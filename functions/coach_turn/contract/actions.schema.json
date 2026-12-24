@@ -1660,7 +1660,7 @@
     },
     "meal.fix": {
       "policy": "confirm",
-      "refusals": ["amount","changed","future","gone","locked","long","shape","unit"],
+      "refusals": ["amount","archived","changed","future","gone","locked","long","shape","too_many_tags","unit","unknown_habit"],
       "input": {
         "type": "object",
         "properties": {
@@ -1920,6 +1920,45 @@
                 },
                 "food": {
                   "type": "boolean"
+                },
+                "counts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "habitId": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 9007199254740991.0,
+                        "x-refusal": "amount"
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "x-minUtf16": 1,
+                          "x-maxUtf16": 60,
+                          "x-refusal": "long"
+                        },
+                        "maxItems": 10,
+                        "x-refusal": "too_many_tags"
+                      },
+                      "note": {
+                        "type": "string",
+                        "pattern": "^[^\\r\\n]*$",
+                        "x-maxUtf16": 500,
+                        "x-refusal": "long"
+                      }
+                    },
+                    "required": ["habitId","quantity"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
                 }
               },
               "required": ["name","amount","unit"],
@@ -1934,7 +1973,7 @@
     },
     "meal.log": {
       "policy": "now",
-      "refusals": ["amount","changed","future","long","shape","unit"],
+      "refusals": ["amount","archived","changed","future","locked","long","shape","too_many_tags","unit","unknown_habit"],
       "input": {
         "type": "object",
         "properties": {
@@ -2189,6 +2228,45 @@
                 },
                 "food": {
                   "type": "boolean"
+                },
+                "counts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "habitId": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 9007199254740991.0,
+                        "x-refusal": "amount"
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "x-minUtf16": 1,
+                          "x-maxUtf16": 60,
+                          "x-refusal": "long"
+                        },
+                        "maxItems": 10,
+                        "x-refusal": "too_many_tags"
+                      },
+                      "note": {
+                        "type": "string",
+                        "pattern": "^[^\\r\\n]*$",
+                        "x-maxUtf16": 500,
+                        "x-refusal": "long"
+                      }
+                    },
+                    "required": ["habitId","quantity"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
                 }
               },
               "required": ["name","amount","unit"],

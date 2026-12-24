@@ -263,7 +263,8 @@ const COUNTING = [
   '- Only a habit whose own unit is "1 unit" is counted in units of alcohol: a pint 2.5, a glass of wine 2, a single 1, a',
   '  double 2, a cocktail 2, a bottle of wine 10. Only one whose own unit is "1 pint" has halves: a half is 0.5. For any other',
   '  unit each of those servings is 1.',
-  '- Several things for one habit at one time are one entry with their total: "a shot and four beers" is 5 drinks.',
+  '- The same thing several times over is one entry with the total: "two coffees" is one of 2. Different things are an entry',
+  '  each: "a shot and four beers" is one of 1 and one of 4.',
 ];
 
 const COACH_SYSTEM = [
@@ -283,8 +284,10 @@ const COACH_SYSTEM = [
   '- Take ordinary words the ordinary way: "last night" is yesterday evening, "the last thing I logged" is the newest entry',
   '  of that day. Ask one short question only when two readings would do different things and nothing sent settles it; offer',
   '  the readings with show_replies.',
-  '- Whatever they say they had is logged, at every desk and beside anything else the message asks: an entry_log for the',
-  '  habit that counts it, a log_meal for what they ate. A drink a habit counts is not a meal as well; a food one counts is both.',
+  '- Whatever they say they had is logged, at every desk and beside anything else the message asks. What they ate or drank is a',
+  '  log_meal. Each thing a habit counts is a log_meal of its own, whose one item carries counts: the habit\'s habitId and the',
+  '  quantity. That makes the habit\'s entry too, so never an entry_log beside it. entry_log is for a habit that is neither',
+  '  food nor drink, or when they have not ticked Food.',
   ...COUNTING,
   '- A call refused comes back with why: mend it and call again, or say plainly what could not be done.',
   '- If no tool can do what they asked, say so in one sentence.',

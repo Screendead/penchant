@@ -24,7 +24,7 @@ const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
 
 // [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
 const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`];
-const MEAL = ['meal.log', 'log_meal', 'Log a meal they had: day, time (HH:mm) when they say, text their words, items.'];
+const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
   ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names.'],
@@ -197,7 +197,10 @@ function idRefusal(input, sent) {
     if (v == null) continue;
     for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
   }
-  if (Array.isArray(input.items)) for (const i of input.items) if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+  for (const i of Array.isArray(input.items) ? input.items : []) {
+    if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
+    for (const c of Array.isArray(i?.counts) ? i.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
+  }
   return null;
 }
 

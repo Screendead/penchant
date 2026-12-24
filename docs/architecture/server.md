@@ -75,6 +75,11 @@ else).
     `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
   - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
     proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins.
+  - **A drink is one event** (`docs/fitness/one-event.md`; Jack, 2026-12-24: "it's also a food, so it has nutrients and
+    amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
+    that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
+    the habit's entry with it. `log` writes `counts` by the habit's number in the card, the desks by `habitId`. An entry
+    alone is for what is neither food nor drink, or a person who has not ticked Food.
   - `log` (`log_rows.js`) fills the phone's "Is this right?" card: entries, meals under Food, moods under Mood, weigh-ins. A
     wrong amount there is one tap to change and a missing row is never seen, so its rules ask for every row, where the
     older `readEntries` leaves out what it is unsure of, and its checks mend a row (a missing or future time, a note that is

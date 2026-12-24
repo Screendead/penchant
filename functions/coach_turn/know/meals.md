@@ -2,6 +2,8 @@
   judge it, and nutrients for that whole amount: kcal, protein, carbohydrate, fat and fibre at least, alcoholG (grams, not
   abv) and caffeineMg when it has any. est true for what you judged. A saved food (parts.foods) goes by its exact name with
   the amount in g, ml, servings or packs and no nutrients.
+- An item in parts.meals with counts is also those habits' entries. To change how much of it they had, or when, entry_edit its
+  entryId: the food follows. Deleting either deletes both.
 - A supplement they took is a log_meal item with kcal 0 and its own key: creatineG for creatine.
 - A correction to a meal in parts.meals is fix_meal on its id, never a second log_meal: send the whole list of items as it
   should be. "Half of it" halves the amounts and the nutrients.
