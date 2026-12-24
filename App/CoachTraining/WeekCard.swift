@@ -229,7 +229,7 @@ struct WeekCard: View {
     static func dose(_ x: StepSpec, journal: JournalModel) -> String {
         if let s = x.seconds { return s < 60 ? "\(s) s" : "\(Int((Double(s) / 60).rounded())) min" }
         let sets = [x.sets.map { "\($0)" }, x.reps].compactMap { $0 }.joined(separator: " × ")
-        return [sets, x.kg.map { "\(journal.number($0)) kg" }].compactMap { $0 }.joined(separator: " · ")
+        return [sets, x.kg.map(journal.loadWords)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

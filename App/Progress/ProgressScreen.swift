@@ -40,8 +40,13 @@ extension JournalModel {
         minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
     }
 
-    func kgWords(_ kg: Double) -> String {
-        "\(kg.formatted(.number.precision(.fractionLength(0...1)).locale(locale))) kg"
+    /// A load in the units the person lifts in.
+    func loadWords(_ kg: Double) -> String { SessionWords.load(kg, pounds: trainingProfile?.liftsInPounds == true) }
+
+    /// A session's whole lift, or a change in it, to the nearest unit it is worth reading in.
+    func liftedWords(_ kg: Double) -> String {
+        let pounds = trainingProfile?.liftsInPounds == true
+        return "\(number((pounds ? kg / 0.45359237 : kg).rounded())) \(pounds ? "lb" : "kg")"
     }
 }
 
@@ -59,7 +64,9 @@ struct LiftLine: Identifiable {
     var id: String { variant }
 }
 
-func liftLines(_ logs: [SessionLog], days: DayModel, today: DayKey, name: (String) -> String) -> [LiftLine] {
+func liftLines(
+    _ logs: [SessionLog], days: DayModel, today: DayKey, pounds: Bool, name: (String) -> String
+) -> [LiftLine] {
     var byVariant: [String: [(day: DayKey, value: Double, words: String, loaded: Bool)]] = [:]
     let ordered = logs.filter { $0.outcome != .skipped }
         .map { (log: $0, day: doneDay($0, days: days, today: today)) }
@@ -70,7 +77,7 @@ func liftLines(_ logs: [SessionLog], days: DayModel, today: DayKey, name: (Strin
         for s in l.results where s.step < steps.count {
             let v = steps[s.step].variant
             if let kg = s.kg, let reps = s.reps, let e = estimatedMax(kg: kg, reps: reps) {
-                let words = "\(reps) × \(kg.formatted(.number.precision(.fractionLength(0...1)))) kg"
+                let words = "\(reps) × \(SessionWords.load(kg, pounds: pounds))"
                 if best[v].map({ !$0.loaded || e > $0.value }) ?? true { best[v] = (e, words, true) }
             } else if let reps = s.reps, reps > 0, best[v]?.loaded != true {
                 if best[v].map({ Double(reps) > $0.value }) ?? true { best[v] = (Double(reps), "\(reps) reps", false) }
@@ -197,7 +204,11 @@ struct ProgressScreen: View {
     }
 
     @ViewBuilder private func lifts(_ logs: [SessionLog]) -> some View {
-        let lines = Array(liftLines(logs, days: journal.days, today: journal.today, name: journal.variantName(in: logs)).prefix(4))
+        let lines = Array(
+            liftLines(
+                logs, days: journal.days, today: journal.today, pounds: journal.trainingProfile?.liftsInPounds == true,
+                name: journal.variantName(in: logs)
+            ).prefix(4))
         if !lines.isEmpty { pairs(lines) { LiftTile(line: $0) } }
     }
 
@@ -302,6 +313,7 @@ extension View {
 /// An exercise's best set each time as a line, its latest, and how far it has moved since the first.
 private struct LiftTile: View {
     let line: LiftLine
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
         let change = (line.points.last?.value ?? 0) - (line.points.first?.value ?? 0)
@@ -321,7 +333,7 @@ private struct LiftTile: View {
     private func changeWords(_ d: Double) -> String {
         let n = line.loaded ? (d * 10).rounded() / 10 : d.rounded()
         if n == 0 { return "Level" }
-        let body = line.loaded ? "\(n.formatted(.number.precision(.fractionLength(0...1)))) kg" : "\(Int(n)) reps"
+        let body = line.loaded ? journal.loadWords(n) : "\(Int(n)) reps"
         return n > 0 ? "+\(body)" : body
     }
 }
@@ -398,7 +410,7 @@ struct SessionLogScreen: View {
         if !byStep.isEmpty {
             let lifted = kgLifted(log.results)
             VStack(alignment: .leading, spacing: Space.xs) {
-                GroupLabel(lifted > 0 ? "\(journal.kgWords(lifted)) lifted" : "Sets")
+                GroupLabel(lifted > 0 ? "\(journal.liftedWords(lifted)) lifted" : "Sets")
                 ForEach(byStep.keys.sorted(), id: \.self) { step in
                     let title = step < steps.count ? steps[step].name ?? name(steps[step].variant) : "Step \(step + 1)"
                     VStack(alignment: .leading, spacing: Space.xxs) {
@@ -473,14 +485,14 @@ struct SessionLogScreen: View {
         if let seconds = s.seconds { return "\(seconds) s" }
         let reps = s.reps ?? 0
         guard let kg = s.kg, kg > 0 else { return "\(reps) reps" }
-        return "\(reps) × \(kg.formatted(.number.precision(.fractionLength(0...2)))) kg"
+        return "\(reps) × \(journal.loadWords(kg))"
     }
 
     private func breachWords(_ b: BreachRecord) -> String {
         let value = b.value.formatted(.number.precision(.fractionLength(0...1)))
         switch b.kind {
         case .hrHigh, .hrLow, .hrStop: return "Heart rate \(value) bpm"
-        case .kgHigh, .kgLow: return "\(value) kg"
+        case .kgHigh, .kgLow: return journal.loadWords(b.value)
         case .repsHigh, .repsLow: return "\(value) reps"
         }
     }

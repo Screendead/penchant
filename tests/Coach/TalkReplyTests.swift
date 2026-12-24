@@ -1,5 +1,6 @@
 import Actions
 import CoachPhone
+import Engine
 import Store
 import XCTest
 
@@ -118,6 +119,32 @@ import XCTest
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
         XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
+    }
+
+    /// "Redo next week and put the first one on today": the week written numbers its sessions afresh, and the coach names
+    /// the one to move as it was shown it.
+    func testASessionOfAWeekWrittenInTheSameReplyIsStillFound() async throws {
+        let (journal, _, context) = await open(.switchBuild)
+        let monday = journal.today.monday.adding(days: 7)
+        let first = try XCTUnwrap(journal.scheduled(count: 14).first { ($0.ref ?? "") >= monday.text })
+        let ref = try XCTUnwrap(first.ref)
+        let spec = WordsToEntries.wire(.object(try XCTUnwrap(snapshotOf(first.plan)).spec.json))
+        let reply = Reply(
+            text: "",
+            actions: [
+                action(
+                    "plan.setWeek",
+                    [
+                        "weekStart": .string(monday.text), "why": .string("Dumbbells first."),
+                        "sessions": .array([.object(["day": .string(String(ref.prefix(10))), "session": spec])]),
+                    ]),
+                action("session.doToday", ["session": .string(ref)]),
+            ])
+        _ = await TalkReply.apply(action("coach.setRunsPlan", ["on": .bool(true)]), journal: journal, confirmed: true)
+        await until { journal.coachState.runsPlan }
+        let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
+        XCTAssertEqual(kinds.filter { if case .receipt(_, _, false) = $0 { true } else { false } }.count, 2, "\(kinds)")
+        XCTAssertTrue(journal.scheduled(count: 1).contains { $0.plan.title == first.plan.title })
     }
 
     /// The knee's swaps share sessions and weeks, and the store takes a plan change back only while it is its week's last.

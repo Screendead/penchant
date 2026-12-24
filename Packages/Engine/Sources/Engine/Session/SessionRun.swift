@@ -127,14 +127,14 @@ public struct SessionRun: Equatable, Sendable {
 
     func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
 
-    /// The coach changed this session while it runs: what is ahead takes the new plan. Refused, and the plan kept,
-    /// when the new one does not begin with the steps already done.
+    /// The coach changed this session while it runs: what is ahead takes the new plan, and a step done stays as it was
+    /// asked for. Refused, and the plan kept, when the new one does not begin with the steps already done.
     mutating func revise(_ next: SessionPlan) {
         let ahead = PlayerSteps.of(next)
         guard ahead.count > step, zip(steps, ahead).prefix(step).allSatisfy({ $0.kind == $1.kind && $0.stepIndex == $1.stepIndex }),
             ahead[step].kind == steps[step].kind, ahead[step].stepIndex == steps[step].stepIndex
         else { return }
-        steps = ahead
+        steps = Array(steps.prefix(step) + ahead.dropFirst(step))
         plan = next
     }
 

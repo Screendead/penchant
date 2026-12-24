@@ -31,8 +31,9 @@ import Store
         var plan: [MealPlanEditMeal.Input] = []
         let actions = reply.actions.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
+        let shown = refs(journal)
         for (tool, real) in actions {
-            guard let action = real else {
+            guard let action = real.map({ standing($0, shown: shown, journal) }) else {
                 out.append(refused(unknownName(tool)))
                 continue
             }
@@ -205,6 +206,21 @@ import Store
             }
             return new.map { CoachBlock(.planPreview(weekStart: $0)) }
         }
+    }
+
+    private static func refs(_ journal: JournalModel) -> [String] { journal.scheduled(count: 14).compactMap(\.ref) }
+
+    /// A week written again numbers its sessions afresh, and the coach still names them as it was `shown` them: a later
+    /// change in the same reply means the session now in that one's place on its day.
+    private static func standing(_ action: ProposedAction, shown: [String], _ journal: JournalModel) -> ProposedAction {
+        guard case .object(var fields) = action.input, let ref = fields["session"]?.string else { return action }
+        let now = refs(journal)
+        let day = { (ref: String) in ref.prefix(10) }
+        guard !now.contains(ref), let place = shown.filter({ day($0) == day(ref) }).firstIndex(of: ref),
+            let meant = now.filter({ day($0) == day(ref) }).prefix(place + 1).last
+        else { return action }
+        fields["session"] = .string(meant)
+        return ProposedAction(tool: action.tool, input: .object(fields))
     }
 
     /// Today's session still to do: the one called `title`, else the first.

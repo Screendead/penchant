@@ -42,6 +42,36 @@ import Wire
         #expect(again.draft(again.step) == SetLog(step: 1, reps: 10, kg: 16))
     }
 
+    /// "Drop to 14 kg": the next set comes up as the coach asked for it, not as a copy of the one that was too heavy.
+    @Test func aSetTheCoachChangedIsOfferedAsAskedFor() throws {
+        var heavy = plan()
+        heavy.groups[0].blocks[0].kg = 20
+        var run = SessionRun(id: "a", ref: nil, plan: heavy, startedAt: t0, hrMax: 180)
+        run.apply(.coach(reachable: true), at: t0)
+        run.pass(at: t0 + 200)
+        run.apply(.setDone(SetLog(step: 1, reps: 4, kg: 20)), at: t0 + 230)
+        #expect(run.breach?.askUntil != nil)
+        heavy.groups[0].blocks[0].kg = 14
+        run.apply(.revise(heavy), at: t0 + 233)
+        run.apply(.decide(.ease, restSeconds: nil), at: t0 + 233)
+        run.apply(.next, at: t0 + 240)
+        #expect(run.draft(run.step) == SetLog(step: 1, reps: 8, kg: 14))
+        run.apply(.setDone(SetLog(step: 1, reps: 10, kg: 14)), at: t0 + 270)
+        #expect(run.breach == nil)
+        run.apply(.next, at: t0 + 280)
+        #expect(run.draft(run.step) == SetLog(step: 1, reps: 10, kg: 14))
+
+        run.apply(.end, at: t0 + 300)
+        let log = try #require(run.log(outcome: .partial, at: t0 + 300, zone: .gmt))
+        let last = try #require([log].lastDone["goblet-squat-db"])
+        #expect(last == LastDone(reps: [4, 10], loads: [20, 14]) && last.kg == 14)
+        var again = self.run(last: ["goblet-squat-db": last])
+        again.pass(at: t0 + 200)
+        #expect(again.lastTime == "4 at 20 kg, then 10 at 14 kg")
+        #expect(SessionWords.sets([("12", 14), ("12", 14), ("12", 14)], pounds: false) == "3 × 12 at 14 kg")
+        #expect(SessionWords.sets([("12", nil), ("9", nil)], pounds: false) == "12, 9")
+    }
+
     @Test func theWatchCanFollowTheClockAlone() throws {
         let started = run()
         let cue = try #require(started.cue(at: t0))

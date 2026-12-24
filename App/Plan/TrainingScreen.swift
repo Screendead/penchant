@@ -165,7 +165,7 @@ extension JournalModel {
                 words = logs.map { "\(sessionTitle($0)) \($0.outcome == .partial ? "part done" : "done")" } + planned.map(\.plan.title)
             } else if !missed.isEmpty {
                 mark = .missed
-                words = ["missed"]
+                words = [day < today ? "missed" : "skipped"]
             } else {
                 mark = .none
                 words = ["rest"]

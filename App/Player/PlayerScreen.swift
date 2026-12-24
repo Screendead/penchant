@@ -448,10 +448,10 @@ private struct SessionDone: View {
         var out: [Lift] = []
         for (index, sets) in Dictionary(grouping: run.sets, by: \.step).sorted(by: { $0.key < $1.key }) {
             guard let block = run.steps.first(where: { $0.stepIndex == index })?.block else { continue }
-            let kg = sets.compactMap(\.kg).max()
+            let kg = sets.compactMap(\.kg).last
             let reps = sets.compactMap(\.reps)
-            let done = sets.compactMap { set in set.reps.map(String.init) ?? set.seconds.map { "\($0) s" } }
-            let words = done.joined(separator: ", ") + (kg.map { " at \(SessionWords.load($0, pounds: run.inPounds))" } ?? "")
+            let words = SessionWords.sets(
+                sets.compactMap { set in (set.reps.map(String.init) ?? set.seconds.map { "\($0) s" }).map { ($0, set.kg) } }, pounds: run.inPounds)
             let last = block.variant.flatMap { run.lastDone[$0] }
             let gain: String? =
                 if let kg, let before = last?.kg, kg > before { "+\(SessionWords.load(kg - before, pounds: run.inPounds))" }
