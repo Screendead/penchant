@@ -68,6 +68,9 @@ function numeralsFromSent(text, sent) {
   return nums.every((n) => sent.includes(n));
 }
 
+// Changes to what was done, not to the plan: like the journal's, they need no words.
+const ON_LOG = new Set(['session.logWithoutPlayer', 'session.fixSet', 'session.deleteLog', 'session.feedback', 'session.morningCheck']);
+
 const ASKS_A_FIGURE = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
 const COMPARES = /\b(compared?|than|versus|vs|or|between|against|differ\w*|more|less|fewer|usually|usual|average|normal|change[ds]?)\b/i;
 // A figure or a day is on the view; which of two is the more is not.
@@ -75,10 +78,10 @@ const answeredByView = (asked) => ASKS_A_FIGURE.test(asked) && !COMPARES.test(as
 
 // For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
 const PLACE = /\b(above|below|beneath|underneath)\b/i;
-function withoutPlaceWords(text) {
-  const sentences = text.match(/[^.?!]+(?:[.?!]+|$)/g) || [];
-  return sentences.filter((s) => !PLACE.test(s)).join('').trim();
-}
+const without = (what, text) => (text.match(/[^.?!]+(?:[.?!]+|$)/g) || []).filter((s) => !what.test(s)).join('').trim();
+const withoutPlaceWords = (text) => without(PLACE, text);
+// Beside a change: a sentence about the card that asks for their tap says what the card does.
+const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 
 // A photo goes to the model once; later rounds carry words in its place, so the carry stays inside its cap.
 const withoutPhotos = (messages) => messages.map((m) => ({
@@ -671,7 +674,7 @@ async function runTools(ctx, req, ability, short) {
   };
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
-  const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool));
+  const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, spec, messages, { stream: spec.streams && !shortened });
@@ -760,7 +763,11 @@ async function runTools(ctx, req, ability, short) {
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
     // A question, or what could not be done, stays.
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
-    if (variant === 'general' && ability === 'talk' && actions.length > 0 && blocks.length === 0 && !matters.test(text)) text = '';
+    if (ability === 'talk' && actions.length > 0) {
+      if (CARD.test(text)) text = without(CARD, text);
+      const alone = variant === 'general' || (variant === 'train' && !planned());
+      if (alone && blocks.length === 0 && !matters.test(text)) text = '';
+    }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && actions.length === 0) return { reason: 'other' };
     return finish(text);

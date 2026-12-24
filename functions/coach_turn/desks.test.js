@@ -134,6 +134,16 @@ test('a shop is corrected and a child taken off a meal only by the ids sent; a m
   assert.deepEqual(open.reply.actions.map((x) => x.tool), ['session.morningCheck']);
 });
 
+test('a change to what was done needs no words, and none are said about the card that asks', async () => {
+  const parts = { ...PARTS, logs: [{ id: 'l-1' }] };
+  const train = (replies) => run(replies, data({ domain: 'train', parts }));
+  const gone = await train([uses('I\'ve put the delete on a card for you to confirm.', ['a', 'delete_log', { logId: 'l-1' }])]);
+  assert.deepEqual([gone.reply.actions.map((x) => x.tool), gone.reply.text, gone.client.requests.length], [['session.deleteLog'], '', 1]);
+  const plan = { weekStart: '2026-12-21', why: 'Go.', sessions: [{ day: '2026-12-21', session: SQUATS }] };
+  const week = await train([uses('Two easier weeks before the test, as you asked. Confirm it on the card.', ['a', 'set_week', plan])]);
+  assert.equal(week.reply.text, 'Two easier weeks before the test, as you asked.');
+});
+
 test('a time on their clock is sent with its zone', async () => {
   assert.equal(zoned('2026-07-01T08:30', 'Europe/London'), '2026-07-01T08:30:00+01:00');
   assert.equal(zoned('2026-12-01T08:30', 'America/New_York'), '2026-12-01T08:30:00-05:00');
