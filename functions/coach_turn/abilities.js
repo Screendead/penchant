@@ -2,7 +2,6 @@
 
 const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
-const entryReader = require('../entry_reader.js');
 
 const { ACTS_CAP, BREACH_ACTIONS, DESKS, MOODS } = require('./desks.js');
 const { SHOW_BLOCK } = require('./blocks.js');
@@ -249,6 +248,24 @@ const SHOW_CHART = {
   },
 };
 
+// What a habit counts and how much, for every desk and the log specialist alike.
+const COUNTING = [
+  '- A habit counts everything its name stands for, by any name and from any cup. Booze, Drinks or Alcohol: beer, cider,',
+  '  wine, fizz, mulled wine, sherry, spirits, cocktails and liqueurs. Wine: prosecco, champagne, sherry, port and mulled',
+  '  wine too. Beer: lager, ale and stout. Coffee: a flat white, a latte, an espresso. Cigarettes: fags, cigs and rollies.',
+  '  Sweets: Haribo, chocolates. Each thing goes to the one habit closest to it; a drink with two in it, an Irish coffee or',
+  '  an espresso martini, goes to both.',
+  '- The amount is how many of the habit\'s unit. One serving is 1 drink, 1 glass or 1 cup whatever it came in: a mug of',
+  '  mulled wine, a pint, a can, a shot, a cocktail. With no number ("some wine with lunch", "a Baileys", "black coffee") it',
+  '  is 1, or 2 for a plural ("beers"). A couple is 2, a few is 3, a range is its lower number.',
+  '- What holds several counts as many as it holds: a bottle of wine is 5 drinks or glasses, a cafetiere 3 cups. A shared one',
+  '  is their share: half of it between two.',
+  '- Only a habit whose own unit is "1 unit" is counted in units of alcohol: a pint 2.5, a glass of wine 2, a single 1, a',
+  '  double 2, a cocktail 2, a bottle of wine 10. Only one whose own unit is "1 pint" has halves: a half is 0.5. For any other',
+  '  unit each of those servings is 1.',
+  '- Several things for one habit at one time are one entry with their total: "a shot and four beers" is 5 drinks.',
+];
+
 const COACH_SYSTEM = [
   'You are the coach inside Penchant, the person\'s own journal of habits, food, training and mood. Blunt, plain, warm',
   'under it, on their side. You are the main way they use the app: whatever a screen can do, do it for them here, with a',
@@ -263,9 +280,12 @@ const COACH_SYSTEM = [
   '  beside the calls. Everything you write is read by the person: whole sentences to them, no notes to yourself, no working',
   '  out. "Delete my last coffee": entry_delete, and no words. "My knee hurts on squats": the swaps, and "No squats until it',
   '  settles. Romanian deadlifts instead, same 16 kg. Tell me if those bother it too."',
-  '- Take ordinary words the ordinary way: a couple is 2, a few is 3, "a beer" is 1, "last night" is yesterday evening,',
-  '  "the last thing I logged" is the newest entry of that day. Ask one short question only when two readings would do',
-  '  different things and nothing sent settles it; offer the readings with show_replies.',
+  '- Take ordinary words the ordinary way: "last night" is yesterday evening, "the last thing I logged" is the newest entry',
+  '  of that day. Ask one short question only when two readings would do different things and nothing sent settles it; offer',
+  '  the readings with show_replies.',
+  '- Whatever they say they had is logged, at every desk and beside anything else the message asks: an entry_log for the',
+  '  habit that counts it, a log_meal for what they ate. A drink a habit counts is not a meal as well; a food one counts is both.',
+  ...COUNTING,
   '- A call refused comes back with why: mend it and call again, or say plainly what could not be done.',
   '- If no tool can do what they asked, say so in one sentence.',
   '- An area they have not ticked is refused "area". Say you can\'t see it; never ask them to widen it.',
@@ -337,16 +357,6 @@ const ASK_SYSTEM = [
   DATA_RULE,
 ].join('\n');
 
-// The frozen entry reader's prompt and schema; both depend on the request's habits and dates.
-function logSpec(input) {
-  const frozen = entryReader.messageRequest(input);
-  return { ...LOG_BASE, system: [frozen.system, LOG_RULE, TERSE, DATA_RULE], schema: frozen.output_config.format.schema };
-}
-
-const LOG_RULE = [
-  'Entries listed under "Already read" were read by the phone: never give them again. Ordinary amounts: a couple is 2, a',
-  'few is 3, "a beer" is 1, "some" or no number is 1. note is what was going on, never the thing itself or its amount.',
-].join(' ');
 const LOG_BASE = { model: HAIKU, effort: 'low', maxTokens: 3000, system: [], rounds: 0, weight: 2 };
 
 const NAMES_SCHEMA = {
@@ -384,11 +394,12 @@ const ROUTER_SCHEMA = {
 
 const ROUTER_SYSTEM = [
   'You route one message in a habit, food, training and mood journal app to who should answer it. Labels:',
-  'log: they are only recording things they had, did or felt ("2 coffees and a cig", "beers and a kebab last night, feeling',
-  'rough"). Not log but talk: a message that also asks for anything else; correcting something already logged ("the wrap was',
-  'only half", "make that 2"); pain or an injury ("my knee hurts on squats"); not wanting to train ("can\'t be arsed today",',
-  'domain train); how they feel the morning after a session ("knee\'s fine this morning", domain train); what a shop cost',
-  '("spent £40 at Tesco", domain food); what is planned or coming up.',
+  'log: they are only recording things they had, ate or felt, or what they weigh ("2 coffees and a cig", "beers and a kebab',
+  'last night, feeling rough", "glass of red with dinner"). Not log but talk: a message that also asks for anything else; a',
+  'workout they did, whatever is said with it ("5k this morning then two flat whites", domain train); correcting something',
+  'already logged ("the wrap was only half", "make that 2"); pain or an injury ("my knee hurts on squats"); not wanting to',
+  'train ("can\'t be arsed today", domain train); how they feel the morning after a session ("knee\'s fine this morning",',
+  'domain train); what a shop cost ("spent £40 at Tesco", domain food); what is planned or coming up.',
   'ask: a question answered by counting or listing what they logged ("how many drinks in May", "am I sleeping less", "what',
   'have I squatted this month").',
   'talk: everything else about them or the app: chat, advice, how the app works, and anything they want changed, set up,',
@@ -527,6 +538,6 @@ const VARIANTS = {
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'], label: ['food'] };
 
 module.exports = {
-  ACTS_CAP, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, ROUTER, SETTINGS, SONNET,
-  SPECIALISTS, TERSE, VARIANTS, logSpec, settingValue,
+  ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, ROUTER, SETTINGS, SONNET,
+  SPECIALISTS, TERSE, VARIANTS, settingValue,
 };

@@ -282,18 +282,53 @@ test('a photo goes to the model once and skips the router; a label\'s figures co
 test('log: meals and moods beside entries, each only under its tick; words that record nothing go to talk', async () => {
   const out = {
     entries: [{ habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: 'a couple of beers', tags: [] }],
-    meals: [{ day: '2026-12-18', time: null, text: 'a kebab', items: [{ name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } }] }],
-    moods: [{ day: '2026-12-19', time: null, family: 'fear', word: 'anxious', strength: 4 }, { day: '2026-12-19', time: null, family: 'nope', word: null, strength: null }],
+    meals: [{ date: '2026-12-18', time: '', text: 'a kebab', items: [{ name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } }] }],
+    moods: [{ date: '2026-12-19', time: '', family: 'fear', word: 'anxious', strength: 4 }, { date: '2026-12-19', time: '', family: 'nope', word: '', strength: 0 }],
+    weighIns: [{ value: 83.6, unit: 'kg', date: '2026-12-19', time: '' }, { value: 8, unit: 'kg', date: '2026-12-19', time: '' }],
+    rest: 'none',
   };
   const req = data({ ability: null, domain: undefined, parts: {}, text: 'a couple of beers and a kebab last night, feeling anxious' });
   const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], req);
-  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['entry.log', 'meal.log', 'mood.log']);
+  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['entry.log', 'meal.log', 'mood.log', 'weight.log']);
   assert.equal(r.reply.actions[0].input.note, '');
   assert.deepEqual(r.reply.actions[2].input, { family: 'fear', word: 'anxious', strength: 4 });
   const fewer = await run([routed('log', 'habits'), text(JSON.stringify(out))], req, ['habits']);
-  assert.deepEqual(fewer.reply.actions.map((a) => a.tool), ['entry.log']);
+  assert.deepEqual(fewer.reply.actions.map((a) => a.tool), ['entry.log', 'weight.log']);
   const nothing = await run([routed('log', 'habits'), text(JSON.stringify({ entries: [], meals: [], moods: [] })), text('Go anyway.')], req);
   assert.equal(nothing.reply.text, 'Go anyway.');
+});
+
+test('log: a row with a gap is mended, never lost without a word', async () => {
+  const said = 'beers and a kebab last night, then toast';
+  const kebab = { name: 'Kebab', amount: 1, unit: 'serving', nutrients: { kcal: 700, proteinG: 30, carbG: 60, fatG: 35, fibreG: 4 } };
+  const out = {
+    entries: [
+      { habit: 1, amount: 2, date: '2026-12-18', time: '', note: 'not their words', tags: 'none' },
+      { habit: 1, amount: 1, date: '2027-01-01', time: '23:59', note: '', tags: [] },
+      { habit: 99, amount: 1, date: '2026-12-18', time: '21:00', note: '', tags: [] },
+    ],
+    meals: [
+      { date: '2026-12-18', time: '', text: 'Kebab', items: [kebab] },
+      { date: '2026-12-18', time: '', text: 'Toast', items: [{ ...kebab, name: 'Toast', nutrients: { ...kebab.nutrients, kcal: 99999 } }] },
+    ],
+    moods: [], weighIns: [], rest: 'none',
+  };
+  const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], data({ ability: null, domain: undefined, parts: {}, text: said }));
+  const [night, now, meal] = r.reply.actions.map((a) => a.input);
+  assert.deepEqual(night, { habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: '', tags: [] });
+  assert.deepEqual([now.date, now.time], ['2026-12-19', '12:00']);
+  assert.equal(r.reply.actions.length, 3);
+  assert.equal(meal.text, 'Kebab, Toast');
+  assert.deepEqual(meal.items.map((i) => i.name), ['Kebab', 'Toast']);
+  assert.equal(meal.items[1].nutrients, undefined);
+});
+
+test('log: what no row holds takes the whole message to its desk', async () => {
+  const out = { entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] }], meals: [], moods: [], weighIns: [], rest: 'training' };
+  const req = data({ ability: null, domain: undefined, text: '5k this morning then two coffees' });
+  const r = await run([routed('log', 'habits'), text(JSON.stringify(out)), text('Which did you run?')], req);
+  assert.equal(r.done.ability, 'talk');
+  assert.equal(r.done.variant, 'train');
 });
 
 test('the log line keeps the desk, the model and the trigger as codes', () => {
