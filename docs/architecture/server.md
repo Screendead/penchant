@@ -44,11 +44,14 @@ with `node functions/tools/coach-photo-memory.js <turns>`.
 
 The Swift app's coach (`docs/rebuild/plan/coach-brain.md` sections 5 to 8 and 14), in `functions/coach_turn/`. Both
 are streaming callables over one shell, `invoke` in `turn.js`: App Check, signed in, not a guest, a verified caller
-(`verifiedCaller`), a valid request carrying `coach1`, a configured client, the consent record on
-`accountState/{uid}`, every area the request carries ticked, then the daily allowance (`allowance.js`: 200 points a
-UTC day, exact, in `allowances/{uid}`, charged once per `turnId` when a turn ends `ok`; `coachTurn` never charges `retry` or
-`notWhatIMeant`, `coachLong` charges every trigger). A request carries at most 120 caps. Refusals end in a `done` event with a reason from `wire.REASONS`, never an error, so the phone has
-words for each. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
+(`verifiedCaller`), a valid request carrying `coach1`, a configured client, every area the request carries among those
+it says are ticked (`card.areas`), then the daily allowance (`allowance.js`: 200 points a UTC day in memory, so it is as
+approximate as a `DailyCap`, charged once per `turnId` when a turn ends `ok`; `coachTurn` never charges `retry` or
+`notWhatIMeant`, `coachLong` charges every trigger). **Neither opens Firestore, and neither can**: `note-reader@` holds no
+role on the database, which the emulators never show. The journal is sealed with a key only the phone has, so everything
+the coach knows comes in the request; the phone holds the consent and sends nothing outside it (`CoachClient`). A request
+carries at most 120 caps. Refusals end in a `done` event with a reason from `wire.REASONS`, never an error, so the phone has
+words for each; `busy` is Claude's own rate limit or overload and nothing else. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
 - `coachTurn` (270 s, 512 MiB): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
@@ -132,9 +135,8 @@ On the device `habitSummaryProvider` (`lib/providers/habit_summary_provider.dart
 
 ## eraseAllowance
 
-The Swift app's account erase calls it after deleting `keys/{uid}`; it deletes `allowances/{uid}`, which no client may
-delete, and refuses (`failed-precondition`) while the key still exists, so it cannot reset a day's allowance
-(`functions/coach_turn/erase.js`).
+A step of the Swift app's account erase that has nothing left to erase, since the allowance is never stored. It stays
+because a deploy without `--force` refuses to drop a live function.
 
 ## dailyOrphanCleanup
 

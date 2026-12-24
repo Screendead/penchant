@@ -10,7 +10,7 @@ const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { openGuides } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, AREAS, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -805,21 +805,16 @@ async function runAbility(ctx, req, ability, short) {
   return SPECIALISTS[ability].tools ? runTools(ctx, req, ability, short) : runStructured(ctx, req, ability);
 }
 
-// The consent record on accountState/{uid}, or null.
-async function readConsent(db, uid) {
-  const snap = await db.collection('accountState').doc(uid).get();
-  const c = snap.exists ? snap.get('consent') : null;
-  if (c == null || typeof c !== 'object' || c.version !== 1 || !Array.isArray(c.areas)) return null;
-  return c.areas.filter((a) => AREAS.includes(a));
-}
-
 // A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
 // network lets go of a silent connection.
 const QUIET_MS = 15000;
 
+// Claude's own words for too many calls at once; every other failure is not Claude being busy.
+const BUSY = ['rate_limit_error', 'overloaded_error'];
+
 // The gates, the charge, the done event and its log line, shared by coachTurn and coachLong. kind: {validate(raw)
 // -> req or null, setup(ctx, req, ticked), areas(ctx, ability) -> extra consent areas, limitMs(ctx, ability),
-// answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {db, client (null if not configured), now(),
+// answer(ctx, req, helpers) -> {out, ability} or {reason, extra}}. deps: {allowance, client (null if not configured), now(),
 // requireAppCheck, unauthenticated() -> the error to throw, log(fields)}. Returns the final result; streams status
 // and talk prose.
 async function invoke(request, response, deps, kind) {
@@ -876,15 +871,15 @@ async function invoke(request, response, deps, kind) {
   if (deps.requireAppCheck && !request.app) return done('appCheck');
   if (!request.auth) throw deps.unauthenticated();
   const uid = request.auth.uid;
-  state = await allowance.read(deps.db, uid, now);
+  state = deps.allowance.read(uid, now);
   if (request.auth.token?.firebase?.sign_in_provider === 'anonymous') return done('guest');
   if (!verifiedCaller(request.auth)) return done('unverified');
   req = kind.validate(request.data);
   if (req == null) return done('invalid');
   if (!req.caps.includes(CAPS_FAMILY)) return done('needsUpdate');
   if (ctx.client == null) return done('noKey');
-  const ticked = await readConsent(deps.db, uid);
-  if (ticked == null) return done('noConsent');
+  // What the person ticked, as their phone states it: the phone holds the consent and sends nothing outside it.
+  const ticked = req.card.areas;
   kind.setup(ctx, req, ticked);
   const missing = (ability) =>
     [...areasCarried(req), ...(ability ? NEEDS_AREAS[ability] || [] : []), ...kind.areas(ctx, ability)]
@@ -924,7 +919,7 @@ async function invoke(request, response, deps, kind) {
     if (ctx.timedOut) return done('timeout', { ability });
     if (ctx.signal?.aborted) return done('stopped', { ability });
     if (!(kind.uncharged ?? UNCHARGED_TRIGGERS).includes(req.trigger)) {
-      state = await allowance.charge(deps.db, uid, req.turnId, allowance.WEIGHTS[ability], now);
+      state = deps.allowance.charge(uid, req.turnId, allowance.WEIGHTS[ability], now);
       stats.charged = true;
     }
     return done('ok', { ability, reply: out.reply });
@@ -932,7 +927,7 @@ async function invoke(request, response, deps, kind) {
     if (ctx.timedOut) return done('timeout', { ability });
     if (e instanceof Stopped || ctx.signal?.aborted) return done('stopped', { ability });
     if (e?.name === 'APIConnectionTimeoutError' || e?.name === 'AbortError') return done('timeout', { ability });
-    return done('apiError', { ability });
+    return done(BUSY.includes(ctx.stats.apiError) ? 'busy' : 'apiError', { ability });
   } finally {
     clearTimeout(quiet);
     if (timer) clearTimeout(timer);
@@ -1000,5 +995,5 @@ const coachTurn = (request, response, deps) => invoke(request, response, deps, T
 
 module.exports = {
   Stopped, callModel, capQueries, coachTurn, countQueries, decodeCarry, encodeCarry, firstSentence, invoke, modelRequest, numeralsFromSent, parseJson,
-  plainText, readConsent, withoutPlaceWords,
+  plainText, withoutPlaceWords,
 };

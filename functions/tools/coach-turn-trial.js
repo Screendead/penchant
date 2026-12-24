@@ -10,6 +10,7 @@ const path = require('node:path');
 const Anthropic = require('@anthropic-ai/sdk');
 const { randomUUID } = require('node:crypto');
 const { coachTurn } = require('../coach_turn/turn.js');
+const { Allowance } = require('../coach_turn/allowance.js');
 const { AREAS } = require('../coach_turn/wire.js');
 const { SpendMeter, metered } = require('../uat_spend.js');
 const caps = require('../coach_turn/contract/caps.json');
@@ -28,8 +29,9 @@ const walk = { kind: 'easy', title: 'Easy walk', warmup: [], groups: [{ steps: [
 const planned = { '2026-12-24': strength('Strength A', 16), '2026-12-26': walk, '2026-12-28': strength('Strength B', 16), '2026-12-30': walk };
 const ref = (d) => `${d}/1`;
 
+const totals = (habits) => ({ from: days(27), days: 28, habits: habits.map(([id, , , category], i) => ({ n: i + 1, id, category, totals: Array.from({ length: 28 }, (_, d) => (i === 0 ? (d % 7 > 4 ? 4 : d % 3) : i === 1 ? 3 : 12 + (d % 5))), ...(i === 1 ? { line: { amount: 4, period: 'day' } } : {}) })) });
 const JOURNAL = {
-  habits: { from: days(27), days: 28, habits: HABITS.map(([id, , , category], i) => ({ n: i + 1, id, category, totals: Array.from({ length: 28 }, (_, d) => (i === 0 ? (d % 7 > 4 ? 4 : d % 3) : i === 1 ? 3 : 12 + (d % 5))), ...(i === 1 ? { line: { amount: 4, period: 'day' } } : {}) })) },
+  habits: totals(HABITS),
   entries: [
     { id: 'e-3', habit: 2, amount: 1, at: `${days(0)}T14:20` }, { id: 'e-2', habit: 2, amount: 2, at: `${days(0)}T08:10` },
     { id: 'e-1', habit: 1, amount: 3, at: `${days(1)}T21:40` }, { id: 'e-0', habit: 2, amount: 1, at: `${days(1)}T09:00` },
@@ -112,14 +114,9 @@ const SAID = [
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 
-function fakeDb() {
-  const store = new Map([['accountState/u', { consent: { version: 1, areas: AREAS, at: 1 } }]]);
-  const doc = (key) => ({ key, get: async () => ({ exists: store.has(key), data: () => store.get(key), get: (f) => store.get(key)?.[f] }) });
-  return { collection: (c) => ({ doc: (id) => doc(`${c}/${id}`) }), runTransaction: (fn) => fn({ get: (r) => r.get(), set: (r, d) => store.set(r.key, d) }) };
-}
-
 async function say([text, more, options = {}], client, meter) {
-  const journal = options.journal ?? JOURNAL;
+  const habits = options.habits ?? HABITS;
+  const journal = options.habits ? { ...JOURNAL, habits: totals(habits), entries: [] } : options.journal ?? JOURNAL;
   const send = (names) => Object.fromEntries(names.filter((n) => journal[n] != null).map((n) => [n, journal[n]]));
   const parts = options.only ? {} : { ...send([...JOURNAL_PARTS, ...more]), ...options.parts };
   if (options.live) parts.plan = { ...journal.plan, live: { ref: ref('2026-12-24'), step: 1, spec: planned['2026-12-24'], on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3, aim 8–12 reps, 16 kg' } };
@@ -134,7 +131,7 @@ async function say([text, more, options = {}], client, meter) {
     v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? null, domain: options.domain, trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
     card: {
       now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: AREAS, has: { mood: true, notes: true }, needs: [],
-      habits: HABITS.map(([, name, unit], i) => ({ n: i + 1, name, unit, archived: false })),
+      habits: habits.map(([, name, unit], i) => ({ n: i + 1, name, unit, archived: false })),
       recent: (options.recent ?? []).map((t, i) => ({ who: i % 2 ? 'coach' : 'person', ability: i % 2 ? 'talk' : null, text: t, areas: [] })),
     },
   };
@@ -143,7 +140,7 @@ async function say([text, more, options = {}], client, meter) {
     result = await coachTurn(
       { auth: { uid: 'u', token: { email_verified: true, firebase: { sign_in_provider: 'password' } } }, app: {}, data: req, acceptsStreaming: true },
       { signal: new AbortController().signal, sendChunk: (c) => { if (c.type !== 'status') first ??= Date.now() - started; } },
-      { db: fakeDb(), client, requireAppCheck: false, unauthenticated: () => new Error('unauthenticated'), log: (f) => seen.push(f) },
+      { allowance: new Allowance(), client, requireAppCheck: false, unauthenticated: () => new Error('unauthenticated'), log: (f) => seen.push(f) },
     );
     if (result.type !== 'need') break;
     asked.push(...result.tools.map((t) => (t.tool === 'look_up' ? t.input.part : t.tool)));
@@ -175,4 +172,5 @@ async function main() {
   console.log(`\ntotal $${meter.read().totalUsd.toFixed(3)}`);
 }
 
+module.exports = { say };
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
