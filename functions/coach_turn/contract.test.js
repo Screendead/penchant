@@ -7,7 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { DESKS, GUIDES_NAMED, NOT_TALKED } = { ...require('./desks.js'), GUIDES_NAMED: require('./guides.js').GUIDES };
+const { DESKS, NOT_TALKED } = require('./desks.js');
+const { GUIDES: GUIDES_NAMED, OPENINGS, SEARCH_TOOL } = require('./guides.js');
 const { SETTINGS, VARIANTS } = require('./abilities.js');
 const { LOOK_UP_PARTS, MAX_CAPS, PART_AREAS } = require('./wire.js');
 const catalogue = require('./catalogue.js');
@@ -44,8 +45,8 @@ test('the phone\'s capabilities open every desk and draw every block', () => {
 });
 
 test('the coach\'s words name only tools and parts it has', () => {
-  const tools = new Set(VARIANTS.train.tools.map((t) => t.name).concat(VARIANTS.breach.tools.map((t) => t.name)));
-  const words = [...Object.values(VARIANTS).flatMap((v) => v.system), ...Object.values(GUIDES_NAMED).map((g) => g.text)].join('\n');
+  const tools = new Set([...VARIANTS.train.tools, ...VARIANTS.breach.tools, SEARCH_TOOL].map((t) => t.name));
+  const words = [...Object.values(VARIANTS).flatMap((v) => v.system), ...Object.values(GUIDES_NAMED).map((g) => g.text), ...Object.values(OPENINGS)].join('\n');
   // Evidence is prose about people and programmes; anything snake_cased in it is a field, checked by eye.
   const named = new Set(words.match(/\b[a-z]+(?:_[a-z]+)+\b/g));
   const fields = new Set(['about_them', 'hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low', 'carry_on']);

@@ -9,10 +9,10 @@ const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names', 'label'];
 const DOMAINS = ['general', 'food', 'train'];
 const TRIGGERS = [
   'message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames', 'breach', 'weekStart', 'intakeDone',
-  'planDay',
+  'planDay', 'afterSession', 'weekReview', 'checkInDue',
 ];
 // Turns with no text that talk's train variant answers.
-const TRAIN_TRIGGERS = ['breach', 'weekStart', 'intakeDone'];
+const TRAIN_TRIGGERS = ['breach', 'weekStart', 'intakeDone', 'afterSession', 'weekReview', 'checkInDue'];
 const VARIANTS = ['general', 'food', 'train'];
 // The phone has words for these and no others.
 const REASONS = [
@@ -27,7 +27,8 @@ const CAPS_FAMILY = 'coach1';
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
-  ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training',
+  ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training', remembered: 'training',
+  coachBook: 'training',
   meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food',
   health: 'health', body: 'health', breach: 'health',
   habits: 'habits', habit: 'habits', log: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
@@ -40,7 +41,7 @@ const PART_AREAS = {
 // The parts look_up may name; the phone answers each (App/Coach/TalkParts.swift).
 const LOOK_UP_PARTS = [
   'habits', 'entries', 'urges', 'checkIns', 'mood', 'notes', 'body', 'meals', 'foods', 'aim', 'kitchen', 'household', 'shopping',
-  'plan', 'logs', 'ledger', 'intake', 'medals', 'findings', 'descriptions', 'letters', 'moments', 'markers',
+  'plan', 'logs', 'ledger', 'intake', 'medals', 'remembered', 'coachBook', 'findings', 'descriptions', 'letters', 'moments', 'markers',
 ];
 const PHOTOS = ['labelPhoto', 'kitPhoto'];
 

@@ -9,7 +9,7 @@ const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALIS
 const { logRows, logSpec } = require('./log_rows.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
-const { openGuides } = require('./guides.js');
+const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const { ABILITIES, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -25,6 +25,8 @@ const MAX_CALLS = 9;
 const UNCHARGED_TRIGGERS = ['retry', 'notWhatIMeant'];
 const MAX_ACTIONS = 12;
 const PLAN_TRIGGERS = ['weekStart', 'intakeDone'];
+// What a variant's turn has to end with: the call, and how it is asked for once.
+const ENDS_WITH = { plan: ['plan.setWeek', 'End with set_week.'], review: ['coach.weeklyVerdict', 'End with weekly_verdict.'] };
 // The phone asks for each further day of a meal plan with this trigger; the food variant answers it unrouted.
 const PLAN_DAY = 'planDay';
 const PHOTO_SEEN = '(the photo, seen in an earlier round)';
@@ -157,6 +159,7 @@ function firstMessage(req) {
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
   content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts }) });
+  if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   return [{ role: 'user', content }];
 }
 
@@ -166,6 +169,17 @@ function specFor(ability, variant, caps) {
   return SPECIALISTS[ability];
 }
 const ASK_WITH_TABLES = { ...SPECIALISTS.ask, system: [...SPECIALISTS.ask.system, MORE_TABLES] };
+
+// The pages this turn's searches returned: only one of them can be suggested.
+const pagesFound = (messages) => new Set(messages.flatMap((m) => (Array.isArray(m.content) ? m.content : []))
+  .filter((b) => b?.type === 'web_search_tool_result' && Array.isArray(b.content)).flatMap((b) => b.content.map((r) => r?.url)));
+
+// The desk's tools, with the web once a guide that searches is open.
+function toolsNow(spec, messages) {
+  const open = messages.some((m) => Array.isArray(m.content) &&
+    m.content.some((b) => b?.type === 'tool_use' && b.name === 'open_guide' && opensSearch(b.input?.names)));
+  return open ? { ...spec, tools: [...spec.tools, SEARCH_TOOL] } : spec;
+}
 
 // The queries the phone ran in this turn, by id: only their rows can be shown.
 function queriesRan(messages) {
@@ -205,15 +219,17 @@ function partsSent(messages) {
   return parts;
 }
 
-// The variant a talk turn gets. 'breach' and 'plan' are the train variant's no-text turns; the phone is told 'train'.
+// The variant a talk turn gets. 'breach', 'plan' and 'review' are the train variant's no-text turns; the phone is told 'train'.
 function variantFor(req, domain) {
   if (req.trigger === 'breach') return 'breach';
   if (PLAN_TRIGGERS.includes(req.trigger)) return 'plan';
+  if (req.trigger === 'weekReview') return 'review';
+  if (Object.hasOwn(OPENINGS, req.trigger)) return 'train';
   if (req.trigger === PLAN_DAY) return 'food';
   return domain === 'food' || domain === 'train' ? domain : 'general';
 }
 
-const wireVariant = (v) => (v === 'breach' || v === 'plan' ? 'train' : v);
+const wireVariant = (v) => (v === 'breach' || v === 'plan' || v === 'review' ? 'train' : v);
 
 function routerMessage(req) {
   const body = {
@@ -486,6 +502,9 @@ const SUBJECT = {
   'plan.setWeek': ['weekStart'], 'plan.setBlock': [], 'session.move': ['session'], 'session.skip': ['session'], 'session.doToday': ['session'],
   'session.adjustDose': ['session', 'step'], 'session.swapExercise': ['session', 'from'], 'training.setProfile': [], 'training.setLoads': [],
   'intake.answer': ['id'], 'habit.edit': ['habitId'], 'habit.setLine': ['habitId'], 'habit.create': ['name'], 'entry.edit': ['entryId'],
+  'coach.weeklyVerdict': ['week'], 'coach.commend': [], 'coach.forget': ['noteId'], 'commitment.drop': ['commitmentId'],
+  'purchase.mark': ['purchaseId'], 'reminder.coachCheckIn': ['at'], 'owed.writeOff': ['owed'], 'workout.credit': ['workoutId'],
+  'coach.suggestPurchase': ['item'],
   'entry.delete': ['entryId'], 'meal.fix': ['mealId'], 'meal.delete': ['mealId'], 'day.note': ['day'], 'food.save': ['name'], 'food.edit': ['food'],
 };
 
@@ -561,17 +580,21 @@ async function runTools(ctx, req, ability, short) {
   const parts = partsSent(messages);
   const turn = {
     ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today: localNow(req.card.now, req.card.timeZone).day,
-    view: () => checkView(parts, req.card, actions),
+    view: () => ({ ...checkView(parts, req.card, actions), pages: pagesFound(messages) }),
   };
+  const opens = Object.hasOwn(OPENINGS, req.trigger);
+  const [must, ask] = ENDS_WITH[variant] ?? [];
+  const missing = () => must != null && !actions.some((a) => a.tool === must);
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
-    const message = await callModel(ctx, spec, messages, { stream: spec.streams && !shortened });
+    const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams && !shortened });
     if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
     if (message.stop_reason === 'max_tokens') return actions.length > 0 ? finish('') : { reason: 'other' };
     const content = Array.isArray(message.content) ? message.content : [];
+    ctx.stats.searches = (ctx.stats.searches ?? 0) + content.filter((b) => b?.type === 'server_tool_use' && b.name === 'web_search').length;
     messages.push({ role: 'assistant', content });
     if (message.stop_reason === 'pause_turn') continue;
     const toolCalls = content.filter((b) => b && b.type === 'tool_use');
@@ -608,23 +631,25 @@ async function runTools(ctx, req, ability, short) {
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
       const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
-      if (!ends || silent || (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek'))) continue;
+      if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
     if (variant === 'breach') {
       const decide = actions.find((a) => a.tool === 'session.decide');
       return decide == null ? { reason: 'other' } : finish(plainText(decide.input.why).slice(0, 200));
     }
-    if (variant === 'plan' && !actions.some((a) => a.tool === 'plan.setWeek')) {
+    if (missing()) {
       if (nudged) return { reason: 'other' };
       nudged = true;
-      messages.push({ role: 'user', content: [{ type: 'text', text: 'End with set_week.' }] });
+      messages.push({ role: 'user', content: [{ type: 'text', text: ask }] });
       continue;
     }
+    // The verdict's own text is the message.
+    if (variant === 'review') return finish('');
     // Given only its tools' results, a model may end there without a word.
-    if (ability === 'talk' && text === '' && planned() && !explained) {
+    if (ability === 'talk' && text === '' && (planned() || opens) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
-      messages.push({ role: 'user', content: [{ type: 'text', text: 'Say what you changed and why, in one or two short sentences.' }] });
+      messages.push({ role: 'user', content: [{ type: 'text', text: opens ? 'Say it to them.' : 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -654,7 +679,7 @@ async function runTools(ctx, req, ability, short) {
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
     // A question, or what could not be done, stays.
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
-    if (ability === 'talk' && actions.length > 0) {
+    if (ability === 'talk' && actions.length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
       const alone = variant === 'general' || (variant === 'train' && !planned());
       if (alone && blocks.length === 0 && !matters.test(text)) text = '';
