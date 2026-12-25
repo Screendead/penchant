@@ -399,9 +399,8 @@ async function runStructured(ctx, req, ability) {
     logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
     if (logInput == null) return { reason: 'invalid' };
     spec = logSpec(logInput, ctx);
-    const words = entryReader.messageRequest(logInput).messages[0].content;
-    const read = logInput.read == null ? '' : `\nAlready read (habit by number):\n${JSON.stringify(logInput.read)}`;
-    input = [{ role: 'user', content: words + read }];
+    // Never what the phone made of the words (`read`): its card shows this answer's rows alone, so every one is given here.
+    input = [{ role: 'user', content: entryReader.messageRequest(logInput).messages[0].content }];
   } else if (ability === 'tags') {
     if (tagTidy.validLabels({ labels: req.parts.labels }) == null) return { reason: 'invalid' };
     input = [{ role: 'user', content: JSON.stringify(req.parts.labels) }];

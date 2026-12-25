@@ -24,9 +24,8 @@ const ENTRY_RULES = [
   '  21:00, "with lunch" 13:00, "this morning" 09:00, an earlier day with no time a likely one. A weekday is the last one',
   '  listed of that name: "Monday" is never the Monday before it. Never after now.',
   '- No row for what they did not have, someone else had or they only plan to have. An alcohol-free beer is not alcohol.',
-  '- note: what was going on, in their exact words ("at the in-laws\'", "after a long day"), or "". Never the thing itself,',
-  '  how much or when.',
-  '- Entries listed under "Already read" were read by the phone: never give them again.',
+  '- note: what was going on, in their exact words ("at the in-laws\'", "after the gym", "waiting for the bus"), or "".',
+  '  Never the thing itself, how much, or a plain time ("last night", "at 5", "with lunch").',
   ...entryReader.TAG_RULES,
   ...entryReader.TAG_LIST,
 ].join('\n');

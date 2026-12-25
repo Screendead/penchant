@@ -12,6 +12,7 @@ const { randomUUID } = require('node:crypto');
 const { coachTurn } = require('../coach_turn/turn.js');
 const { Allowance } = require('../coach_turn/allowance.js');
 const { AREAS } = require('../coach_turn/wire.js');
+const { logFromCard } = require('../coach_turn/log_part.js');
 const { SpendMeter, metered } = require('../uat_spend.js');
 const caps = require('../coach_turn/contract/caps.json');
 
@@ -215,6 +216,8 @@ async function say([text, more, options = {}], client, meter) {
       recent: (options.recent ?? []).map((t, i) => ({ who: i % 2 ? 'coach' : 'person', ability: i % 2 ? 'talk' : null, text: t, areas: [] })),
     },
   };
+  // The phone read part of the words itself, and names the step.
+  if (options.read) req = { ...req, ability: 'log', parts: { log: { ...logFromCard(req.card, text), read: options.read } } };
   let result;
   for (;;) {
     result = await coachTurn(
