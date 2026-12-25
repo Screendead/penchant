@@ -76,7 +76,9 @@ else).
     `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
   - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
     proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins, and
-    with `tables3` what each habit costs. A figure (`stat`) is one cell, and a yes or no is counted before it is answered.
+    with `tables3` what each habit costs. A figure (`stat`) is one cell; a yes or no is counted before it is answered, and is
+    answered in words. A habit's daily totals arrive as a row of numbers and go to the model by the name of the day
+    (`daysNamed`): counting along the row, it named the wrong day more often than not.
   - **A drink is one event** (`docs/fitness/one-event.md`; Jack, 2026-12-24: "it's also a food, so it has nutrients and
     amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
     that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
