@@ -114,7 +114,7 @@ const TRAINING = [
   ['coach.commend', 'commend', 'Praise something hard they did, once a week at most: title, a few words, and text, one or two sentences.'],
   ['coach.weeklyVerdict', 'weekly_verdict', 'Grade a week that is over, once: week is its Monday, grade A to F, text the paragraph they read under the letter.'],
   ['owed.writeOff', 'write_off_owed', 'Let an owed session go: owed is its ref in parts.ledger.'],
-  ['workout.credit', 'credit_workout', 'Count a workout done outside the plan, by its id in parts.coachBook.workouts, as the session it made up for, or on top with session left out.'],
+  ['workout.credit', 'credit_workout', 'Count a workout done outside the plan, by its id in parts.outsideTraining, as the session it made up for, or on top with session left out.'],
   ['coach.suggestPurchase', 'suggest_purchase', 'Suggest one thing to buy, from a page web_search found in this turn: open the buying guide first.'],
   ['purchase.mark', 'purchase_answer', 'Keep whether they bought something you suggested, by its id in parts.coachBook.purchases, unless it says so there. Bought, it goes into their kit (set_training), and you say in a sentence where it comes into their plan.'],
   ENTRY, WEIGHT, ANSWER, ...BOOK,

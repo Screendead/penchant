@@ -29,6 +29,7 @@ const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
   ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training', remembered: 'training',
   coachBook: 'training',
+  outsideTraining: 'health',
   meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food',
   health: 'health', body: 'health', breach: 'health',
   habits: 'habits', habit: 'habits', log: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
@@ -41,7 +42,7 @@ const PART_AREAS = {
 // The parts look_up may name; the phone answers each (App/Coach/TalkParts.swift).
 const LOOK_UP_PARTS = [
   'habits', 'entries', 'urges', 'checkIns', 'mood', 'notes', 'body', 'meals', 'foods', 'aim', 'kitchen', 'household', 'shopping',
-  'plan', 'logs', 'ledger', 'intake', 'medals', 'remembered', 'coachBook', 'findings', 'descriptions', 'letters', 'moments', 'markers',
+  'plan', 'logs', 'ledger', 'intake', 'medals', 'remembered', 'coachBook', 'outsideTraining', 'findings', 'descriptions', 'letters', 'moments', 'markers',
 ];
 const PHOTOS = ['labelPhoto', 'kitPhoto'];
 
