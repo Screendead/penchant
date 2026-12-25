@@ -41,7 +41,7 @@ const GUIDES = {
   food: { when: 'for advice on eating, weight, protein, energy or supplements', text: `${read('know', 'food.md')}\n\n${evidence(['6.3'])}` },
   about_them: { when: 'before intake_answer, for the questions\' ids', text: questions(['goals', 'health', 'body', 'schedule', 'kit', 'push', 'style', 'diet', 'activity']) },
   photos: { when: 'when they send a photo', text: read('know', 'photos.md') },
-  buying: { when: 'before suggesting anything that costs money, and when they ask what to buy', text: read('know', 'buying.md'), searches: true },
+  buying: { when: 'whenever they ask what to buy or what it costs, and before you suggest anything that costs money. It gives you a web search for shops and prices, so never say you can\'t look one up', text: read('know', 'buying.md'), searches: true },
 };
 
 // What a turn with no words from them is for, sent with its first message.

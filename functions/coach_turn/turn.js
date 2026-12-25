@@ -11,7 +11,7 @@ const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, CAPS_FAMILY, PART_AREAS, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -542,6 +542,19 @@ function propose(turn, call, no) {
   return { content: proposed };
 }
 
+// What a desk can't advise without. The phone sends it when the words make the desk plain; when the router found the desk
+// instead, none of it came, and it is read from the phone before a word is written.
+const DESK_PARTS = {
+  train: ['plan', 'logs', 'outsideTraining', 'intake'],
+  food: ['meals', 'foods', 'aim', 'kitchen', 'household', 'shopping', 'intake'],
+};
+function unread(req, variant) {
+  const own = DESK_PARTS[variant];
+  if (own == null || req.trigger !== 'message' || own.some((p) => p in req.parts)) return [];
+  if (variant === 'train' && req.parts.trainingNow?.setUp === false) return [];
+  return own.filter((p) => !(p in req.parts) && req.card.areas.includes(PART_AREAS[p]));
+}
+
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
 async function runTools(ctx, req, ability, short) {
   let messages;
@@ -591,6 +604,18 @@ async function runTools(ctx, req, ability, short) {
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
+  const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
+  if (first.length > 0) {
+    const reads = first.map((part) => ({ type: 'tool_use', id: `read_${part}`, name: 'look_up', input: { part } }));
+    ctx.stats.phoneTools += reads.length;
+    messages.push({ role: 'assistant', content: reads });
+    return {
+      need: {
+        type: 'need', ability, tools: reads.map((c) => ({ id: c.id, tool: c.name, input: c.input })),
+        carry: encodeCarry({ a: ability, s: short, m: messages, v: variant, b: blocks, p: actions, r: [] }),
+      },
+    };
+  }
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams && !shortened });

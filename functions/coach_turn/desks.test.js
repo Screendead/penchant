@@ -88,6 +88,23 @@ test('the phone names the desk and the router is skipped; the router\'s domain p
   assert.equal((await run([], data({ domain: 'sideways' }))).done.reason, 'invalid');
 });
 
+test('a desk the router found is given what it can\'t advise without, before a word is written', async () => {
+  const about = { ability: null, domain: undefined, text: 'what gets me to five pull-ups?', parts: { trainingNow: PARTS.trainingNow } };
+  const asked = await run([routed('talk', 'train')], data(about));
+  assert.deepEqual(asked.result.tools.map((t) => t.input.part), ['plan', 'logs', 'outsideTraining', 'intake']);
+  assert.equal(asked.client.requests.length, 1);
+  const read = asked.result.tools.map((t) => ({ id: t.id, tool: t.tool, output: [], areas: ['training'], refused: null }));
+  const then = await run([text('Negatives.')], data({ round: 1, domain: undefined, parts: {}, carry: asked.result.carry, toolResults: read }));
+  assert.equal(then.reply.text, 'Negatives.');
+  assert.equal(then.client.requests[0].messages.at(-1).content.length, 4);
+  // Not what consent holds back, nor before training is set up, nor when the phone sent it.
+  const held = await run([routed('talk', 'train')], data(about), AREAS.filter((a) => a !== 'health'));
+  assert.deepEqual(held.result.tools.map((t) => t.input.part), ['plan', 'logs', 'intake']);
+  for (const parts of [{ trainingNow: { setUp: false } }, PARTS]) {
+    assert.equal((await run([routed('talk', 'train'), text('Negatives.')], data({ ...about, parts }))).reply.text, 'Negatives.');
+  }
+});
+
 test('an app without the actions gets the base tools and no desk', async () => {
   const r = await run([routed('talk', 'food'), text('Eggs.')], data({ ability: null, domain: undefined, caps: CAPS.filter((c) => c !== 'acts1') }));
   assert.deepEqual(r.client.requests[1].tools, SPECIALISTS.talk.tools);
@@ -119,7 +136,7 @@ test('a shop is corrected and a child taken off a meal only by the ids sent; a m
   const check = { logID: 'l-1', felt: 'fine' };
   const shut = await run([uses(['a', 'morning_check', check]), text('No.')], data({ domain: 'train', parts: { ...parts, logs: [{ id: 'l-1' }] } }));
   assert.match(answers(shut)[0].content, /^refused: no_check/);
-  const open = await run([uses(['a', 'morning_check', check])], data({ domain: 'train', parts: { ...parts, trainingNow: { ...parts.trainingNow, morningCheck: { logID: 'l-1', title: 'Strength A' } } } }));
+  const open = await run([uses(['a', 'morning_check', check])], data({ domain: 'train', parts: { ...parts, logs: [{ id: 'l-1' }], trainingNow: { ...parts.trainingNow, morningCheck: { logID: 'l-1', title: 'Strength A' } } } }));
   assert.deepEqual(open.reply.actions.map((x) => x.tool), ['session.morningCheck']);
 });
 
