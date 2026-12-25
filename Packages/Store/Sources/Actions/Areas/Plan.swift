@@ -460,11 +460,13 @@ enum PlanRules {
 }
 
 /// What a plan or session action changed in the coach state, to take back only that: each authored week as it
-/// was, the moves, ledger entries and re-test results it added, and the block as it was if it set one.
+/// was, the moves, ledger entries and re-test results it added, the entries it took out, and the block as it was if it
+/// set one.
 public struct PlanUndo: Equatable, Sendable {
     let weeks: [String: CoachState.AuthoredWeek?]
     let moves: [CoachState.MoveRecord]
     let ledger: [String]
+    let lifted: [LedgerEntry]
     let block: CoachState.TrainingBlock?
     let blockChanged: Bool
     let retests: [String]
@@ -481,6 +483,7 @@ public struct PlanUndo: Equatable, Sendable {
         moves = after.moves.filter { !before.moves.contains($0) }
         let oldRefs = Set(before.ledger.map { "\($0.ref)" })
         ledger = after.ledger.map { "\($0.ref)" }.filter { !oldRefs.contains($0) }
+        lifted = before.ledger.filter { e in !after.ledger.contains { $0.ref == e.ref } }
         block = before.block
         blockChanged = before.block != after.block
         let oldTests = Set(before.retestResults.map(\.retest))
@@ -505,6 +508,7 @@ public struct PlanUndo: Equatable, Sendable {
             s.weeks.sort { $0.weekStart < $1.weekStart }
             s.moves.removeAll { moves.contains($0) }
             s.ledger.removeAll { ledger.contains("\($0.ref)") }
+            s.ledger += lifted.filter { e in !s.ledger.contains { $0.ref == e.ref } }
             if blockChanged { s.block = block }
             s.retestResults.removeAll { retests.contains($0.retest) }
         }
@@ -517,6 +521,7 @@ extension PlanUndo {
         var carrier = CoachState()
         carrier.weeks = weeks.values.compactMap { $0 }.sorted { $0.weekStart < $1.weekStart }
         carrier.moves = moves
+        carrier.ledger = lifted
         carrier.block = block
         return JSONObject([
             "state": .object(carrier.json), "weekStarts": .array(weeks.keys.sorted().map(JSONValue.string)),
@@ -538,6 +543,7 @@ extension PlanUndo {
         self.weeks = weeks
         moves = carrier.moves
         self.ledger = ledger.compactMap(\.string)
+        lifted = carrier.ledger
         block = carrier.block
         self.blockChanged = blockChanged
         self.retests = retests.compactMap(\.string)
@@ -632,6 +638,11 @@ public enum PlanSetWeek: Action {
             CoachState.AuthoredWeek.new(
                 weekStart: start.text, sessions: sessions, setAtMs: PlanRules.ms(ctx.now),
                 why: String(i.why.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400))))
+        // A session skipped before its day goes with the days this rewrites, so nothing is owed for it.
+        s.ledger.removeAll { e in
+            guard e.skip != nil, let day = DayKey(parsing: e.ref.day) else { return false }
+            return day > ctx.today && (0..<7).contains(start.days(to: day)) && !logged.contains("\(e.ref)")
+        }
     }
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {

@@ -106,6 +106,23 @@ private func state(_ j: FoodJournal) async throws -> CoachState { try #require(t
     #expect(titles == ["2026-12-15/1 Old walk", "2026-12-18/1 Done walk", "2026-12-20/1 Walk"])
 }
 
+/// Away on Monday and Saturday, then next week is written: Monday is planned again and owes nothing, and Saturday, in
+/// this week, still does. Undo brings the skip back.
+@Test func aWeekWrittenAgainOwesNothingForADaySkippedAhead() async throws {
+    let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
+    for ref in ["2026-12-19/1", "2026-12-21/1"] {
+        _ = try await run(SessionSkip.self, .init(session: ref, owed: true, why: "Away"), j)
+    }
+    let input = PlanSetWeek.Input(
+        weekStart: "2026-12-21", sessions: [.init(day: "2026-12-21", session: PlanJSON(.object(walk.json)))], why: "Home after all.")
+    let (r, runner) = try await run(PlanSetWeek.self, input, j)
+    #expect(try await state(j).ledger.map { "\($0.ref)" } == ["2026-12-19/1"])
+    let token = try #require(r.undo)
+    let kept = try #require(UndoToken(json: token.json))
+    _ = try await runner.undo(kept, ctx: ctx())
+    #expect(try await state(j).ledger.map { "\($0.ref) \($0.skip!)" } == ["2026-12-19/1 owed", "2026-12-21/1 owed"])
+}
+
 @Test func aWeekWaitsForAConfirm() async throws {
     let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
     let input = PlanSetWeek.Input(

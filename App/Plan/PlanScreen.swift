@@ -59,6 +59,8 @@ struct PlanSession: Identifiable {
     let id: String
     let day: DayKey
     let title: String
+    /// Its day, and the time when it has one: what the row says and the day's own mark leaves out.
+    let when: String
     let detail: String
     let mark: DayMarks.Mark
     let figure: String
@@ -73,12 +75,14 @@ extension JournalModel {
         guard let profile = trainingProfile, let last = days.last else { return [] }
         let began = self.days.day(containing: Date(timeIntervalSince1970: Double(profile.weekSetAtMs) / 1000))
         let shown = Set(days.filter { $0 >= began }.map(\.text))
+        let when = { (day: DayKey) in day == self.today ? "Today" : self.dayWords(day) }
         var out: [PlanSession] = []
         for log in sessionLogs where shown.contains(log.plannedFor) && log.outcome != .skipped {
             out.append(
                 PlanSession(
                     id: "log-\(log.id)", day: DayKey(parsing: log.plannedFor)!, title: sessionTitle(log),
-                    detail: [log.outcome == .done ? "Done" : "Part done", minutesWords(countedMinutes(log))].joined(separator: ", "),
+                    when: when(DayKey(parsing: log.plannedFor)!),
+                    detail: [log.outcome == .done ? "done" : "part done", minutesWords(countedMinutes(log))].joined(separator: ", "),
                     mark: .done, figure: log.served?.spec.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic",
                     opens: .log(log.id)))
         }
@@ -86,7 +90,8 @@ extension JournalModel {
             let spec = coachState.ledger.first { $0.ref == ref }?.snapshot?.spec
             out.append(
                 PlanSession(
-                    id: "ledger-\(ref)", day: DayKey(parsing: ref.day)!, title: spec?.title ?? "Session", detail: Self.words(status),
+                    id: "ledger-\(ref)", day: DayKey(parsing: ref.day)!, title: spec?.title ?? "Session",
+                    when: when(DayKey(parsing: ref.day)!), detail: Self.words(status),
                     mark: status == .madeUp ? .done : .missed,
                     figure: spec?.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic", opens: nil))
         }
@@ -96,7 +101,7 @@ extension JournalModel {
             out.append(
                 PlanSession(
                     id: "plan-\(s.ref ?? s.plan.key)", day: day, title: s.plan.title,
-                    detail: "\(day == today ? "Today" : dayWords(day)) \(timeWords(s.at)), \(s.plan.minutes) min",
+                    when: "\(when(day)) \(timeWords(s.at))", detail: "\(s.plan.minutes) min",
                     mark: day == today ? .now : .ahead, figure: Fig.id(for: s.plan), opens: s.ref.map(PlanSession.Opens.planned)))
         }
         return out.sorted { $0.day < $1.day }
@@ -104,13 +109,13 @@ extension JournalModel {
 
     private static func words(_ status: EntryStatus) -> String {
         switch status {
-        case .kept: "Done"
-        case .partial: "Part done"
-        case .excused: "Excused"
-        case .madeUp: "Made up"
-        case .writtenOff: "Written off"
-        case .owed: "Owed"
-        case .missed: "Skipped"
+        case .kept: "done"
+        case .partial: "part done"
+        case .excused: "excused"
+        case .madeUp: "made up"
+        case .writtenOff: "let go"
+        case .owed: "owed"
+        case .missed: "skipped"
         }
     }
 }
@@ -220,7 +225,7 @@ private struct PlanSessionRow: View {
                     .opacity(session.mark == .missed ? 0.4 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
-                    Text(session.detail).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
+                    Text("\(session.when), \(session.detail)").type(TypeScale.body, .muted).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 if session.opens != nil { Chevron() }
