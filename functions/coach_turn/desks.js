@@ -48,6 +48,16 @@ const JOURNAL = [
   ['callIt.guess', 'call_it', 'Their guess for this week ("about 10 coffees this week"): week is this week\'s Monday, low and high whole numbers, the same for one number.'],
   MEAL,
 ];
+// The coach's own book, at every desk: what it keeps of them, and when it asks after them.
+const BOOK = [
+  ['coach.remember', 'remember', 'Keep a note about them for every later turn: note, one fact in plain words ("Can\'t stand running", "Works nights Wed to Fri"), and its topic.'],
+  ['coach.forget', 'forget', 'Drop a note that no longer holds, by its id in parts.remembered.'],
+  ['reminder.coachCheckIn', 'check_in_later', 'Ask after them later: at (yyyy-MM-ddTHH:mm on their clock, 07:00 to 21:59, at most 14 days ahead, one a day), topic, and text, the one line their lock screen shows: no figure, no link, no habit\'s name.'],
+  ['reminder.dropCoachCheckIn', 'cancel_check_in', 'Cancel a check-in of yours: at is its ms in parts.coachBook.checkIns.'],
+  ['coach.askQuestion', 'ask_question', 'Ask a question of your own that they can answer now or later under About you, when a gap in what you know limits what you can do: section, kind, text; choices for choice and multi; low and high for scale and number. ' +
+    'Two or more questions always go here, one call each, and never in prose: they come up as one card that is answered a page at a time. Each text is one short question that stands alone. ' +
+    `About you asks these already, so never ask them again: ${INTAKE.filter((q) => q.page).map((q) => q.id).join(', ')}.`],
+];
 const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
 const AREAS_SET = ['areas.set', 'set_area', 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.'];
 const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you about themselves under the question it answers: exactly one of text, choices, number or yes, as that question takes.'];
@@ -78,7 +88,7 @@ const FOOD = [
   ['child.draft', 'child_draft', 'Add a child, or change one\'s everyday details by childId from parts.household. dislikes and notes replace what they say: keep what still holds.'],
   ['child.offMeals', 'child_off_meals', 'Take a child off planned meals: planId and meals (each mealID) from parts.kitchen.plans.'],
   ['child.remove', 'child_remove', 'Take a child out of the app by childId from parts.household.'],
-  ENTRY, WEIGHT, AREAS_SET, ANSWER,
+  ENTRY, WEIGHT, AREAS_SET, ANSWER, ...BOOK,
 ];
 
 const TRAINING = [
@@ -99,8 +109,16 @@ const TRAINING = [
   ['training.setProfile', 'set_training', 'Set training up, or change it: weekdays (1 Monday to 7), trainAtMinute after midnight, equipment (replaces the list), cardio, and birthYear, which setting it up needs.'],
   ['training.setLoads', 'set_loads', 'The weights they own, in kg: dumbbells, kettlebells, and pairs true when they have two of each dumbbell.'],
   ['training.setStartWeek', 'set_start_week', 'Start the table programme afresh at one of its weeks, when they ask for the programme rather than your own weeks.'],
-  ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once.'],
-  ENTRY, WEIGHT, ANSWER,
+  ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once. parts.plan.runsPlan says how it is now.'],
+  ['commitment.make', 'commit', 'Hold them to something countable they said they would do by a day: what, in their words without the day; by; measure (sessions of the plan, workouts of any kind, minutes or km); target. The app counts it and settles it.'],
+  ['commitment.drop', 'let_off', 'Let them off something still open, by its id in parts.coachBook.commitments.'],
+  ['coach.commend', 'commend', 'Praise something hard they did, once a week at most: title, a few words, and text, one or two sentences.'],
+  ['coach.weeklyVerdict', 'weekly_verdict', 'Grade a week that is over, once: week is its Monday, grade A to F, text the paragraph they read under the letter.'],
+  ['owed.writeOff', 'write_off_owed', 'Let an owed session go: owed is its ref in parts.ledger.'],
+  ['workout.credit', 'credit_workout', 'Count a workout done outside the plan, by its id in parts.outsideTraining, as the session it made up for, or on top with session left out.'],
+  ['coach.suggestPurchase', 'suggest_purchase', 'Suggest one thing to buy, from a page web_search found in this turn: open the buying guide first.'],
+  ['purchase.mark', 'purchase_answer', 'Keep whether they bought something you suggested, by its id in parts.coachBook.purchases, unless it says so there. Bought, it goes into their kit (set_training), and you say in a sentence where it comes into their plan.'],
+  ENTRY, WEIGHT, ANSWER, ...BOOK,
 ];
 
 // Every action no desk holds, and why.
@@ -133,7 +151,7 @@ const EXTRA = {
   'mood.log': (s) => withMoods(s),
   'mood.edit': (s) => withMoods(s),
   'session.add': (s) => withEnum(s, 'activity', MENU.map((m) => m.id)),
-  'intake.answer': (s) => withEnum(s, 'id', INTAKE.map((q) => q.id)),
+  'intake.answer': (s) => ({ ...s, properties: { ...s.properties, id: { anyOf: [{ type: 'string', enum: INTAKE.map((q) => q.id) }, { type: 'string', pattern: '^c[0-9]{1,4}$' }] } } }),
 };
 const withEnum = (s, key, values) => ({ ...s, properties: { ...s.properties, [key]: { type: 'string', enum: values } } });
 const withMoods = (s) => {
@@ -160,7 +178,7 @@ function resolve([id, name, words]) {
 }
 
 const DESKS = {
-  general: [...JOURNAL, WEIGHT, AREAS_SET].map(resolve),
+  general: [...JOURNAL, WEIGHT, AREAS_SET, ...BOOK].map(resolve),
   food: FOOD.map(resolve),
   train: TRAINING.map(resolve),
 };
@@ -190,6 +208,7 @@ const ID_FIELDS = {
   habitId: 'unknown_habit', habitIds: 'unknown_habit', entryId: 'gone', mealId: 'gone', moodId: 'gone', urgeId: 'gone',
   markerId: 'gone', promptId: 'gone', planID: 'gone', mealID: 'gone', itemId: 'no_item', itemIds: 'no_item', logId: 'gone',
   logID: 'gone', planId: 'gone', meals: 'gone', session: 'no_session', food: 'gone', line: 'gone', childId: 'gone',
+  noteId: 'gone', commitmentId: 'gone', purchaseId: 'gone', workoutId: 'gone', owed: 'no_owed',
 };
 function idRefusal(input, sent) {
   for (const [key, why] of Object.entries(ID_FIELDS)) {
@@ -241,8 +260,26 @@ function checkView(parts, card, actions) {
     sent: stringsIn(parts),
     setUp: parts.trainingNow?.setUp !== false || actions.some((a) => a.tool === 'training.setProfile'),
     morningCheck: parts.trainingNow?.morningCheck?.logID ?? null,
+    book: bookOf(parts, actions),
+    asked: parts.intake?.coachQuestions ?? [],
+    runsPlan: parts.plan?.runsPlan ?? parts.trainingNow?.runsPlan,
     menu: new Map(MENU.filter((m) => m.needs.every((n) => kit.has(n))).map((m) => [m.id, { ...m, perSide: m.perSide === true }])),
     context: { caps: FROZEN_CAPS, habits: (card.habits ?? []).map((h) => h.name), intake: parts.intake, loads, specs, live, now: at },
+  };
+}
+
+// The coach's own records as they stand with what this turn already proposed.
+function bookOf(parts, actions) {
+  const book = parts.coachBook ?? {};
+  const did = (id) => actions.filter((a) => a.tool === id).map((a) => a.input);
+  return {
+    notes: [...(parts.remembered ?? []).map((n) => n.note), ...did('coach.remember').map((n) => n.note)],
+    commitments: (book.commitments ?? []).filter((c) => c.status === 'open').length + did('commitment.make').length - did('commitment.drop').length,
+    checkIns: [...(book.checkIns ?? []).filter((c) => !c.due).map((c) => c.at), ...did('reminder.coachCheckIn').map((c) => c.at)].map((at) => at.slice(0, 16)),
+    known: new Set((book.checkIns ?? []).map((c) => c.ms)),
+    grades: (book.grades ?? []).map((g) => g.week),
+    praise: (book.praise ?? []).map((c) => c.week),
+    purchases: [...(book.purchases ?? []), ...did('coach.suggestPurchase').map((p) => ({ item: p.item, status: 'open', thisWeek: true }))],
   };
 }
 
@@ -262,7 +299,7 @@ function zoned(text, timeZone) {
   return `${text.slice(0, 16)}:00${offset < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
 }
 const MOMENTS = ['at', 'start'];
-const TIMED = new Set(['entry.log', 'entry.edit', 'spend.log', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer']);
+const TIMED = new Set(['entry.log', 'entry.edit', 'spend.log', 'urge.log', 'mood.log', 'weight.log', 'session.logWithoutPlayer', 'reminder.coachCheckIn']);
 // "Strength A, 30 min": the app shows a session's minutes beside its title.
 const MINUTES = /[\s,·(–-]*\b\d{1,3}[\s-]?min(?:ute)?s?\b\)?\s*$/i;
 function untimed(v) {
@@ -275,11 +312,13 @@ function untimed(v) {
 // "Knee fine as of 2026-12-24": what is written down for a person to read has its days in words.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const inWords = (s) => s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (day, y, m, d) => (realDay(day) && MONTHS[m - 1] ? `${Number(d)} ${MONTHS[m - 1]} ${y}` : day));
-const READ = ['text', 'why', 'note'];
+const READ = ['text', 'why', 'note', 'what', 'basis'];
 const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, READ.includes(k) && typeof v === 'string' ? inWords(v) : v]));
 function readInput(tool, raw, view) {
   const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
   if (tool.id === 'plan.setWeek') return untimed(input);
+  // The letter stands above the paragraph, so a paragraph that opens with it again loses it.
+  if (tool.id === 'coach.weeklyVerdict' && typeof input?.text === 'string') return { ...input, text: input.text.replace(/^[A-F][+-]?\s*[.:,–—]\s+/, '') };
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
 }
@@ -291,6 +330,37 @@ function refusal(tool, input, view) {
   const off = why === 'off_menu' ? [...new Set(exercises(input))].filter((id) => !view.menu.has(id)) : [];
   if (off.length > 0) return `off_menu: ${off.join(', ').slice(0, 200)} not on the menu with the kit they have`;
   return why == null ? null : HINTS[why] ? `${why}: ${HINTS[why]}` : why;
+}
+
+// The most of each kind of commitment, and how far ahead (the phone holds the same: CommitmentMake).
+const COMMIT_TARGETS = { sessions: [1, 14], workouts: [1, 14], minutes: [10, 1500], km: [1, 500] };
+const COMMIT_DAYS = 28;
+const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|co|org|net|io|uk)\b/i;
+const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// Why a check-in's words may not show on a lock screen: more than a line, a figure, a link or a habit's name.
+function offLockScreen(words, habits) {
+  if (/[\n\r]/.test(words) || /\p{Nd}/u.test(words) || LINK.test(words)) return true;
+  return habits.some((h) => h.length > 1 && new RegExp(`(?<![\\p{L}\\p{N}])${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(words));
+}
+
+function checkInRefusal(input, view) {
+  const at = input.at.slice(0, 16);
+  if (offLockScreen(input.text, view.habits)) return 'notice_words';
+  const minutes = (Date.parse(`${at}:00Z`) - Date.parse(`${view.now.date}T${view.now.time}:00Z`)) / 60000;
+  if (minutes < 15) return 'soon';
+  if (minutes > 14 * 1440 || at.slice(11) < '07:00' || at.slice(11) >= '22:00') return 'check_in_time';
+  if (view.book.checkIns.some((c) => c !== at && c.slice(0, 10) === at.slice(0, 10))) return 'check_in_day';
+  return view.book.checkIns.filter((c) => c !== at).length >= 3 ? 'three_waiting' : null;
+}
+
+function questionRefusal(input, view) {
+  const choosing = input.kind === 'choice' || input.kind === 'multi';
+  if (choosing && (input.choices ?? []).length < 2) return 'choices';
+  if ((input.kind === 'scale' || input.kind === 'number') && !(input.low < input.high)) return 'range_of';
+  if (input.kind === 'scale' && input.high - input.low > 10) return 'range_of';
+  if (INTAKE.some((q) => q.page && sameText(q.text, input.text))) return 'on_page';
+  return view.asked.some((q) => sameText(q.q, input.text)) ? 'asked' : null;
 }
 
 // Every exercise id in a proposal: its steps', their moves', a swap's.
@@ -350,8 +420,40 @@ function refusalCode(tool, input, view) {
       return view.setUp ? null : 'no_plan';
     case 'training.setProfile':
       return view.setUp || input.birthYear != null ? null : 'birth_year';
+    case 'coach.setRunsPlan':
+      return view.runsPlan === input.on ? 'already_so' : null;
+    case 'purchase.mark': {
+      const kept = view.book.purchases.find((p) => p.id === input.purchaseId);
+      return kept?.status === (input.bought ? 'bought' : 'declined') ? 'already_so' : null;
+    }
+    case 'coach.remember':
+      if (view.book.notes.some((n) => sameText(n, input.note))) return 'noted';
+      return view.book.notes.length >= 80 ? 'notes_full' : null;
+    case 'coach.commend':
+      return view.book.praise.includes(mondayOf(today)) ? 'praised' : null;
+    case 'coach.weeklyVerdict':
+      if (realDay(input.week) == null || mondayOf(input.week) !== input.week || addDays(input.week, 6) > today) return 'not_over';
+      return view.book.grades.includes(input.week) ? 'graded' : null;
+    case 'commitment.make': {
+      const [least, most] = COMMIT_TARGETS[input.measure];
+      if (realDay(input.by) == null || input.by < today || input.by > addDays(today, COMMIT_DAYS)) return 'commit_day';
+      if (input.target < least || input.target > most) return `commit_target: ${input.measure} takes ${least} to ${most}`;
+      return view.book.commitments >= 5 ? 'five_open' : null;
+    }
+    case 'reminder.coachCheckIn':
+      return checkInRefusal(input, view);
+    case 'reminder.dropCoachCheckIn':
+      return view.book.known.has(input.at) ? null : 'gone';
+    case 'coach.askQuestion':
+      return questionRefusal(input, view);
+    case 'coach.suggestPurchase':
+      if (input.costLow > input.costHigh) return 'cost';
+      if (view.book.purchases.some((p) => p.status === 'open' && sameText(p.item, input.item))) return 'suggested';
+      if (view.book.purchases.filter((p) => p.thisWeek).length >= 2) return 'two_a_week';
+      return view.pages?.has(input.url) ? null : 'page';
     case 'intake.answer': {
-      const q = INTAKE.find((x) => x.id === input.id);
+      const own = view.asked.find((x) => x.id === input.id);
+      const q = own ? { kind: own.kind, choices: own.choices ?? [] } : INTAKE.find((x) => x.id === input.id);
       const given = ['text', 'choices', 'number', 'yes', 'skipped'].filter((k) => input[k] !== undefined);
       const wants = { text: 'text', choice: 'choices', multi: 'choices', number: 'number', scale: 'number', yesNo: 'yes' }[q?.kind];
       if (q == null || given.length !== 1 || (given[0] !== wants && given[0] !== 'skipped')) return 'answer';
@@ -392,6 +494,28 @@ const HINTS = {
   no_plan: 'training is not set up: set_training first',
   birth_year: 'setting training up needs the year they were born: ask for it',
   answer: 'give the one field that question takes: text, choices, number or yes',
+  already_so: 'it is that way already: say so if they asked for it, and go on',
+  noted: 'you have that noted already',
+  notes_full: 'you hold eighty notes: forget one that no longer matters first',
+  praised: 'you have commended them this week already',
+  not_over: 'week is the Monday of a week whose Sunday is today or gone',
+  graded: 'that week has its grade',
+  commit_day: 'by is a day from today to four weeks ahead',
+  five_open: 'they are held to five things already',
+  notice_words: 'text is one line with no figure, no link and no habit\'s name',
+  soon: 'a check-in is at least 15 minutes away',
+  check_in_time: 'a check-in is between 07:00 and 21:59, at most 14 days ahead',
+  check_in_day: 'you are checking in that day already',
+  three_waiting: 'three check-ins are waiting already',
+  choices: 'choice and multi take 2 to 8 choices',
+  range_of: 'scale and number take low below high, a scale at most 10 apart',
+  asked: 'you have asked that already',
+  on_page: 'About you asks that already, so they can answer it there',
+  cost: 'costLow is at most costHigh',
+  suggested: 'you have suggested that already',
+  two_a_week: 'two suggestions a week at most',
+  page: 'url must be, exactly, a page your web_search returned in this turn',
+  no_owed: 'use a session\'s ref as parts.ledger gives it',
 };
 
 module.exports = {

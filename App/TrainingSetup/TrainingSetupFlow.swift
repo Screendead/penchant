@@ -542,6 +542,7 @@ struct TrainingSettingsScreen: View {
                     LinkRow("Let your coach read your training") { navigator.start(.consent) }
                 }
                 LinkRow("About you") { navigator.open(.trainingAbout) }
+                OutsideWorkoutsRow()
             }
             .padding(.top, Space.xxl)
             SessionCueSwitches().padding(.top, Space.xl)
@@ -692,5 +693,33 @@ struct LoadsPage: View {
         let input = TrainingSetLoads.Input(dumbbells: keepDb ? nil : db, kettlebells: keepKb ? nil : kb, pairs: pairs)
         back()
         Task { await journal.run(TrainingSetLoads.self, input) }
+    }
+}
+
+/// Workouts done outside the plan count once Apple Health is connected. Nothing shows where Health is unavailable, nor with
+/// `onlyToConnect` once it is.
+struct OutsideWorkoutsRow: View {
+    var onlyToConnect = false
+    @Environment(\.health) private var health
+    @Environment(JournalModel.self) private var journal
+    @State private var access: HealthAccess?
+
+    var body: some View {
+        Group {
+            switch access {
+            case .notAsked: LinkRow("Count workouts from Apple Health", value: "Connect") { Task { await connect() } }
+            case .connected where !onlyToConnect:
+                LinkRow("Workouts from Apple Health", value: "Counted", chevron: false) {}.allowsHitTesting(false)
+            case .connected, .unavailable, nil: Color.clear.frame(height: 0)
+            }
+        }
+        .task { access = await health.access(.workouts, in: journal.healthFiles) }
+    }
+
+    private func connect() async {
+        guard await health.connect(.workouts, in: journal.healthFiles) else { return }
+        access = .connected
+        await RecordKeeper.keep(journal, nil)
+        await health.refresh(journal.healthFiles)
     }
 }

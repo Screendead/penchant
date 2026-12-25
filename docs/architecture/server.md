@@ -89,6 +89,18 @@ else).
     talk with the whole message, as do words that record nothing. What a habit counts, and how much a bottle or a mug is, is
     one text (`COUNTING`) for `log` and every desk, and every desk can log an entry and a meal.
     `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key.
+  - **The coach's book.** `parts.remembered` (its notes) and `parts.coachBook` (commitments, check-ins, suggestions to buy,
+    the last grades and praise) come with every talk turn, under the Training tick, and every desk can add to them (`BOOK`
+    in `desks.js`). Workouts done outside the plan come from Apple Health, so they are a part of their own,
+    `parts.outsideTraining`, under the Health tick; `credit_workout` counts one of them. A commitment's `have` is the app's
+    own count and counts them either way, as the older app's does. The limits are the older coach's and the phone holds the same ones: eighty
+    notes, five commitments within four weeks, three check-ins (one a day, 07:00 to 21:59, words with no figure, link or
+    habit's name), one grade and one commendation a week, two suggestions a week. `desks.js` refuses with a way to mend it.
+  - **Speaking first.** `afterSession`, `weekReview` (Opus, ends with `weekly_verdict`) and `checkInDue` carry no text; what
+    each is for goes with its first message (`OPENINGS` in `guides.js`). Such a turn always has words, except the review,
+    whose verdict is the message.
+  - **The web** opens only with the `buying` guide, at most three searches a turn, and `suggest_purchase` takes only a page
+    those searches returned. A search names the product and the country or currency, nothing about the person.
   - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. In talk, `labelPhoto` goes to the food
     desk and `kitPhoto` (Training) to training; the model sees a photo once and `carry` never holds one.
   - `breach` (one `decide`, 25 s, needs Health and Training), `weekStart` and `intakeDone` (Opus, ends with `set_week`) are

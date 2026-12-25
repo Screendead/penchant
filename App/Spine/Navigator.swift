@@ -167,6 +167,8 @@ enum FlowRoute: Hashable, Identifiable {
     case foodEdit(id: String?)
     /// The six answers the nutrition goals need, one a page.
     case foodAnswers
+    /// The coach's own questions still open, one a page.
+    case coachQuestions
     /// What for, where and with what, when, where you are starting from.
     case trainingSetup
     case startWeek

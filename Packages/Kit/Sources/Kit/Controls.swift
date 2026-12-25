@@ -353,6 +353,7 @@ public struct LinkRow: View {
                         Text(Self.breakable(value)).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if chevron {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 13, weight: .semibold))

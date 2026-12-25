@@ -79,19 +79,10 @@ import Store
     /// What the conversation shows of the weeks it wrote, or that it wrote none; nil when nothing was sent.
     static func write(context: PhoneTierContext, coach: CoachCenter) async -> [CoachBlock]? {
         let journal = context.journal
-        guard await coach.gate(needs: [.training]) == .open, let consent = coach.consent.record else { return nil }
-        let parts = await TalkParts.parts(["trainingNow", "plan", "intake", "logs", "ledger"], journal: journal)
+        let parts = await TalkParts.parts(["trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook"], journal: journal)
         guard parts["plan"] != nil else { return nil }
         let first = journal.coachState.weeks.isEmpty && journal.appState.intake.finishedAtMs != nil
-        let card = coach.card(hint: nil, thread: [], context: context)
-        let input = TurnInput(ability: .talk, trigger: first ? .intakeDone : .weekStart, text: nil, card: card, parts: parts)
-        let tools = HandlerTools { call, areas, _ in await TalkParts.lookUp(call, areas: areas, journal: journal) }
-        var outcome: TurnOutcome?
-        for await update in coach.client.run(input, consent: consent, tools: tools) {
-            if case .finished(let done) = update { outcome = done }
-        }
-        guard let outcome, outcome.reason != .offline else { return nil }
-        coach.recordRead(outcome.read, at: journal.clock())
+        guard let outcome = await coach.own(first ? .intakeDone : .weekStart, parts: parts, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return failure(outcome.reason == .ok ? nil : outcome.reason) }
         // Only weeks: anything else a plan turn proposes waits for a turn the person started.
         let weeks = reply.actions.filter { $0.tool == "plan.setWeek" }

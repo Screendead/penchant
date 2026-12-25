@@ -1,9 +1,10 @@
 import Foundation
 @preconcurrency import HealthKit
+import Store
 import UIKit
 
 /// Apple Health on the phone: the only file that imports HealthKit. Readings go to the sealed `health-daily`
-/// device file and never leave the device. Nothing is written to Health here.
+/// device file and never leave the device, but for `workouts`. Nothing is written to Health here.
 final class HealthSource: HealthReading, @unchecked Sendable {
     private let store = HKHealthStore()
     private let refreshing = NSLock()
@@ -81,6 +82,59 @@ final class HealthSource: HealthReading, @unchecked Sendable {
             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
         guard let sample = try? await query.result(for: store).first else { return nil }
         return BodyMassReading(kg: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), at: sample.endDate)
+    }
+
+    // MARK: Workouts, for the record of training outside the plan
+
+    /// The key the Watch app marks a session's workout with (`WorkoutMark`), as the older apps did.
+    private static let sessionKey = "PenchantSession"
+
+    func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] {
+        guard await access(.workouts, in: files) == .connected else { return [] }
+        let query = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForSamples(withStart: since, end: nil, options: .strictStartDate))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        return ((try? await query.result(for: store)) ?? []).map { w in
+            let metres = [HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling)]
+                .compactMap { w.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) }.reduce(0, +)
+            return HealthWorkout(
+                start: w.startDate, end: w.endDate, activity: Self.word(w.workoutActivityType), km: metres > 0 ? metres / 1000 : nil,
+                own: w.metadata?[Self.sessionKey] != nil)
+        }
+    }
+
+    private static func word(_ type: HKWorkoutActivityType) -> String {
+        switch type {
+        case .running: "running"
+        case .walking: "walking"
+        case .hiking: "hiking"
+        case .cycling: "cycling"
+        case .swimming: "swimming"
+        case .rowing: "rowing"
+        case .elliptical: "elliptical"
+        case .stairClimbing, .stairs: "stairs"
+        case .traditionalStrengthTraining: "strength training"
+        case .functionalStrengthTraining: "functional strength"
+        case .highIntensityIntervalTraining: "HIIT"
+        case .crossTraining: "cross training"
+        case .coreTraining: "core training"
+        case .yoga: "yoga"
+        case .pilates: "pilates"
+        case .socialDance, .cardioDance: "dance"
+        case .boxing, .kickboxing: "boxing"
+        case .martialArts: "martial arts"
+        case .climbing: "climbing"
+        case .soccer: "football"
+        case .basketball: "basketball"
+        case .tennis: "tennis"
+        case .badminton: "badminton"
+        case .squash: "squash"
+        case .golf: "golf"
+        case .mixedCardio: "mixed cardio"
+        case .flexibility: "flexibility"
+        case .cooldown: "cooldown"
+        default: "workout"
+        }
     }
 
     // MARK: The daily file

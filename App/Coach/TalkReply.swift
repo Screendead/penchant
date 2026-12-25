@@ -29,7 +29,10 @@ import Store
         var settings: [ProposedAction] = []
         var meals: [ReviewItem] = []
         var plan: [MealPlanEditMeal.Input] = []
-        let actions = reply.actions.map { ($0.tool, aliases.realIDs($0)) }
+        // A week's grade is the message, then its praise; what was settled to give it comes under them.
+        let first = [CoachGradeWeek.id.rawValue, CoachCommend.id.rawValue]
+        let ordered = first.flatMap { id in reply.actions.filter { $0.tool == id } } + reply.actions.filter { !first.contains($0.tool) }
+        let actions = ordered.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
         let shown = refs(journal)
         for (tool, real) in actions {
@@ -151,7 +154,10 @@ import Store
             return (action.input["logID"] ?? action.input["logId"])?.string.map { .route(.sessionLog(id: $0)) }
         case "child": return .route(action.input["childId"]?.string.map { .child(id: $0) } ?? .children)
         case "spend": return .route(.shopping)
-        case "plan", "session": return .route(.trainingPlan)
+        case "coach" where [CoachRemember.id, CoachForget.id, CoachAskQuestion.id].contains(where: { $0.rawValue == action.tool }), "reminder":
+            return .route(.trainingAbout)
+        case "plan", "session", "commitment": return .route(.trainingPlan)
+        case "owed", "workout": return .route(.trainingProgress)
         case "training", "coach": return .route(.trainingSettings)
         case "intake": return .route(.trainingAbout)
         case "shopping": return .route(.shopping)

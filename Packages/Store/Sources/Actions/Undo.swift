@@ -27,6 +27,8 @@ public enum UndoStep: Equatable, Sendable {
     case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
     /// The coach state's plan parts as a plan or session action found them.
     case restorePlan(PlanUndo)
+    /// The records of the coach's lists an action changed, back as it found them.
+    case restoreBook(BookUndo)
     /// Food shelf documents back as an action found them, by id (`ShelfUndo`).
     case restoreShelves(ShelfUndo)
 }
@@ -41,10 +43,12 @@ public struct UndoToken: Equatable, Sendable {
     let expect: [RecordRef: String?]
     /// When the change was made.
     public let made: Date
+    /// The coach made it, so its receipt stays in the conversation.
+    let byCoach: Bool
 
     init(
         id: String, action: ActionID, expires: Date, summary: String, steps: [UndoStep],
-        expect: [RecordRef: String?], made: Date
+        expect: [RecordRef: String?], made: Date, byCoach: Bool = false
     ) {
         self.id = id
         self.action = action
@@ -53,6 +57,7 @@ public struct UndoToken: Equatable, Sendable {
         self.steps = steps
         self.expect = expect
         self.made = made
+        self.byCoach = byCoach
     }
 
     public static func == (a: UndoToken, b: UndoToken) -> Bool {
@@ -60,9 +65,9 @@ public struct UndoToken: Equatable, Sendable {
     }
 }
 
-/// The tokens this device holds. Plan tokens (each undoes only coach-state plan parts, until midnight) are also
-/// saved through `save`, so "Changed today" outlives a restart; the rest last as long as the app runs, until the
-/// sealed tokens on `coachThread` messages arrive with the conversation (M3).
+/// The tokens this device holds. Plan tokens (each undoes only coach-state plan parts, until midnight) and what the coach
+/// added are also saved through `save`, so "Changed today" and the receipts in the conversation keep their Undo over a
+/// restart; the rest last as long as the app runs.
 public final class UndoShelf: @unchecked Sendable {
     private let lock = NSLock()
     private var tokens: [String: UndoToken] = [:]
@@ -72,12 +77,12 @@ public final class UndoShelf: @unchecked Sendable {
 
     func put(_ t: UndoToken) {
         lock.withLock { tokens[t.id] = t }
-        if t.isPlan { saved() }
+        if t.isKept { saved() }
     }
 
     func take(_ id: String) -> UndoToken? {
         let t = lock.withLock { tokens.removeValue(forKey: id) }
-        if t?.isPlan == true { saved() }
+        if t?.isKept == true { saved() }
         return t
     }
 
@@ -89,9 +94,9 @@ public final class UndoShelf: @unchecked Sendable {
             .sorted { ($0.expires, $0.made) > ($1.expires, $1.made) }
     }
 
-    /// Takes back the plan tokens `saved` holds that are still open at `now`, then saves through `save` from here
-    /// on: after every plan token put or taken, all of them as bytes (an expired one is dropped at the next load).
-    public func keepPlanTokens(_ saved: Data?, now: Date = Date(), save: @escaping @Sendable (Data) -> Void) {
+    /// Takes back the tokens `saved` holds that are still open at `now`, then saves through `save` from here on: after
+    /// every kept token put or taken, all of them as bytes (an expired one is dropped at the next load).
+    public func keepTokens(_ saved: Data?, now: Date = Date(), save: @escaping @Sendable (Data) -> Void) {
         let decoded: JSONValue? = saved.flatMap { try? JSON.decode($0) }
         let read: [UndoToken]? = decoded?.array?.compactMap { (row: JSONValue) -> UndoToken? in
             guard let object = row.object else { return nil }
@@ -105,10 +110,10 @@ public final class UndoShelf: @unchecked Sendable {
     }
 
     private func saved() {
-        let (save, plan): ((@Sendable (Data) -> Void)?, [UndoToken]) = lock.withLock {
-            (self.save, tokens.values.filter { $0.isPlan })
+        let (save, kept): ((@Sendable (Data) -> Void)?, [UndoToken]) = lock.withLock {
+            (self.save, tokens.values.filter(\.isKept))
         }
-        let rows: [JSONValue] = plan.sorted { $0.made < $1.made }.map { JSONValue.object($0.json) }
+        let rows: [JSONValue] = kept.sorted { $0.made < $1.made }.map { JSONValue.object($0.json) }
         save?(JSON.encode(JSONValue.array(rows)))
     }
 }
@@ -118,6 +123,8 @@ extension UndoToken {
     var isPlan: Bool {
         !steps.isEmpty && steps.allSatisfy { if case .restorePlan = $0 { true } else { false } }
     }
+
+    var isKept: Bool { isPlan || byCoach && !steps.isEmpty && steps.allSatisfy { $0.json != nil } }
 
     /// Whether Undo would still take this plan change back from `state`: no later change touched its parts.
     public func stillAsLeft(_ state: CoachState) -> Bool {
@@ -137,14 +144,14 @@ extension UndoToken {
                                 "print": print.map(JSONValue.string) ?? .null,
                             ]))
                     }),
-            "plan": .array(steps.compactMap { if case .restorePlan(let u) = $0 { .object(u.json) } else { nil } }),
+            "steps": .array(steps.compactMap(\.json)), "byCoach": .bool(byCoach),
         ])
     }
 
     init?(json o: JSONObject) {
         guard let id = o["id"]?.string, let action = o["action"]?.string, let expires = o["expires"]?.int,
             let made = o["made"]?.int, let summary = o["summary"]?.string, let expectRows = o["expect"]?.array,
-            let plan = o["plan"]?.array
+            let kept = o["steps"]?.array
         else { return nil }
         var expect: [RecordRef: String?] = [:]
         for row in expectRows {
@@ -153,12 +160,53 @@ extension UndoToken {
             else { return nil }
             expect.updateValue(r["print"]?.string, forKey: RecordRef(c, rid))
         }
-        let undos = plan.compactMap { $0.object.flatMap(PlanUndo.init(json:)) }
-        guard !undos.isEmpty, undos.count == plan.count else { return nil }
+        let steps = kept.compactMap(UndoStep.init(json:))
+        guard !steps.isEmpty, steps.count == kept.count else { return nil }
         self.init(
             id: id, action: ActionID(action), expires: Date(timeIntervalSince1970: Double(expires) / 1000),
-            summary: summary, steps: undos.map(UndoStep.restorePlan), expect: expect,
-            made: Date(timeIntervalSince1970: Double(made) / 1000))
+            summary: summary, steps: steps, expect: expect, made: Date(timeIntervalSince1970: Double(made) / 1000),
+            byCoach: o["byCoach"] == .bool(true))
+    }
+}
+
+extension UndoStep {
+    /// One key named for the step; nil for a step that holds a record as it was, which lasts as long as the app runs.
+    fileprivate var json: JSONValue? {
+        let (name, value): (String, JSONValue)
+        switch self {
+        case .restorePlan(let u): (name, value) = ("plan", .object(u.json))
+        case .restoreBook(let u): (name, value) = ("book", u.json)
+        case .deleteEntry(let id): (name, value) = ("entry", .string(id))
+        case .deleteHabit(let id): (name, value) = ("habit", .string(id))
+        case .deleteDayNote(let id): (name, value) = ("dayNote", .string(id))
+        case .deleteRecord(let ref):
+            (name, value) = ("record", .object(JSONObject(["collection": .string(ref.collection.rawValue), "id": .string(ref.id)])))
+        case .restoreAnswer(let id, let was, let left):
+            (name, value) = ("answer", .object(JSONObject(["id": .string(id), "was": was ?? .null, "left": left])))
+        default: return nil
+        }
+        return .object(JSONObject([name: value]))
+    }
+
+    fileprivate init?(json: JSONValue) {
+        guard let o = json.object else { return nil }
+        if let u = o["plan"]?.object.flatMap(PlanUndo.init(json:)) {
+            self = .restorePlan(u)
+        } else if let u = o["book"].flatMap(BookUndo.init(json:)) {
+            self = .restoreBook(u)
+        } else if let id = o["entry"]?.string {
+            self = .deleteEntry(id: id)
+        } else if let id = o["habit"]?.string {
+            self = .deleteHabit(id: id)
+        } else if let id = o["dayNote"]?.string {
+            self = .deleteDayNote(id: id)
+        } else if let r = o["record"]?.object, let c = r["collection"]?.string.flatMap(StoreCollection.init(rawValue:)), let id = r["id"]?.string {
+            self = .deleteRecord(RecordRef(c, id))
+        } else if let a = o["answer"]?.object, let id = a["id"]?.string, let left = a["left"] {
+            self = .restoreAnswer(id: id, was: a["was"].flatMap { $0 == .null ? nil : $0 }, left: left)
+        } else {
+            return nil
+        }
     }
 }
 
@@ -195,6 +243,7 @@ public enum UndoAction: Action {
             return [.changed]
         }
         for case .restorePlan(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
+        for case .restoreBook(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         for case .restoreShelves(let u) in t.steps where !(try await u.stillAsLeft(in: journal)) { return [.changed] }
         return []
     }
@@ -249,6 +298,8 @@ public enum UndoAction: Action {
                     s.usuals = usuals
                 }
             case .restorePlan(let u):
+                try await u.restore(in: journal, ctx: ctx, sealer: sealer)
+            case .restoreBook(let u):
                 try await u.restore(in: journal, ctx: ctx, sealer: sealer)
             case .restoreShelves(let u):
                 try await u.restore(in: journal, ctx: ctx)

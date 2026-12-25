@@ -102,7 +102,7 @@ const SHOW_LINK = {
 
 const SHOW_REPLIES = {
   name: 'show_replies',
-  description: 'Offer at most two short replies the person can tap to send as their next message.',
+  description: 'Offer at most two short replies the person can tap to send as their next message: answers to one question, a few words each.',
   input_schema: {
     type: 'object',
     properties: {
@@ -292,6 +292,12 @@ const COACH_SYSTEM = [
   '  entry_edit that entry alone, and its food follows. How big the one was, or what was in it: fix_meal alone, and the count',
   '  stays. Deleting either deletes both.',
   ...COUNTING,
+  '- parts.remembered is what you have noted about them, and it binds you: never suggest what a note says they can\'t stand or',
+  '  can\'t do, and keep to the times and wishes in it. When they tell you something that will matter again (an injury, what they',
+  '  hate, shifts, a baby, an exam, how they want to be spoken to), remember it, one fact to a note, beside whatever else the',
+  '  message asks, unless a note or an intake answer holds it. "Remember that ..." is always remember. What they had, did or felt',
+  '  today is the journal\'s, never a note. A note they say is wrong or over: forget it.',
+  '- When you tell them you will ask again, or they ask you to, that is check_in_later, in this turn.',
   '- A call refused comes back with why: mend it and call again, or say plainly what could not be done.',
   '- If no tool can do what they asked, say so in one sentence.',
   '- An area they have not ticked is refused "area". Say you can\'t see it; never ask them to widen it.',
@@ -304,7 +310,7 @@ const COACH_SYSTEM = [
 const DESK_SYSTEM = {
   general: `Your desk is the journal: habits, entries, urges, moods, notes, settings, and questions about the app.\n${indexOf(['app', 'food', 'body'])}`,
   food: `Your desk is food: meals, saved foods, the kitchen, shopping, meal plans and weight.\n${read('know', 'meals.md')}\n${read('know', 'kitchen.md')}\n${indexOf(['food', 'about_them', 'photos', 'app'])}`,
-  train: `${read('know', 'training.md')}\n\n${indexOf(['plan', 'menu', 'blocks', 'debrief', 'pain', 'body', 'food', 'about_them', 'photos', 'app'])}`,
+  train: `${read('know', 'training.md')}\n\n${indexOf(['plan', 'menu', 'blocks', 'debrief', 'pain', 'body', 'food', 'about_them', 'buying', 'photos', 'app'])}`,
 };
 
 // The on-device query database as the model may read it; ask and look share it.
@@ -539,6 +545,7 @@ const VARIANTS = {
     limitMs: 25000,
   },
   plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
+  review: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
 };
 
 // The ability's consent areas, beyond whatever the parts carry.

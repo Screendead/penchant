@@ -134,14 +134,33 @@ struct UrgeScale: View {
     }
 
     private func circle(_ n: Int) -> some View {
-        UrgeCircle(number: n, on: chosen == n) { answer(n) }
+        NumberCircle(number: n, depth: Double(n) / 5, on: chosen == n) { answer(n) }
             .accessibilityLabel(n == 0 ? "No urge" : n == 5 ? "5, the strongest" : "\(n) of 5")
     }
 }
 
-/// One answer on the 0 to 5 scale: a digit in an outlined circle that fills when chosen.
-private struct UrgeCircle: View {
+/// A number out of a few, a tap each, the ground deepening as they rise.
+struct NumberScale: View {
+    let range: ClosedRange<Int>
+    let chosen: Int?
+    let answer: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let across = size.isAccessibilitySize ? 3 : range.count <= 6 ? range.count : range.count > 10 ? 6 : 5
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: across), spacing: Space.m) {
+            ForEach(range, id: \.self) { n in
+                NumberCircle(number: n, depth: Double(n - range.lowerBound) / Double(max(range.count - 1, 1)), on: chosen == n) { answer(n) }
+                    .accessibilityLabel("\(n) of \(range.upperBound)")
+            }
+        }
+    }
+}
+
+/// One answer on a scale: a digit in an outlined circle that fills when chosen, its ground deeper the higher it is.
+private struct NumberCircle: View {
     let number: Int
+    let depth: Double
     let on: Bool
     let action: () -> Void
     @Environment(\.look) private var look
@@ -157,7 +176,7 @@ private struct UrgeCircle: View {
                 .type(TypeScale.monoM, on ? .onAccent : .text)
                 .minimumScaleFactor(0.5)
                 .frame(width: side, height: side)
-                .background(look.palette.accent.color.opacity(on ? 1 : Double(number) * 0.05), in: shape)
+                .background(look.palette.accent.color.opacity(on ? 1 : depth * 0.25), in: shape)
                 .overlay(shape.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                 .contentShape(shape)
         }

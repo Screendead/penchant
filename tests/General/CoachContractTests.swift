@@ -25,7 +25,8 @@ import XCTest
     func testTheIntakeQuestions() throws {
         try check("intake.json", json(CoachQuestion.all.map { q in
             Question(
-                id: q.id, kind: q.kind.rawValue, text: q.text, choices: q.choices.isEmpty ? nil : q.choices, low: q.low, high: q.high)
+                id: q.id, kind: q.kind.rawValue, text: q.text, choices: q.choices.isEmpty ? nil : q.choices, low: q.low, high: q.high,
+                page: IntakeItem.all.contains { $0.id == q.id } ? true : nil)
         }))
     }
 
@@ -44,6 +45,8 @@ import XCTest
         let id, kind, text: String
         let choices: [String]?
         let low, high: Int64?
+        /// The About you page asks it.
+        let page: Bool?
     }
     private struct Exercise: Encodable {
         let id, name, `class`, group: String

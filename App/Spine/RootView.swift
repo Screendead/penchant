@@ -189,7 +189,7 @@ struct Shell: View {
     private func open(_ tap: NotificationTap) async {
         switch tap.kind {
         case .checkIn: navigator.start(.checkIn(promptID: tap.id), from: tap)
-        case .replyReady: navigator.openCoach()
+        case .replyReady, .coachCheckIn: navigator.openCoach()
         case .sessionDue: navigator.start(.plannedSession(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
@@ -330,6 +330,7 @@ extension FlowRoute {
         case .mealEdit(let id): MealFlow(editing: id)
         case .foodEdit(let id): FoodEditFlow(foodID: id)
         case .foodAnswers: FoodAnswersFlow()
+        case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
         case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)

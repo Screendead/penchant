@@ -41,7 +41,19 @@ const GUIDES = {
   food: { when: 'for advice on eating, weight, protein, energy or supplements', text: `${read('know', 'food.md')}\n\n${evidence(['6.3'])}` },
   about_them: { when: 'before intake_answer, for the questions\' ids', text: questions(['goals', 'health', 'body', 'schedule', 'kit', 'push', 'style', 'diet', 'activity']) },
   photos: { when: 'when they send a photo', text: read('know', 'photos.md') },
+  buying: { when: 'whenever they ask what to buy or what it costs, and before you suggest anything that costs money. It gives you a web search for shops and prices, so never say you can\'t look one up', text: read('know', 'buying.md'), searches: true },
 };
+
+// What a turn with no words from them is for, sent with its first message.
+const OPENINGS = {
+  afterSession: `${read('know', 'after_session.md')}\n${read('know', 'debrief.md')}\n- Two to five sentences, 90 words at most. Start with what they did, not with hello.`,
+  weekReview: read('know', 'week_review.md'),
+  checkInDue: read('know', 'check_in.md'),
+};
+
+// Only a guide that searches opens the web: the coach looks up what it would have them buy, and nothing else.
+const SEARCH_TOOL = { type: 'web_search_20260209', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] };
+const opensSearch = (names) => Array.isArray(names) && names.some((n) => GUIDES[n]?.searches);
 
 // The index lines of the guides a desk may want.
 const indexOf = (names) => `Guides (open_guide, all you need in one call):\n${names.map((n) => `- ${n}: ${GUIDES[n].when}`).join('\n')}`;
@@ -62,4 +74,4 @@ function openGuides(names) {
   return known.length === 0 ? null : known.map((n) => `# ${n}\n${GUIDES[n].text}`).join('\n\n');
 }
 
-module.exports = { GUIDES, OPEN_GUIDE, indexOf, openGuides, read };
+module.exports = { GUIDES, OPENINGS, OPEN_GUIDE, SEARCH_TOOL, indexOf, openGuides, opensSearch, read };

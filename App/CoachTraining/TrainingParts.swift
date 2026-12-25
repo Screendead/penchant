@@ -242,10 +242,13 @@ import Store
             if let a = intake.answers.first(where: { $0.id == q.id })?.answer { state = a.skipped ? "skipped" : "answered" } else {
                 state = "open"
             }
-            return .object([
-                "id": .string(q.id), "section": .string(q.section.rawValue), "q": .string(cut(q.text, 200)),
+            var o: [String: WireValue] = [
+                "id": .string(q.id), "section": .string(q.section.rawValue), "q": .string(cut(q.text, 200)), "kind": .string(q.kind.rawValue),
                 "state": .string(state),
-            ])
+            ]
+            if !q.choices.isEmpty { o["choices"] = .array(q.choices.map(WireValue.string)) }
+            if let low = q.low, let high = q.high { o["low"] = .number(Double(low)); o["high"] = .number(Double(high)) }
+            return .object(o)
         }
         let value = WireValue.object([
             "answers": .array(answers), "coachQuestions": .array(asked), "finished": .bool(intake.finishedAtMs != nil),

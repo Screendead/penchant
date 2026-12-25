@@ -22,13 +22,19 @@ extension Store.RefusalCode {
 
 // MARK: The registry
 
+/// What only the coach writes, with no page to do it from (`docs/rebuild/plan/coach-kit-and-actions.md` 3.4).
+let coachOnly: Set<ActionID> = [
+    CoachRemember.id, CoachAskQuestion.id, CoachCommend.id, CoachGradeWeek.id, CoachSuggestPurchase.id, CoachCheckInSet.id,
+    CommitmentMake.id,
+]
+
 @Test func everyActionHasAnEntryPointAndIsACoachTool() {
     #expect(Set(Catalogue.infos.map(\.id)).count == Catalogue.infos.count, "ids are unique")
     for a in Catalogue.infos {
         let ui = a.entryPoints.contains {
             if case .route = $0 { true } else if case .need = $0 { true } else { false }
         }
-        #expect(ui, "\(a.id) has no route or Need")
+        #expect(ui != coachOnly.contains(a.id), "\(a.id) has no route or Need")
         #expect(a.entryPoints.contains(.coach) != (a.policy == .uiOnly), "\(a.id): a coach tool exactly when not UI-only")
     }
 }

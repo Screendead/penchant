@@ -14,7 +14,7 @@ const CODES = {
   trigger: [...TRIGGERS, ...LONG_TRIGGERS],
   reason: REASONS,
   model: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
-  variant: ['general', 'food', 'train', 'breach', 'plan'],
+  variant: ['general', 'food', 'train', 'breach', 'plan', 'review'],
   effort: ['low', 'medium'],
   sure: ['yes', 'fairly', 'no'],
   domain: ['train', 'food', 'habits', 'mood', 'general'],
@@ -32,7 +32,7 @@ const CODES = {
   check: ['ok', 'quote', 'number', 'number_word', 'term', 'cause', 'mistyped', 'sections', 'too_few_sections', 'unparsable', 'rests_on', 'length'],
 };
 const COUNTS = [
-  'round', 'modelCalls', 'phoneTools', 'serverTools', 'blocks', 'actions', 'refused', 'dropped', 'tokensIn',
+  'round', 'modelCalls', 'phoneTools', 'serverTools', 'searches', 'blocks', 'actions', 'refused', 'dropped', 'tokensIn',
   'tokensOut', 'cacheRead', 'cacheWrite', 'apiStatus', 'parts', 'toolResults',
   'queriesRun', 'queriesRefused', 'withheld',
 ];

@@ -280,8 +280,24 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     private var answers = 0
     /// The Claude turn in flight; nil when none is.
     private(set) var working: WorkingTurn?
+    /// The coach is about to speak of something by itself.
+    var opening = false
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
     var unseenReply = false
+    /// How that reply begins, for Today's message bar.
+    var unseenWords: String? {
+        guard unseenReply, let last = messages.last(where: { $0.from == .coach }) else { return nil }
+        let said = last.blocks.compactMap { block -> String? in
+            // The receipt's own words name the week first, and the bar has no room to reach the grade.
+            if block.did?.tool == CoachGradeWeek.id.rawValue, let grade = block.did?.input["grade"]?.string { return "Your week: \(grade)" }
+            return switch block.kind {
+            case .text(let words): words
+            case .receipt(let words, _, false): words
+            default: nil
+            }
+        }
+        return said.first?.split(whereSeparator: \.isNewline).first.map(String.init)
+    }
     /// What is typed or being heard in the input bar.
     var draft = ""
 
@@ -696,6 +712,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .route(let route):
             context.navigator.show(.today)
             context.navigator.open(route)
+        // Once it has been said yes to, the switches themselves.
+        case .flow(.consent) where coach?.consent.given == true: open(.route(.settingsLeaves))
         case .flow(let flow): context.navigator.start(flow)
         case .day(let day):
             context.journal.day = day

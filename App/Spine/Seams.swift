@@ -23,6 +23,8 @@ struct PlannedNotification: Equatable, Sendable, Identifiable {
         case sessionStep
         /// "How do you feel today?", the morning after a session.
         case morningCheck
+        /// The coach asking after the person at a time it picked, in one line of its own.
+        case coachCheckIn
     }
 
     /// The prompt id for a check-in, the urge id for "Still there?".

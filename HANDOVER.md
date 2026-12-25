@@ -210,20 +210,27 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **Where it stands (2026-12-24, 23:00).** The Swift app was on Jack's phone from 15:32 to 22:21. What sent it back
+   - **Where it stands (2026-12-25, 02:00).** The Swift app was on Jack's phone from 15:32 to 22:21 on the 24th. What sent it back
      was the coach: it had never worked live, then it left part of a sentence out, then logged a drink without its
-     food. All three are fixed (#842 to #844 on `master`, #841 here). It goes back when he says so, then his ten minutes
-     with the Watch on.
-   - **What the older coach does and this one cannot**, found that night by comparing the two servers' tools. The approved
-     plan keeps every one (`coach-kit-and-actions.md` 3.4, "Coach-only records"; `coach-brain.md` 3):
-     - remember or forget a note, and use the ones the older coach kept (`coachState.memory` is stored and restored,
-       never sent, and "What your coach remembers" has no page);
-     - look something up on the web;
-     - speak first about a session just logged (`know/debrief.md` is read only when the person brings it up);
-     - commend, and grade a finished week;
-     - take a commitment, and settle it;
-     - suggest something to buy;
-     - set itself a check-in; ask its own intake question or mark an answer out of date.
+     food. All three are fixed (#842 to #844 on `master`, #841 here), and the coach now does what the older one did (next
+     item). It goes back when he says so, then his ten minutes with the Watch on.
+   - **The coach does what the older one did** (Jack, 2026-12-24: "Build them first", before the app goes back on his
+     phone). Comparing the two servers' tools that night found what the approved plan keeps and nobody had built. Built
+     since (#846 to #848 on `master`; `CoachBook.swift` in Actions, `App/CoachBook/`): notes it is given back every
+     turn, the older coach's among them; commitments, on the plan as "You said"; a grade for a finished week and praise;
+     check-ins it sets; its own questions, on one card with Answer (`CoachQuestionsFlow`) and first under About you, and
+     acted on as soon as the last page is done;
+     something to buy, from a page its search found; an owed session let go and an outside workout counted; and speaking
+     first about a session, a week or a check-in (`CoachOpens`), the message bar showing how it begins. The first two of
+     those openings come only while it runs the plan, as before. The older coach searched the web only to find something
+     to buy, and so does this one. What the coach adds keeps its Undo over a restart (`UndoToken.isKept`); a change to a
+     record that was there already keeps it only while the app runs. Not brought over: marking an answer out of date (it
+     writes the new answer instead), and album photos it can look at again.
+     `PENCHANT_CLOCK_AHEAD=<seconds>` opens a Debug build on a later day, to see what waits for one (back on today, what
+     was said on the later day sorts after it and Clear leaves it).
+     Using each of them found about thirty faults that every test had passed; the ones worth knowing: a coach told only
+     dates names the wrong weekday, so every dated record it is sent says its own (`dated`, `turn.js`); the phone's word
+     list misses messages about training, so a desk the router finds reads the plan and the answers first (`DESK_PARTS`).
      Before any rebuilt area is called done, read what the older app does (`docs/product/` on `master`) and try both.
    - **In, and used on the Simulator** with the real coach on a journal of 5,000 to 10,000 entries: Today, one-tap
      logging, the label reader, the three themes, food, dinners and shopping, the plan, a whole session on the phone

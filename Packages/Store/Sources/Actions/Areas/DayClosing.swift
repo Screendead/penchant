@@ -10,21 +10,24 @@ public enum DayClosing {
 
     /// What closing finds on the state it was handed: the entries to add, in order, and the new last closed day
     /// (nil: no day closes); the sessions whose logs now hold their served snapshot, which the ledger then drops;
-    /// and the commitments with those now met or past due settled (nil: none settles).
+    /// the commitments with those now met or past due settled (nil: none settles); and what Health recorded, of which the
+    /// state takes the workouts it does not hold.
     public struct Found: Sendable {
         public var added: [LedgerEntry]
         public var closedThrough: DayKey?
         public var served: Set<SessionRef>
         public var commitments: [CoachState.Commitment]?
+        public var workouts: [HealthWorkout]
 
         public init(
             added: [LedgerEntry], closedThrough: DayKey?, served: Set<SessionRef> = [],
-            commitments: [CoachState.Commitment]? = nil
+            commitments: [CoachState.Commitment]? = nil, workouts: [HealthWorkout] = []
         ) {
             self.added = added
             self.closedThrough = closedThrough
             self.served = served
             self.commitments = commitments
+            self.workouts = workouts
         }
     }
 }
@@ -59,7 +62,8 @@ extension ActionRunner {
                 ledger[i].snapshot = nil
             }
             let commitments = found.commitments.map { Self.settling(state.commitments, to: $0) } ?? state.commitments
-            guard closedThrough != through || ledger != state.ledger || commitments != state.commitments else {
+            let recorded = state.recording(found.workouts)
+            guard closedThrough != through || ledger != state.ledger || commitments != state.commitments || recorded.workouts != state.workouts else {
                 return false
             }
             let plaintext: Data
@@ -68,6 +72,8 @@ extension ActionRunner {
                     s.ledger = ledger
                     s.closedThrough = closedThrough?.text
                     s.commitments = commitments
+                    s.workouts = recorded.workouts
+                    s.nextWorkout = recorded.nextWorkout
                 }
             } catch {
                 return false

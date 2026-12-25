@@ -36,7 +36,7 @@ extension JournalModel {
         ctx.strengthSession = { strengthSession($0, week: week, kit: kit) }
         // Light and full misses differ only in the standing number, which this build never shows.
         ctx.missCost = missCost == .none ? .none : .full
-        let logged = Set(sessionLogs.compactMap(\.ref))
+        let logged = Set(sessionLogs.flatMap { [$0.ref, $0.makesUp].compactMap { $0 } })
         ctx.loggedRefs = { logged }
     }
 

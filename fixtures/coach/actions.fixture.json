@@ -2548,6 +2548,261 @@
       },
       "stateless": null,
       "expect": "gone"
+    },
+    {
+      "name": "a note to keep",
+      "tool": "coach.remember",
+      "input": {
+        "note": "Hates running",
+        "topic": "preference"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a note on no topic",
+      "tool": "coach.remember",
+      "input": {
+        "note": "Hates running",
+        "topic": "weather"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "forget a note that isn't kept",
+      "tool": "coach.forget",
+      "input": {
+        "noteId": "m1"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "praise",
+      "tool": "coach.commend",
+      "input": {
+        "title": "Twelve in a row",
+        "text": "Twelve sessions without a miss, two of them ill. That is hard."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a grade for last week",
+      "tool": "coach.weeklyVerdict",
+      "input": {
+        "week": "2026-12-07",
+        "grade": "B",
+        "text": "Two of three, and the long one in the rain."
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a grade for this week",
+      "tool": "coach.weeklyVerdict",
+      "input": {
+        "week": "2026-12-14",
+        "grade": "B",
+        "text": "So far so good."
+      },
+      "stateless": null,
+      "expect": "future"
+    },
+    {
+      "name": "a grade from a Tuesday",
+      "tool": "coach.weeklyVerdict",
+      "input": {
+        "week": "2026-12-08",
+        "grade": "B",
+        "text": "Two of three."
+      },
+      "stateless": null,
+      "expect": "week_start"
+    },
+    {
+      "name": "three sessions by Sunday",
+      "tool": "commitment.make",
+      "input": {
+        "what": "Three sessions by Sunday",
+        "by": "2026-12-20",
+        "measure": "sessions",
+        "target": 3
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "sixty sessions by Sunday",
+      "tool": "commitment.make",
+      "input": {
+        "what": "Sixty sessions",
+        "by": "2026-12-20",
+        "measure": "sessions",
+        "target": 60
+      },
+      "stateless": null,
+      "expect": "amount"
+    },
+    {
+      "name": "a commitment for yesterday",
+      "tool": "commitment.make",
+      "input": {
+        "what": "A walk",
+        "by": "2026-12-17",
+        "measure": "minutes",
+        "target": 30
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "let go of nothing",
+      "tool": "commitment.drop",
+      "input": {
+        "commitmentId": "k1"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a check-in tomorrow evening",
+      "tool": "reminder.coachCheckIn",
+      "input": {
+        "at": "2026-12-19T18:00:00Z",
+        "topic": "session",
+        "text": "How did the walk go?"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a check-in at midnight",
+      "tool": "reminder.coachCheckIn",
+      "input": {
+        "at": "2026-12-19T23:30:00Z",
+        "topic": "session",
+        "text": "How did the walk go?"
+      },
+      "stateless": null,
+      "expect": "hour"
+    },
+    {
+      "name": "a check-in in five minutes",
+      "tool": "reminder.coachCheckIn",
+      "input": {
+        "at": "2026-12-18T12:05:00Z",
+        "topic": "session",
+        "text": "How did the walk go?"
+      },
+      "stateless": null,
+      "expect": "past"
+    },
+    {
+      "name": "a check-in that names a habit",
+      "tool": "reminder.coachCheckIn",
+      "input": {
+        "at": "2026-12-19T18:00:00Z",
+        "topic": "general",
+        "text": "Any wine tonight?"
+      },
+      "stateless": null,
+      "expect": "notice_words"
+    },
+    {
+      "name": "cancel a check-in that isn't set",
+      "tool": "reminder.dropCoachCheckIn",
+      "input": {
+        "at": 1797700000000
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a question of the coach's own",
+      "tool": "coach.askQuestion",
+      "input": {
+        "section": "goals",
+        "kind": "yesNo",
+        "text": "Is the race in May still on?"
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a choice with one choice",
+      "tool": "coach.askQuestion",
+      "input": {
+        "section": "goals",
+        "kind": "choice",
+        "text": "Which race?",
+        "choices": [
+          "The 10k"
+        ]
+      },
+      "stateless": null,
+      "expect": "shape"
+    },
+    {
+      "name": "a heavier dumbbell",
+      "tool": "coach.suggestPurchase",
+      "input": {
+        "item": "24 kg dumbbell",
+        "why": "You have two reps left on every set at 20 kg.",
+        "basis": "Four sessions at the top of the range",
+        "costLow": 45,
+        "costHigh": 70,
+        "currency": "GBP",
+        "url": "https://shop.example.com/dumbbell-24",
+        "price": 55
+      },
+      "stateless": null,
+      "expect": "applied"
+    },
+    {
+      "name": "a price upside down",
+      "tool": "coach.suggestPurchase",
+      "input": {
+        "item": "24 kg dumbbell",
+        "why": "You need more load.",
+        "basis": "Four sessions",
+        "costLow": 70,
+        "costHigh": 45,
+        "currency": "GBP"
+      },
+      "stateless": null,
+      "expect": "cost"
+    },
+    {
+      "name": "bought nothing suggested",
+      "tool": "purchase.mark",
+      "input": {
+        "purchaseId": "p1",
+        "bought": true
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "write off a session that isn't there",
+      "tool": "owed.writeOff",
+      "input": {
+        "owed": "2026-12-10/1",
+        "why": "Ill all week"
+      },
+      "stateless": null,
+      "expect": "no_session"
+    },
+    {
+      "name": "count a workout that isn't there",
+      "tool": "workout.credit",
+      "input": {
+        "workoutId": "w1",
+        "why": "A long walk"
+      },
+      "stateless": null,
+      "expect": "gone"
     }
   ]
 }

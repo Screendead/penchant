@@ -106,6 +106,23 @@ private func state(_ j: FoodJournal) async throws -> CoachState { try #require(t
     #expect(titles == ["2026-12-15/1 Old walk", "2026-12-18/1 Done walk", "2026-12-20/1 Walk"])
 }
 
+/// Away on Monday and Saturday, then next week is written: Monday is planned again and owes nothing, and Saturday, in
+/// this week, still does. Undo brings the skip back.
+@Test func aWeekWrittenAgainOwesNothingForADaySkippedAhead() async throws {
+    let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
+    for ref in ["2026-12-19/1", "2026-12-21/1"] {
+        _ = try await run(SessionSkip.self, .init(session: ref, owed: true, why: "Away"), j)
+    }
+    let input = PlanSetWeek.Input(
+        weekStart: "2026-12-21", sessions: [.init(day: "2026-12-21", session: PlanJSON(.object(walk.json)))], why: "Home after all.")
+    let (r, runner) = try await run(PlanSetWeek.self, input, j)
+    #expect(try await state(j).ledger.map { "\($0.ref)" } == ["2026-12-19/1"])
+    let token = try #require(r.undo)
+    let kept = try #require(UndoToken(json: token.json))
+    _ = try await runner.undo(kept, ctx: ctx())
+    #expect(try await state(j).ledger.map { "\($0.ref) \($0.skip!)" } == ["2026-12-19/1 owed", "2026-12-21/1 owed"])
+}
+
 @Test func aWeekWaitsForAConfirm() async throws {
     let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
     let input = PlanSetWeek.Input(
@@ -195,7 +212,7 @@ private func state(_ j: FoodJournal) async throws -> CoachState { try #require(t
     #expect(s.weeks[0].sessions.map { "\($0.ref)" } == ["2026-12-19/1", "2026-12-19/2"])
 }
 
-private final class Saved: @unchecked Sendable {
+final class Saved: @unchecked Sendable {
     let lock = NSLock()
     var bytes: Data?
     func put(_ d: Data) { lock.withLock { bytes = d } }
@@ -205,17 +222,17 @@ private final class Saved: @unchecked Sendable {
     let j = FoodJournal(state: #"{"v":6,"rev":3}"#)
     let saved = Saved()
     let first = ActionRunner(journal: j, sealer: World.sealer)
-    first.shelf.keepPlanTokens(nil, now: World.now) { saved.put($0) }
+    first.shelf.keepTokens(nil, now: World.now) { saved.put($0) }
     let moved = try await first.run(SessionMove.self, .init(session: "2026-12-19/1", to: "2026-12-20"), ctx: ctx())
     _ = try await first.run(FoodSave.self, .init(name: "Oats", figures: FoodFigures(unit: "g", basis: 100, nutrients: [:])),
         ctx: ctx(), confirmed: true)
 
     let late = ActionRunner(journal: j, sealer: World.sealer)
-    late.shelf.keepPlanTokens(saved.bytes, now: try #require(Schema.date("2026-12-19T00:00:01Z"))) { _ in }
+    late.shelf.keepTokens(saved.bytes, now: try #require(Schema.date("2026-12-19T00:00:01Z"))) { _ in }
     #expect(late.shelf.planTokens(now: World.now).isEmpty, "gone after midnight")
 
     let next = ActionRunner(journal: j, sealer: World.sealer)
-    next.shelf.keepPlanTokens(saved.bytes, now: World.now) { saved.put($0) }
+    next.shelf.keepTokens(saved.bytes, now: World.now) { saved.put($0) }
     let held = try #require(next.shelf.planTokens(now: World.now).first)
     #expect(next.shelf.planTokens(now: World.now).count == 1, "only plan changes are kept")
     #expect(held == moved.undo)
@@ -224,7 +241,7 @@ private final class Saved: @unchecked Sendable {
     let back = try await state(j)
     #expect(back.weeks.isEmpty && back.moves.isEmpty)
     let after = ActionRunner(journal: j, sealer: World.sealer)
-    after.shelf.keepPlanTokens(saved.bytes, now: World.now) { _ in }
+    after.shelf.keepTokens(saved.bytes, now: World.now) { _ in }
     #expect(after.shelf.planTokens(now: World.now).isEmpty, "an undone change leaves the list")
 }
 

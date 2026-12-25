@@ -66,6 +66,8 @@ struct Flash: Equatable {
     /// The day as last announced; `today` itself is always the clock's.
     private var turnedTo: DayKey
     @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
+    /// Health's workouts since a time, for the record of training outside the plan; nil in previews.
+    @ObservationIgnored var healthWorkouts: ((Date) async -> [HealthWorkout])?
     /// Counts writes to the sealed `health-daily` file through any handle this journal gave out.
     private var healthWrites = 0
     /// What the last of those writes held.
@@ -215,7 +217,7 @@ struct Flash: Equatable {
                 SealedDeviceFile(directory: $0, uid: source.uid, name: .heldLadder, sealer: source.sealer, gate: gate)
                     .read(HeldLowerings.self)
             } ?? HeldLowerings()
-        runner.shelf.keepPlanTokens(planUndoFile?.read(), now: clock()) { [weak self] bytes in
+        runner.shelf.keepTokens(planUndoFile?.read(), now: clock()) { [weak self] bytes in
             planUndoFile?.write(bytes)
             Task { @MainActor in self?.planUndos += 1 }
         }

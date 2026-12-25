@@ -115,7 +115,11 @@ private struct CoachField: View {
                     if conversation.unseenReply {
                         look.dot.fill(look.palette.accent.color).frame(width: Space.xs, height: Space.xs)
                     }
-                    Text(Self.prompt).type(TypeScale.body, .muted).lineLimit(1).minimumScaleFactor(0.7)
+                    if let said = conversation.unseenWords {
+                        Text(said).type(TypeScale.body).lineLimit(1)
+                    } else {
+                        Text(Self.prompt).type(TypeScale.body, .muted).lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight, alignment: .leading)
                 .padding(.leading, Space.l)
@@ -123,7 +127,7 @@ private struct CoachField: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Self.prompt)
-            .accessibilityValue(conversation.unseenReply ? "New reply" : "")
+            .accessibilityValue(conversation.unseenReply ? conversation.unseenWords ?? "New reply" : "")
             .accessibilityIdentifier("coach.open")
             glyph(.camera, says: "Read a label", id: "coach.label") { navigator.start(.label(.log(day: journal.day))) }
             if dictation.available(for: .current) {
