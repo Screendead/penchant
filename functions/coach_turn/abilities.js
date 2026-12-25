@@ -338,7 +338,8 @@ const ALBUM_WORDS = [
   '- parts.album is those they sent you before, by id, with what you noted. A message in card.recent that ends in [Photos: f3] had',
   '  that one. When they speak of an earlier photo and parts.album is not there, look_up album.',
   '- Your note usually answers. When it does not (a figure it leaves out, a photo to compare), see_photos shows you the photo. Look',
-  '  before you answer, never guess at one. One that is gone, they deleted: say so.',
+  '  before you answer, never guess at one. One that is gone, they deleted: say so. Give them the answer, not where you had it',
+  '  from: no word of your notes or of an album.',
 ].join('\n');
 
 // The on-device query database as the model may read it; ask and look share it.

@@ -371,6 +371,17 @@ test('an app that keeps no photos is offered nothing of them', async () => {
   assert.equal(answers(r)[2].content, 'unknown_tool');
 });
 
+test('figures that cannot be right go back to be read again, before the phone would refuse them', async () => {
+  const us = (carbG) => ({ name: 'Bran twigs', figures: { unit: 'g', basis: 40, nutrients: { kcal: 110, proteinG: 4, carbG, fatG: 1.5, fibreG: 12, saltG: 0.4 } } });
+  const r = await run([uses(['a', 'save_food', us(32)]), uses(['b', 'save_food', us(20)])], data({ domain: 'food' }));
+  assert.match(answers(r)[0].content, /^refused: figures: .* add up to 124/);
+  assert.deepEqual(r.reply.actions.map((a) => a.input.figures.nutrients.carbG), [20]);
+  const meal = (kcal) => ({ day: '2026-12-19', text: 'Rice', items: [{ name: 'Rice', amount: 100, unit: 'g', est: true, nutrients: { kcal } }] });
+  const m = await run([uses(['a', 'log_meal', meal(1300)]), uses(['b', 'log_meal', meal(130)])], data({ domain: 'food' }));
+  assert.match(answers(m)[0].content, /pure fat/);
+  assert.equal(m.reply.actions.length, 1);
+});
+
 test('log: meals and moods beside entries, each only under its tick; words that record nothing go to talk', async () => {
   const out = {
     entries: [{ habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: 'a couple of beers', tags: [] }],

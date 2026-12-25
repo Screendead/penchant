@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const coachTalk = require('../coach_talk.js');
+const { checkNutrients } = require('../coach/food.js');
 const catalogue = require('./catalogue.js');
 const { localNow } = require('./log_part.js');
 
@@ -379,6 +380,21 @@ function exercises(v) {
   return [...own, ...Object.values(v).flatMap(exercises)];
 }
 
+// Why a food's or a meal's figures cannot be right, by the phone's own check (FoodRules, MealRules): refused here, the model
+// reads the label again; refused there, the person is told to.
+function figuresRefusal(input) {
+  const { figures, items } = input;
+  const given = [
+    ...(figures ? [[Object.fromEntries(Object.entries(figures.nutrients).map(([k, v]) => [k, (v * 100) / figures.basis])), 100]] : []),
+    ...(items ?? []).filter((i) => i.nutrients).map((i) => [i.nutrients, i.unit === 'g' || i.unit === 'ml' ? i.amount : null]),
+  ];
+  for (const [n, weight] of given) {
+    const why = checkNutrients(n, { weight });
+    if (why) return `figures: ${why[1]}; read the figure, its unit and its column again, and leave out what you cannot read`;
+  }
+  return null;
+}
+
 function refusalCode(tool, input, view) {
   if (input == null || typeof input !== 'object' || Array.isArray(input)) return 'shape';
   if (tool.input) {
@@ -398,6 +414,10 @@ function refusalCode(tool, input, view) {
     const refs = view.context.specs;
     if (typeof input.session === 'string' && !refs.has(input.session) && view.context.live?.ref !== input.session) return 'no_session';
     return coachTalk.checkTurnAction({ ...input, type: tool.frozen }, view.menu, view.now, view.context);
+  }
+  if (['food.save', 'food.edit', 'meal.log', 'meal.fix'].includes(id)) {
+    const wrong = figuresRefusal(input);
+    if (wrong) return wrong;
   }
   switch (id) {
     case 'habit.create':
