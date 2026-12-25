@@ -36,6 +36,10 @@ enum LooseFiles {
 
     static func wipe(home: URL = .homeDirectory) throws(EraseFailure) {
         let fm = FileManager.default
+        // iOS's pictures of the last pages seen, for the app switcher.
+        for item in (try? fm.contentsOfDirectory(at: home.appending(path: "Library/SplashBoard/Snapshots"), includingPropertiesForKeys: nil)) ?? [] {
+            try? fm.removeItem(at: item)
+        }
         for folder in ["Documents", "Library/Caches", "Library/Application Support", "tmp"] {
             let url = home.appending(path: folder)
             for item in (try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [] {
@@ -58,7 +62,8 @@ enum AppGroupStore {
         }
         let fm = FileManager.default
         guard let folder = fm.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id) else { return }
-        for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        // The hidden file there is iOS's own record of the container.
+        for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
         where item.lastPathComponent != "Library" { try? fm.removeItem(at: item) }
     }
 }
@@ -107,6 +112,10 @@ extension LiveAccount {
             files: EraseFiles(
                 outbox: files.appending(path: "outbox"), deviceFiles: DeviceFileName.directory(in: files, uid: uid)),
             keys: KeychainJournalKeyStore(),
+            reopen: { [firebase = backend.firebase] in
+                firebase.reopen()
+                return firebase.handles.firestore
+            },
             wipeApp: { items throws(EraseFailure) in
                 await Self.wipeSystem(items)
                 await Self.wipeSurfaces(items, watch: PhoneWatchLink.shared)

@@ -81,15 +81,26 @@ extension FirestoreStore {
     nonisolated static func latest(_ ref: DocumentReference) async throws -> DocumentSnapshot {
         nonisolated(unsafe) let ref = ref
         return try await first(
-            { try await ref.getDocument(source: .default) }, orAfterPatience: { try? await ref.getDocument(source: .cache) })
+            {
+                try EndedFirestores.check(ref.firestore)
+                return try await ref.getDocument(source: .default)
+            },
+            orAfterPatience: {
+                guard (try? EndedFirestores.check(ref.firestore)) != nil else { return nil }
+                return try? await ref.getDocument(source: .cache)
+            })
     }
 
     /// The same of a query, for which an empty copy here says nothing.
     nonisolated static func latest(_ query: Query) async throws -> [QueryDocumentSnapshot] {
         nonisolated(unsafe) let query = query
         return try await first(
-            { try await query.getDocuments(source: .default).documents },
+            {
+                try EndedFirestores.check(query.firestore)
+                return try await query.getDocuments(source: .default).documents
+            },
             orAfterPatience: {
+                guard (try? EndedFirestores.check(query.firestore)) != nil else { return nil }
                 guard let here = try? await query.getDocuments(source: .cache).documents, !here.isEmpty else { return nil }
                 return here
             })
@@ -107,6 +118,7 @@ extension FirestoreStore {
             }
             Task {
                 try? await Task.sleep(for: patience)
+                guard once.withLock({ $0 != nil }) else { return }
                 if let value = await instead() { say(.success(Unchecked(value: value))) }
             }
         }
@@ -114,4 +126,18 @@ extension FirestoreStore {
     }
 
     private struct Unchecked<T>: @unchecked Sendable { let value: T }
+}
+
+/// The Firestore instances sign-out and the erase have ended. Any call on one but `clearPersistence` throws an Objective-C
+/// exception, which ends the app, and a point read asks again seconds after it began.
+enum EndedFirestores {
+    private static let ended = Mutex<Set<ObjectIdentifier>>([])
+
+    /// Before `terminate`. A new instance may take an ended one's address, so each is taken off as it is made.
+    static func end(_ db: Firestore) { ended.withLock { _ = $0.insert(ObjectIdentifier(db)) } }
+    static func began(_ db: Firestore) { ended.withLock { _ = $0.remove(ObjectIdentifier(db)) } }
+
+    static func check(_ db: Firestore) throws {
+        if ended.withLock({ $0.contains(ObjectIdentifier(db)) }) { throw StoreClosed() }
+    }
 }

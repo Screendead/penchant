@@ -479,6 +479,7 @@ public actor FirestoreStore {
         try? auth.signOut()
         var cleared = false
         do {
+            EndedFirestores.end(db)
             try await db.terminate()
             try await db.clearPersistence()
             cleared = true

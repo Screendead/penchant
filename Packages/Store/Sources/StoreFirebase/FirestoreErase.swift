@@ -1,6 +1,7 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
 import Store
+import Synchronization
 
 // Delete account on Firestore and this phone, with Auth's half in AccountAuthErase.swift: master's
 // `Account.deleteAccount`, `_deleteOwned` and `_clearLocalCache`, step for step. Firebase docs read for it:
@@ -22,29 +23,33 @@ public struct EraseFiles: Sendable {
 
 /// The erase door for one uid. Every query is bounded by that uid, never by whoever Auth holds now, and the account
 /// step refuses to delete a different signed-in user.
-public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
+public final class FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
     let uid: String
-    let db: Firestore
+    private let current: Mutex<Firestore>
+    var db: Firestore { current.withLock { $0 } }
     let auth: AccountAuth
     let store: FirestoreStore?
     let files: EraseFiles
     let keys: any JournalKeyStore
+    let reopen: @Sendable () -> Firestore
     let wipeApp: @Sendable ([EraseTable.DeviceItem]) async throws(EraseFailure) -> Void
     let wait: Duration
 
-    /// `store` is the open journal's, nil on a launch that resumes. `wipeApp` removes what only the app knows of.
+    /// `store` is the open journal's, nil on a launch that resumes. `reopen` gives a new
+    /// Firestore once this one has ended. `wipeApp` removes what only the app knows of.
     public init(
         handles: FirebaseHandles, uid: String, store: FirestoreStore?, files: EraseFiles, keys: any JournalKeyStore,
-        wait: Duration = .seconds(5),
+        wait: Duration = .seconds(5), reopen: @escaping @Sendable () -> Firestore,
         wipeApp: @escaping @Sendable ([EraseTable.DeviceItem]) async throws(EraseFailure) -> Void
     ) {
         self.uid = uid
-        db = store?.db ?? handles.firestore
+        current = Mutex(store?.db ?? handles.firestore)
         auth = AccountAuth(handles)
         self.store = store
         self.files = files
         self.keys = keys
         self.wait = wait
+        self.reopen = reopen
         self.wipeApp = wipeApp
     }
 
@@ -117,6 +122,19 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         }
     }
 
+    public func countLeft(in collection: String) async throws(EraseFailure) -> Int {
+        try await firestore {
+            try await db.collection(collection).whereField("ownerID", isEqualTo: uid).count.getAggregation(source: .server)
+                .count.intValue
+        }
+    }
+
+    public func startFresh() async throws(EraseFailure) {
+        try await clearCache()
+        let next = reopen()
+        current.withLock { $0 = next }
+    }
+
     public func deleteKey() async throws(EraseFailure) {
         try await firestore {
             let batch = db.batch()
@@ -135,12 +153,7 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         for item in items {
             switch item {
             case .firestoreCache:
-                store?.streams.close()
-                // clearPersistence runs only on a terminated instance; both are no-ops when already done.
-                do {
-                    try await db.terminate()
-                    try await db.clearPersistence()
-                } catch { throw .failed }
+                try await clearCache()
             case .outbox:
                 if fm.fileExists(atPath: files.outbox.path) {
                     do { try fm.removeItem(at: files.outbox) } catch { throw .failed }
@@ -157,6 +170,17 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
             }
         }
         try await wipeApp(items)
+    }
+
+    private func clearCache() async throws(EraseFailure) {
+        store?.streams.close()
+        // clearPersistence runs only on a terminated instance; both are no-ops when already done.
+        let db = db
+        do {
+            EndedFirestores.end(db)
+            try await db.terminate()
+            try await db.clearPersistence()
+        } catch { throw .failed }
     }
 
     // MARK: Errors

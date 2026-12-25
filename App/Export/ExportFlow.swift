@@ -91,7 +91,7 @@ struct ExportMaker: View {
     }
 
     private func begin() {
-        step = .writing(.writing(collection: "activities", file: 1, of: 1, documents: 0, photos: 0))
+        step = .writing(.writing(collection: "activities", file: 0, of: 0, documents: 0, photos: 0))
         run += 1
     }
 
@@ -152,6 +152,7 @@ enum ExportWords {
     /// "Writing entries (2 of 5 files)".
     static func line(_ event: ExportEvent) -> String? {
         switch event {
+        case .writing(_, _, 0, _, _): nil
         case .writing(let collection, let file, let of, _, _): "Writing \(name(collection)) (\(file) of \(of) files)"
         case .ready: nil
         case .failed(let failure): failed(failure)

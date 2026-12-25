@@ -42,6 +42,15 @@ actor MemoryEraseDoor: EraseDoor {
         documents[collection] = left - taken
         return taken
     }
+    /// Documents the server holds and this phone's copy hides until a fresh start.
+    var hidden: [String: Int] = [:]
+    func hide(_ count: Int, in collection: String) { hidden[collection] = count }
+    func countLeft(in collection: String) throws(EraseFailure) -> Int { (documents[collection] ?? 0) + (hidden[collection] ?? 0) }
+    func startFresh() throws(EraseFailure) {
+        try note("fresh")
+        documents.merge(hidden) { $0 + $1 }
+        hidden = [:]
+    }
     func deleteKey() throws(EraseFailure) { try note("key") }
     func deleteAccount() throws(EraseFailure) { try note("account") }
     func wipeDevice(_ items: [EraseTable.DeviceItem]) throws(EraseFailure) { try note("device") }
@@ -97,6 +106,16 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         let marks = MemoryEraseMarks()
         #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .finished)
         #expect(await door.documents["activities"] == 0)
+    }
+
+    @Test func whatThisPhonesCopyHidesIsCountedByTheServerAndDeleted() async {
+        let door = MemoryEraseDoor()
+        await door.hide(1, in: "accountState")
+        let marks = MemoryEraseMarks()
+        #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .finished)
+        #expect(await door.documents["accountState"] == 0)
+        #expect(await door.hidden.isEmpty)
+        #expect(await door.calls.filter { $0 == "fresh" }.count == 1)
     }
 
     @Test func aPhoneThatNeverStopsWritingLeavesTheAccountThereAndSaysSo() async {

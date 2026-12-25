@@ -171,7 +171,7 @@ private struct Person {
         let calls = calls
         return FirestoreEraseDoor(
             handles: handles, uid: uid, store: open ? store : nil, files: files, keys: keys, wait: .seconds(2),
-            wipeApp: { await calls.addWipe($0) })
+            reopen: { [handles] in handles.reopened().firestore }, wipeApp: { await calls.addWipe($0) })
     }
 
     func expectPhoneCleared() async {
@@ -228,6 +228,8 @@ private actor KillingDoor: EraseDoor {
             try await inner.deletePage(of: collection, limit: limit)
         }
     }
+    func countLeft(in collection: String) async throws(EraseFailure) -> Int { try await inner.countLeft(in: collection) }
+    func startFresh() async throws(EraseFailure) { try await inner.startFresh() }
     func deleteKey() async throws(EraseFailure) { try await around("key") { () async throws(EraseFailure) in try await inner.deleteKey() } }
     func deleteAccount() async throws(EraseFailure) {
         try await around("account") { () async throws(EraseFailure) in try await inner.deleteAccount() }
@@ -365,12 +367,25 @@ struct EraseEmulatorTests {
         // A door for b's uid on a's sign-in: the rules refuse every read and the account step refuses a's user.
         let wrong = FirestoreEraseDoor(
             handles: a.handles, uid: b.uid, store: nil, files: a.files, keys: a.keys,
-            wipeApp: { _ in })
+            reopen: { a.handles.firestore }, wipeApp: { _ in })
         await #expect(throws: EraseFailure.failed) { _ = try await wrong.deletePage(of: "activities", limit: 500) }
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteAccount() }
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteKey() }
         #expect(a.handles.auth.currentUser?.uid == a.uid)
         #expect(try await journalLeft(b.uid).count == EraseTable.ownedCollections.count + 2)
+    }
+
+    /// The app listens to the consent in `accountState/{uid}` from the moment the journal opens.
+    @Test(arguments: [false, true]) func aDocumentTheAppHasBeenListeningToIsSweptToo(listening: Bool) async throws {
+        let a = try await Person.make("erase-listened", persistent: true)
+        let ref = a.handles.firestore.collection("accountState").document(a.uid)
+        let registration = ref.addSnapshotListener(includeMetadataChanges: true) { _, _ in }
+        try await Task.sleep(for: .seconds(1))
+        try await Admin.put("accountState", a.uid, owner: a.uid)
+        try await Task.sleep(for: .seconds(1))
+        if !listening { registration.remove() }
+        #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .finished)
+        #expect(try await Admin.naming(a.uid) == [])
     }
 
     /// The session ends as it does when the password is changed on another phone. The SDK then signs out by itself, so
@@ -418,6 +433,21 @@ struct EraseEmulatorTests {
         #expect(await gone.wiped.count == 1)
         #expect(second.auth.currentUser == nil)
         #expect(try await journalLeft(a.uid) == [:])
+    }
+
+    /// After a fresh start the sweep goes on with a new Firestore, and the phone is cleared of that one too.
+    @Test func aFreshStartHalfWayChangesNothingElse() async throws {
+        let a = try await Person.make("erase-fresh", persistent: true)
+        try await seedJournal(a.uid)
+        let door = a.door()
+        #expect(try await door.countLeft(in: "coachPhotos") == photos)
+        #expect(try await door.deletePage(of: "coachPhotos", limit: 10) == 10)
+        try await door.startFresh()
+        #expect(try await door.countLeft(in: "coachPhotos") == 1)
+        try a.marks.write(EraseMark(uid: a.uid))
+        #expect(await EraseRun(uid: a.uid, door: door, marks: a.marks).run(appleCode: nil) == .finished)
+        #expect(try await Admin.naming(a.uid) == [])
+        await a.expectPhoneCleared()
     }
 
     @Test func changesNotSentStopItBeforeAnythingGoes() async throws {

@@ -54,7 +54,8 @@ async function seed(email) {
   const viceID = vices.docs[0]?.id ?? 'none';
   const made = {};
   for (const { name, byUid } of topCollections()) {
-    if (SERVER_ONLY.includes(name)) continue;
+    // A habit the app made stands for its collection: one it cannot open would only clutter the screens.
+    if (SERVER_ONLY.includes(name) || (name === 'vices' && !vices.empty)) continue;
     const count = { activities: 620, coachPhotos: 23, meals: 40 }[name] ?? 3;
     for (let i = 0; i < (byUid ? 1 : count); i++) {
       const ref = byUid ? db.doc(`${name}/${uid}`) : db.collection(name).doc();

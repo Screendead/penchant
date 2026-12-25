@@ -77,6 +77,10 @@ public protocol EraseDoor: Sendable {
     func leaveHouseholds() async throws(EraseFailure)
     /// Deletes up to `limit` of the person's documents in `collection`; how many it deleted, 0 when none are left.
     func deletePage(of collection: String, limit: Int) async throws(EraseFailure) -> Int
+    /// How many of the person's documents the server holds in `collection`, whatever this phone's copy says.
+    func countLeft(in collection: String) async throws(EraseFailure) -> Int
+    /// Forgets this phone's copy, so the next page is the server's alone.
+    func startFresh() async throws(EraseFailure)
     func deleteKey() async throws(EraseFailure)
     func deleteAccount() async throws(EraseFailure)
     /// Must succeed with nobody signed in: a resumed run reaches it after the account is gone.
@@ -248,7 +252,13 @@ public struct EraseRun: Sendable {
                 }
             }
             try await door.deleteKey()
-            if found == 0 { return }
+            if found > 0 { continue }
+            // A query's answer goes through this phone's copy, and a document it wrongly believes deleted is left out: once
+            // seen on the emulators (25 December 2026), with nothing to say so. A count is the server's own.
+            var hidden = 0
+            for name in EraseTable.ownedCollections { hidden += try await door.countLeft(in: name) }
+            if hidden == 0 { return }
+            try await door.startFresh()
         }
         throw .failed
     }
