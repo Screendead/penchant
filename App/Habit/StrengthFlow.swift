@@ -18,12 +18,16 @@ enum StrengthKind: Hashable {
         }
     }
 
-    /// Nil when the name says neither, or both.
+    /// Nil when the name says neither, or both. An energy drink is caffeine.
     init?(name: String) {
-        switch (Self.says(name, Self.alcohol.words), Self.says(name, Self.caffeine.words)) {
-        case (true, false): self = .alcohol
-        case (false, true): self = .caffeine
-        default: return nil
+        let caffeine = Self.says(name, Self.caffeine.words)
+        if Self.says(name, Self.alcohol.words.filter { !caffeine || $0 != "drink" }) {
+            if caffeine { return nil }
+            self = .alcohol
+        } else if caffeine {
+            self = .caffeine
+        } else {
+            return nil
         }
     }
 
@@ -123,6 +127,8 @@ struct StrengthFlow: View {
     @State private var ml: Double?
     @State private var sizing: Double
     @State private var read: LabelResult?
+    /// A size of the person's own, offered in place of the listed one nearest it.
+    @State private var own: Double?
     private let sizes: [Double]
     private let usualMl: Double
     @Environment(JournalModel.self) private var journal
@@ -154,6 +160,7 @@ struct StrengthFlow: View {
         _abv = State(initialValue: start.abv)
         _mg = State(initialValue: from?.caffeineMg ?? start.mg)
         _ml = State(initialValue: from?.servingMl)
+        _own = State(initialValue: from?.servingMl.flatMap { start.sizes.contains($0) ? nil : $0 })
         _sizing = State(initialValue: from?.servingMl ?? start.ml)
     }
 
@@ -206,7 +213,7 @@ struct StrengthFlow: View {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 if kind == .caffeine {
                     AmountStepper(
-                        value: hundredths($mg), unit: "mg caffeine", in: min(1, mg)...Limits.maxCaffeineMg, step: 5,
+                        value: hundredths($mg), unit: caffeineWords, in: min(1, mg)...Limits.maxCaffeineMg, step: 5,
                         text: { journal.number($0) })
                 } else {
                     AmountStepper(
@@ -215,7 +222,7 @@ struct StrengthFlow: View {
                     if !isEntry { size }
                 }
                 VStack(spacing: 0) {
-                    if asksKind, !asked {
+                    if !settled, !asked {
                         LinkRow("What's in it", value: kind == .caffeine ? "Caffeine" : "Alcohol") { step = .kind }
                     }
                     LinkRow("Read a label") { step = .label }
@@ -247,7 +254,7 @@ struct StrengthFlow: View {
         FlowPage(
             "How big is \(aOne)?", back: { step = .strength }, leave: leave,
             primary: FlowAction("Done") {
-                ml = sizing
+                pick(size: sizing)
                 step = .strength
             }
         ) {
@@ -259,16 +266,17 @@ struct StrengthFlow: View {
 
     // MARK: Words and choices
 
+    /// An entry can be of several, and its figure is for one: "mg caffeine a cup".
+    private var caffeineWords: String { isEntry ? "mg caffeine \(one == nil ? "each" : aOne)" : "mg caffeine" }
     private var savesNow: Bool { !isEntry && habitID != nil }
     private var shownMl: Double { ml ?? usualMl }
-    private var sizeChoices: [Double] { (sizes.contains(shownMl) ? sizes : sizes + [shownMl]).sorted() }
-
-    /// Whether the kind is a choice: not for a habit its category settles, nor for an entry of a habit with a strength.
-    private var asksKind: Bool {
-        if usual != nil { return false }
-        guard let settled = StrengthKind(category) else { return true }
-        return kind != settled
+    private var sizeChoices: [Double] {
+        guard let own, let near = sizes.min(by: { abs($0 - own) < abs($1 - own) }) else { return sizes }
+        return (sizes.filter { $0 != near } + [own]).sorted()
     }
+
+    /// Whether alcohol or caffeine is already known, and not only guessed from the name.
+    private var settled: Bool { self.set != nil || usual != nil || StrengthKind(category) != nil }
 
     private var none: FlowAction? {
         guard set != nil else { return nil }
@@ -288,11 +296,16 @@ struct StrengthFlow: View {
         step = .strength
     }
 
+    private func pick(size: Double) {
+        ml = size
+        if !sizes.contains(size) { own = size }
+    }
+
     private func take(_ result: LabelResult) {
         if let read = result.fields.abv {
             kind = .alcohol
             abv = read
-            if let size = result.servingMl, !isEntry { ml = size }
+            if let size = result.servingMl, !isEntry { pick(size: size) }
         } else if let read = result.fields.caffeineMg {
             kind = .caffeine
             mg = read
@@ -347,7 +360,7 @@ struct StrengthFlow: View {
             case "double": (ml, sizes) = (50, [25, 35, 50])
             default:
                 switch set ?? known {
-                case nil: (ml, sizes) = (330, [25, 175, 330, 568])
+                case nil: (ml, sizes) = (330, [175, 330, 568])
                 case let strong? where strong >= 20: (ml, sizes) = (25, [25, 35, 50])
                 case let strong? where strong >= 8: (ml, sizes) = (175, [125, 175, 250])
                 default: (ml, sizes) = (440, [330, 440, 568])

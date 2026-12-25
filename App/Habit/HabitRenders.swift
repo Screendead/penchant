@@ -88,6 +88,9 @@ enum HabitRenders {
                     habitID: id("Wine", journal), day: journal.day, start: .strength,
                     read: LabelResult(fields: LabelFields(abv: 14.5, name: "Barolo")))
             },
+            RenderCase("strength-entry-coffee", seed: .longHistory) { journal in
+                LogHabitFlow(habitID: id("Coffee", journal), day: journal.day, start: .strength)
+            },
             RenderCase("strength-entry-row", prepare: rioja) { journal in
                 LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
             },
