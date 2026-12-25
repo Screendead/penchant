@@ -14,6 +14,7 @@ enum EraseRenders {
             RenderCase("erasing-not-deleted", phase: .erasing) { _ in
                 ErasingScreen(event: .stopped(.unsynced(3), removing: false))
             },
+            RenderCase("erasing-finished", phase: .erasing) { _ in ErasingScreen(event: .finished) },
             RenderCase("erasing-sign-in-again", phase: .erasing) { _ in
                 ErasingScreen(event: .stopped(.needsProof, removing: true))
             },

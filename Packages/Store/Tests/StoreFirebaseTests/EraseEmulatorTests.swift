@@ -8,8 +8,7 @@ import Testing
 
 // Delete account on the emulators under the repo's firestore.rules (tools/store-emulator-tests.sh). The documents
 // are seeded through the emulator's REST API as its `owner`, which skips the rules, so every collection can hold one
-// without building each one's field set; every delete then goes through the client under the rules. The
-// eraseAllowance callable has no emulator here: a stand-in does the server's two steps.
+// without building each one's field set; every delete then goes through the client under the rules.
 
 private enum Admin {
     static var base: String {
@@ -44,7 +43,21 @@ private enum Admin {
         return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["name"] != nil
     }
 
-    static func delete(_ path: String) async throws { _ = try await request(path, method: "DELETE") }
+    private static func users(_ call: String, _ body: [String: Any]) async throws -> [String: Any] {
+        var r = URLRequest(
+            url: URL(string: "http://\(Emulators.host):\(Emulators.authPort)/identitytoolkit.googleapis.com/v1/projects/\(Emulators.projectID)/accounts:\(call)")!)
+        r.httpMethod = "POST"
+        r.setValue("Bearer owner", forHTTPHeaderField: "Authorization")
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try JSONSerialization.jsonObject(with: try await URLSession.shared.data(for: r).0) as? [String: Any] ?? [:]
+    }
+
+    static func endSessions(_ uid: String) async throws {
+        _ = try await users("update", ["localId": uid, "validSince": "\(Int(Date().timeIntervalSince1970))"])
+    }
+
+    static func hasUser(_ uid: String) async throws -> Bool { try await users("lookup", ["localId": [uid]])["users"] != nil }
 
     static func count(_ collection: String, owner: String) async throws -> Int {
         let query: [String: Any] = [
@@ -63,7 +76,7 @@ private enum Admin {
     }
 }
 
-/// Each of the 24 collections holds one document of the person's, and coach photos eleven: two pages.
+/// Each collection holds one document of the person's, and coach photos eleven: two pages.
 private let photos = 11
 
 private func seedJournal(_ uid: String) async throws {
@@ -72,7 +85,6 @@ private func seedJournal(_ uid: String) async throws {
     }
     for i in 0..<photos { try await Admin.put("coachPhotos", "photo\(i)-\(uid)", owner: uid) }
     _ = try await Admin.request("/keys/\(uid)", method: "PATCH", body: ["fields": ["keyID": ["stringValue": "k"]]])
-    _ = try await Admin.request("/allowances/\(uid)", method: "PATCH", body: ["fields": ["used": ["integerValue": "1"]]])
 }
 
 private func journalLeft(_ uid: String) async throws -> [String: Int] {
@@ -82,14 +94,11 @@ private func journalLeft(_ uid: String) async throws -> [String: Int] {
         if n > 0 { left[name] = n }
     }
     if try await Admin.exists("/keys/\(uid)") { left["keys"] = 1 }
-    if try await Admin.exists("/allowances/\(uid)") { left["allowances"] = 1 }
     return left
 }
 
 private actor Calls {
-    var allowance = 0
     var wiped: [[EraseTable.DeviceItem]] = []
-    func addAllowance() { allowance += 1 }
     func addWipe(_ items: [EraseTable.DeviceItem]) { wiped.append(items) }
 }
 
@@ -127,18 +136,6 @@ private struct Person {
         let calls = calls
         return FirestoreEraseDoor(
             handles: handles, uid: uid, store: open ? store : nil, files: files, keys: keys, wait: .seconds(2),
-            allowance: { () async throws(EraseFailure) in
-                // The server refuses while the key exists, then deletes the allowance.
-                do {
-                    guard try await !Admin.exists("/keys/\(uid)") else { throw EraseFailure.failed }
-                    try await Admin.delete("/allowances/\(uid)")
-                } catch let failure as EraseFailure {
-                    throw failure
-                } catch {
-                    throw .failed
-                }
-                await calls.addAllowance()
-            },
             wipeApp: { await calls.addWipe($0) })
     }
 
@@ -197,9 +194,6 @@ private actor KillingDoor: EraseDoor {
         }
     }
     func deleteKey() async throws(EraseFailure) { try await around("key") { () async throws(EraseFailure) in try await inner.deleteKey() } }
-    func eraseAllowance() async throws(EraseFailure) {
-        try await around("allowance") { () async throws(EraseFailure) in try await inner.eraseAllowance() }
-    }
     func deleteAccount() async throws(EraseFailure) {
         try await around("account") { () async throws(EraseFailure) in try await inner.deleteAccount() }
     }
@@ -224,17 +218,24 @@ struct EraseEmulatorTests {
         let shown = try await doorA.invite(to: started, sent: false)
         _ = try await b.store.householdDoor(journalKey: b.key).join(with: shown.invite)
 
+        let unused = try await doorA.invite(to: started, sent: true)
+        #expect(try await Admin.exists("/householdInvites/\(unused.invite.inviteID)"))
+        for shelf in ["summaries", "eveningSpans"] { try await Admin.put("households/\(started.hid)/\(shelf)", a.uid, owner: a.uid) }
+
         let outcome = await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil)
         #expect(outcome == .finished)
         #expect(try await journalLeft(a.uid) == [:])
         #expect(try await journalLeft(b.uid) == bBefore)
+        #expect(try await !Admin.exists("/householdInvites/\(unused.invite.inviteID)"))
+        for shelf in ["summaries", "eveningSpans"] {
+            #expect(try await !Admin.exists("/households/\(started.hid)/\(shelf)/\(a.uid)"), "\(shelf)")
+        }
 
         let household = try await b.handles.firestore.collection("households").document(started.hid)
             .getDocument(source: .server)
         #expect(household.data()?["members"] as? [String] == [b.uid])
         #expect(try await !Admin.exists("/households/\(started.hid)/keys/\(a.uid)"))
         #expect(try await Admin.exists("/households/\(started.hid)/keys/\(b.uid)"))
-        #expect(await a.calls.allowance == 1)
         await a.expectPhoneCleared()
     }
 
@@ -255,10 +256,8 @@ struct EraseEmulatorTests {
         }
         try await door.deleteKey()
         try await door.deleteKey()
-        try await door.eraseAllowance()
-        try await door.eraseAllowance()
         try await door.deleteAccount()
-        try await door.deleteAccount()
+        await #expect(throws: EraseFailure.needsProof) { try await door.deleteAccount() }
         try await door.wipeDevice(EraseTable.DeviceItem.allCases)
         try await door.wipeDevice(EraseTable.DeviceItem.allCases)
         #expect(try await journalLeft(a.uid) == [:])
@@ -270,7 +269,7 @@ struct EraseEmulatorTests {
     /// it finishes clearing the phone; with no mark the account is whole and nothing was removed.
     @Test(arguments: [
         ("drain", 1), ("leave", 1), ("delete:activities", 1), ("delete:coachPhotos", 2), ("delete:mealExtras", 1),
-        ("key", 1), ("allowance", 1), ("account", 1), ("device", 1),
+        ("key", 1), ("account", 1), ("device", 1),
     ])
     func aQuitAtEachStepResumesAtTheNextLaunch(step: String, occurrence: Int) async throws {
         for after in [false, true] {
@@ -288,7 +287,7 @@ struct EraseEmulatorTests {
 
             if a.marks.read() == nil {
                 #expect(step == "drain" && !removing)
-                #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 2)
+                #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
                 #expect(try await Admin.exists("/households/\(started.hid)"))
                 #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .finished)
             } else if a.handles.auth.currentUser == nil {
@@ -313,7 +312,7 @@ struct EraseEmulatorTests {
         let outcome = await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil)
         #expect(outcome == .stopped(.offline, removing: false))
         #expect(a.marks.read() == nil)
-        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 2)
+        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
         #expect(a.handles.auth.currentUser?.uid == a.uid)
         #expect((try? a.keys.read(uid: a.uid)) != nil)
         try await a.handles.firestore.enableNetwork()
@@ -328,12 +327,70 @@ struct EraseEmulatorTests {
         // A door for b's uid on a's sign-in: the rules refuse every read and the account step refuses a's user.
         let wrong = FirestoreEraseDoor(
             handles: a.handles, uid: b.uid, store: nil, files: a.files, keys: a.keys,
-            allowance: { () async throws(EraseFailure) in }, wipeApp: { _ in })
+            wipeApp: { _ in })
         await #expect(throws: EraseFailure.failed) { _ = try await wrong.deletePage(of: "activities", limit: 500) }
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteAccount() }
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteKey() }
         #expect(a.handles.auth.currentUser?.uid == a.uid)
-        #expect(try await journalLeft(b.uid).count == EraseTable.ownedCollections.count + 2)
+        #expect(try await journalLeft(b.uid).count == EraseTable.ownedCollections.count + 1)
+    }
+
+    /// The session ends as it does when the password is changed on another phone. The SDK then signs out by itself, so
+    /// nobody signed in must not read as nobody left to delete.
+    @Test func aSessionEndedElsewhereLeavesTheAccountToBeSignedInToAgain() async throws {
+        let a = try await Person.make("erase-ended")
+        let email = try #require(a.handles.auth.currentUser?.email)
+        try await seedJournal(a.uid)
+        try await Task.sleep(for: .seconds(1.1))
+        try await Admin.endSessions(a.uid)
+
+        let run = EraseRun(uid: a.uid, door: a.door(), marks: a.marks)
+        #expect(await run.run(appleCode: nil) == .stopped(.needsProof, removing: true))
+        #expect(await run.run(appleCode: nil) == .stopped(.needsProof, removing: true))
+        #expect(await EraseRun.finishWipe(door: a.door(open: false), marks: a.marks) == false)
+        #expect(try await Admin.hasUser(a.uid))
+        #expect(FileManager.default.fileExists(atPath: a.files.deviceFiles.path))
+
+        try await Task.sleep(for: .seconds(1.1))
+        _ = try await a.handles.auth.signIn(withEmail: email, password: Emulators.password)
+        #expect(await run.run(appleCode: nil) == .finished)
+        #expect(try await !Admin.hasUser(a.uid))
+        #expect(try await journalLeft(a.uid) == [:])
+        await a.expectPhoneCleared()
+    }
+
+    /// The rules never ask whether the account exists, so a second phone's sign-in could write until its token ran out.
+    @Test func aSecondPhoneLearnsTheAccountIsGoneAndStartsItNoNewJournal() async throws {
+        let a = try await Person.make("erase-first")
+        let email = try #require(a.handles.auth.currentUser?.email)
+        let second = try Emulators.app("erase-second")
+        _ = try await second.auth.signIn(withEmail: email, password: Emulators.password)
+        let auth = AccountAuth(second)
+        #expect(await auth.goneUser() == nil)
+        #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .finished)
+
+        let gone = Calls()
+        let directory = FirestoreKeyDirectory(second.firestore) {
+            guard await auth.goneUser() == a.uid else { return false }
+            await gone.addWipe([])
+            return true
+        }
+        let record = KeyRecord(journalKey: .generate(), recoveryKey: .generate(), uid: a.uid, now: Date())
+        await #expect(throws: KeyDirectoryError.unavailable) { _ = try await directory.createIfAbsent(uid: a.uid, record) }
+        #expect(await gone.wiped.count == 1)
+        #expect(second.auth.currentUser == nil)
+        #expect(try await journalLeft(a.uid) == [:])
+    }
+
+    @Test func changesNotSentStopItBeforeAnythingGoes() async throws {
+        let a = try await Person.make("erase-unsent")
+        try await seedJournal(a.uid)
+        try await a.handles.firestore.disableNetwork()
+        // A write with no line in the outbox, as the consent's is.
+        a.handles.firestore.collection("vices").document("vices-\(a.uid)").updateData(["archived": true]) { _ in }
+        #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .stopped(.unsynced(1), removing: false))
+        #expect(a.marks.read() == nil)
+        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
     }
 
     @Test func theWipeWorksWithNobodySignedIn() async throws {
@@ -351,7 +408,9 @@ struct EraseEmulatorTests {
         #expect(AccountAuth.deleteAnswer(auth(.requiresRecentLogin)) == .failure(.needsProof))
         #expect(AccountAuth.deleteAnswer(auth(.networkError)) == .failure(.offline))
         #expect(AccountAuth.deleteAnswer(auth(.userNotFound)) == .gone)
-        #expect(AccountAuth.deleteAnswer(auth(.userTokenExpired)) == .gone)
+        // A password changed elsewhere ends the session the same way, and the account is still there.
+        #expect(AccountAuth.deleteAnswer(auth(.userTokenExpired)) == .failure(.needsProof))
+        #expect(AccountAuth.deleteAnswer(auth(.invalidUserToken)) == .failure(.needsProof))
         #expect(AccountAuth.deleteAnswer(auth(.internalError)) == .failure(.failed))
         #expect(AccountAuth.deleteAnswer(NSError(domain: "other", code: 1)) == .failure(.failed))
     }

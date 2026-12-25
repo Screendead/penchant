@@ -27,6 +27,9 @@ struct SignInScreen: View {
                     email = true
                 }
             ) {
+                if let line = EraseWords.onSignIn(owed: app.eraseOwed, elsewhere: app.deletedElsewhere) {
+                    Text(line).type(TypeScale.bodyL, .muted).multilineTextAlignment(.center)
+                }
                 ProblemLine(text: problem).multilineTextAlignment(.center)
             }
         }

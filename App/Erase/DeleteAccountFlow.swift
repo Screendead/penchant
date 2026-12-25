@@ -6,11 +6,6 @@ import SwiftUI
 /// Apple again for an account with Apple), then confirms on a page naming what goes. Confirming calls
 /// `AppModel.beginErase`, and the erase itself is `ErasingScreen`.
 struct DeleteAccountFlow: View {
-    /// The one switch for every way in: Settings › You's row, and the app guide's entry and its line in You's, which
-    /// the phone and the coach answer from. Off until a throwaway account has been deleted on Jack's phone (Jack,
-    /// 2026-12-20). Turning it on changes `AppGuide.export`, so both copies of the app guide fixture follow.
-    static let offered = false
-
     enum Page { case start, export, prove, confirm }
 
     @Environment(Navigator.self) private var navigator
@@ -44,10 +39,9 @@ struct DeleteAccountFlow: View {
                     "Delete everything?", back: { page = .start }, leave: FlowAction("Close") { navigator.endFlow() },
                     primary: FlowAction("Delete my account") { app.beginErase(appleCode: appleCode) }
                 ) {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        ForEach(EraseWords.whatGoes(inHousehold: inHousehold), id: \.self) { line in
-                            Text(line).type(TypeScale.bodyL)
-                        }
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        EraseList(title: "Goes", lines: EraseWords.whatGoes(inHousehold: inHousehold))
+                        EraseList(title: "Stays", lines: EraseWords.whatStays)
                     }
                 }
             }
@@ -69,6 +63,20 @@ struct DeleteAccountFlow: View {
         }
         if case .apple(_, _, let code) = proof { appleCode = code } else { appleCode = nil }
         page = .confirm
+    }
+}
+
+private struct EraseList: View {
+    let title: String
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(title).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
+            ForEach(lines, id: \.self) { line in
+                Text(line).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
@@ -106,6 +114,7 @@ struct ErasingScreen: View {
         switch event {
         case .stopped(_, removing: false): "Nothing was deleted"
         case .stopped(_, removing: true): "Not finished"
+        case .finished: "Your account is deleted"
         default: "Deleting your account"
         }
     }
@@ -123,8 +132,12 @@ struct ErasingScreen: View {
         case .stopped(_, removing: false):
             // No Try again here: starting over proves identity again, so an Apple code is never spent twice.
             FlowAction("Back to your journal") { app.abandonErase() }
+        case .stopped(_, removing: true) where app.person == nil:
+            FlowAction("Sign in again") { app.signInToFinishErase() }
         case .stopped(.needsProof, removing: true):
             FlowAction("Sign in again") { Task { proving = await app.account?.details() } }
+        case .finished:
+            FlowAction("Done") { app.eraseFinished() }
         case .stopped(_, removing: true):
             FlowAction("Try again", enabled: !running) { Task { await run() } }
         default:
@@ -145,7 +158,10 @@ struct ErasingScreen: View {
         defer { running = false }
         for await next in app.runErase() {
             event = next
-            if case .finished = next { app.eraseFinished() }
+            switch next {
+            case .progress: app.eraseUnderWay()
+            case .finished, .stopped: break
+            }
         }
     }
 }
@@ -156,7 +172,7 @@ enum EraseWords {
         case .leaveHouseholds: "Leaving your household"
         case .collections: "Deleting your journal (\(progress.collectionsDone) of \(EraseTable.ownedCollections.count))"
         case .key: "Deleting your journal key"
-        case .allowance, .account: "Deleting your account"
+        case .account: "Deleting your account"
         case .device: "Clearing this iPhone"
         }
     }
@@ -181,7 +197,13 @@ enum EraseWords {
         }
     }
 
-    /// The confirm page's list, in the order it goes.
+    /// The sign-in page's line after an account went from under this phone, or while one waits to be finished.
+    static func onSignIn(owed: Bool, elsewhere: Bool) -> String? {
+        if owed { return "Sign in again to finish deleting your account." }
+        return elsewhere ? "That account was deleted." : nil
+    }
+
+    /// The confirm page's first list, in the order it goes.
     static func whatGoes(inHousehold: Bool) -> [String] {
         (inHousehold ? ["Your place in your household"] : [])
             + [
@@ -189,4 +211,8 @@ enum EraseWords {
                 "Your journal key", "Your account", "Penchant's copy on this iPhone",
             ]
     }
+
+    /// The confirm page's other list: what is the person's own and out of Penchant's hands. Everything Penchant writes to
+    /// Apple Health belongs in its line.
+    static let whatStays = ["Files you exported", "Workouts in Apple Health"]
 }

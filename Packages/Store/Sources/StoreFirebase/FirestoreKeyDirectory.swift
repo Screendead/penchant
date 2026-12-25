@@ -5,8 +5,14 @@ import Store
 /// `keys/{uid}` on the server. The rules let the owner `get` it whether or not it exists.
 public struct FirestoreKeyDirectory: KeyDirectory, @unchecked Sendable {
     let db: Firestore
+    /// Whether the account was deleted, asked before a key record is made. The rules let a deleted account's sign-in go
+    /// on writing until it runs out, up to an hour, so another phone would start it a new journal nobody can reach.
+    let gone: @Sendable () async -> Bool
 
-    public init(_ db: Firestore) { self.db = db }
+    public init(_ db: Firestore, gone: @escaping @Sendable () async -> Bool = { false }) {
+        self.db = db
+        self.gone = gone
+    }
 
     func ref(_ uid: String) -> DocumentReference { db.collection(StoreCollection.keys.rawValue).document(uid) }
 
@@ -22,6 +28,7 @@ public struct FirestoreKeyDirectory: KeyDirectory, @unchecked Sendable {
     }
 
     public func createIfAbsent(uid: String, _ record: KeyRecord) async throws -> KeyRecord {
+        if await gone() { throw KeyDirectoryError.unavailable }
         let doc = ref(uid)
         let data = FirestoreCoding.data(Writes.keyRecord(uid: uid, record))
         do {

@@ -58,6 +58,8 @@ protocol AccountBackend: Sendable {
     func erase(_ source: (any JournalSource)?, uid: String, appleCode: String?) -> AsyncStream<EraseEvent>
     /// A launch with nobody signed in and a mark at its last step: clears this phone.
     func finishWipe() async
+    /// True when the server says the signed-in account no longer exists: `finishWipe` then has this phone to clear.
+    func leaveIfGone() async -> Bool
 }
 
 enum EraseEvent: Equatable, Sendable {
@@ -89,6 +91,7 @@ struct PreviewAccountBackend: AccountBackend {
         }
     }
     func finishWipe() async {}
+    func leaveIfGone() async -> Bool { false }
 }
 
 // MARK: Export

@@ -216,7 +216,7 @@ import Wire
         }
     }
 
-    nonisolated private static func endActivities() async {
+    nonisolated static func endActivities() async {
         for a in Activity<SessionActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
     }
 

@@ -428,10 +428,18 @@ photos done) that the export page shows as one bar.
 and the frozen app's export keep "vice".
 
 **Erase.** Delete account keeps today's order and proofs: confirm with export offered, prove identity, leave every
-household (no key needed), delete every owned collection in pages, then `keys/{uid}`, then the account, then the
-cache, outbox, sealed files and keychain item on this phone. Before deleting the account it revokes the Sign in with
-Apple token (Apple requires it for an account made with Apple), and calls `eraseAllowance` after `keys/{uid}`. Offline it stops before removing anything. It runs as an
-intent, so a quit resumes rather than strands half an account.
+household (no key needed), delete every owned collection in pages, then `keys/{uid}`, then everything again until a
+whole pass finds nothing (another phone may write to a collection already swept), then the account, then this phone:
+cache, outbox, sealed files, settings, App Group, notifications, Screen Time's counting, loose files (exports, reports,
+the older app's), the Watch's context and the keychain item. Before anything goes it revokes the Sign in with Apple
+token (Apple requires it for an account made with Apple). Offline it stops before removing anything. A mark on the
+phone names the step it is at, so a quit resumes rather than strands half an account; an account the server would not
+delete is never reported as deleted: signing in again goes on with it. A phone still signed in to an account another one deleted asks
+the server at each launch and return, clears itself and says so.
+
+One thing outlives it: `summaries/{uid}` (each habit id's typical day, no names) is refused to clients and goes with the
+monthly job on the 1st. Invites cannot be listed, so an unused one made on another phone, dead after 24 hours, stays too. A
+household someone else is still in keeps the uid of whoever started it (`createdBy`). `tools/erase-proof.js` checks all of it on the emulators from outside the app.
 
 **No guest accounts** (Jack, 2026-12-17). The Swift app builds no anonymous sign-in, no guest-expiry Need and no
 guest sweep. An anonymous Firebase session inherited from the frozen app at cutover is never used as a journal on its

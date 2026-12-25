@@ -80,9 +80,7 @@ struct YouSettingsScreen: View {
                 }
                 RowGroup {
                     LinkRow("Sign out", chevron: false) { stage = .signingOut }
-                    if DeleteAccountFlow.offered {
-                        LinkRow("Delete account", ink: .danger, chevron: false) { navigator.start(.deleteAccount) }
-                    }
+                    LinkRow("Delete account", ink: .danger, chevron: false) { navigator.start(.deleteAccount) }
                 }
             }
             .disabled(busy)

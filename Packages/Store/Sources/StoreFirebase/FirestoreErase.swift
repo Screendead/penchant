@@ -29,17 +29,14 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
     let store: FirestoreStore?
     let files: EraseFiles
     let keys: any JournalKeyStore
-    let allowance: @Sendable () async throws(EraseFailure) -> Void
-    let wipeApp: @Sendable ([EraseTable.DeviceItem]) async -> Void
+    let wipeApp: @Sendable ([EraseTable.DeviceItem]) async throws(EraseFailure) -> Void
     let wait: Duration
 
-    /// `store` is the open journal's, nil on a launch that resumes. `allowance` calls the `eraseAllowance`
-    /// callable. `wipeApp` removes what only the app knows of: this sign-in's settings and the App lock setting.
+    /// `store` is the open journal's, nil on a launch that resumes. `wipeApp` removes what only the app knows of.
     public init(
         handles: FirebaseHandles, uid: String, store: FirestoreStore?, files: EraseFiles, keys: any JournalKeyStore,
         wait: Duration = .seconds(5),
-        allowance: @escaping @Sendable () async throws(EraseFailure) -> Void,
-        wipeApp: @escaping @Sendable ([EraseTable.DeviceItem]) async -> Void
+        wipeApp: @escaping @Sendable ([EraseTable.DeviceItem]) async throws(EraseFailure) -> Void
     ) {
         self.uid = uid
         db = store?.db ?? handles.firestore
@@ -48,7 +45,6 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         self.files = files
         self.keys = keys
         self.wait = wait
-        self.allowance = allowance
         self.wipeApp = wipeApp
     }
 
@@ -68,8 +64,8 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
             // A coach state intent is not in Firestore's queue, so an empty queue does not cover it.
             let intents = store.outbox.intents().count
             if !drained || intents > 0 {
-                let count = store.outbox.lines().count + intents
-                if count > 0 { throw .unsynced(count) }
+                // Firestore's queue also holds writes with no line in the outbox, such as the consent.
+                throw .unsynced(max(1, store.outbox.lines().count + intents))
             }
         }
         // An empty queue answers at once offline; one read from the server proves the sweep can run.
@@ -83,6 +79,14 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
     // MARK: The server
 
     public func leaveHouseholds() async throws(EraseFailure) {
+        for id in MadeInvites.ids(uid) {
+            try await firestore {
+                let invite = db.collection("householdInvites").document(id)
+                // One used or cancelled is gone, and the rules refuse to delete what is not there.
+                guard try await invite.getDocument(source: .server).get("createdBy") as? String == uid else { return }
+                try await invite.delete()
+            }
+        }
         let hids = try await firestore {
             try await db.collection("households").whereField("members", arrayContains: uid).getDocuments(source: .server)
                 .documents.map(\.documentID)
@@ -117,8 +121,6 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         try await firestore { try await db.collection("keys").document(uid).delete() }
     }
 
-    public func eraseAllowance() async throws(EraseFailure) { try await allowance() }
-
     public func deleteAccount() async throws(EraseFailure) { try await auth.deleteUser(uid: uid) }
 
     // MARK: This phone
@@ -130,8 +132,10 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
             case .firestoreCache:
                 store?.streams.close()
                 // clearPersistence runs only on a terminated instance; both are no-ops when already done.
-                try? await db.terminate()
-                try? await db.clearPersistence()
+                do {
+                    try await db.terminate()
+                    try await db.clearPersistence()
+                } catch { throw .failed }
             case .outbox:
                 if fm.fileExists(atPath: files.outbox.path) {
                     do { try fm.removeItem(at: files.outbox) } catch { throw .failed }
@@ -142,11 +146,12 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
                 }
             case .keychainItem:
                 do { try keys.delete(uid: uid) } catch { throw .failed }
-            case .diagnosticsLog, .settings, .appLockSetting, .widgetSnapshot, .watchContext:
+            case .diagnosticsLog, .settings, .appLockSetting, .widgetSnapshot, .watchContext, .looseFiles, .notifications,
+                .screenTime:
                 break
             }
         }
-        await wipeApp(items)
+        try await wipeApp(items)
     }
 
     // MARK: Errors

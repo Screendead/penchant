@@ -93,6 +93,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         await cancel(ids: await pending().filter { $0.kind == kind }.map(\.id))
     }
 
+    /// Delete account: nothing waits, and nothing shown stays on the Lock Screen.
+    func cancelEverything() async {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
     func pending() async -> [PlannedNotification] {
         await center.pendingNotificationRequests().compactMap { request in
             guard let kind = (request.content.userInfo[Self.kindKey] as? String).flatMap(PlannedNotification.Kind.init),

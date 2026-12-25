@@ -68,6 +68,9 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// Held while an erase runs, since the person becomes nil at its account step and the run still has the phone
     /// to clear.
     @ObservationIgnored private var erasingUID: String?
+    private var wiping = false
+    /// The account this phone was signed in to was deleted on another one; said until someone signs in.
+    private(set) var deletedElsewhere = false
     @ObservationIgnored private var peopleTask: Task<Void, Never>?
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
@@ -165,6 +168,8 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation = nil
         coach = nil
         patterns = PatternsModel(calendar: LiveCalendar())
+        // Paused, so nothing sounds over the erase, and kept: one that stops before anything goes gives it back.
+        if sessionHost.run?.paused == false { sessionHost.apply(.pause) }
         sessionHost.refusesSaves = true
         journal?.shutDeviceFiles()
         phase = .erasing
@@ -180,11 +185,27 @@ enum TrackArea: String, CaseIterable, Sendable {
         return account.erase(source, uid: uid, appleCode: eraseCode)
     }
 
-    /// The run answered `.finished`: the account and this phone's copy are gone.
+    /// Something is going now, so a session on the clock goes too, its workout with it.
+    func eraseUnderWay() {
+        guard sessionHost.run != nil else { return }
+        Task { await sessionHost.end(save: false) }
+    }
+
+    /// The run answered `.finished`, and the person has read it: the account and this phone's copy are gone.
     func eraseFinished() {
         erasingUID = nil
         if person == nil { phase = .signedOut }
     }
+
+    /// An erase stopped and nobody is signed in, as when the password was changed elsewhere: signing in to the same
+    /// account goes on with it.
+    func signInToFinishErase() {
+        erasingUID = nil
+        phase = .signedOut
+    }
+
+    /// An erase waits for its account to be signed in to again.
+    var eraseOwed: Bool { phase == .signedOut && !wiping && backend.account?.pendingErase() != nil }
 
     /// The erase stopped before anything was removed: back to the journal.
     func abandonErase() {
@@ -332,9 +353,10 @@ enum TrackArea: String, CaseIterable, Sendable {
             // finds the account already gone finishes the wipe here.
             if erasingUID != nil { return }
             phase = .signedOut
-            if let account = backend.account, account.pendingErase() != nil { Task { await account.finishWipe() } }
+            finishWipe()
             return
         }
+        deletedElsewhere = false
         // Before the key is asked for: an erase that began must finish, and its journal must not open.
         if backend.account?.pendingErase()?.uid == next.uid {
             erasingUID = next.uid
@@ -343,6 +365,26 @@ enum TrackArea: String, CaseIterable, Sendable {
         }
         phase = .waitingForKey
         watchKey(uid: next.uid, confirmed: false)
+    }
+
+    private func finishWipe() {
+        guard !wiping, let account = backend.account else { return }
+        wiping = true
+        Task {
+            await account.finishWipe()
+            wiping = false
+        }
+    }
+
+    /// Asked at each launch and return: Firebase tells a phone nothing when another deletes the account, and a journal
+    /// left open would go on writing to a deleted one until its sign-in ran out.
+    private func leaveIfGone() {
+        guard phase != .erasing, let uid = person?.uid, let account = backend.account else { return }
+        Task {
+            guard await account.leaveIfGone() else { return }
+            deletedElsewhere = true
+            if person?.uid == uid { changed(to: nil) } else { finishWipe() }
+        }
     }
 
     /// Lets go of the open journal and everything reading or writing it.
@@ -389,6 +431,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The app came to the foreground: Health and the surfaces catch up with what changed while it was away.
     func foregrounded() {
+        leaveIfGone()
         guard phase != .erasing, let journal, journal.loaded else { return }
         surfaces?.write()
         let health = services.health, files = journal.healthFiles

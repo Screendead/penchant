@@ -69,11 +69,6 @@ struct LiveCoachCalls: CoachTransport {
         }
     }
 
-    func eraseAllowance() async throws {
-        guard let functions = functions() else { throw TransportError.other("no_app") }
-        do { _ = try await functions.httpsCallable("eraseAllowance").call() } catch { throw Self.failure(error) }
-    }
-
     private static func since(_ start: Date) -> DiagValue { .milliseconds(Int(Date().timeIntervalSince(start) * 1000)) }
 
     private static func code(_ failure: TransportError) -> String {
