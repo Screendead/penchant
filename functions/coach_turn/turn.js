@@ -666,8 +666,9 @@ async function runTools(ctx, req, ability, short) {
   const missing = () => must != null && !actions.some((a) => a.tool === must);
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
-  // A photo looked at and noted has still to be answered.
-  const onlyNoted = () => actions.length > 0 && changesOf(actions).length === 0;
+  // A photo looked at and noted has still to be answered, and replies to tap answer nothing by themselves.
+  const said = () => blocks.some((b) => b.type !== 'replies');
+  const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
   if (first.length > 0) {
@@ -724,7 +725,7 @@ async function runTools(ctx, req, ability, short) {
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
-      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && blocks.length === 0 && (ability === 'ask' || onlyNoted()));
+      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted()));
       if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
     if (variant === 'breach') {
@@ -740,7 +741,7 @@ async function runTools(ctx, req, ability, short) {
     // The verdict's own text is the message.
     if (variant === 'review') return finish('');
     // Given only its tools' results, a model may end there without a word.
-    if (ability === 'talk' && text === '' && (planned() || opens || (onlyNoted() && blocks.length === 0)) && !explained) {
+    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted()) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
       messages.push({ role: 'user', content: [{ type: 'text', text: opens || onlyNoted() ? 'Say it to them.' : 'Say what you changed and why, in one or two short sentences.' }] });
