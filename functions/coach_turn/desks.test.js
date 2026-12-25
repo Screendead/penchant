@@ -157,6 +157,11 @@ test('a habit\'s totals say which is today so far', async () => {
   };
   assert.equal((await sent('2026-12-17')).todaySoFar, 1);
   assert.equal('todaySoFar' in (await sent('2026-12-10')), false);
+  // The same of habits looked up part way.
+  const asked = await run([uses(['l', 'look_up', { part: 'habits' }])], data({ parts: {} }));
+  const then = await run([text('Fine.')], data({ round: 1, domain: undefined, parts: {}, carry: asked.result.carry,
+    toolResults: [{ id: 'l', tool: 'look_up', output: habits('2026-12-17'), areas: ['habits'], refused: null }] }));
+  assert.equal(JSON.parse(then.client.requests[0].messages.at(-1).content[0].content).habits[0].todaySoFar, 1);
 });
 
 test('a record about a day says its weekday, and keeps its id', async () => {

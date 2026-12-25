@@ -644,6 +644,7 @@ function unread(req, variant) {
 
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
 async function runTools(ctx, req, ability, short) {
+  const today = localNow(req.card.now, req.card.timeZone).day;
   let messages;
   let shortened = false;
   let nudged = false;
@@ -679,7 +680,7 @@ async function runTools(ctx, req, ability, short) {
           ctx.stats.photosSeen = r.output.photos.length;
           return { type: 'tool_result', tool_use_id: call.id, content: seenResult(r.output) };
         }
-        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(r.output)) };
+        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(todayNamed(r.output, today))) };
       }),
     });
   }
@@ -689,7 +690,7 @@ async function runTools(ctx, req, ability, short) {
   const spec = specFor(ability, variant, req.caps);
   const parts = partsSent(messages);
   const turn = {
-    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today: localNow(req.card.now, req.card.timeZone).day,
+    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today,
     view: () => ({ ...checkView(parts, req.card, actions), pages: pagesFound(messages) }),
   };
   const opens = Object.hasOwn(OPENINGS, req.trigger);
@@ -816,7 +817,7 @@ async function runTools(ctx, req, ability, short) {
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
     if (ability === 'talk' && changesOf(actions).length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
-      const alone = variant === 'general' || (variant === 'train' && !planned());
+      const alone = ['general', 'train'].includes(variant) && !planned();
       if (alone && blocks.length === 0 && !asked && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';

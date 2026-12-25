@@ -454,7 +454,7 @@ const ROUTER_SYSTEM = [
   'domain train); what a shop cost ("spent £40 at Tesco", domain food); what is planned or coming up.',
   'ask: a question answered by counting or listing what they logged ("how many drinks in May", "am I sleeping less", "what',
   'have I squatted this month", "when did I last smoke", "the most coffees in a day"). What is planned or coming up ("what\'s',
-  'my plan this week", "when do I train next") is talk.',
+  'my plan this week", "when do I train next") is talk, and so is what one thing does to another ("does coffee ruin my sleep").',
   'talk: everything else about them or the app: chat, advice, how the app works, and anything they want changed, set up,',
   'corrected, deleted, planned, moved, renamed or turned on or off. A reply to what the coach last said is talk, and so is',
   'small talk ("thanks", "morning", "lol").',
