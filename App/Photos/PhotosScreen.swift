@@ -62,22 +62,24 @@ struct BodyPhotosScreen: View {
             if let first = photos.first, let last = photos.last {
                 let pair = [photos.first { $0.doc == chosen[0] } ?? first, photos.first { $0.doc == chosen[1] } ?? last]
                 if photos.count == 1 {
-                    pane(first, 0, among: photos, alone: true).padding(.top, Space.l)
+                    pane(first, 0, among: photos, chooses: false).padding(.top, Space.l)
                 } else {
                     HStack(alignment: .top, spacing: Space.xs) {
-                        ForEach([0, 1], id: \.self) { i in pane(pair[i], i, among: photos, alone: false) }
+                        ForEach([0, 1], id: \.self) { i in pane(pair[i], i, among: photos, chooses: photos.count > 2) }
                     }
                     .padding(.top, Space.l)
                     Text(journal.apart(pair[0].at, pair[1].at)).type(TypeScale.bodyL, .muted)
                         .frame(maxWidth: .infinity).padding(.top, Space.s)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: size.isAccessibilitySize ? 3 : 4), spacing: Space.s) {
-                        ForEach(photos, id: \.doc) { p in
-                            PhotoTile(doc: p.doc, among: [], chosen: p.doc == pair[side].doc, says: "Photo from \(journal.photoDay(p.at))") {
-                                withAnimation(look.change()) { chosen[side] = p.doc }
+                    if photos.count > 2 {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xs), count: size.isAccessibilitySize ? 3 : 4), spacing: Space.s) {
+                            ForEach(photos, id: \.doc) { p in
+                                PhotoTile(doc: p.doc, among: [], chosen: p.doc == pair[side].doc, says: "Photo from \(journal.photoDay(p.at))") {
+                                    withAnimation(look.change()) { chosen[side] = p.doc }
+                                }
                             }
                         }
+                        .padding(.top, Space.xl)
                     }
-                    .padding(.top, Space.xl)
                 }
             } else {
                 Text("None yet").type(TypeScale.bodyL, .muted).padding(.top, Space.m)
@@ -86,12 +88,12 @@ struct BodyPhotosScreen: View {
         }
     }
 
-    private func pane(_ photo: CoachState.AlbumPhoto, _ i: Int, among: [CoachState.AlbumPhoto], alone: Bool) -> some View {
+    private func pane(_ photo: CoachState.AlbumPhoto, _ i: Int, among: [CoachState.AlbumPhoto], chooses: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile), style: .continuous)
         let day = journal.photoDay(photo.at)
         return VStack(spacing: Space.xs) {
             Button { navigator.start(.photo(doc: photo.doc, among: among.map(\.doc))) } label: {
-                KeptPhoto(doc: photo.doc, edge: alone ? 420 : 280)
+                KeptPhoto(doc: photo.doc, edge: among.count == 1 ? 420 : 280)
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .background(look.palette.surface.color, in: shape)
                     .clipShape(shape)
@@ -100,7 +102,7 @@ struct BodyPhotosScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Photo from \(day)")
-            if alone {
+            if !chooses {
                 Text(day).type(TypeScale.label)
             } else {
                 Button { withAnimation(look.change()) { side = i } } label: {

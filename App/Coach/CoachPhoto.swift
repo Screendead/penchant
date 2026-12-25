@@ -137,7 +137,8 @@ struct AttachedPhotos: View {
             AdaptiveRow(spacing: Space.m) {
                 Text("Sent to Claude, and kept sealed in your journal").type(TypeScale.bodyS, .muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Pill("Send", filled: true, action: send)
+                // With words the field has its own.
+                if conversation.draft.allSatisfy(\.isWhitespace) { Pill("Send", filled: true, action: send) }
             }
             .padding(.horizontal, Space.gutter)
         }

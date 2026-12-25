@@ -8,7 +8,7 @@ extension Services {
         Services(
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
             crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink.shared, coach: LiveCoachCalls.forThisBuild,
-            reach: NetworkReach(), workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
+            reach: reaching, workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
             screenTime: ScreenTimeSource(), deviceOwner: LiveDeviceOwnerAuth(), diagnostics: LiveDiagnostics(),
             appLockStore: DefaultsAppLockStore(defaults: .standard))
     }
@@ -174,4 +174,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
     ) {
         completionHandler([.banner, .list])
     }
+}
+
+private var reaching: any Reaching {
+    #if DEBUG
+        // Opens the coach with no signal, to see what a message does then.
+        if ProcessInfo.processInfo.environment["PENCHANT_NO_SIGNAL"] != nil { return FixedReach(online: false) }
+    #endif
+    return NetworkReach()
 }

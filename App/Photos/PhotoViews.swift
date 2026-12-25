@@ -20,10 +20,12 @@ struct KeptPhoto: View {
         let state = journal.photos.states[doc]
         ZStack {
             if let drawn, drawn.doc == doc, state != .gone {
-                Color.clear.overlay {
-                    Image(decorative: drawn.image, scale: scale).resizable().aspectRatio(contentMode: whole ? .fit : .fill)
+                let picture = Image(decorative: drawn.image, scale: scale).resizable()
+                if whole {
+                    picture.aspectRatio(contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile), style: .continuous))
+                } else {
+                    Color.clear.overlay { picture.aspectRatio(contentMode: .fill) }.clipped()
                 }
-                .clipped()
             } else if let words = state.flatMap(Self.words) {
                 Text(words).type(TypeScale.bodyS, .muted).multilineTextAlignment(.center).padding(Space.xs)
                     .minimumScaleFactor(0.6)
@@ -85,10 +87,12 @@ struct PhotoTile: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .disabled(state == .gone && tap == nil)
+        // Not disabled, which would fade its words.
+        .allowsHitTesting(state != .gone || tap != nil)
         .accessibilityLabel(state.flatMap(KeptPhoto.words) ?? says)
         .accessibilityHint(state == .unreached ? "Tries again" : "")
         .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityRemoveTraits(state == .gone && tap == nil ? .isButton : [])
     }
 }
 

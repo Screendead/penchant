@@ -17,9 +17,12 @@ import Store
 
     static let body =
         #"\b(?:how (?:do|did|am) i (?:look|looking|doing)|do i look|my (?:body|belly|stomach|waist|abs|chest|shoulders|back|arms|legs|posture|shape|physique|progress)|progress|physique|before and after|(?:photo|picture|pic) of me|last (?:month|week|time)(?:'?s)?|since (?:last|the last))\b"#
-    static let kit: Set<String> = ["kit", "equipment", "weights", "weight", "bench", "barbell", "rack", "bands", "band", "mat", "bike", "treadmill", "rower"]
+    static let kit: Set<String> = ["kit", "equipment", "weights", "bench", "barbell", "rack", "bands", "band", "mat", "bike", "treadmill", "rower"]
 
-    /// Training's, for their body and their kit; else food's, unless only training may be read.
+    static let eaten = #"\b(?:had|ate|eaten|eating|drank|drinking|having|cooked|log|calories|kcal|protein|\d+ ?(?:g|ml|grams?))\b"#
+
+    /// Training's, for their body and their kit; else food's, unless only training may be read. What the coach last said
+    /// ("send me one from the front") counts for a photo with nothing plainer.
     static func domain(_ text: String, after last: String?, ticked: Set<CoachArea>) -> TalkDomain {
         desk(text) ?? last.flatMap(desk) ?? (ticked.contains(.food) || !ticked.contains(.training) ? .food : .train)
     }
@@ -27,8 +30,8 @@ import Store
     /// The desk plain words about a photo name.
     static func desk(_ text: String) -> TalkDomain? {
         let said = PhoneTier.plain(text), words = Set(PhoneTier.words(said))
-        if words.contains("label") || words.contains("labels") { return .food }
         if said.range(of: body, options: .regularExpression) != nil || !words.isDisjoint(with: kit) { return .train }
+        if words.contains("label") || words.contains("labels") || said.range(of: eaten, options: .regularExpression) != nil { return .food }
         return CoachRouter.domain(said) == .general ? nil : CoachRouter.domain(said)
     }
 }

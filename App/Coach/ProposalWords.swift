@@ -68,7 +68,7 @@ import Store
             return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
         case PhotoDelete.id.rawValue:
             guard let photo = journal.coachState.album.first(where: { $0.id == id("photo") }) else { break }
-            return ("Delete the photo from \(journal.photoDay(photo.at))?" + detail([photo.note]), "Delete")
+            return ("Delete the photo from \(journal.photoDay(photo.at))?" + detail([photo.note, "This can't be undone"], between: "\n"), "Delete")
         case SpendDelete.id.rawValue:
             guard let shop = journal.shops.first(where: { $0.id == id("id") })?.entry else { break }
             let total = shop.total.formatted(.currency(code: shop.currency).locale(journal.locale))
@@ -77,7 +77,9 @@ import Store
             let name = journal.children.first { $0.id == id("childId") }?.value.name ?? "this child"
             return ("Remove \(name)?\nTheir page, allergies and milk ladder go too.", "Remove")
         case FoodSave.id.rawValue:
-            return ("Save \([i["brand"]?.string, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
+            // "Hilltop" is often the first word of the name already.
+            let brand = i["brand"]?.string.flatMap { id("name").localizedCaseInsensitiveContains($0) ? nil : $0 }
+            return ("Save \([brand, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
         case FoodEdit.id.rawValue: return ("Change \(id("food"))?" + detail([i["name"]?.string] + food(i, journal), lead: "To "), "Change")
         case FoodDelete.id.rawValue: return ("Delete \(id("food")) from your foods?", "Delete")
         case WorkoutLog.id.rawValue:

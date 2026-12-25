@@ -244,6 +244,7 @@ enum ChangeMark: Equatable {
             self = input?["to"]?.string.flatMap { menuName($0) == nil ? nil : .move($0) } ?? .glyph(.training)
         case "plan", "training", "workout", "owed": self = .glyph(.training)
         case "setting": self = .glyph(.settings)
+        case "photo": self = .glyph(.camera)
         case "coach", "intake", "commitment", "reminder", "purchase": self = .glyph(.coach)
         default: self = .glyph(.log)
         }

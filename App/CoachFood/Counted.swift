@@ -93,3 +93,37 @@ extension JournalModel {
         return said.isEmpty ? nil : said.joined(separator: " · ")
     }
 }
+
+extension JournalModel {
+    /// Items the coach named by a saved food, with that food's figures for the amount: it is told to give none. `saving` are
+    /// the foods the same reply asks to save, which are not kept until their tap.
+    func filled(_ items: [MealItemInput], saving: [FoodSave.Input]) -> [MealItemInput] {
+        items.map { item in
+            guard item.nutrients?.isEmpty != false else { return item }
+            func times(_ unit: String, _ serving: Double?, _ pack: Double?) -> Double? {
+                switch item.unit {
+                case unit: item.amount
+                case "serving": serving.map { $0 * item.amount }
+                case "pack": pack.map { $0 * item.amount }
+                default: nil
+                }
+            }
+            var next = item
+            if let f = saving.first(where: { FoodMatcher.same($0.name, item.name) }), f.figures.basis > 0,
+                let amount = times(f.figures.unit, f.serving, f.pack)
+            {
+                next.nutrients = f.figures.nutrients.mapValues { Nutrients.figure($0 * amount / f.figures.basis) }
+                (next.name, next.est) = (f.name, f.source == "estimate")
+            } else if let f = coachState.foods.last(where: { FoodMatcher.same($0.name, item.name) }), !f.weightless,
+                let amount = times(f.unit.rawValue, f.serving, f.pack)
+            {
+                next.nutrients = Dictionary(uniqueKeysWithValues: f.per100.scaled(amount / 100).values.map { ($0.key.rawValue, $0.value) })
+                (next.name, next.est) = (f.name, f.source == .estimate)
+            } else {
+                return item
+            }
+            next.food = true
+            return next
+        }
+    }
+}
