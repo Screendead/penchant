@@ -80,7 +80,12 @@ import Store
         "wrong", "mistake", "meant", "swap", "move", "scrap", "cancel",
     ]
 
-    static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
+    /// "I had 3 coffees yesterday, not 2".
+    static let correction = #"\bnot (?:\d+|an?|one|two|three|four|five|six)\b"#
+
+    static func asksForAChange(_ said: String) -> Bool {
+        words(said).contains(where: changeWords.contains) || said.range(of: correction, options: .regularExpression) != nil
+    }
 
     static let factWords: Set<String> = ["is", "are", "costs", "cost", "limit", "max", "maximum"]
 

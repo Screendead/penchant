@@ -167,7 +167,8 @@ public struct WordsParser: Sendable {
     }
 
     static let questionWords: Set<String> = [
-        "why", "should", "how", "what", "when", "where", "which", "who", "is", "are", "can", "could", "would",
+        "why", "should", "how", "what", "when", "where", "which", "who", "is", "are", "can", "could", "would", "what's", "whats",
+        "how's", "hows", "when's", "whens", "who's", "where's", "average", "does", "do",
     ]
     static let separators: Set<String> = ["and", "then", "plus", "&"]
     static let fillers: Set<String> = [

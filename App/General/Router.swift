@@ -29,8 +29,17 @@ import Foundation
             return RoutePlan(ability: .talk, domain: .train)
         }
         if Self.counts(said, journal: context.journal) { return RoutePlan(ability: .ask, needs: [.habits]) }
+        // A fact about a habit, or one wanted and not had: the journal's own desk sets the one and logs the other as an urge.
+        if !ask.text.contains("?"),
+            said.range(of: Self.wanting, options: .regularExpression) != nil
+                || PhoneTier.describes(said) && Self.names(said, journal: context.journal)
+        {
+            return RoutePlan(ability: .talk, domain: .general)
+        }
         return RoutePlan(ability: nil)
     }
+
+    static let wanting = #"^(?:i'm |im |am |still |really |so )*(?:craving|craved|dying for|gagging for|tempted|resisted|fancy an?|fancied)\b"#
 
     /// A background trigger always names its ability.
     static func named(by trigger: Trigger) -> Ability? {
@@ -69,7 +78,7 @@ import Foundation
     static let reluctance = #"\b(?:can't|cannot|couldn't|can not) be (?:arsed|bothered|fucked)\b|\b(?:don't|do not) (?:want|feel like) (?:to )?(?:train|training|working out|it today)\b|\bno motivation\b"#
 
     static let countShapes =
-        #"^(?:how many|how much|how often|when did i last|when was my last|which days?|what day|what's my average|what is my average|(?:am|have|did|do) i .*\b(?:more|less|fewer|most|least)\b|(?:more|less|fewer) .* than )"#
+        #"^(?:how many|how much|how often|when did i last|when was my last|which days?|what day|(?:what's|whats|what is|what was) (?:my|the) (?:average|most|highest|least|lowest|longest|total)|average |total |(?:am|have|did|do) i .*\b(?:more|less|fewer|most|least)\b|(?:more|less|fewer) .* than )"#
     /// "How much coffee should I have" wants advice, not a count.
     static let advice: Set<String> = ["should", "could", "can", "safe", "ideal", "need", "allowed", "ok", "okay", "left"]
 
@@ -78,6 +87,12 @@ import Foundation
         let words = Set(PhoneTier.words(said))
         guard said.range(of: countShapes, options: .regularExpression) != nil, words.isDisjoint(with: advice) else { return false }
         if !words.isDisjoint(with: ["drink", "drinks", "drinking", "drank", "smoke", "smoked", "smoking", "alcohol", "caffeine"]) { return true }
+        return names(said, journal: journal)
+    }
+
+    /// One of their habits, by any of its names.
+    static func names(_ said: String, journal: JournalModel) -> Bool {
+        let words = Set(PhoneTier.words(said))
         return journal.habits.contains { h in
             ([h.name] + (h.aliases ?? [])).map { $0.lowercased() }.contains { n in
                 n.contains(" ") ? said.contains(n) : words.contains(n) || words.contains(n + "s")

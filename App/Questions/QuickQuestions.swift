@@ -102,14 +102,17 @@ import SwiftUI
                     blocks.append(CoachBlock(.notice("Penchant couldn't count that."), id: block.id))
                     continue
                 }
-                guard let first = table.rows.first?.first, first != .null else {
+                guard let (first, column) = Self.figure(table), first != .null else {
                     blocks.append(CoachBlock(.text("Your journal has nothing for that."), id: block.id))
                     continue
                 }
                 shown.append(table)
                 let label = fields["label"]?.string ?? ""
-                let value = cells.words(first, column: table.columns.first ?? "")
-                blocks.append(CoachBlock(.stat(label.isEmpty ? value : "\(value) \(label)"), id: block.id))
+                let value = cells.words(first, column: column)
+                // "2 coffees this week", but "Last drink: Wed 9 Dec, 21:00".
+                let when = if case .text = first { true } else { false }
+                let words = label.isEmpty ? value : when ? "\(label.capitalizedFirst): \(value)" : "\(value) \(label)"
+                blocks.append(CoachBlock(.stat(words), id: block.id))
             default:
                 if !block.alt.isEmpty { blocks.append(CoachBlock(.text(block.alt), id: block.id)) }
             }
@@ -122,6 +125,13 @@ import SwiftUI
         // One source of figures (coach-brain.md 5.3): prose may repeat only numbers the phone counted.
         if cells.numbersCheck(prose, against: shown) { return [CoachBlock(.text(prose))] + blocks }
         return blocks.isEmpty ? [CoachBlock(.notice("That answer didn't match what this phone counted."))] : blocks
+    }
+
+    /// The cell a figure shows, with its column: the only one, or the one after the day it was counted for.
+    private static func figure(_ table: QueryTable) -> (QueryCell, String)? {
+        guard let row = table.rows.first, let first = row.first else { return nil }
+        if row.count > 1, case .text(let text) = first, DayKey(parsing: text) != nil { return (row[1], table.columns[1]) }
+        return (first, table.columns.first ?? "")
     }
 
     /// The server names a habit by its number on the card (`n`, 1 up over `journal.habits`); the spec holds its id.
@@ -189,7 +199,7 @@ extension WireValue {
             journal.habits.filter(\.archived).count,
             journal.entries.reduce(0) { $0 &+ $1.id.hashValue &+ Int($1.quantity) },
             journal.dayNotes.reduce(0) { $0 &+ $1.text.hashValue },
-            journal.habits.reduce(0) { $0 &+ $1.name.hashValue },
+            journal.habits.reduce(0) { $0 &+ $1.name.hashValue &+ $1.costPerUnit.hashValue },
         ]
     }
 
@@ -199,7 +209,7 @@ extension WireValue {
             QueryJournal.Habit(
                 n: index + 1, name: habit.name, unit: habit.unitLabel ?? habit.unit.rawValue + "s",
                 unitOne: habit.unitLabel.map { habit.unitSingular ?? $0 } ?? habit.unit.rawValue,
-                archived: habit.archived, category: habit.category.rawValue)
+                archived: habit.archived, category: habit.category.rawValue, price: habit.costPerUnit, currency: habit.currency)
         }
         let entries = await journal.allEntries().compactMap { entry -> QueryJournal.Entry? in
             guard let n = numbers[entry.viceID] else { return nil }
@@ -291,6 +301,8 @@ extension WireValue {
             if text.count == 7, let day = DayKey(parsing: text + "-01") {
                 return "\(Self.months[day.month - 1]) \(day.year)"
             }
+            // "13:00:00", as SQLite's time() writes it.
+            if text.wholeMatch(of: /\d\d:\d\d:\d\d/) != nil { return String(text.prefix(5)) }
             return text
         }
     }
