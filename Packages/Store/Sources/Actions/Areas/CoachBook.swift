@@ -852,7 +852,7 @@ public enum OwedWriteOff: Action {
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         let entry = try await PlanRules.state(in: journal).ledger.first { "\($0.ref)" == i.owed }
         let day = entry.flatMap { DayKey(parsing: $0.ref.day) }.map { " from \(Wording.day($0, ctx: ctx))" } ?? ""
-        return "Wrote off \(entry?.snapshot?.spec.title ?? "a session")\(day)"
+        return "Let go: \(entry?.snapshot?.spec.title ?? "a session")\(day)"
     }
 
     public static func words(_ code: RefusalCode) -> String? {
@@ -920,12 +920,13 @@ public enum WorkoutCount: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        let workout = try await PlanRules.state(in: journal).workouts.first { $0.id == i.workoutId }
-        let what = workout.map { "\($0.activity), \($0.minutes) min" } ?? "a workout"
-        guard let day = i.session.flatMap({ SessionRef.parse(.string($0)) }).flatMap({ DayKey(parsing: $0.day) }) else {
-            return "Counted on top: \(what)"
+        let state = try await PlanRules.state(in: journal)
+        let what = state.workouts.first { $0.id == i.workoutId }.map { "\($0.minutes) min \($0.activity)" } ?? "a workout"
+        guard let ref = i.session.flatMap({ SessionRef.parse(.string($0)) }), let day = DayKey(parsing: ref.day) else {
+            return "Counted on top of your plan: \(what)"
         }
-        return "Counted \(what) as the session of \(Wording.day(day, ctx: ctx))"
+        let title = state.ledger.first { $0.ref == ref }?.snapshot?.spec.title ?? "the session"
+        return "Counted: \(what), for \(title), \(Wording.day(day, ctx: ctx))"
     }
 
     public static func words(_ code: RefusalCode) -> String? {
