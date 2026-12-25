@@ -54,7 +54,8 @@ const BOOK = [
   ['coach.forget', 'forget', 'Drop a note that no longer holds, by its id in parts.remembered.'],
   ['reminder.coachCheckIn', 'check_in_later', 'Ask after them later: at (yyyy-MM-ddTHH:mm on their clock, 07:00 to 21:59, at most 14 days ahead, one a day), topic, and text, the one line their lock screen shows: no figure, no link, no habit\'s name.'],
   ['reminder.dropCoachCheckIn', 'cancel_check_in', 'Cancel a check-in of yours: at is its ms in parts.coachBook.checkIns.'],
-  ['coach.askQuestion', 'ask_question', 'Ask a question of your own that they can answer now or later under About you, when a gap in what you know limits what you can do: section, kind, text; choices for choice and multi; low and high for scale and number.'],
+  ['coach.askQuestion', 'ask_question', 'Ask a question of your own that they can answer now or later under About you, when a gap in what you know limits what you can do: section, kind, text; choices for choice and multi; low and high for scale and number. ' +
+    `About you asks these already, so never ask them again: ${INTAKE.filter((q) => q.page).map((q) => q.id).join(', ')}.`],
 ];
 const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
 const AREAS_SET = ['areas.set', 'set_area', 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.'];
@@ -107,15 +108,15 @@ const TRAINING = [
   ['training.setProfile', 'set_training', 'Set training up, or change it: weekdays (1 Monday to 7), trainAtMinute after midnight, equipment (replaces the list), cardio, and birthYear, which setting it up needs.'],
   ['training.setLoads', 'set_loads', 'The weights they own, in kg: dumbbells, kettlebells, and pairs true when they have two of each dumbbell.'],
   ['training.setStartWeek', 'set_start_week', 'Start the table programme afresh at one of its weeks, when they ask for the programme rather than your own weeks.'],
-  ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once.'],
-  ['commitment.make', 'commit', 'Hold them to something countable they said they would do by a day: what, in their words; by; measure (sessions of the plan, workouts of any kind, minutes or km); target. The app counts it and settles it.'],
+  ['coach.setRunsPlan', 'run_my_plan', 'Turn on or off "Let the coach run my plan": on, you write each new week yourself and it applies at once. parts.plan.runsPlan says how it is now.'],
+  ['commitment.make', 'commit', 'Hold them to something countable they said they would do by a day: what, in their words without the day; by; measure (sessions of the plan, workouts of any kind, minutes or km); target. The app counts it and settles it.'],
   ['commitment.drop', 'let_off', 'Let them off something still open, by its id in parts.coachBook.commitments.'],
   ['coach.commend', 'commend', 'Praise something hard they did, once a week at most: title, a few words, and text, one or two sentences.'],
   ['coach.weeklyVerdict', 'weekly_verdict', 'Grade a week that is over, once: week is its Monday, grade A to F, text the paragraph they read under the letter.'],
   ['owed.writeOff', 'write_off_owed', 'Let an owed session go: owed is its ref in parts.ledger.'],
   ['workout.credit', 'credit_workout', 'Count a workout done outside the plan, by its id in parts.coachBook.workouts, as the session it made up for, or on top with session left out.'],
   ['coach.suggestPurchase', 'suggest_purchase', 'Suggest one thing to buy, from a page web_search found in this turn: open the buying guide first.'],
-  ['purchase.mark', 'purchase_answer', 'Keep whether they bought something you suggested, by its id in parts.coachBook.purchases.'],
+  ['purchase.mark', 'purchase_answer', 'Keep whether they bought something you suggested, by its id in parts.coachBook.purchases, unless it says so there. Bought, it goes into their kit (set_training), and you say in a sentence where it comes into their plan.'],
   ENTRY, WEIGHT, ANSWER, ...BOOK,
 ];
 
@@ -260,6 +261,7 @@ function checkView(parts, card, actions) {
     morningCheck: parts.trainingNow?.morningCheck?.logID ?? null,
     book: bookOf(parts, actions),
     asked: parts.intake?.coachQuestions ?? [],
+    runsPlan: parts.plan?.runsPlan ?? parts.trainingNow?.runsPlan,
     menu: new Map(MENU.filter((m) => m.needs.every((n) => kit.has(n))).map((m) => [m.id, { ...m, perSide: m.perSide === true }])),
     context: { caps: FROZEN_CAPS, habits: (card.habits ?? []).map((h) => h.name), intake: parts.intake, loads, specs, live, now: at },
   };
@@ -354,6 +356,7 @@ function questionRefusal(input, view) {
   if (choosing && (input.choices ?? []).length < 2) return 'choices';
   if ((input.kind === 'scale' || input.kind === 'number') && !(input.low < input.high)) return 'range_of';
   if (input.kind === 'scale' && input.high - input.low > 10) return 'range_of';
+  if (INTAKE.some((q) => q.page && sameText(q.text, input.text))) return 'on_page';
   return view.asked.some((q) => sameText(q.q, input.text)) ? 'asked' : null;
 }
 
@@ -414,6 +417,12 @@ function refusalCode(tool, input, view) {
       return view.setUp ? null : 'no_plan';
     case 'training.setProfile':
       return view.setUp || input.birthYear != null ? null : 'birth_year';
+    case 'coach.setRunsPlan':
+      return view.runsPlan === input.on ? 'already_so' : null;
+    case 'purchase.mark': {
+      const kept = view.book.purchases.find((p) => p.id === input.purchaseId);
+      return kept?.status === (input.bought ? 'bought' : 'declined') ? 'already_so' : null;
+    }
     case 'coach.remember':
       if (view.book.notes.some((n) => sameText(n, input.note))) return 'noted';
       return view.book.notes.length >= 80 ? 'notes_full' : null;
@@ -482,6 +491,7 @@ const HINTS = {
   no_plan: 'training is not set up: set_training first',
   birth_year: 'setting training up needs the year they were born: ask for it',
   answer: 'give the one field that question takes: text, choices, number or yes',
+  already_so: 'it is that way already: say so if they asked for it, and go on',
   noted: 'you have that noted already',
   notes_full: 'you hold eighty notes: forget one that no longer matters first',
   praised: 'you have commended them this week already',
@@ -497,6 +507,7 @@ const HINTS = {
   choices: 'choice and multi take 2 to 8 choices',
   range_of: 'scale and number take low below high, a scale at most 10 apart',
   asked: 'you have asked that already',
+  on_page: 'About you asks that already, so they can answer it there',
   cost: 'costLow is at most costHigh',
   suggested: 'you have suggested that already',
   two_a_week: 'two suggestions a week at most',
