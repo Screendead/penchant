@@ -38,12 +38,12 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0 (4394), since 19:48 on 2026-12-25 ("Yes, update it"): it opens with nothing refused, and
-  iOS's web cache is gone from it. His Mac keeps Flutter build 3155.
+- Jack's iPhone: the Swift app, 0.3.0 (4397), since 21:43 on 2026-12-25 ("Yes, install it"): it opens with nothing refused, and
+  the plain-text files found there are gone: iOS's web cache, and the exports the Flutter app's share sheet kept in
+  `Library/Caches` (`PlainFiles`, at every launch). His Mac keeps Flutter build 3155.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
   the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
-  (`App/Figure/FigureHammock.swift`). The next build also deletes the exports the Flutter app's share sheet left in
-  `Library/Caches` (`PlainFiles`): there are four on his phone, the whole journal unsealed. Ask him before it goes on.
+  (`App/Figure/FigureHammock.swift`).
 - **Three things the Swift app lacked are back** (Jack, 2026-12-25, of a list of seven): "I want to keep Habit entries written to
   Health, deleting your account from inside the app, and photos the coach can look back at." So two rows of the cut list are
   reversed and `delete-proof-1` ("hold it back") is answered. Night out, Ask from Siri, experiments and search by meaning stay out.
