@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const coachTalk = require('../coach_talk.js');
+const { checkNutrients } = require('../coach/food.js');
 const catalogue = require('./catalogue.js');
 const { localNow } = require('./log_part.js');
 
@@ -58,6 +59,12 @@ const BOOK = [
     'Two or more questions always go here, one call each, and never in prose: they come up as one card that is answered a page at a time. Each text is one short question that stands alone. ' +
     `About you asks these already, so never ask them again: ${INTAKE.filter((q) => q.page).map((q) => q.id).join(', ')}.`],
 ];
+// The photos they sent, for a phone that keeps them (PHOTOS_CAP).
+const ALBUM = [
+  ['photo.note', 'note_photo', 'Say what a new photo shows, once for each, so you know it by those words later: kind, and note, 120 characters at most.'],
+  ['photo.delete', 'delete_photo', 'Delete a photo they sent, by its id in parts.album, only when they ask for it.'],
+];
+const PHOTO_TOOLS = ALBUM.map(([, name]) => name);
 const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
 const AREAS_SET = ['areas.set', 'set_area', 'Put the Food tab in their bar or take it out when they ask: area is food, on true or false.'];
 const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you about themselves under the question it answers: exactly one of text, choices, number or yes, as that question takes.'];
@@ -88,7 +95,7 @@ const FOOD = [
   ['child.draft', 'child_draft', 'Add a child, or change one\'s everyday details by childId from parts.household. dislikes and notes replace what they say: keep what still holds.'],
   ['child.offMeals', 'child_off_meals', 'Take a child off planned meals: planId and meals (each mealID) from parts.kitchen.plans.'],
   ['child.remove', 'child_remove', 'Take a child out of the app by childId from parts.household.'],
-  ENTRY, WEIGHT, AREAS_SET, ANSWER, ...BOOK,
+  ENTRY, WEIGHT, AREAS_SET, ANSWER, ...BOOK, ...ALBUM,
 ];
 
 const TRAINING = [
@@ -118,7 +125,7 @@ const TRAINING = [
   ['workout.credit', 'credit_workout', 'Count a workout done outside the plan, by its id in parts.outsideTraining, as the session it made up for, or on top with session left out.'],
   ['coach.suggestPurchase', 'suggest_purchase', 'Suggest one thing to buy, from a page web_search found in this turn: open the buying guide first.'],
   ['purchase.mark', 'purchase_answer', 'Keep whether they bought something you suggested, by its id in parts.coachBook.purchases, unless it says so there. Bought, it goes into their kit (set_training), and you say in a sentence where it comes into their plan.'],
-  ENTRY, WEIGHT, ANSWER, ...BOOK,
+  ENTRY, WEIGHT, ANSWER, ...BOOK, ...ALBUM,
 ];
 
 // Every action no desk holds, and why.
@@ -138,6 +145,8 @@ const NOT_TALKED = {
   'screenTime.keepDay': 'the phone\'s own, from Screen Time',
   'thread.add': 'this conversation, as it is kept',
   'thread.change': 'this conversation, as it is kept',
+  'photo.add': 'the phone\'s own, as a message with photos is sent',
+  'photo.list': 'the phone\'s own, as a message with photos is sent',
 };
 
 // The one action no catalogue lists: the phone's session applies it (App/CoachTraining/BreachTurn.swift).
@@ -178,7 +187,7 @@ function resolve([id, name, words]) {
 }
 
 const DESKS = {
-  general: [...JOURNAL, WEIGHT, AREAS_SET, ...BOOK].map(resolve),
+  general: [...JOURNAL, WEIGHT, AREAS_SET, ...BOOK, ...ALBUM].map(resolve),
   food: FOOD.map(resolve),
   train: TRAINING.map(resolve),
 };
@@ -208,7 +217,7 @@ const ID_FIELDS = {
   habitId: 'unknown_habit', habitIds: 'unknown_habit', entryId: 'gone', mealId: 'gone', moodId: 'gone', urgeId: 'gone',
   markerId: 'gone', promptId: 'gone', planID: 'gone', mealID: 'gone', itemId: 'no_item', itemIds: 'no_item', logId: 'gone',
   logID: 'gone', planId: 'gone', meals: 'gone', session: 'no_session', food: 'gone', line: 'gone', childId: 'gone',
-  noteId: 'gone', commitmentId: 'gone', purchaseId: 'gone', workoutId: 'gone', owed: 'no_owed',
+  noteId: 'gone', commitmentId: 'gone', purchaseId: 'gone', workoutId: 'gone', owed: 'no_owed', photo: 'no_photo',
 };
 function idRefusal(input, sent) {
   for (const [key, why] of Object.entries(ID_FIELDS)) {
@@ -371,6 +380,21 @@ function exercises(v) {
   return [...own, ...Object.values(v).flatMap(exercises)];
 }
 
+// Why a food's or a meal's figures cannot be right, by the phone's own check (FoodRules, MealRules): refused here, the model
+// reads the label again; refused there, the person is told to.
+function figuresRefusal(input) {
+  const { figures, items } = input;
+  const given = [
+    ...(figures ? [[Object.fromEntries(Object.entries(figures.nutrients).map(([k, v]) => [k, (v * 100) / figures.basis])), 100]] : []),
+    ...(items ?? []).filter((i) => i.nutrients).map((i) => [i.nutrients, i.unit === 'g' || i.unit === 'ml' ? i.amount : null]),
+  ];
+  for (const [n, weight] of given) {
+    const why = checkNutrients(n, { weight });
+    if (why) return `figures: ${why[1]}; read the figure, its unit and its column again, and leave out what you cannot read`;
+  }
+  return null;
+}
+
 function refusalCode(tool, input, view) {
   if (input == null || typeof input !== 'object' || Array.isArray(input)) return 'shape';
   if (tool.input) {
@@ -390,6 +414,10 @@ function refusalCode(tool, input, view) {
     const refs = view.context.specs;
     if (typeof input.session === 'string' && !refs.has(input.session) && view.context.live?.ref !== input.session) return 'no_session';
     return coachTalk.checkTurnAction({ ...input, type: tool.frozen }, view.menu, view.now, view.context);
+  }
+  if (['food.save', 'food.edit', 'meal.log', 'meal.fix'].includes(id)) {
+    const wrong = figuresRefusal(input);
+    if (wrong) return wrong;
   }
   switch (id) {
     case 'habit.create':
@@ -515,9 +543,10 @@ const HINTS = {
   suggested: 'you have suggested that already',
   two_a_week: 'two suggestions a week at most',
   page: 'url must be, exactly, a page your web_search returned in this turn',
+  no_photo: 'use a photo\'s id: a new one\'s, or one from parts.album (look_up album)',
   no_owed: 'use a session\'s ref as parts.ledger gives it',
 };
 
 module.exports = {
-  ACTS_CAP, BREACH_ACTIONS, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
+  ACTS_CAP, BREACH_ACTIONS, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, PHOTO_TOOLS, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
 };

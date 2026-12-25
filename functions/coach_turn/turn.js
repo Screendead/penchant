@@ -5,13 +5,16 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, settingValue } = require('./abilities.js');
+const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
 const { logRows, logSpec } = require('./log_rows.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, CAPS_FAMILY, PART_AREAS, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
+const {
+  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
+  withoutImages,
+} = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -86,11 +89,41 @@ const withoutPlaceWords = (text) => without(PLACE, text);
 // Beside a change: a sentence about the card that asks for their tap says what the card does.
 const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 
-// A photo goes to the model once; later rounds carry words in its place, so the carry stays inside its cap.
-const withoutPhotos = (messages) => messages.map((m) => ({
-  ...m,
-  content: Array.isArray(m.content) ? m.content.map((b) => (b && b.type === 'image' ? { type: 'text', text: PHOTO_SEEN } : b)) : m.content,
-}));
+const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
+// A photo of an album stands after the line that names it.
+const photoLine = ({ id, day }) => `${id}, ${weekday(day, 'long')} ${day}:`;
+const photoIds = (content) => (Array.isArray(content) ? content : [])
+  .flatMap((b) => (b?.type === 'text' ? /^(f\d{1,6}), \w+ [\d-]+:$/.exec(b.text)?.[1] ?? [] : []));
+const shown = (photos) => photos.flatMap((p) => [{ type: 'text', text: photoLine(p) }, image(p.data)]);
+
+// The carry holds words where each photo stood, a tool result's photos among them.
+const inWords = (content) => (Array.isArray(content) ? content.map((b) => {
+  if (b?.type === 'image') return { type: 'text', text: PHOTO_SEEN };
+  return b?.type === 'tool_result' ? { ...b, content: inWords(b.content) } : b;
+}) : content);
+const withoutPhotos = (messages) => messages.map((m) => ({ ...m, content: inWords(m.content) }));
+
+// The message's own photos, which a later round brings again, back where they stood: the coach goes on seeing them, and
+// what was cached of the turn still matches.
+function photosBack(messages, req) {
+  const data = new Map(NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []).map((p) => [p.id, p.data]));
+  if (data.size === 0) return messages;
+  const [{ content, ...first }, ...rest] = messages;
+  return [{
+    ...first,
+    content: content.map((b, i) => {
+      const id = b.text === PHOTO_SEEN ? photoIds(content.slice(i - 1, i))[0] : undefined;
+      return data.has(id) ? image(data.get(id)) : b;
+    }),
+  }, ...rest];
+}
+
+// see_photos' answer as the model reads it: each photo, then what is gone.
+function seenResult({ photos, gone }) {
+  const instead = photos.length === 0 ? '. Say so, and look at the nearest one that is left if it can answer them.' : '';
+  const lost = gone.length > 0 ? [{ type: 'text', text: `No longer kept, they deleted it: ${gone.join(', ')}${instead}` }] : [];
+  return [...shown(photos), ...lost, ...(photos.length + lost.length === 0 ? [{ type: 'text', text: 'None could be opened.' }] : [])];
+}
 // A sentence holding one of the journal's own ids, or a day as the wire writes it, was the model talking to itself.
 function withoutIds(text, parts) {
   const ids = new Set();
@@ -103,6 +136,14 @@ function withoutIds(text, parts) {
   const inward = (s) => /\b\d{4}-\d{2}-\d{2}\b/.test(s) || [...ids].some((id) => id.length > 2 && s.includes(id));
   if (!inward(text)) return text;
   return (text.match(/[^\n.?!]+(?:[.?!]+(?=\s|$)|(?=\n)|$|[.?!])\s*/g) || []).filter((s) => !inward(s)).join('').trim();
+}
+
+// A photo's id is for tools: "f3 says 12 g" is the photo's figure all the same.
+function withoutPhotoIds(text, parts) {
+  const ids = new Set(['album', 'seenPhotos', ...NEW_PHOTOS].flatMap((p) => (Array.isArray(parts[p]) ? parts[p] : [])).map((p) => p.id));
+  if (ids.size === 0) return text;
+  return text.replace(/\s*\(f\d{1,6}\)/g, (s) => (ids.has(s.trim().slice(1, -1)) ? '' : s))
+    .replace(/\bf\d{1,6}\b/g, (id, at, all) => (!ids.has(id) ? id : /(^|[.?!]\s+)$/.test(all.slice(0, at)) ? 'That photo' : 'that photo'));
 }
 
 const encodeCarry = (c) => Buffer.from(JSON.stringify({ ...c, m: withoutPhotos(c.m) }), 'utf8').toString('base64');
@@ -161,9 +202,9 @@ function dated(value) {
 }
 
 function firstMessage(req) {
-  const parts = Object.fromEntries(Object.entries(req.parts).filter(([k]) => !PHOTOS.includes(k)));
-  const content = PHOTOS.filter((p) => req.parts[p] !== undefined)
-    .map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.parts[p] } }));
+  const parts = withoutImages(req.parts);
+  const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
+  const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.
   const { day, time } = localNow(req.card.now, req.card.timeZone);
   const named = (d) => `${weekday(d, 'long')} ${d}`;
@@ -171,11 +212,12 @@ function firstMessage(req) {
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
   content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts) }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
+  if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
   return [{ role: 'user', content }];
 }
 
 function specFor(ability, variant, caps) {
-  if (ability === 'talk' && caps.includes(ACTS_CAP)) return VARIANTS[variant];
+  if (ability === 'talk' && caps.includes(ACTS_CAP)) return variantOf(variant, caps);
   if (ability === 'ask' && caps.includes('tables2')) return ASK_WITH_TABLES;
   return SPECIALISTS[ability];
 }
@@ -210,7 +252,7 @@ function queriesRan(messages) {
 function partsSent(messages) {
   let parts = {};
   try {
-    parts = JSON.parse(messages[0].content.find((b) => b.type === 'text').text).parts ?? {};
+    parts = JSON.parse(messages[0].content.find((b) => b.type === 'text' && b.text.startsWith('{')).text).parts ?? {};
   } catch {
     parts = {};
   }
@@ -218,6 +260,7 @@ function partsSent(messages) {
   for (const m of messages) {
     for (const b of m.content) {
       if (b.type === 'tool_use' && b.name === 'look_up') asked.set(b.id, b.input?.part);
+      if (b.type === 'tool_result') parts.seenPhotos = [...(parts.seenPhotos ?? []), ...photoIds(b.content).map((id) => ({ id }))];
       if (b.type !== 'tool_result' || b.is_error || !asked.has(b.tool_use_id)) continue;
       try {
         const value = JSON.parse(b.content);
@@ -343,7 +386,7 @@ async function runStructured(ctx, req, ability) {
   } else if (ability === 'names') {
     input = [{ role: 'user', content: JSON.stringify(req.parts.habit) }];
   } else if (ability === 'label') {
-    input = [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.parts.labelPhoto } }, { type: 'text', text: 'The label.' }] }];
+    input = [{ role: 'user', content: [image(req.parts.labelPhoto), { type: 'text', text: 'The label.' }] }];
   }
   const message = await callModel(ctx, spec, input);
   if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
@@ -436,12 +479,13 @@ function serverTool(turn, call) {
   switch (call.name) {
     case 'hand_off': return no('stay: answer it yourself');
     case 'open_guide': {
-      const text = openGuides(input.names);
+      const text = openGuides(input.names, caps.includes(PHOTOS_CAP));
       return text == null ? no('no such guide') : { content: text, reads: true };
     }
     case 'more_tools': {
       const own = new Set(spec.tools.filter((t) => !t.defer_loading).map((t) => t.name));
-      const more = (DESKS[DESK_NAMES[input.desk]] ?? []).filter((t) => !own.has(t.name));
+      const held = new Set(spec.tools.map((t) => t.name));
+      const more = (DESKS[DESK_NAMES[input.desk]] ?? []).filter((t) => held.has(t.name) && !own.has(t.name));
       return more.length === 0 ? no('you have them already') : { content: more.map((t) => ({ type: 'tool_reference', tool_name: t.name })), reads: true };
     }
     case 'change_setting': {
@@ -516,8 +560,11 @@ const SUBJECT = {
   'coach.weeklyVerdict': ['week'], 'coach.commend': [], 'coach.forget': ['noteId'], 'commitment.drop': ['commitmentId'],
   'purchase.mark': ['purchaseId'], 'reminder.coachCheckIn': ['at'], 'owed.writeOff': ['owed'], 'workout.credit': ['workoutId'],
   'coach.suggestPurchase': ['item'],
-  'entry.delete': ['entryId'], 'meal.fix': ['mealId'], 'meal.delete': ['mealId'], 'day.note': ['day'], 'food.save': ['name'], 'food.edit': ['food'],
+  'photo.note': ['photo'], 'photo.delete': ['photo'], 'entry.delete': ['entryId'], 'meal.fix': ['mealId'], 'meal.delete': ['mealId'], 'day.note': ['day'], 'food.save': ['name'], 'food.edit': ['food'],
 };
+
+// What a photo shows is written on the photo's own page: no change to tell them of.
+const changesOf = (actions) => actions.filter((a) => a.tool !== 'photo.note');
 
 // These say only what changes, so a second one to the same thing adds to the first.
 const EDITS = new Set(['training.setProfile', 'training.setLoads', 'habit.edit', 'entry.edit', 'meal.fix', 'food.edit']);
@@ -527,7 +574,7 @@ function propose(turn, call, no) {
   const act = (spec.actionTools ?? []).find((t) => t.name === call.name);
   if (act == null) return no('unknown_tool');
   if (!req.caps.includes('block.confirm')) return no('needs_update: this app cannot confirm a change');
-  if (actions.length >= MAX_ACTIONS) return no('too_many: twelve changes a turn at most');
+  if (act.id !== 'photo.note' && changesOf(actions).length >= MAX_ACTIONS) return no('too_many: twelve changes a turn at most');
   if (act.id === 'session.decide' && actions.some((a) => a.tool === 'session.decide')) return no('one_decide');
   const view = turn.view();
   const input = readInput(act, call.input, view);
@@ -550,7 +597,7 @@ function propose(turn, call, no) {
     }
   }
   actions.push({ tool: act.id, input: EDITS.has(act.id) ? { ...first, ...input } : input });
-  return { content: proposed };
+  return { content: act.id === 'photo.note' ? 'noted' : proposed };
 }
 
 // What a desk can't advise without. The phone sends it when the words make the desk plain; when the router found the desk
@@ -582,7 +629,7 @@ async function runTools(ctx, req, ability, short) {
     if (carry == null || carry.a !== ability) return { reason: 'invalid' };
     if (ability === 'talk') ctx.variant = carry.v;
     short = carry.s;
-    messages = carry.m;
+    messages = photosBack(carry.m, req);
     blocks = carry.b;
     actions = carry.p;
     const last = messages[messages.length - 1];
@@ -598,10 +645,16 @@ async function runTools(ctx, req, ability, short) {
         const r = results.get(call.id);
         if (r == null) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'not_run' };
         if (r.refused) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `refused: ${r.refused}` };
+        if (r.tool === 'see_photos') {
+          ctx.stats.photosSeen = r.output.photos.length;
+          return { type: 'tool_result', tool_use_id: call.id, content: seenResult(r.output) };
+        }
         return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(r.output)) };
       }),
     });
   }
+  const news = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []).map((p) => p.id);
+  if (req.round === 0 && news.length > 0) ctx.stats.photos = news.length;
   const variant = ability === 'talk' ? ctx.variant : 'general';
   const spec = specFor(ability, variant, req.caps);
   const parts = partsSent(messages);
@@ -614,6 +667,9 @@ async function runTools(ctx, req, ability, short) {
   const missing = () => must != null && !actions.some((a) => a.tool === must);
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
+  // A photo looked at and noted has still to be answered, and replies to tap answer nothing by themselves.
+  const said = () => blocks.some((b) => b.type !== 'replies');
+  const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
   if (first.length > 0) {
@@ -628,29 +684,30 @@ async function runTools(ctx, req, ability, short) {
     };
   }
   for (;;) {
-    if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
+    if (++calls > MAX_CALLS) return changesOf(actions).length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams && !shortened });
     if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
-    if (message.stop_reason === 'max_tokens') return actions.length > 0 ? finish('') : { reason: 'other' };
+    if (message.stop_reason === 'max_tokens') return changesOf(actions).length > 0 ? finish('') : { reason: 'other' };
     const content = Array.isArray(message.content) ? message.content : [];
     ctx.stats.searches = (ctx.stats.searches ?? 0) + content.filter((b) => b?.type === 'server_tool_use' && b.name === 'web_search').length;
     messages.push({ role: 'assistant', content });
     if (message.stop_reason === 'pause_turn') continue;
     const toolCalls = content.filter((b) => b && b.type === 'tool_use');
-    let text = withoutIds(plainText(textOf(content)), parts);
+    let text = withoutIds(withoutPhotoIds(plainText(textOf(content)), parts), parts);
     if (message.stop_reason === 'tool_use' && toolCalls.length > 0) {
       const handOff = toolCalls.find((c) => c.name === 'hand_off');
-      if (handOff && !ctx.handedOff && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
+      if (handOff && !ctx.handedOff && news.length === 0 && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
         return { handOff: handOff.input.ability };
       }
-      const phone = toolCalls.filter((c) => PHONE_TOOLS.includes(c.name));
+      const looks = lookAgain(messages, toolCalls, news, req.caps.includes(PHOTOS_CAP));
+      const phone = toolCalls.filter((c) => PHONE_TOOLS.includes(c.name) && !looks.has(c.id));
       const read = phone.length > 0 && req.round < spec.rounds;
       let ends = phone.length === 0;
       const results = toolCalls.filter((c) => !(read && phone.includes(c))).map((c) => {
         ctx.stats.serverTools++;
-        const r = PHONE_TOOLS.includes(c.name)
+        const r = looks.get(c.id) ?? (PHONE_TOOLS.includes(c.name)
           ? { content: 'no_more_reads: answer with what you have', error: true }
-          : serverTool(turn, c);
+          : serverTool(turn, c));
         if (r.error) ctx.stats.refused++;
         if (r.error || r.reads) ends = false;
         return { type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.error ? { is_error: true } : {}) };
@@ -661,7 +718,7 @@ async function runTools(ctx, req, ability, short) {
           need: {
             type: 'need',
             ability,
-            tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.input })),
+            tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.name === 'see_photos' ? { photos: albumIds(c.input, news) } : c.input })),
             carry: encodeCarry({ a: ability, s: short, m: messages, v: variant, b: blocks, p: actions, r: results }),
           },
         };
@@ -669,7 +726,7 @@ async function runTools(ctx, req, ability, short) {
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
-      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && ability === 'ask' && blocks.length === 0);
+      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted()));
       if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
     if (variant === 'breach') {
@@ -685,10 +742,10 @@ async function runTools(ctx, req, ability, short) {
     // The verdict's own text is the message.
     if (variant === 'review') return finish('');
     // Given only its tools' results, a model may end there without a word.
-    if (ability === 'talk' && text === '' && (planned() || opens) && !explained) {
+    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted()) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
-      messages.push({ role: 'user', content: [{ type: 'text', text: opens ? 'Say it to them.' : 'Say what you changed and why, in one or two short sentences.' }] });
+      messages.push({ role: 'user', content: [{ type: 'text', text: opens || onlyNoted() ? 'Say it to them.' : 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -718,15 +775,34 @@ async function runTools(ctx, req, ability, short) {
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
     // A question, or what could not be done, stays.
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
-    if (ability === 'talk' && actions.length > 0 && !opens) {
+    if (ability === 'talk' && changesOf(actions).length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
       const alone = variant === 'general' || (variant === 'train' && !planned());
       if (alone && blocks.length === 0 && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
-    if (text === '' && blocks.length === 0 && actions.length === 0) return { reason: 'other' };
+    if (text === '' && blocks.length === 0 && changesOf(actions).length === 0) return { reason: 'other' };
     return finish(text);
   }
+}
+
+// The album ids a see_photos call asks for, less the message's own photos, which the coach has before it.
+const albumIds = (input, news) => [...new Set(Array.isArray(input?.photos) ? input.photos : [])]
+  .filter((id) => typeof id === 'string' && PHOTO_ID.test(id) && !news.includes(id)).slice(0, MAX_SEEN_PHOTOS);
+
+// The see_photos calls answered here rather than by the phone, by id: a turn is shown old photos once.
+function lookAgain(messages, toolCalls, news, kept) {
+  const shownOnce = messages.some((m) => m.role === 'user' && m.content.some((b) => b?.type === 'tool_result' && photoIds(b.content).length > 0));
+  const [first, ...rest] = toolCalls.filter((t) => t.name === 'see_photos');
+  const out = new Map();
+  for (const c of first ? [first, ...rest] : []) {
+    if (!kept) out.set(c.id, { content: 'unknown_tool', error: true });
+    else if (shownOnce || c !== first) out.set(c.id, { content: 'once a turn: answer with what you have seen', error: true });
+    else if (albumIds(c.input, news).length > 0) continue;
+    else if ((c.input?.photos ?? []).some?.((id) => news.includes(id))) out.set(c.id, { content: 'it is in this message, above', reads: true });
+    else out.set(c.id, { content: 'give 1 to 4 ids from parts.album', error: true });
+  }
+  return out;
 }
 
 // At most three queries reach the phone, as it runs no more.
@@ -914,11 +990,11 @@ const TURN = {
     let ability = req.ability;
     let short = false;
     // A photo is for food's desk or training's, whatever the words with it.
-    const photo = PHOTOS.find((p) => req.parts[p] !== undefined);
+    const photo = [...PHOTOS, ...NEW_PHOTOS].find((p) => req.parts[p] !== undefined);
     if (ability == null && photo) {
       ability = 'talk';
       track(ability);
-      ctx.variant = photo === 'kitPhoto' ? 'train' : 'food';
+      ctx.variant = PART_AREAS[photo] === 'training' ? 'train' : 'food';
     } else if (ability == null) {
       const routed = await route(ctx, req);
       if (routed.reason) return { reason: routed.reason, extra: { clarify: routed.clarify } };

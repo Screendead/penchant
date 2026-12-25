@@ -40,7 +40,7 @@ const GUIDES = {
   },
   food: { when: 'for advice on eating, weight, protein, energy or supplements', text: `${read('know', 'food.md')}\n\n${evidence(['6.3'])}` },
   about_them: { when: 'before intake_answer, for the questions\' ids', text: questions(['goals', 'health', 'body', 'schedule', 'kit', 'push', 'style', 'diet', 'activity']) },
-  photos: { when: 'when they send a photo', text: read('know', 'photos.md') },
+  photos: { when: 'when they send a photo', text: read('know', 'photos.md'), album: read('know', 'album.md') },
   buying: { when: 'whenever they ask what to buy or what it costs, and before you suggest anything that costs money. It gives you a web search for shops and prices, so never say you can\'t look one up', text: read('know', 'buying.md'), searches: true },
 };
 
@@ -69,9 +69,10 @@ const OPEN_GUIDE = {
   },
 };
 
-function openGuides(names) {
+// kept: this phone keeps the photos it sends.
+function openGuides(names, kept = false) {
   const known = [...new Set(Array.isArray(names) ? names : [])].filter((n) => Object.hasOwn(GUIDES, n));
-  return known.length === 0 ? null : known.map((n) => `# ${n}\n${GUIDES[n].text}`).join('\n\n');
+  return known.length === 0 ? null : known.map((n) => `# ${n}\n${GUIDES[n].text}${kept && GUIDES[n].album ? `\n${GUIDES[n].album}` : ''}`).join('\n\n');
 }
 
 module.exports = { GUIDES, OPENINGS, OPEN_GUIDE, SEARCH_TOOL, indexOf, openGuides, opensSearch, read };

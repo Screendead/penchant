@@ -157,8 +157,34 @@ const SAID = [
   ['anything else you need to know to train me? ask me three things', TRAIN_PARTS, { runs: true, parts: BOOK }],
   // The weights they own, answered on the card a moment ago and not yet in the kit.
   ["I've answered your training questions.", TRAIN_PARTS, { runs: true, parts: { ...BOOK, plan: { ...JOURNAL.plan, loads: undefined }, intake: { ...JOURNAL.intake, coachQuestions: [{ id: 'c1', section: 'kit', q: 'Which dumbbells do you own, in kg, and do you have two of each?', kind: 'text', state: 'answered' }], answers: [...JOURNAL.intake.answers, { id: 'c1', section: 'kit', q: 'Which dumbbells do you own, in kg, and do you have two of each?', a: 'Pairs of 10, 14 and 20', at: '2026-12-23' }, { id: 'c2', section: 'health', q: 'Does hanging from a bar bother your shoulder?', a: 'Yes', at: '2026-12-23' }] } } }],
+  // Photos kept in an album (photos1): this message's, then an old one looked at again.
+  ['save this one', FOOD_PARTS, { photos: ['foodPhotos', 'uk'] }],
+  ['', FOOD_PARTS, { photos: ['foodPhotos', 'plate'] }],
+  ['', FOOD_PARTS, { photos: ['foodPhotos', 'us', 'drink', 'plate'] }],
+  ["compare this with last month's", TRAIN_PARTS, { photos: ['trainPhotos', 'front2'] }],
+  ['', TRAIN_PARTS, { photos: ['trainPhotos', 'front2'] }],
+  ['got this today, use it', TRAIN_PARTS, { photos: ['trainPhotos', 'kettlebell'] }],
+  ['what did that granola label say about protein?', FOOD_PARTS, { album: true }],
+  ['and how much salt was in it?', FOOD_PARTS, { album: true, recent: ['what did that granola label say about protein?', '9.6 g per 100.'] }],
+  ['how much sugar was in that orange drink I sent you?', []],
+  ['delete that photo of me from November', [], { album: true }],
+  ["what's different about me since the photo from October?", TRAIN_PARTS, { photos: ['trainPhotos', 'front2'] }],
+  ['had 60g of this', FOOD_PARTS, { photos: ['foodPhotos', 'uk-hard'] }],
 ];
+// The album behind them, and the picture each stands for; f1 was deleted.
+const ALBUM = [
+  { id: 'f1', day: '2026-10-20', kind: 'body', note: 'Front, relaxed', file: null }, { id: 'f3', day: '2026-11-21', kind: 'body', note: 'Front, relaxed, even light', file: 'front1' },
+  { id: 'f4', day: '2026-12-12', kind: 'label', note: 'Hilltop Oat & Honey Granola, back label, 443 kcal and 9.6 g protein per 100 g', file: 'uk' },
+  { id: 'f5', day: '2026-12-14', kind: 'label', note: 'Brightwell Orange Boost, 500 ml, back label', file: 'drink' },
+];
+const albumRows = ALBUM.map(({ file, ...row }) => row);
+JOURNAL.album = albumRows;
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
+
+const lookedAt = (ids) => {
+  const there = ids.flatMap((id) => ALBUM.filter((p) => p.id === id && p.file)).map((p) => ({ id: p.id, day: p.day, data: photo(p.file) }));
+  return { photos: there, gone: ids.filter((id) => !there.some((p) => p.id === id)) };
+};
 
 async function say([text, more, options = {}], client, meter) {
   const habits = options.habits ?? HABITS;
@@ -167,6 +193,11 @@ async function say([text, more, options = {}], client, meter) {
   const parts = options.only ? {} : { ...send([...JOURNAL_PARTS, ...more]), ...options.parts };
   if (options.live) parts.plan = { ...journal.plan, live: { ref: ref('2026-12-24'), step: 1, spec: planned['2026-12-24'], on: 'Goblet squat, set 3 of 3, aim 8–12 reps, 16 kg', next: 'One-arm row, set 1 of 3, aim 8–12 reps, 16 kg' } };
   if (options.runs) parts.plan = { ...journal.plan, runsPlan: true };
+  if (options.photos) {
+    parts[options.photos[0]] = options.photos.slice(1).map((name, i) => ({ id: `f${6 + i}`, day: days(0), data: photo(name) }));
+    parts.album = [...albumRows, ...parts[options.photos[0]].map(({ id, day }) => ({ id, day }))];
+  }
+  if (options.album) parts.album = albumRows;
   if (options.photo) parts[options.photo[0]] = photo(options.photo[1]);
   const before = meter.read().totalUsd;
   const started = Date.now();
@@ -174,7 +205,7 @@ async function say([text, more, options = {}], client, meter) {
   const seen = [];
   const asked = [];
   let req = {
-    v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? null, domain: options.domain, trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
+    v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? (options.photos ? 'talk' : null), domain: options.domain ?? { foodPhotos: 'food', trainPhotos: 'train' }[options.photos?.[0]], trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
     card: {
       now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: AREAS, has: { mood: true, notes: true }, needs: [],
       habits: habits.map(([, name, unit], i) => ({ n: i + 1, name, unit: `1 ${unit.replace(/(ss|sh)es$/, '$1').replace(/([^s])s$/, '$1')}`, archived: false })),
@@ -192,8 +223,9 @@ async function say([text, more, options = {}], client, meter) {
     asked.push(...result.tools.map((t) => (t.tool === 'look_up' ? t.input.part : t.tool)));
     const toolResults = result.tools.map((t) => (t.tool === 'look_up'
       ? { id: t.id, tool: t.tool, output: journal[t.input.part] ?? null, areas: [], refused: null }
+      : t.tool === 'see_photos' ? { id: t.id, tool: t.tool, output: lookedAt(t.input.photos), areas: ['training', 'food'], refused: null }
       : { id: t.id, tool: t.tool, output: { results: t.input.queries.map((q, i) => ({ id: q.id, rows: i === 0 ? 1 : 0, columns: ['n'] })) }, areas: ['habits'], refused: null }));
-    req = { ...req, round: req.round + 1, ability: result.ability, parts: {}, carry: result.carry, toolResults };
+    req = { ...req, round: req.round + 1, ability: result.ability, parts: Object.fromEntries(Object.entries(parts).filter(([k]) => k === options.photos?.[0])), carry: result.carry, toolResults };
   }
   const d = result.done;
   const sum = (k) => seen.reduce((n, f) => n + (f[k] ?? 0), 0);
