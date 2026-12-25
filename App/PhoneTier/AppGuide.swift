@@ -188,7 +188,7 @@ enum AppGuide {
     static let healthWrite = GuideEntry(
         title: "Write a habit to Apple Health",
         asks: ["apple health", "write to apple health", "write to health", "stop writing to health", "health writing"],
-        body: "Tap the habit on Today, then Edit: Write to Apple Health. For a habit with a strength: alcoholic drinks or caffeine, on this phone. Only you can turn it on or off.",
+        body: "Tap the habit on Today, then Edit: Write to Apple Health. For a habit with a strength, on this phone: how many drinks, or mg of caffeine. Only you can turn it on or off.",
         target: .route(.habit(id: "")))
 
     static func places() -> [GuideEntry] {

@@ -192,7 +192,7 @@ private struct ChangeRowView: View {
     }
 
     private func title(_ words: String) -> some View {
-        Text(words).strikethrough(row.isUndone).type(TypeScale.rowTitle, row.isUndone ? .muted : .text)
+        Text(words.capitalizedFirst).strikethrough(row.isUndone).type(TypeScale.rowTitle, row.isUndone ? .muted : .text)
     }
 
     private func details(_ words: ChangeRow.Words) -> [String] {
