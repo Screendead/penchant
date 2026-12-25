@@ -85,6 +85,13 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
         perform(lock.handle(active ? .becameActive(at: clock(), deviceCanAsk: canTurnOn) : .becameInactive(at: clock())))
     }
 
+    /// Delete account cleared the switch under this model, which would go on locking the sign-in page.
+    func forgetIfCleared() {
+        guard !store.on else { return }
+        lock = AppLock(on: false)
+        turnedItselfOff = store.turnedItselfOff
+    }
+
     func readDevice() {
         let canAsk = auth.canAsk()
         canTurnOn = canAsk

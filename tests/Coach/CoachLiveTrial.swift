@@ -249,5 +249,4 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
         }
     }
 
-    func eraseAllowance() async throws {}
 }

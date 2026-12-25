@@ -70,6 +70,8 @@ final class WatchIntake: @unchecked Sendable {
     func erased(_ uid: String) {
         lock.withLock {
             waiting.removeAll { $0.uid == uid }
+            taken = []
+            inHand = []
             save()
         }
     }

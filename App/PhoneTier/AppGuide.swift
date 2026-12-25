@@ -72,9 +72,7 @@ enum AppGuide {
         case .settingsYou:
             GuideEntry(
                 title: "You", asks: ["you", "units", "pounds", "kilograms", "account", "my account", "my email"],
-                body: DeleteAccountFlow.offered
-                    ? "Your email, units, App lock, Sign out and Delete account."
-                    : "Your email, units, App lock and Sign out.",
+                body: "Your email, units, App lock, Sign out and Delete account.",
                 target: .route(.settingsYou))
         case .settingsPrivacy:
             GuideEntry(

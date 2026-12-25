@@ -316,6 +316,9 @@ struct ScreenTimeSource: ScreenTimeWatching {
 
     func stop() async { await Self.unschedule() }
 
+    /// Delete account.
+    func forget() async { await Self.unschedule() }
+
     func crossings() async -> [ScreenCrossing] {
         Self.container.map { ScreenCrossingLog.read(in: $0) } ?? []
     }

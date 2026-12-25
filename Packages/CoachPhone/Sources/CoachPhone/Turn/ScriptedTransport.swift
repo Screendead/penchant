@@ -41,7 +41,6 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
         }
     }
 
-    public func eraseAllowance() async throws {}
 
     /// One canned reply per M3 ability, with made-up words only, in the shapes `functions/coach_turn/turn.js` sends:
     /// status lines carry no detail, `log` proposes `entry.log` actions in the entry reader's shape, `notes` sends a

@@ -9,8 +9,11 @@ struct SignInScreen: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var apple = AppleSignIn()
+    private let shown: String?
 
-    init(email: Bool = false, problem: String? = nil) {
+    /// `line` holds the words an erase left there, for renders.
+    init(email: Bool = false, problem: String? = nil, line: String? = nil) {
+        shown = line
         _email = State(initialValue: email)
         _problem = State(initialValue: problem)
     }
@@ -27,6 +30,9 @@ struct SignInScreen: View {
                     email = true
                 }
             ) {
+                if let line = shown ?? EraseWords.onSignIn(owed: app.eraseOwed, elsewhere: app.deletedElsewhere) {
+                    Text(line).type(TypeScale.bodyL, .muted).multilineTextAlignment(.center)
+                }
                 ProblemLine(text: problem).multilineTextAlignment(.center)
             }
         }

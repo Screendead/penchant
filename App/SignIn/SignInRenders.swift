@@ -8,6 +8,12 @@ enum SignInRenders {
             RenderCase("sign-in-problem", phase: .signedOut) { _ in
                 SignInScreen(problem: SignInFailure.offline.words)
             },
+            RenderCase("sign-in-erase-owed", phase: .signedOut) { _ in
+                SignInScreen(line: EraseWords.onSignIn(owed: true, elsewhere: false))
+            },
+            RenderCase("sign-in-deleted-elsewhere", phase: .signedOut) { _ in
+                SignInScreen(line: EraseWords.onSignIn(owed: false, elsewhere: true))
+            },
             RenderCase("sign-in-email", phase: .signedOut) { _ in EmailSignInScreen(back: {}) },
             RenderCase("sign-in-password", phase: .signedOut) { _ in
                 EmailSignInScreen(back: {}, page: 1, email: "x", problem: SignInFailure.wrongPassword.words)

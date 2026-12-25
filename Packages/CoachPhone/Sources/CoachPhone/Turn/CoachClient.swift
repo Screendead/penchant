@@ -15,8 +15,6 @@ public enum TransportError: Error, Equatable, Sendable {
 /// from a script. Nothing else in the app calls a callable.
 public protocol CoachTransport: Sendable {
     func turn(_ callable: CoachCallable, _ request: TurnRequest) -> AsyncThrowingStream<TurnEvent, Error>
-    /// `eraseAllowance`: part of erasing the account.
-    func eraseAllowance() async throws
 }
 
 /// A part ready to attach: its area, the data, and its line for the "what I read" list.
@@ -144,7 +142,6 @@ public actor CoachClient {
         }
     }
 
-    public func eraseAllowance() async -> Bool { (try? await transport.eraseAllowance()) != nil }
 
     private func drive(
         _ input: TurnInput, consent: ConsentRecord, tools: any PhoneTools,
