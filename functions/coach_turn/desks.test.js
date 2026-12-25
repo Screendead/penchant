@@ -127,6 +127,21 @@ test('a question beside a change is answered, and a plain change still says noth
   }
 });
 
+test('ask: a yes or no is counted before a chart alone goes, and a figure is one cell', async () => {
+  const chart = uses(['s', 'show_result', { as: 'chart', alt: 'Drinks', spec: { series: [{ habit: 1 }], range: 'this month' } }]);
+  const asks = (t) => data({ ability: 'ask', domain: undefined, text: t });
+  const yesNo = await run([chart, uses(['q', 'run_queries', { queries: [{ id: 'q1', sql: 'SELECT 1' }] }])], asks('do I drink more at weekends?'));
+  assert.deepEqual(yesNo.result.tools.map((t) => t.tool), ['run_queries']);
+  assert.equal((await run([chart], asks('show me my drinks'))).done.reason, 'ok');
+  const counted = await run([uses(['q', 'run_queries', { queries: [{ id: 'q1', sql: 'SELECT 1' }] }])], asks('how much protein today?'));
+  const rows = (columns) => data({ ability: 'ask', domain: undefined, text: 'how much protein today?', round: 1, parts: {}, carry: counted.result.carry,
+    toolResults: [{ id: 'q', tool: 'run_queries', output: { results: [{ id: 'q1', rows: 1, columns }] }, areas: ['food'], refused: null }] });
+  const stat = uses(['s', 'show_result', { as: 'stat', alt: 'Protein today', label: 'g protein today', query: 'q1' }]);
+  assert.equal((await run([stat], rows(['protein']))).reply.blocks[0].type, 'stat');
+  const two = await run([stat, text('')], rows(['day', 'protein']));
+  assert.match(answers(two)[0].content, /one cell/);
+});
+
 test('a page to open answers where something is, and nothing else', async () => {
   const link = ['l', 'show_link', { route: 'settings.privacy', label: 'Privacy', style: 'chip' }];
   const said = (t) => run([uses(link), text('Yes, it is on.')], data({ text: t }));

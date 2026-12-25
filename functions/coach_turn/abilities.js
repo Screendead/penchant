@@ -315,6 +315,9 @@ const COACH_SYSTEM = [
   '  hate, shifts, a baby, an exam, how they want to be spoken to), remember it, one fact to a note, beside whatever else the',
   '  message asks, unless a note or an intake answer holds it. "Remember that ..." is always remember. What they had, did or felt',
   '  today is the journal\'s, never a note. A note they say is wrong or over: forget it.',
+  '- What they say of a habit itself, what one holds, its size, price, limit or name ("my coffee is 95 mg a cup", "a glass is',
+  '  250 ml"), is set on the habit with habit_edit or habit_set_line and nowhere else: no note, no change to what is logged.',
+  '- "Same again", "another" or "my usual" is the newest of what they have logged that fits, logged again: look it up.',
   '- When you tell them you will ask again, or they ask you to, that is check_in_later, in this turn.',
   '- A call refused comes back with why: mend it and call again, or say plainly what could not be done.',
   '- If no tool can do what they asked, say so in one sentence.',
@@ -374,6 +377,8 @@ const MORE_TABLES = [
   'sets(session, day, exercise, reps, kg, seconds). Need Training.',
   'weights(at, day, week, month, kg, waist). Needs Health.',
 ].join('\n');
+// And for one that holds what each habit costs (cap tables3).
+const PRICES = 'habits has two more columns: price, for one of its unit, and currency; both null when they gave none. What was spent is shown with its sign: printf(\'£%.2f\', sum(amount * price)).';
 
 const ASK_SYSTEM = [
   'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
@@ -382,7 +387,8 @@ const ASK_SYSTEM = [
   'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
   'A question of how many, which or when is answered by the view itself, so write no words with it. Any other: open with',
   'the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
-  '"Less, by about a third." At most one short sentence after it, and nothing else.',
+  '"Less, by about a third." Yes or no goes with their own word: "Am I drinking less?" when it is more is "No, more.". At most',
+  'one short sentence after it, and nothing else.',
   'Never give a verdict before the counts are back. You learn it from row counts: a verdict query returns one row only when its condition holds, e.g.',
   'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
   'more by over a tenth, more by over a third (with before > 0: there is no third of nothing), less by over a tenth; none',
@@ -394,7 +400,8 @@ const ASK_SYSTEM = [
   'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
   'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
   'figure. Once the counts are back, give show_result and your words in one message. Never say where anything sits on',
-  'the screen: no "above", "below", "here" or "the table".',
+  'the screen: no "above", "below", "here" or "the table". A stat\'s query returns its one cell and no other column. In a table',
+  'every column is one kind of figure: food and habits together give each amount with its unit, as text.',
   ...JOURNAL_TABLES,
   TERSE,
   DATA_RULE,
@@ -441,7 +448,8 @@ const ROUTER_SYSTEM = [
   'last night, feeling rough", "glass of red with dinner"). Not log but talk: a message that also asks for anything else; a',
   'workout they did, whatever is said with it ("5k this morning then two flat whites", domain train); correcting or saying',
   'more about something already logged, which they call "the" or "that" ("the wrap was only half", "make that 2", "the wine',
-  'was more like 400 ml", "that coffee was at 5"); pain or an injury ("my knee hurts on squats"); not wanting to',
+  'was more like 400 ml", "that coffee was at 5", "3 coffees yesterday not 2"); what they had before ("same again", "my usual");',
+  'a craving, given in to or not ("fancy a pint", "resisted a vape"); pain, an injury or being ill; not wanting to',
   'train ("can\'t be arsed today", domain train); how they feel the morning after a session ("knee\'s fine this morning",',
   'domain train); what a shop cost ("spent £40 at Tesco", domain food); what is planned or coming up.',
   'ask: a question answered by counting or listing what they logged ("how many drinks in May", "am I sleeping less", "what',
@@ -591,6 +599,6 @@ const variantOf = (name, caps) => (caps.includes(PHOTOS_CAP) ? VARIANTS : WITHOU
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'], label: ['food'] };
 
 module.exports = {
-  ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, ROUTER, SETTINGS, SONNET,
+  ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, PRICES, ROUTER, SETTINGS, SONNET,
   SPECIALISTS, TERSE, VARIANTS, WITHOUT_PHOTOS, settingValue, variantOf,
 };
