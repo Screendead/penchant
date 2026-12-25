@@ -36,7 +36,7 @@ struct DeleteAccountFlow: View {
                 }
             case .confirm:
                 FlowPage(
-                    "Delete everything?", back: { page = .start }, leave: FlowAction("Close") { navigator.endFlow() },
+                    "Delete it all?", back: { page = .start }, leave: FlowAction("Close") { navigator.endFlow() },
                     primary: FlowAction("Delete my account") { app.beginErase(appleCode: appleCode) }
                 ) {
                     VStack(alignment: .leading, spacing: Space.xl) {
@@ -122,6 +122,7 @@ struct ErasingScreen: View {
     private var line: String? {
         switch event {
         case .progress(let progress): EraseWords.line(progress)
+        case .stopped(_, removing: true) where app.eraseNeedsSignIn: EraseWords.stopped(.needsProof)
         case .stopped(let failure, let removing): removing ? EraseWords.stopped(failure) : EraseWords.notStarted(failure)
         default: nil
         }
@@ -132,7 +133,7 @@ struct ErasingScreen: View {
         case .stopped(_, removing: false):
             // No Try again here: starting over proves identity again, so an Apple code is never spent twice.
             FlowAction("Back to your journal") { app.abandonErase() }
-        case .stopped(_, removing: true) where app.person == nil:
+        case .stopped(_, removing: true) where app.eraseNeedsSignIn:
             FlowAction("Sign in again") { app.signInToFinishErase() }
         case .stopped(.needsProof, removing: true):
             FlowAction("Sign in again") { Task { proving = await app.account?.details() } }

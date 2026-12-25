@@ -204,8 +204,14 @@ enum TrackArea: String, CaseIterable, Sendable {
         phase = .signedOut
     }
 
-    /// An erase waits for its account to be signed in to again.
-    var eraseOwed: Bool { phase == .signedOut && !wiping && backend.account?.pendingErase() != nil }
+    /// Nobody is signed in and an erase has more to do on the server. One with only this phone left needs no sign-in.
+    var eraseNeedsSignIn: Bool {
+        guard person == nil, let mark = backend.account?.pendingErase() else { return false }
+        return mark.next != .device
+    }
+
+    /// For the sign-in page: an erase waits for its account.
+    var eraseOwed: Bool { phase == .signedOut && !wiping && eraseNeedsSignIn }
 
     /// The erase stopped before anything was removed: back to the journal.
     func abandonErase() {

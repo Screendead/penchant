@@ -8,6 +8,8 @@ import Store
 
 extension AccountAuth {
     public func revokeApple(authorizationCode: String) async throws(EraseFailure) {
+        // With nobody signed in the SDK never answers this call.
+        guard auth.currentUser != nil else { throw .needsProof }
         do { try await auth.revokeToken(withAuthorizationCode: authorizationCode) } catch {
             throw Self.eraseFailure(error)
         }
