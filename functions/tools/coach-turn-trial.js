@@ -150,6 +150,7 @@ const SAID = [
   // What is so already, or asked already, is said rather than proposed.
   ['run my plan for me from now on', TRAIN_PARTS, { runs: true, parts: BOOK }],
   ['what else do you need to know about me to train me properly? put the questions where I can answer them later', [...TRAIN_PARTS, 'intake'], { parts: BOOK }],
+  ['I bought it: Loop pull-up assist band, black (30-60 lb)', TRAIN_PARTS, { runs: true, parts: { ...BOOK, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p8', item: 'Loop pull-up assist band, black (30-60 lb)', status: 'bought', day: '2026-12-23', thisWeek: true }] } } }],
   ['I bought it: Doorway pull-up bar', TRAIN_PARTS, { runs: true, parts: { ...BOOK, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p7', item: 'Doorway pull-up bar', status: 'bought', day: '2026-12-23', thisWeek: true }] } } }],
   ["I'll run twenty k by sunday week, hold me to it", TRAIN_PARTS, { parts: BOOK }],
   ['I did a long walk on sunday, that should count for the one I owe you', TRAIN_PARTS, { runs: true, parts: BOOK }],
