@@ -437,8 +437,7 @@ phone names the step it is at, so a quit resumes rather than strands half an acc
 delete is never reported as deleted: signing in again goes on with it. A phone still signed in to an account another one deleted asks
 the server at each launch and return, clears itself and says so.
 
-One thing outlives it: `summaries/{uid}` (each habit id's typical day, no names) is refused to clients and goes with the
-monthly job on the 1st. Invites cannot be listed, so an unused one made on another phone, dead after 24 hours, stays too. A
+The server's monthly `summaries/{uid}` goes with `keys/{uid}`. Invites cannot be listed, so an unused one made on another phone, dead after 24 hours, stays too. A
 household someone else is still in keeps the uid of whoever started it (`createdBy`). `tools/erase-proof.js` checks all of it on the emulators from outside the app.
 
 **No guest accounts** (Jack, 2026-12-17). The Swift app builds no anonymous sign-in, no guest-expiry Need and no

@@ -8,7 +8,7 @@ public enum EraseStep: String, CaseIterable, Sendable {
     case leaveHouseholds
     /// Every name in `EraseTable.ownedCollections`, a page at a time, read from the server.
     case collections
-    /// `keys/{uid}`: after the collections, since a keychain copy is useless without it and the sweep needs none.
+    /// `keys/{uid}`, and the server's `summaries/{uid}`: after the collections, since a keychain copy is useless without it and the sweep needs none.
     case key
     /// The Auth user, after a last look finds nothing left. Refused as `needsProof` when the sign-in is too old.
     case account

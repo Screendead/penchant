@@ -118,6 +118,7 @@ private func seedJournal(_ uid: String) async throws {
     }
     for i in 0..<photos { try await Admin.put("coachPhotos", "photo\(i)-\(uid)", owner: uid) }
     _ = try await Admin.request("/keys/\(uid)", method: "PATCH", body: ["fields": ["keyID": ["stringValue": "k"]]])
+    _ = try await Admin.request("/summaries/\(uid)", method: "PATCH", body: ["fields": ["windowDays": ["integerValue": "90"]]])
 }
 
 private func journalLeft(_ uid: String) async throws -> [String: Int] {
@@ -127,6 +128,7 @@ private func journalLeft(_ uid: String) async throws -> [String: Int] {
         if n > 0 { left[name] = n }
     }
     if try await Admin.exists("/keys/\(uid)") { left["keys"] = 1 }
+    if try await Admin.exists("/summaries/\(uid)") { left["summaries"] = 1 }
     return left
 }
 
@@ -246,7 +248,7 @@ struct EraseEmulatorTests {
         try await seedJournal(b.uid)
         try await Admin.putMany(620, "activities", owner: a.uid)
         let bBefore = try await Set(Admin.naming(b.uid))
-        #expect(try await Admin.naming(a.uid).count == 620 + EraseTable.ownedCollections.count + photos)
+        #expect(try await Admin.naming(a.uid).count == 620 + EraseTable.ownedCollections.count + photos + 1)
 
         let doorA = a.store.householdDoor(journalKey: a.key)
         let started = try await doorA.create()
@@ -323,7 +325,7 @@ struct EraseEmulatorTests {
 
             if a.marks.read() == nil {
                 #expect(step == "drain" && !removing)
-                #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
+                #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 2)
                 #expect(try await Admin.exists("/households/\(started.hid)"))
                 #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .finished)
             } else if a.handles.auth.currentUser == nil {
@@ -348,7 +350,7 @@ struct EraseEmulatorTests {
         let outcome = await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil)
         #expect(outcome == .stopped(.offline, removing: false))
         #expect(a.marks.read() == nil)
-        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
+        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 2)
         #expect(a.handles.auth.currentUser?.uid == a.uid)
         #expect((try? a.keys.read(uid: a.uid)) != nil)
         try await a.handles.firestore.enableNetwork()
@@ -368,7 +370,7 @@ struct EraseEmulatorTests {
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteAccount() }
         await #expect(throws: EraseFailure.failed) { try await wrong.deleteKey() }
         #expect(a.handles.auth.currentUser?.uid == a.uid)
-        #expect(try await journalLeft(b.uid).count == EraseTable.ownedCollections.count + 1)
+        #expect(try await journalLeft(b.uid).count == EraseTable.ownedCollections.count + 2)
     }
 
     /// The session ends as it does when the password is changed on another phone. The SDK then signs out by itself, so
@@ -426,7 +428,7 @@ struct EraseEmulatorTests {
         a.handles.firestore.collection("vices").document("vices-\(a.uid)").updateData(["archived": true]) { _ in }
         #expect(await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil) == .stopped(.unsynced(1), removing: false))
         #expect(a.marks.read() == nil)
-        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 1)
+        #expect(try await journalLeft(a.uid).count == EraseTable.ownedCollections.count + 2)
     }
 
     @Test func theWipeWorksWithNobodySignedIn() async throws {

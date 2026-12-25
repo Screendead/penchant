@@ -118,7 +118,12 @@ public struct FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
     }
 
     public func deleteKey() async throws(EraseFailure) {
-        try await firestore { try await db.collection("keys").document(uid).delete() }
+        try await firestore {
+            let batch = db.batch()
+            // The server's monthly summary carries no `ownerID`, so no page of the sweep finds it.
+            for name in ["keys", "summaries"] { batch.deleteDocument(db.collection(name).document(uid)) }
+            try await batch.commit()
+        }
     }
 
     public func deleteAccount() async throws(EraseFailure) { try await auth.deleteUser(uid: uid) }
