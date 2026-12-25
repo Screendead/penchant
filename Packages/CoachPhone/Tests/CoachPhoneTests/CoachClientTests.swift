@@ -127,6 +127,19 @@ private final class Seen: PhoneTools, @unchecked Sendable {
     #expect(result?.ability == .ask)
 }
 
+/// "My coffee is 95 mg a cup" goes to the logging step, which has nothing to log and passes it on.
+@Test func aTurnFollowsTheAbilityThatTakesItOver() async {
+    let sample = ScriptedCoachTransport.sample
+    let transport = ScriptedCoachTransport(scripts: [.log: { sample[.ask]!($0) }, .ask: sample[.ask]!])
+    let tools = Seen()
+    let input = TurnInput(ability: .log, text: "my coffee is 95 mg a cup", card: card())
+    let result = await outcome(
+        CoachClient(transport: transport).run(input, consent: ConsentRecord(areas: [.habits], at: now), tools: tools))
+    #expect(transport.requests.map(\.ability) == [.log, .ask])
+    #expect(tools.abilities == [.ask])
+    #expect(result?.ability == .ask)
+}
+
 @Test func aToolResultOutsideTheConsentIsRefused() async {
     let transport = ScriptedCoachTransport()
     let client = CoachClient(transport: transport)

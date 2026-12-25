@@ -58,7 +58,7 @@ public struct AttachedPart: Sendable, Equatable {
 
 /// Runs the tools a specialist asks the phone for. `areas` is the consent now; a tool reads nothing outside it.
 public protocol PhoneTools: Sendable {
-    /// `ability`: the turn's, as the server's router chose it when the phone sent none.
+    /// `ability`: the one that answers, which may be another than the phone named.
     func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult
 }
 
@@ -215,8 +215,9 @@ public actor CoachClient {
             }
             if Task.isCancelled { return finish(.stopped) }
             guard let need = next else { return finish(.other) }
-            // The router's choice holds for the rest of the turn; later rounds name it so the server skips routing.
-            if ability == nil, let routed = need.ability, routed != .none { ability = routed }
+            // The ability that answers holds for the rest of the turn, whichever the phone named: later rounds name it, so the
+            // server skips routing.
+            if let answering = need.ability, answering != .none { ability = answering }
             let limit = (ability ?? .talk).rounds
             guard request.round < limit else { return finish(.other) }
 

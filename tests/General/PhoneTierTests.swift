@@ -46,6 +46,20 @@ import XCTest
         }
     }
 
+    /// What a habit is or may come to is nothing to save, even while Claude cannot be asked.
+    func testAFactAboutAHabitIsNoEntry() async {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        for said in ["My coffee is 95 mg of caffeine a cup", "my limit is 4 coffees", "wine is 13% and a glass is 175 ml", "coffee costs 3.50"] {
+            let reply = await PhoneTier().answer(said, spoken: false, context: context)
+            XCTAssertNotNil(reply.handOff, said)
+            XCTAssertNil(reply.handOff?.hint, said)
+            XCTAssertTrue(reply.blocks.isEmpty, said)
+        }
+        let had = await PhoneTier().answer("had 2 coffees, the second was awful", spoken: false, context: context)
+        XCTAssertFalse(had.blocks.isEmpty)
+    }
+
     /// Every suggestion in an empty conversation does something: all here without Claude; with it, the question and the change go there.
     func testTheSuggestionsWork() async {
         for seed in [PreviewJournal.Seed.threeHabits, .switchBuild] {

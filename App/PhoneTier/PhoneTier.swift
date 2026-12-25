@@ -52,8 +52,8 @@ import Store
         if let entry = AppGuide.answer(said) {
             return PhoneReply([CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))])
         }
-        // Words that change something already logged are not an entry to save.
-        if Self.asksForAChange(said) { (hint, fallback) = (nil, []) }
+        // Words that change something already logged, or say what a habit is, are not an entry to save.
+        if Self.asksForAChange(said) || Self.describes(said) { (hint, fallback) = (nil, []) }
         return PhoneReply(fallback, handOff: PhoneReply.HandOff(hint: hint))
     }
 
@@ -75,6 +75,14 @@ import Store
     ]
 
     static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
+
+    static let factWords: Set<String> = ["is", "are", "costs", "cost", "limit", "max", "maximum"]
+
+    /// "My coffee is 95 mg a cup", "my limit is 4 coffees": a fact, with nothing had.
+    static func describes(_ said: String) -> Bool {
+        let words = Set(words(said))
+        return !words.isDisjoint(with: factWords) && words.isDisjoint(with: CoachRouter.told)
+    }
 
     // MARK: Log by words
 
