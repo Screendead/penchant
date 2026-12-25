@@ -20,7 +20,8 @@ import Store
         "trainingNow": .training, "remembered": .training, "coachBook": .training,
     ]
 
-    static func part(_ name: String, days: Int? = nil, journal: JournalModel) async -> AttachedPart? {
+    /// `health`: Health is ticked, for the part of the coach's book that comes from it.
+    static func part(_ name: String, days: Int? = nil, journal: JournalModel, health: Bool) async -> AttachedPart? {
         func back(_ usual: Int, _ most: Int) -> Int { min(max(days ?? usual, 1), most) }
         switch name {
         // The journal's loaded window is eight weeks; a longer range would read days it does not hold.
@@ -41,15 +42,15 @@ import Store
         case "trainingNow": return TrainingParts.now(journal)
         case "plan", "logs", "ledger", "intake", "medals": return TrainingParts.part(name, journal: journal)
         case "remembered": return CoachBookParts.remembered(journal)
-        case "coachBook": return CoachBookParts.book(journal)
+        case "coachBook": return CoachBookParts.book(journal, health: health)
         case "markers", "findings", "descriptions", "letters", "moments": return await PatternParts.all(journal)[name]
         default: return nil
         }
     }
 
-    static func parts(_ names: some Sequence<String>, journal: JournalModel) async -> [String: AttachedPart] {
+    static func parts(_ names: some Sequence<String>, journal: JournalModel, health: Bool = false) async -> [String: AttachedPart] {
         var out: [String: AttachedPart] = [:]
-        for name in Set(names) { if let part = await part(name, journal: journal) { out[name] = part } }
+        for name in Set(names) { if let part = await part(name, journal: journal, health: health) { out[name] = part } }
         return out
     }
 
@@ -60,7 +61,7 @@ import Store
         }
         guard ticked.contains(area) else { return ToolResult(id: call.id, tool: call.tool, refused: "area") }
         let days = call.input["range"]?["days"]?.number.map { Int($0) }
-        let part = await part(name, days: days, journal: journal)?.sendable(under: ticked)
+        let part = await part(name, days: days, journal: journal, health: ticked.contains(.health))?.sendable(under: ticked)
         return ToolResult(id: call.id, tool: call.tool, output: part?.value ?? .null, areas: [area])
     }
 

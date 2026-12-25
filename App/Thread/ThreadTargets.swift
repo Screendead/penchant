@@ -171,6 +171,7 @@ extension ThreadCoding {
         case .mealEdit(let id): ("mealEdit", id, nil)
         case .foodEdit(let id): ("foodEdit", id, nil)
         case .foodAnswers: ("foodAnswers", nil, nil)
+        case .coachQuestions: ("coachQuestions", nil, nil)
         case .trainingSetup: ("trainingSetup", nil, nil)
         case .startWeek: ("startWeek", nil, nil)
         case .sessionPreview(let ref): ("sessionPreview", ref, nil)
@@ -231,6 +232,7 @@ extension ThreadCoding {
         case "mealEdit": return id.map { .mealEdit(id: $0) }
         case "foodEdit": return .foodEdit(id: id)
         case "foodAnswers": return .foodAnswers
+        case "coachQuestions": return .coachQuestions
         case "export": return .export
         case "week": return day.map { .week($0) }
         case "markDate": return .markDate(habitID: id)

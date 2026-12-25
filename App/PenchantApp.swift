@@ -13,10 +13,20 @@ struct PenchantApp: App {
         #if DEBUG
             guard LatencyHarness.theme == nil else { return }
         #endif
-        let app = LiveBackend.forThisBuild().map { AppModel(backend: $0, services: .live) }
+        let app = LiveBackend.forThisBuild().map { AppModel(backend: $0, services: .live, clock: Self.clock) }
         _app = State(initialValue: app)
         // Here, not in the window's task: an intent may launch the process with no window.
         if let app { SurfaceHost.shared.attach(app) }
+    }
+
+    private static var clock: @Sendable () -> Date {
+        #if DEBUG
+            // Opens the app on a later day, to see what waits for one: a week's grade, a check-in coming due.
+            if let ahead = ProcessInfo.processInfo.environment["PENCHANT_CLOCK_AHEAD"].flatMap(TimeInterval.init) {
+                return { Date().addingTimeInterval(ahead) }
+            }
+        #endif
+        return Date.init
     }
 
     var body: some Scene {

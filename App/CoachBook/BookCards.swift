@@ -5,6 +5,38 @@ import Kit
 import Store
 import SwiftUI
 
+/// What a reply asked, with what has been answered; the rest is answered a page each.
+struct QuestionsCard: View {
+    let texts: [String]
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(JournalModel.self) private var journal
+
+    static func draws(_ block: CoachBlock) -> Bool {
+        if case .receipt(_, _, false) = block.kind { block.did?.tool == CoachAskQuestion.id.rawValue } else { false }
+    }
+
+    var body: some View {
+        let intake = journal.appState.intake, open = journal.openQuestions
+        CoachCard {
+            Text(texts.count == 1 ? "A question for you" : "\(texts.count) questions for you").type(TypeScale.label, .muted)
+            VStack(alignment: .leading, spacing: Space.m) {
+                ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(text).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
+                        if let q = intake.coachQuestions.last(where: { $0.text == text }), let given = intake.answers.first(where: { $0.id == q.id }) {
+                            Text(IntakeItem(q).words(given.answer) ?? "Skipped").type(TypeScale.body, .muted)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            if open.contains(where: { texts.contains($0.text) }) {
+                Pill("Answer", filled: true) { conversation.open(.flow(.coachQuestions)) }
+            }
+        }
+    }
+}
+
 /// The coach's grade for a week, its praise and what it would have them buy, each drawn from the receipt of the action that
 /// kept it. Taken back, it is a receipt again.
 struct BookCard: View {
@@ -91,6 +123,10 @@ struct BookCard: View {
         busy = true
         Task {
             await journal.run(PurchaseMark.self, .init(purchaseId: id, bought: bought), via: .coach)
+            // The coach is sent what the listener holds, and must read this as answered.
+            for _ in 0..<20 where journal.coachState.purchases.contains(where: { $0.id == id && $0.status == .open }) {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
             busy = false
             if bought { await conversation.send("I bought it: \(item)") }
         }

@@ -5,7 +5,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// A reply's blocks as the thread draws them: every change that landed on one card, where the first of them stood.
+/// A reply's blocks as the thread draws them: every change that landed on one card, and every question it asked on another,
+/// where the first of them stood.
 struct ReplyView: View {
     let blocks: [CoachBlock]
 
@@ -13,9 +14,12 @@ struct ReplyView: View {
         let rows = ChangeRow.rows(blocks)
         let held = Set(rows.flatMap { $0.blocks.map(\.id) + $0.under.map(\.id) })
         let first = rows.first?.blocks.first?.id
+        let asked = blocks.filter(QuestionsCard.draws)
         ForEach(blocks) { block in
             if block.id == first {
                 ChangesCard(rows: rows)
+            } else if QuestionsCard.draws(block) {
+                if block.id == asked.first?.id { QuestionsCard(texts: asked.compactMap { $0.did?.input["text"]?.string }) }
             } else if !held.contains(block.id) {
                 BlockView(block: block)
             }
@@ -37,7 +41,7 @@ struct ChangeRow: Identifiable {
         var follows = false
         for block in blocks {
             switch block.kind {
-            case .receipt(let words, _, false) where !BookCard.draws(block):
+            case .receipt(let words, _, false) where !BookCard.draws(block) && !QuestionsCard.draws(block):
                 if inPlan(block), let at = rows.firstIndex(where: { inPlan($0.blocks[0]) && $0.words == Self.words(block, words) }) {
                     rows[at].blocks.append(block)
                 } else {
@@ -238,9 +242,9 @@ enum ChangeMark: Equatable {
             self = habit.map { .habit(slot: journal.slot(of: $0.id)) } ?? .glyph(.food)
         case "session":
             self = input?["to"]?.string.flatMap { menuName($0) == nil ? nil : .move($0) } ?? .glyph(.training)
-        case "plan", "training", "workout": self = .glyph(.training)
+        case "plan", "training", "workout", "owed": self = .glyph(.training)
         case "setting": self = .glyph(.settings)
-        case "coach", "intake": self = .glyph(.coach)
+        case "coach", "intake", "commitment", "reminder", "purchase": self = .glyph(.coach)
         default: self = .glyph(.log)
         }
     }

@@ -449,6 +449,8 @@ enum TrackArea: String, CaseIterable, Sendable {
             model, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier,
             watchPresent: { await link.status().present })
         services.crash.setEnabled(settings.isOn(.crashReports))
+        let health = services.health, files = model.healthFiles
+        model.healthWorkouts = { since in await health.workouts(since: since, in: files) }
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed
         phase = .starting
@@ -459,7 +461,6 @@ enum TrackArea: String, CaseIterable, Sendable {
             Task { await RecordKeeper.keep(model, conversation) }
             midnights = RecordKeeper.midnights(model, conversation)
             Task { await SurfaceHost.shared.drainHandoff() }
-            let health = services.health, files = model.healthFiles
             Task {
                 await health.refresh(files)
                 await health.observe(files)

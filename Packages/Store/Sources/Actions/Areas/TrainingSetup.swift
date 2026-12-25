@@ -106,7 +106,26 @@ public enum TrainingSetProfile: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        try await journal.record(.trainingProfiles, id: ctx.person) == nil ? "Training set up." : "Training changed."
+        guard let old = try await journal.record(.trainingProfiles, id: ctx.person) else { return "Training set up." }
+        let was = old.opened.flatMap { TrainingProfile.read($0, zone: ctx.timeZone) }
+        var said: [String] = []
+        if let kit = i.equipment, let was {
+            let new = kit.compactMap(Equipment.init(rawValue:))
+            let (added, gone) = (new.filter { !was.equipment.contains($0) }, was.equipment.filter { !new.contains($0) })
+            if !added.isEmpty { said.append("Added to your kit: \(list(added.map(\.name), ctx))") }
+            if !gone.isEmpty { said.append("Taken out of your kit: \(list(gone.map(\.name), ctx))") }
+        }
+        if let days = i.weekdays, Set(days) != Set(was?.weekdays ?? []) {
+            let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            said.append("Training on \(list(Set(days).sorted().compactMap { names.indices.contains(Int($0) - 1) ? names[Int($0) - 1] : nil }, ctx))")
+        }
+        if let at = i.trainAtMinute, at != was?.trainAtMinute { said.append("Training at \(String(format: "%02d:%02d", at / 60, at % 60))") }
+        if let cardio = i.cardio, cardio != was?.cardio.rawValue { said.append("Cardio: \(cardio)") }
+        return said.isEmpty ? "Training changed." : said.joined(separator: ". ")
+    }
+
+    private static func list(_ names: [String], _ ctx: ActionContext) -> String {
+        names.formatted(.list(type: .and).locale(ctx.locale))
     }
 
     public static func words(_ code: RefusalCode) -> String? {
@@ -115,6 +134,19 @@ public enum TrainingSetProfile: Action {
         case .amount: "Say the year you were born."
         case .locked: "Your training can't be opened on this phone yet."
         default: TrainingWords.common(code)
+        }
+    }
+}
+
+extension Equipment {
+    fileprivate var name: String {
+        switch self {
+        case .pullUpBar: "pull-up bar"
+        case .dumbbells: "dumbbells"
+        case .kettlebell: "kettlebell"
+        case .band: "resistance band"
+        case .bench: "bench"
+        case .gym: "a gym"
         }
     }
 }
@@ -268,9 +300,11 @@ public enum CoachSetRunsPlan: Action {
     public static let policy = ApplyPolicy.confirm(undo: 0)
     public static let entryPoints: [EntryPoint] = [.route("training.settings"), .need("coachRunsPlan"), .coach]
     public static let schema = Schema.object(properties: [("on", .boolean)], required: ["on"])
-    public static let codes: [RefusalCode] = [.shape]
+    public static let codes: [RefusalCode] = [.shape, .already]
 
-    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] { [] }
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await PlanRules.state(in: journal).runsPlan == i.on ? [.already] : []
+    }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
@@ -284,7 +318,11 @@ public enum CoachSetRunsPlan: Action {
     }
 
     public static func words(_ code: RefusalCode) -> String? {
-        code == .shape ? "That isn't on or off." : TrainingWords.common(code)
+        switch code {
+        case .shape: "That isn't on or off."
+        case .already: "That's how it is already."
+        default: TrainingWords.common(code)
+        }
     }
 }
 

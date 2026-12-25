@@ -88,6 +88,19 @@ public struct BookUndo: Equatable, Sendable {
         }
     }
 
+    init?(json: JSONValue) {
+        guard let rows = json.array?.compactMap({ v -> Row? in
+            guard let o = v.object, let list = o["list"]?.string, let key = o["key"]?.string else { return nil }
+            func record(_ name: String) -> JSONValue? { o[name].flatMap { $0 == .null ? nil : $0 } }
+            return Row(list: list, key: key, was: record("was"), now: record("now"))
+        }), !rows.isEmpty else { return nil }
+        self.rows = rows
+    }
+
+    var json: JSONValue {
+        .array(rows.map { .object(JSONObject(["list": .string($0.list), "key": .string($0.key), "was": $0.was ?? .null, "now": $0.now ?? .null])) })
+    }
+
     private static func key(_ v: JSONValue, _ field: String) -> String? {
         let named = v.object?[field]
         return named?.string ?? named?.int.map(String.init)
@@ -374,7 +387,10 @@ public enum CommitmentMake: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Holding you to: \(CoachBook.tidy(i.what)), by \(DayKey(parsing: i.by).map { Wording.day($0, ctx: ctx) } ?? i.by)"
+        let what = CoachBook.tidy(i.what)
+        // Their own words may end with the day.
+        if what.range(of: #"\bby\s+\S+(\s+\S+){0,2}$"#, options: [.regularExpression, .caseInsensitive]) != nil { return "Holding you to: \(what)" }
+        return "Holding you to: \(what), by \(DayKey(parsing: i.by).map { Wording.day($0, ctx: ctx) } ?? i.by)"
     }
 
     public static func words(_ code: RefusalCode) -> String? {

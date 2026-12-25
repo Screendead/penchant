@@ -26,12 +26,13 @@ import Store
     }
 
     /// What it has said and set: commitments as they stand, check-ins, suggestions, its last grades and praise, the week it
-    /// has still to grade, and training outside the plan.
-    static func book(_ journal: JournalModel) -> AttachedPart? {
+    /// has still to grade, and training outside the plan. That comes from Health, so it is told, and counted towards a
+    /// commitment here, only with `health` ticked.
+    static func book(_ journal: JournalModel, health: Bool) -> AttachedPart? {
         let state = journal.coachState, days = journal.days, today = journal.today
         let now = journal.clock(), nowMs = Int64(now.timeIntervalSince1970 * 1000)
         let logs = journal.sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
-        let outside = outsideWorkouts(state, logs)
+        let outside = health ? outsideWorkouts(state, logs) : []
         let done = logs + creditFacts(state, days: days)
         var o: [String: WireValue] = [:]
         let lately = today.adding(days: -settledDays).text

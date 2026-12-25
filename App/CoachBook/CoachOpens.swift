@@ -125,7 +125,8 @@ import Store
         let context = conversation.context, journal = context.journal
         await RecordKeeper.beforeTurn(journal, conversation)
         let parts = await TalkParts.parts(
-            ["habits", "foodToday", "trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook"], journal: journal)
+            ["habits", "foodToday", "trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook"], journal: journal,
+            health: coach.consent.ticked(.health))
         guard let outcome = await coach.own(due.trigger, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
         return await TalkReply.blocks(reply, heard: "", messageID: due.id, context: context)

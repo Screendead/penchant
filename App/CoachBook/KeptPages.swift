@@ -4,15 +4,13 @@ import Kit
 import Store
 import SwiftUI
 
-/// What the coach keeps of the person, under About you: the questions it has asked, its notes and the check-ins it has set.
-/// Each opens alone, to answer it or take it away.
-struct CoachKeeps: View {
+/// The questions the coach has asked, first under About you.
+struct CoachAsks: View {
     let open: (String) -> Void
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
         let intake = journal.appState.intake
-        let state = journal.coachState
         if !intake.coachQuestions.isEmpty {
             RowGroup("From your coach") {
                 ForEach(intake.coachQuestions, id: \.id) { q in
@@ -20,12 +18,23 @@ struct CoachKeeps: View {
                 }
             }
         }
+    }
+}
+
+/// What the coach keeps of the person, under About you: its notes and the check-ins it has set. Each opens alone, to take it
+/// away.
+struct CoachKeeps: View {
+    let open: (String) -> Void
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        let state = journal.coachState
         if !state.memory.isEmpty {
             RowGroup("What your coach remembers") {
                 ForEach(state.memory.reversed(), id: \.id) { note in LinkRow(note.note) { open(note.id) } }
             }
         }
-        let coming = state.checkIns.filter { $0.at > journal.clock() }
+        let coming = state.checkIns.filter { $0.at > journal.clock() }.sorted { $0.atMs < $1.atMs }
         if !coming.isEmpty {
             RowGroup("Check-ins") {
                 ForEach(coming, id: \.atMs) { c in
@@ -38,6 +47,39 @@ struct CoachKeeps: View {
     }
 }
 
+extension JournalModel {
+    /// The coach's own questions not yet answered or passed over.
+    var openQuestions: [CoachState.IntakeQuestion] {
+        let said = Set(appState.intake.answers.map(\.id))
+        return appState.intake.coachQuestions.filter { !said.contains($0.id) }
+    }
+}
+
+/// The coach's open questions, a page each, from the card that asked them.
+struct CoachQuestionsFlow: View {
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View { Pages(asked: journal.openQuestions) }
+
+    private struct Pages: View {
+        /// As they stood when it opened: one answered here keeps its place.
+        @State var asked: [CoachState.IntakeQuestion]
+        @State private var at = 0
+        @Environment(Navigator.self) private var navigator
+
+        var body: some View {
+            FlowSteps(at) { at in
+                if asked.indices.contains(at) {
+                    IntakePage(question: IntakeItem(asked[at]), given: nil, page: at, of: asked.count, back: { go(to: at - 1) }) { go(to: at + 1) }
+                }
+            }
+            .onAppear { if asked.isEmpty { navigator.endFlow() } }
+        }
+
+        private func go(to next: Int) { if asked.indices.contains(next) { at = next } else { navigator.endFlow() } }
+    }
+}
+
 extension CoachState.PendingCheckIn {
     var at: Date { Date(timeIntervalSince1970: Double(atMs) / 1000) }
 }
@@ -45,7 +87,8 @@ extension CoachState.PendingCheckIn {
 extension IntakeItem {
     /// A question of the coach's own, on the page the setup questions use.
     init(_ q: CoachState.IntakeQuestion) {
-        self.init(id: q.id, title: q.text, kind: q.kind, text: q.text, choices: q.choices, low: q.low, high: q.high, unit: q.unit)
+        self.init(id: q.id, title: q.text, kind: q.kind, text: q.text, choices: q.choices, low: q.low, high: q.high, unit: q.unit, lowWord: q.lowWord,
+            highWord: q.highWord)
     }
 }
 
@@ -104,6 +147,7 @@ struct YouSaid: View {
                     }
                     .padding(.vertical, Space.xs)
                 }
+                if open.contains(where: \.countsWorkouts) { OutsideWorkoutsRow(onlyToConnect: true) }
             }
             .padding(.top, Space.xl)
         }
@@ -115,6 +159,8 @@ struct OpenCommitment: Identifiable, Equatable {
     let what: String
     /// "1 of 3, by Sun 27 Dec".
     let stands: String
+    /// Workouts outside the plan count towards it, so it waits on Apple Health.
+    let countsWorkouts: Bool
 }
 
 extension JournalModel {
@@ -131,7 +177,7 @@ extension JournalModel {
             case .sessions, .workouts: ""
             }
             let by = DayKey(parsing: c.by).map { $0 == today ? "today" : dayWords($0) } ?? c.by
-            return OpenCommitment(id: c.id, what: c.what, stands: "\(stands.have) of \(c.target)\(unit), by \(by)")
+            return OpenCommitment(id: c.id, what: c.what, stands: "\(stands.have) of \(c.target)\(unit), by \(by)", countsWorkouts: c.measure != .sessions)
         }
     }
 }

@@ -12,6 +12,7 @@
     ],
     "id" : "goals.look",
     "kind" : "multi",
+    "page" : true,
     "text" : "Which of these do you want?"
   },
   {
@@ -22,6 +23,7 @@
     ],
     "id" : "body.sex",
     "kind" : "choice",
+    "page" : true,
     "text" : "Your sex"
   },
   {
@@ -29,6 +31,7 @@
     "id" : "body.height",
     "kind" : "number",
     "low" : 120,
+    "page" : true,
     "text" : "How tall are you?"
   },
   {
@@ -41,6 +44,7 @@
     ],
     "id" : "body.pregnancy",
     "kind" : "choice",
+    "page" : true,
     "text" : "Are you pregnant, or have you had a baby in the last year?"
   },
   {
@@ -51,6 +55,7 @@
     ],
     "id" : "body.feeding",
     "kind" : "choice",
+    "page" : true,
     "text" : "Are you feeding your baby breast milk?"
   },
   {
@@ -58,6 +63,7 @@
     "id" : "body.babyMonths",
     "kind" : "number",
     "low" : 0,
+    "page" : true,
     "text" : "How old is your baby, in months?"
   },
   {
@@ -67,6 +73,7 @@
     ],
     "id" : "body.dairyFree",
     "kind" : "choice",
+    "page" : true,
     "text" : "Are you cutting out dairy because of your baby?"
   },
   {
@@ -77,11 +84,13 @@
     ],
     "id" : "body.menopause",
     "kind" : "choice",
+    "page" : true,
     "text" : "The menopause: where are you with it?"
   },
   {
     "id" : "health.hrMeds",
     "kind" : "yesNo",
+    "page" : true,
     "text" : "Do you take a medicine that holds your heart rate down, such as a beta blocker?"
   },
   {
@@ -89,6 +98,7 @@
     "id" : "diet.meals",
     "kind" : "number",
     "low" : 1,
+    "page" : true,
     "text" : "Meals a day, usually?"
   },
   {
@@ -104,11 +114,13 @@
     ],
     "id" : "diet.way",
     "kind" : "choice",
+    "page" : true,
     "text" : "Do you eat a particular way?"
   },
   {
     "id" : "diet.avoid",
     "kind" : "text",
+    "page" : true,
     "text" : "Foods you won’t eat, can’t eat or are allergic to"
   },
   {
@@ -121,6 +133,7 @@
     ],
     "id" : "style.skip",
     "kind" : "choice",
+    "page" : true,
     "text" : "You skip a session for no good reason. The coach should…"
   },
   {

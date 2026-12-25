@@ -216,13 +216,16 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
      with the Watch on.
    - **The coach does what the older one did** (Jack, 2026-12-24: "Build them first", before the app goes back on his
      phone). Comparing the two servers' tools that night found what the approved plan keeps and nobody had built. Built
-     since (#846 on `master`; `CoachBook.swift` in Actions, `App/CoachBook/`): notes it is given back every turn, the
-     older coach's among them; commitments, on the plan as "You said"; a grade for a finished week and praise; check-ins
-     it sets; its own questions, under About you; something to buy, from a page its search found; an owed session let go
-     and an outside workout counted; and speaking first about a session, a week or a check-in (`CoachOpens`). The
-     first two of those openings come only while it runs the plan, as before. The older coach searched the web only to
-     find something to buy, and so does this one. Not brought over: marking an answer out of date (it writes the new
-     answer instead), and album photos it can look at again.
+     since (#846 and #847 on `master`; `CoachBook.swift` in Actions, `App/CoachBook/`): notes it is given back every
+     turn, the older coach's among them; commitments, on the plan as "You said"; a grade for a finished week and praise;
+     check-ins it sets; its own questions, on one card with Answer (`CoachQuestionsFlow`) and first under About you;
+     something to buy, from a page its search found; an owed session let go and an outside workout counted; and speaking
+     first about a session, a week or a check-in (`CoachOpens`), the message bar showing how it begins. The first two of
+     those openings come only while it runs the plan, as before. The older coach searched the web only to find something
+     to buy, and so does this one. What the coach adds keeps its Undo over a restart (`UndoToken.isKept`); a change to a
+     record that was there already keeps it only while the app runs. Not brought over: marking an answer out of date (it
+     writes the new answer instead), and album photos it can look at again.
+     `PENCHANT_CLOCK_AHEAD=<seconds>` opens a Debug build on a later day, to see what waits for one.
      Before any rebuilt area is called done, read what the older app does (`docs/product/` on `master`) and try both.
    - **In, and used on the Simulator** with the real coach on a journal of 5,000 to 10,000 entries: Today, one-tap
      logging, the label reader, the three themes, food, dinners and shopping, the plan, a whole session on the phone

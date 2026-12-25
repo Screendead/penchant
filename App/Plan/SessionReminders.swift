@@ -12,8 +12,10 @@ import SwiftUI
     static let morning = 9 * 60
 
     func refresh() async {
-        guard await notifier.permission() == .allowed else { return }
         let wanted = planned()
+        // The coach has just said it will ask after them, so this is when a notification is first owed.
+        if wanted.contains(where: { $0.kind == .coachCheckIn }), await notifier.permission() == .notAsked { _ = await notifier.ask() }
+        guard await notifier.permission() == .allowed else { return }
         let ids = Set(wanted.map(\.id))
         let stale = await notifier.pending().filter { [.sessionDue, .morningCheck, .coachCheckIn].contains($0.kind) && !ids.contains($0.id) }
         if !stale.isEmpty { await notifier.cancel(ids: stale.map(\.id)) }

@@ -25,6 +25,9 @@ import Testing
     #expect(after.weekdays == [2] && after.startWeek == 5 && after.cardio == .running && after.birthYear == 1990)
     #expect(after.kit?["db"] == .object(JSONObject(["t": .string("list"), "n": .int(2), "w": .array([.double(2.5), .double(5), .double(10)])])))
 
+    let kit = try await run.run(TrainingSetProfile.self, .init(trainAtMinute: 420, equipment: [.dumbbells, .pullUpBar]), ctx: World.ctx(), confirmed: true)
+    #expect(kit.words == "Added to your kit: pull-up bar. Taken out of your kit: a gym", "only what changed is said")
+
     let refused = try await run.run(TrainingSetLoads.self, .init(kettlebells: [250]), ctx: World.ctx())
     #expect(refused.outcome == .refused([.amount]))
 }

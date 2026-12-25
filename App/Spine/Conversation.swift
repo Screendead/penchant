@@ -282,6 +282,18 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     private(set) var working: WorkingTurn?
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
     var unseenReply = false
+    /// How that reply begins, for Today's message bar.
+    var unseenWords: String? {
+        guard unseenReply, let last = messages.last(where: { $0.from == .coach }) else { return nil }
+        let said = last.blocks.compactMap { block -> String? in
+            switch block.kind {
+            case .text(let words): words
+            case .receipt(let words, _, false): words
+            default: nil
+            }
+        }
+        return said.first?.split(whereSeparator: \.isNewline).first.map(String.init)
+    }
     /// What is typed or being heard in the input bar.
     var draft = ""
 
@@ -424,6 +436,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID)
         await RecordKeeper.beforeTurn(context.journal, self)
+        ask.readsHealth = consent.areas.contains(.health)
         var parts = await handler.parts(ask, attach: plan.parts, context: context)
         if let sent = photo?.part(for: domain ?? .food) { parts[sent.name] = sent.part }
         let input = TurnInput(

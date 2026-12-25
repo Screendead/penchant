@@ -19,6 +19,13 @@ public func outsideWorkouts(_ state: CoachState, _ logs: [LogFact]) -> [CoachSta
     state.workouts.filter { $0.credit != .counts && !plannedWorkout($0, logs) }
 }
 
+/// Workouts are kept from the day the coach's record began, at most 60 days back.
+public func workoutsSince(_ state: CoachState, now: Date, days: DayModel) -> Date {
+    let today = days.day(containing: now)
+    let began = state.takenOverAtMs.map { days.day(containing: instant($0)) } ?? state.ledger.first.flatMap { DayKey(parsing: $0.ref.day) } ?? today
+    return days.start(of: max(began, today.adding(days: -60)))
+}
+
 /// What `c` has reached, from the day it was made to its deadline: logged sessions (done or partial), those plus
 /// outside workouts, their minutes (half a partial log's), or outside workouts' whole kilometres.
 public func commitmentProgress(

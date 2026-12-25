@@ -29,6 +29,8 @@ struct BlockView: View {
                 Text(words).type(TypeScale.bodyL, .muted)
             } else if BookCard.draws(block) {
                 BookCard(block: block)
+            } else if QuestionsCard.draws(block) {
+                QuestionsCard(texts: [block.did?.input["text"]?.string].compactMap(\.self))
             } else {
                 ChangesCard(rows: ChangeRow.rows([block]))
             }

@@ -1,4 +1,5 @@
 import Foundation
+import Store
 import SwiftUI
 
 /// What a feature asks Health for, each asked beside the feature that needs it, never at launch.
@@ -36,13 +37,15 @@ struct HealthDaily: Codable, Equatable, Sendable {
 }
 
 /// Apple Health behind one seam: `HealthSource` in `App/Health` is the only code that imports HealthKit. Nothing
-/// read leaves the device.
+/// read leaves the device but workouts, which join the coach's sealed record as the older app keeps them.
 protocol HealthReading: Sendable {
     func access(_ topic: HealthTopic, in files: HealthFiles) async -> HealthAccess
     /// Shows the system's sheet for `topic`'s types. True once it was answered.
     func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool
     /// The newest body mass Health holds, for the Weight page; nil unless body was connected.
     func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
+    /// Workouts begun since `since`, oldest first; none unless workouts was connected.
+    func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout]
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
     func refresh(_ files: HealthFiles) async
     /// Registers background delivery for the connected topics, calling `refresh` when Health has new samples.
@@ -52,6 +55,7 @@ protocol HealthReading: Sendable {
 
 extension HealthReading {
     func observe(_ files: HealthFiles) async {}
+    func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] { [] }
 }
 
 /// Answers as if every topic in `connected` had been asked.

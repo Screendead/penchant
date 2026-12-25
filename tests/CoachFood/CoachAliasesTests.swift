@@ -46,7 +46,7 @@ import XCTest
         XCTAssertFalse(journal.children.isEmpty)
         var sent = ""
         for name in TalkParts.food {
-            guard let part = await TalkParts.part(name, journal: journal) else { continue }
+            guard let part = await TalkParts.part(name, journal: journal, health: false) else { continue }
             sent += String(decoding: try JSONEncoder().encode(part.value), as: UTF8.self)
         }
         let ids = [journal.uid, journal.partnerID!] + journal.children.map(\.id)

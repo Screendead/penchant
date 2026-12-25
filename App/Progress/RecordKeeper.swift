@@ -76,13 +76,15 @@ import Store
             let intake = journal.appState.intake
             let served = servedRefs(logs)
             let trained = logs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
+            let workouts = await journal.healthWorkouts?(workoutsSince(journal.coachState, now: now, days: days)) ?? []
             _ = try? await journal.runner.closeDays(ctx: journal.context(via: .sheet)) { state in
+                let state = state.recording(workouts)
                 let planFor = dayPlanFor(profile: profile, logs: logs, weeks: state.weeks, days: days)
                 let closed = closingAtOpen(
                     state, planFor: planFor, miss: closingMissCost([state.intake, intake]), now: now, days: days)
                 return DayClosing.Found(
                     added: closed?.added ?? [], closedThrough: closed?.closedThrough, served: served,
-                    commitments: settleCommitments(state, trained, now: now, days: days))
+                    commitments: settleCommitments(state, trained, now: now, days: days), workouts: workouts)
             }
         }
         let facts = logs.map { logFact($0, days: days, today: today) }

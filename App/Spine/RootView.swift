@@ -330,6 +330,7 @@ extension FlowRoute {
         case .mealEdit(let id): MealFlow(editing: id)
         case .foodEdit(let id): FoodEditFlow(foodID: id)
         case .foodAnswers: FoodAnswersFlow()
+        case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
         case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)

@@ -102,4 +102,28 @@ import XCTest
         XCTAssertEqual(part.sendable(under: [.training])?.value.array?.count, 1)
         XCTAssertNil(part.sendable(under: [.food]))
     }
+
+    func testTrainingOutsideThePlanCountsOnceAndIsToldOnlyWithHealthTicked() async throws {
+        let (journal, _, _) = await opened(ScriptedCoachTransport())
+        let start = journal.clock().addingTimeInterval(-7200)
+        journal.healthWorkouts = { _ in
+            [
+                HealthWorkout(start: start, end: start.addingTimeInterval(1800), activity: "running", km: 5.2),
+                HealthWorkout(start: start.addingTimeInterval(-86400), end: start.addingTimeInterval(-84000), activity: "strength training", own: true),
+            ]
+        }
+        await journal.run(CommitmentMake.self, .init(what: "Run 10 km", by: journal.today.adding(days: 3).text, measure: "km", target: 10), via: .coach)
+        try await until { !journal.coachState.commitments.isEmpty }
+        await RecordKeeper.keep(journal, nil)
+        try await until { !journal.coachState.workouts.isEmpty }
+        await RecordKeeper.keep(journal, nil)
+        XCTAssertEqual(journal.coachState.workouts.map(\.activity), ["running"], "a session of the plan is not training outside it")
+        XCTAssertEqual(journal.openCommitments.map(\.stands).first?.hasPrefix("5 of 10 km"), true)
+
+        let told = CoachBookParts.book(journal, health: true)?.value, untold = CoachBookParts.book(journal, health: false)?.value
+        XCTAssertEqual(told?["workouts"]?.array?.first?["km"]?.number, 5.2)
+        XCTAssertEqual(told?["commitments"]?.array?.first?["have"]?.number, 5)
+        XCTAssertNil(untold?["workouts"])
+        XCTAssertEqual(untold?["commitments"]?.array?.first?["have"]?.number, 0)
+    }
 }

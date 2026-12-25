@@ -30,7 +30,7 @@ import Store
             return ("Log \(journal.amountWords(quantity, of: habit)) of \(habit.name)?", "Log")
         case EntryDelete.id.rawValue, EntryEdit.id.rawValue:
             guard let entry = await entry(id("entryId"), journal), let habit = journal.habit(entry.viceID) else { break }
-            let what = [habit.name, journal.amountWords(journal.amount(of: entry), of: habit), when(entry.createdAt.date, journal)]
+            let what = [journal.food(of: entry.id)?.item.name ?? habit.name, journal.amountWords(journal.amount(of: entry), of: habit), when(entry.createdAt.date, journal)]
                 .joined(separator: ", ")
             if action.tool == EntryDelete.id.rawValue { return ("Delete \(what)?", "Delete") }
             var to: [String?] = [i["quantity"]?.number.map { journal.amountWords($0, of: habit) }]

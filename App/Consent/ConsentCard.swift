@@ -90,7 +90,7 @@ enum ConsentWords {
         case .training: "The plan, each session's sets, and what you told your coach to remember. \"Squat 3×5 at 80 kg, felt easy\""
         case .mood: "Each check-in's words and time. \"Low, tired at 21:00\""
         case .notes: "Notes as you wrote them. \"Long day, skipped lunch\""
-        case .health: "One summary a day, never single readings. \"Slept 6 h 40, 8,200 steps\""
+        case .health: "One summary a day and how long each workout was, never single readings. \"Slept 6 h 40, 8,200 steps\""
         case .calendar: "When you are busy, never who or what. Adds the meal blocks you choose. \"Busy 09:00 to 12:30\""
         case .findings: "What Patterns found. \"Coffee is higher after under 7 h of sleep\""
         }

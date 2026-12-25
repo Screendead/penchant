@@ -17,6 +17,9 @@ struct IntakeItem: Identifiable {
     var low: Int64? = nil
     var high: Int64? = nil
     var unit: String? = nil
+    /// What the ends of a scale mean.
+    var lowWord: String? = nil
+    var highWord: String? = nil
     var asks: Asks? = nil
 
     private typealias I = FoodAnswers.Intake
@@ -79,7 +82,8 @@ struct IntakeItem: Identifiable {
         switch kind {
         case .multi, .choice: return answer.choices?.joined(separator: ", ")
         case .yesNo: return answer.yes.map { $0 ? "Yes" : "No" }
-        case .number, .scale: return answer.number?.number.map { "\(Comparison.number($0)) \(unit ?? "")" }
+        case .number: return answer.number?.number.map { [Comparison.number($0), unit].compactMap(\.self).joined(separator: " ") }
+        case .scale: return answer.number?.number.map { "\(Comparison.number($0)) of \(high ?? 10)" }
         case .text: return answer.text
         }
     }
@@ -103,11 +107,12 @@ struct AboutYouScreen: View {
         let age = journal.trainingProfile.map { journal.today.year - Int($0.birthYear) }
         FlowSteps(asking) { asked in
             if let asked, let question = IntakeItem.all.first(where: { $0.id == asked }) ?? own(asked) {
-                IntakePage(question: question, given: answers[question.id]) { asking = nil }
+                IntakePage(question: question, given: answers[question.id], back: { asking = nil }) { asking = nil }
             } else if let asked, KeptPage.holds(asked, journal.coachState) {
                 KeptPage(id: asked) { asking = nil }
             } else {
                 SettingsPage(title: "About you") {
+                    CoachAsks { asking = $0 }
                     RowGroup {
                         LinkRow("Weight", value: weight) { navigator.start(.weight) }
                         ForEach(IntakeItem.all.filter { $0.applies(answers, age: age) }) { q in
@@ -127,29 +132,44 @@ struct AboutYouScreen: View {
     }
 }
 
-/// One question, alone: a choice saves and closes, anything typed or ticked waits for Save.
-private struct IntakePage: View {
+/// One question, alone: a choice or a number on a scale saves and goes on, anything typed or ticked waits for Save.
+/// `page` of `pages`: one of several asked in a row, each of which may be skipped.
+struct IntakePage: View {
     let question: IntakeItem
     let given: CoachState.IntakeAnswer?
-    let close: () -> Void
+    let page: Int
+    let pages: Int
+    let back: () -> Void
+    let done: () -> Void
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
     @State private var text: String
     @State private var picked: [String]
 
-    init(question: IntakeItem, given: CoachState.IntakeAnswer?, close: @escaping () -> Void) {
+    init(
+        question: IntakeItem, given: CoachState.IntakeAnswer?, page: Int = 0, of pages: Int = 0, back: @escaping () -> Void,
+        done: @escaping () -> Void
+    ) {
         self.question = question
         self.given = given
-        self.close = close
+        self.page = page
+        self.pages = pages
+        self.back = back
+        self.done = done
         _picked = State(initialValue: given?.choices ?? [])
         _text = State(initialValue: given?.text ?? given?.number?.number.map(Comparison.number) ?? "")
     }
 
     var body: some View {
-        let clear = given.map { !$0.skipped } == true ? FlowAction("Clear") { save(.init(id: question.id, skipped: true)) } : nil
+        let asked = pages > 0
+        let clear =
+            asked || given.map { !$0.skipped } == true
+            ? FlowAction(asked ? "Skip" : "Clear") { save(.init(id: question.id, skipped: true)) } : nil
+        let leave = asked ? FlowAction("Not now") { navigator.endFlow() } : nil
         switch question.kind {
         case .choice, .yesNo:
             let current = question.kind == .yesNo ? given?.yes.map { $0 ? "Yes" : "No" } : given?.choices?.first
-            FlowPage(question.text, back: close, secondary: clear) {
+            FlowPage(question.text, page: page, of: pages, back: back, leave: leave, secondary: clear) {
                 VStack(spacing: ChoiceRow.gap) {
                     ForEach(question.kind == .yesNo ? ["Yes", "No"] : question.choices, id: \.self) { o in
                         ChoiceRow(o, selected: current == nil ? nil : current == o) {
@@ -160,7 +180,7 @@ private struct IntakePage: View {
             }
         case .multi:
             FlowPage(
-                question.text, back: close,
+                question.text, page: page, of: pages, back: back, leave: leave,
                 primary: FlowAction("Save", enabled: !picked.isEmpty) { save(.init(id: question.id, choices: picked)) }, secondary: clear
             ) {
                 VStack(spacing: ChoiceRow.gap) {
@@ -171,11 +191,26 @@ private struct IntakePage: View {
                     }
                 }
             }
-        case .number, .scale:
+        case .scale:
+            FlowPage(question.text, page: page, of: pages, back: back, leave: leave, secondary: clear) {
+                NumberScale(range: Int(question.low ?? 1)...Int(max(question.high ?? 10, question.low ?? 1)), chosen: given?.number?.number.map { Int($0) }) {
+                    save(.init(id: question.id, number: Double($0)))
+                }
+                if let low = question.lowWord, let high = question.highWord {
+                    AdaptiveRow(spacing: Space.m) {
+                        Text("\(question.low ?? 1): \(low)")
+                        Spacer(minLength: 0)
+                        Text("\(question.high ?? 10): \(high)")
+                    }
+                    .type(TypeScale.bodyL, .muted)
+                    .padding(.top, Space.m)
+                }
+            }
+        case .number:
             let value = Double(text.replacingOccurrences(of: ",", with: "."))
             let fits = value.map { $0 >= Double(question.low ?? 0) && $0 <= Double(question.high ?? 100_000) } ?? false
             FlowPage(
-                question.text, back: close,
+                question.text, page: page, of: pages, back: back, leave: leave,
                 primary: FlowAction("Save", enabled: fits) { save(.init(id: question.id, number: value)) }, secondary: clear
             ) {
                 HStack(spacing: Space.s) {
@@ -183,11 +218,14 @@ private struct IntakePage: View {
                         .accessibilityLabel([question.text, question.unit].compactMap(\.self).joined(separator: " "))
                     if let unit = question.unit { Text(unit).type(TypeScale.bodyL, .muted) }
                 }
+                if !text.isEmpty, !fits, let low = question.low, let high = question.high {
+                    Text("From \(low) to \(high)").type(TypeScale.bodyL, .muted).padding(.top, Space.s)
+                }
             }
         case .text:
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             FlowPage(
-                question.text, back: close,
+                question.text, page: page, of: pages, back: back, leave: leave,
                 primary: FlowAction("Save", enabled: !trimmed.isEmpty) { save(.init(id: question.id, text: String(trimmed.prefix(1000)))) },
                 secondary: clear
             ) {
@@ -198,6 +236,6 @@ private struct IntakePage: View {
 
     private func save(_ input: IntakeAnswerSave.Input) {
         Task { await IntakeWrites.save(input, in: journal) }
-        close()
+        done()
     }
 }

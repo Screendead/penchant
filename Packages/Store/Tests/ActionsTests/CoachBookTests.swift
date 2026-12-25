@@ -137,3 +137,24 @@ private struct Coach {
     #expect(
         try await c.did(IntakeAnswerSave.self, .init(id: "c1", yes: true)).outcome == .applied, "its answer is kept as any other's is")
 }
+
+@Test func whatTheCoachAddedKeepsItsUndoOverARestart() async throws {
+    let (j, run) = try await World.journal(), saved = Saved()
+    run.shelf.keepTokens(nil, now: World.now) { saved.put($0) }
+    let coach = World.ctx(via: .coach), wine = EntryLog.Input(habitId: "h-wine", quantity: 1)
+    let note = try await run.run(CoachRemember.self, .init(note: "Hates running", topic: "preference"), ctx: coach, confirmed: true)
+    let entry = try await run.run(EntryLog.self, wine, ctx: coach, confirmed: true)
+    let tapped = try await run.run(EntryLog.self, wine, ctx: World.ctx(), confirmed: true)
+
+    let next = ActionRunner(journal: j, sealer: World.sealer)
+    next.shelf.keepTokens(saved.bytes, now: World.now) { saved.put($0) }
+    let theirs = try #require(tapped.undo)
+    #expect(next.shelf.token(theirs.id) == nil, "a tap leaves no receipt to undo later")
+    for made in [note, entry] {
+        let token = try #require(made.undo)
+        let kept = try #require(next.shelf.token(token.id))
+        #expect(kept == token)
+        #expect(try await next.undo(kept, ctx: coach).outcome == .applied)
+    }
+    #expect(try await PlanRules.state(in: j).memory.isEmpty)
+}
