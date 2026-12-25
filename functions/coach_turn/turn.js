@@ -149,16 +149,27 @@ function modelRequest(spec, messages) {
   return req;
 }
 
+const weekday = (day, style) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: style, timeZone: 'UTC' });
+
+// Each row that is about a day says which weekday it was: told only the date, a model calls a Tuesday's session Monday's.
+function dated(value) {
+  if (Array.isArray(value)) return value.map(dated);
+  if (value == null || typeof value !== 'object') return value;
+  const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, dated(v)]));
+  const day = [value.day, value.date, value.ref].find((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}(\/|$)/.test(d));
+  return day == null || 'weekday' in out ? out : { weekday: weekday(day.slice(0, 10), 'short'), ...out };
+}
+
 function firstMessage(req) {
   const parts = Object.fromEntries(Object.entries(req.parts).filter(([k]) => !PHOTOS.includes(k)));
   const content = PHOTOS.filter((p) => req.parts[p] !== undefined)
     .map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.parts[p] } }));
   // Weekdays are where a model slips, so the days either side are spelt out.
   const { day, time } = localNow(req.card.now, req.card.timeZone);
-  const named = (d) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${d}`;
+  const named = (d) => `${weekday(d, 'long')} ${d}`;
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
-  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts }) });
+  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts) }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   return [{ role: 'user', content }];
 }
@@ -587,7 +598,7 @@ async function runTools(ctx, req, ability, short) {
         const r = results.get(call.id);
         if (r == null) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'not_run' };
         if (r.refused) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `refused: ${r.refused}` };
-        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(r.output) };
+        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(r.output)) };
       }),
     });
   }

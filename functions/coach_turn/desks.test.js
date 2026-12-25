@@ -105,6 +105,14 @@ test('a desk the router found is given what it can\'t advise without, before a w
   }
 });
 
+test('a record about a day says its weekday, and keeps its id', async () => {
+  const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
+  const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
+  assert.deepEqual(parts.logs, [{ weekday: 'Tue', id: 'l-1', day: '2026-12-15' }, { weekday: 'Thu', ref: '2026-12-17/1' }]);
+  assert.equal(parts.plan.days[0].weekday, 'Sun');
+  assert.equal('weekday' in parts.entries[0], false);
+});
+
 test('an app without the actions gets the base tools and no desk', async () => {
   const r = await run([routed('talk', 'food'), text('Eggs.')], data({ ability: null, domain: undefined, caps: CAPS.filter((c) => c !== 'acts1') }));
   assert.deepEqual(r.client.requests[1].tools, SPECIALISTS.talk.tools);
@@ -465,13 +473,14 @@ test('what is so already is not proposed again', async () => {
 });
 
 test('the week\'s verdict is asked for until it is given, once a week, and is the whole message', async () => {
-  const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'Two of three, and the long one in the rain. A B.' }];
+  const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'B. Two of three, and the long one in the rain.' }];
   const r = await run([text('Not bad.'), uses(grade('2026-11-30')), uses(grade('2026-12-14')), uses('There you go.', grade('2026-12-07'))], opening('weekReview'));
   assert.match(r.client.requests[0].messages[0].content[1].text, /verdict on a week that is over/);
   assert.equal(r.client.requests[0].model, VARIANTS.review.model);
   assert.match(r.client.requests[1].messages.at(-1).content[0].text, /weekly_verdict/);
   assert.deepEqual([refusals(r, 2), refusals(r, 3)], [['graded'], ['not_over']]);
   assert.deepEqual([r.reply.text, r.reply.actions.map((a) => a.input.week), r.done.variant], ['', ['2026-12-07'], 'train']);
+  assert.equal(r.reply.actions[0].input.text, 'Two of three, and the long one in the rain.');
 });
 
 test('after a session it speaks first, in words, whatever else it does', async () => {

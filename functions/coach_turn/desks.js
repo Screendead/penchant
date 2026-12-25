@@ -317,6 +317,8 @@ const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]
 function readInput(tool, raw, view) {
   const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
   if (tool.id === 'plan.setWeek') return untimed(input);
+  // The letter stands above the paragraph, so a paragraph that opens with it again loses it.
+  if (tool.id === 'coach.weeklyVerdict' && typeof input?.text === 'string') return { ...input, text: input.text.replace(/^[A-F][+-]?\s*[.:,–—]\s+/, '') };
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
 }
