@@ -98,8 +98,12 @@ import SwiftUI
                     blocks.append(CoachBlock(.text(block.alt), id: block.id))
                 }
             case "stat":
-                guard let table, let first = table.rows.first?.first else {
-                    if !block.alt.isEmpty { blocks.append(CoachBlock(.text(block.alt), id: block.id)) }
+                guard let table else {
+                    blocks.append(CoachBlock(.notice("Penchant couldn't count that."), id: block.id))
+                    continue
+                }
+                guard let first = table.rows.first?.first, first != .null else {
+                    blocks.append(CoachBlock(.text("Your journal has nothing for that."), id: block.id))
                     continue
                 }
                 shown.append(table)

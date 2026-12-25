@@ -11,13 +11,37 @@ import XCTest
 /// asked: TEST_RUNNER_COACH_TRIAL=<file of sentences, one a line> TEST_RUNNER_COACH_TRIAL_OUT=<file>. A sentence may start
 /// with `[new]` (training never set up), `[home]` (a household with a child), `[morning]` (trained last night),
 /// `[dinners]` (four things in the kitchen, chicken planned tonight and tomorrow), `[photo <path>]`, or `[then]` (said after the one before, in its conversation).
+/// Five conversations run at once, or TEST_RUNNER_COACH_AT_ONCE: one, for questions of the journal, whose counts the app keeps
+/// for a single conversation. TEST_RUNNER_COACH_PORTS=<auth,firestore,functions> names other emulators than the coach's own.
 @MainActor final class CoachLiveTrial: XCTestCase {
     func testSentences() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let list = env["COACH_TRIAL"], let out = env["COACH_TRIAL_OUT"] else { throw XCTSkip("no trial asked for") }
+        var talks: [[String]] = []
+        for line in try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init) {
+            if line.hasPrefix("[then]"), !talks.isEmpty { talks[talks.count - 1].append(line) } else { talks.append([line]) }
+        }
+        reports = [String](repeating: "", count: talks.count)
+        let workers = (0..<(env["COACH_AT_ONCE"].flatMap(Int.init) ?? 5)).map { _ in Task { try await self.work(through: talks, out) } }
+        for worker in workers { try await worker.value }
+    }
+
+    private var reports: [String] = [], next = 0
+
+    private func work(through talks: [[String]], _ out: String) async throws {
+        while next < talks.count {
+            let n = next
+            next += 1
+            reports[n] = try await talk(talks[n])
+            try reports.joined().write(toFile: out, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// One conversation, said in order.
+    private func talk(_ lines: [String]) async throws -> String {
         let transport = try await EmulatorCoach()
         var report = "", last: (ConversationModel, JournalModel)?
-        for line in try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init) {
+        for line in lines {
             var words = line, photos: [CoachPhoto] = [], fresh = false, then = false, seed: PreviewJournal.Seed?, dress: ((ConversationModel) async throws -> Void)?
             while words.hasPrefix("["), let end = words.firstIndex(of: "]") {
                 let mark = words[words.index(after: words.startIndex)..<end]
@@ -55,8 +79,8 @@ import XCTest
                 let new = conversation.messages.flatMap(\.blocks).filter { !at.contains($0.id) }
                 for b in new { report += "   TAP -> \(show(b))\n" }
             }
-            try report.write(toFile: out, atomically: true, encoding: .utf8)
         }
+        return report
     }
 
     /// The turns with no words: a week written because the coach runs the plan, a set over its bound in a running
@@ -201,6 +225,7 @@ private struct HeldConsent: ConsentStoring {
 private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
     private let token: String
     private(set) var calls = 0
+    private static let ports = (ProcessInfo.processInfo.environment["COACH_PORTS"] ?? "9299,8280,5101").split(separator: ",").map(String.init)
 
     init() async throws {
         func post(_ url: String, _ body: [String: Any], method: String = "POST") async throws -> [String: Any] {
@@ -212,7 +237,7 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
             let (data, _) = try await URLSession.shared.data(for: r)
             return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         }
-        let auth = "http://127.0.0.1:9299/identitytoolkit.googleapis.com/v1/accounts"
+        let auth = "http://127.0.0.1:\(Self.ports[0])/identitytoolkit.googleapis.com/v1/accounts"
         let email = "trial-\(UUID().uuidString.prefix(8))@example.com"
         let person: [String: Any] = ["email": email, "password": "trial-only", "returnSecureToken": true]
         let uid = try Self.text(await post("\(auth):signUp?key=demo", person)["localId"])
@@ -221,7 +246,7 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
         let areas: [[String: Any]] = CoachArea.allCases.map { ["stringValue": $0.rawValue] }
         let consent: [String: Any] = ["mapValue": ["fields": ["version": ["integerValue": "1"], "areas": ["arrayValue": ["values": areas]], "at": ["integerValue": "1"]]]]
         _ = try await post(
-            "http://127.0.0.1:8280/v1/projects/demo-tracker/databases/(default)/documents/accountState/\(uid)", ["fields": ["consent": consent]], method: "PATCH")
+            "http://127.0.0.1:\(Self.ports[1])/v1/projects/demo-tracker/databases/(default)/documents/accountState/\(uid)", ["fields": ["consent": consent]], method: "PATCH")
     }
 
     private static func text(_ value: Any?) throws -> String {
@@ -234,7 +259,7 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
         return AsyncThrowingStream { [token] sink in
             Task {
                 do {
-                    var r = URLRequest(url: URL(string: "http://127.0.0.1:5101/demo-tracker/europe-west2/\(callable.rawValue)")!, timeoutInterval: 280)
+                    var r = URLRequest(url: URL(string: "http://127.0.0.1:\(Self.ports[2])/demo-tracker/europe-west2/\(callable.rawValue)")!, timeoutInterval: 280)
                     r.httpMethod = "POST"
                     r.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

@@ -17,6 +17,7 @@ import XCTest
         ("where is the shopping list?", .answers), ("turn on check-ins", .answers), ("check in with me twice a day", .answers),
         ("use pounds", .answers), ("switch to the neon theme", .answers), ("turn off all reminders", .answers),
         ("what's still in me?", .answers), ("make a report for my GP", .answers),
+        ("craving a vape", .answers), ("Thanks!", .answers),
         ("had a couple of beers and a kebab last night, feeling rough", .claude),
         ("had a coffee before my check-in", .claude), ("2 coffees and turn off check-ins", .claude),
         ("how do I lose weight?", .claude), ("what should I eat today?", .claude), ("what's my weight doing?", .claude),

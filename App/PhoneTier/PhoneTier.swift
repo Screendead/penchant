@@ -14,6 +14,7 @@ import Store
     func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
         let said = Self.plain(text)
+        if Self.thanks.contains(said) { return PhoneReply([CoachBlock(.text("Any time."))]) }
         if let blocks = await Self.patterns(text, said, journal: journal) { return PhoneReply(blocks) }
         if let blocks = await Self.history(said, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
         if let blocks = Self.next(said, journal) { return PhoneReply(blocks) }
@@ -64,6 +65,11 @@ import Store
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
+
+    static let thanks: Set<String> = [
+        "thanks", "thank you", "thanks a lot", "thanks so much", "thank you so much", "many thanks", "thx", "ta", "cheers", "nice one",
+        "thanks mate", "cheers mate", "thanks coach", "cheers coach",
+    ]
 
     static func words(_ said: String) -> [String] {
         said.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)

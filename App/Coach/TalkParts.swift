@@ -99,6 +99,10 @@ import Store
             if let line = habit.line {
                 o["line"] = .object(["amount": .number(line.amount), "period": .string(line.period.rawValue)])
             }
+            if let s = habit.strength {
+                let figures = ["servingMl": s.servingMl, "abv": s.abv, "drinkGrams": s.drinkGrams, "caffeineMg": s.caffeineMg]
+                o["strength"] = .object(figures.compactMapValues { $0.map(WireValue.number) }.merging(["unit": .string(s.unit.rawValue)]) { a, _ in a })
+            }
             // The switch is theirs alone to turn, so the coach is told how it stands.
             if let health = journal.habitHealth, health.available, HealthWriteKind(habit.strength) != nil {
                 o["writtenToAppleHealth"] = .bool(health.isOn(habit))

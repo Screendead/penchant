@@ -598,11 +598,12 @@ public struct WordsParser: Sendable {
                 } else if let (m, len) = weight(w, i, words: words) {
                     items.append(.weight(m))
                     i += len
+                } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
+                    // Before the moods, which have "craving" too: a drink wanted is not one had.
+                    items.append(.urge(u))
+                    i += len
                 } else if let (m, len) = mood(w, i, lexicon: lexicon) {
                     items.append(.mood(m))
-                    i += len
-                } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
-                    items.append(.urge(u))
                     i += len
                 } else if let n = parser.name(w, i, lexicon: lexicon) {
                     items.append(.name(n, words: words(i, n.length)))
