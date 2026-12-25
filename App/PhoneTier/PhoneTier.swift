@@ -28,7 +28,11 @@ import Store
         var hint: ParseHint?
         var fallback: [CoachBlock] = []
         switch result.outcome {
-        case .handled(let lines, let confirm):
+        case .handled(let read, let confirm):
+            guard let lines = Self.soFar(read, said, journal) else {
+                let had = journal.habit(read[0].input.habitId).map { journal.amountWords(journal.count(of: $0.id, on: read[0].day), of: $0) }
+                return PhoneReply([CoachBlock(.text("\(had ?? "That") already logged."))])
+            }
             let alone: @MainActor @Sendable () async -> [CoachBlock] = {
                 guard confirm.isEmpty else {
                     return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels
@@ -64,6 +68,15 @@ import Store
         text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
+
+    /// "4 vapes so far today" is the day's total, so what it adds to those already logged; nil when it adds none. Not
+    /// for food or drink, which Claude reads from the words themselves.
+    static func soFar(_ lines: [LogLine], _ said: String, _ journal: JournalModel) -> [LogLine]? {
+        guard lines.count == 1, said.contains("so far"), !journal.isEaten(lines[0].input.habitId) else { return lines }
+        var line = lines[0]
+        line.input.quantity -= journal.count(of: line.input.habitId, on: line.day)
+        return line.input.quantity > 0 ? [line] : nil
     }
 
     static let thanks: Set<String> = [

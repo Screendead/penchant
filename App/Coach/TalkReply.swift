@@ -133,7 +133,11 @@ import Store
             if action.tool.hasPrefix("marker.") || action.tool.hasPrefix("callIt.") { await journal.patterns?.loadRecords() }
             await before.moved(by: receipt.refs, journal)
             for ref in receipt.refs where action.tool == PhotoDelete.id.rawValue && ref.collection == .coachPhotos { journal.photos.deleted(ref.id) }
-            let words = action.tool == IntakeAnswerSave.id.rawValue ? ProposalWords.noted(action.input) : receipt.words
+            let words = switch action.tool {
+            case IntakeAnswerSave.id.rawValue: ProposalWords.noted(action.input)
+            case MoodNew.id.rawValue: ProposalWords.felt(action.input, receipt.words)
+            default: receipt.words
+            }
             return CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action), did: action)
         }
     }

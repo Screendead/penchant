@@ -86,7 +86,9 @@ import Store
             let at = i["start"]?.string.flatMap(Schema.date).map { when($0, journal) }
             let km = i["distanceM"]?.number.map { "\(journal.number(($0 / 10).rounded() / 100)) km" }
             let minutes = i["minutes"]?.number.map { "\(journal.number($0)) min" }
-            return ("Log a \(id("kind").replacingOccurrences(of: "-", with: " "))?" + detail([minutes, km, at]), "Log")
+            let kind = id("kind"), noun = WorkoutLog.noun(kind.lowercased())
+            let what = noun == "workout" && kind != "other" ? kind.replacingOccurrences(of: "-", with: " ").capitalizedFirst : nil
+            return ("Log a \(noun)?" + detail([what, minutes, km, at]), "Log")
         case SessionDeleteLog.id.rawValue:
             guard let log = journal.sessionLogs.first(where: { $0.id == id("logId") }) else { break }
             let title = log.served?.spec.title ?? "the session"
@@ -100,6 +102,15 @@ import Store
         default: break
         }
         return (summary, "Do it")
+    }
+
+    /// "Logged a mood, stressed, at 09:12.", as an urge's receipt names its habit.
+    static func felt(_ input: WireValue, _ receipt: String) -> String {
+        let said = [input, input["also"]].compactMap { $0 }.filter { $0["family"]?.string != nil }
+            .map { MoodVocabulary.shared.label(word: $0["word"]?.string, family: $0["family"]?.string).lowercased() }
+        guard !said.isEmpty else { return receipt }
+        return receipt.replacingOccurrences(of: "a mood", with: "a mood, \(said.joined(separator: " and ")),")
+            .replacingOccurrences(of: ",.", with: ".")
     }
 
     /// "Noted: 9 out of 10": what the coach wrote down about the person, in their terms.

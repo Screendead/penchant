@@ -62,6 +62,20 @@ import XCTest
         XCTAssertFalse(had.blocks.isEmpty)
     }
 
+    /// "So far" says the day's total, not that many more.
+    func testSoFarIsTheDaysTotal() async throws {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        let vape = try XCTUnwrap(journal.habits.first { $0.name == "Vape" }).id
+        let before = journal.count(of: vape, on: journal.today)
+        _ = await PhoneTier().answer("\(Int(before) + 1) vapes so far today", spoken: false, context: context)
+        XCTAssertEqual(journal.count(of: vape, on: journal.today), before + 1)
+        let again = await PhoneTier().answer("\(Int(before) + 1) vapes today so far", spoken: false, context: context)
+        XCTAssertEqual(journal.count(of: vape, on: journal.today), before + 1)
+        XCTAssertNil(again.handOff)
+        XCTAssertFalse(again.blocks.isEmpty)
+    }
+
     /// Every suggestion in an empty conversation does something: all here without Claude; with it, the question and the change go there.
     func testTheSuggestionsWork() async {
         for seed in [PreviewJournal.Seed.threeHabits, .switchBuild] {

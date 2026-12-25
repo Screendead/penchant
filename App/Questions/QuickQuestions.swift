@@ -111,7 +111,8 @@ import SwiftUI
                 let value = cells.words(first, column: column)
                 // "2 coffees this week", but "Last drink: Wed 9 Dec, 21:00".
                 let when = if case .text(let text) = first { DayKey(parsing: String(text.prefix(10))) != nil } else { false }
-                let words = label.isEmpty ? value : when ? "\(label.capitalizedFirst): \(value)" : "\(value) \(label)"
+                let words = label.isEmpty ? value
+                    : when ? "\(label.capitalizedFirst): \(value)" : "\(value) \(value == "1" ? Self.one(label) : label)"
                 blocks.append(CoachBlock(.stat(words), id: block.id))
             default:
                 if !block.alt.isEmpty { blocks.append(CoachBlock(.text(block.alt), id: block.id)) }
@@ -125,6 +126,14 @@ import SwiftUI
         // One source of figures (coach-brain.md 5.3): prose may repeat only numbers the phone counted.
         if cells.numbersCheck(prose, against: shown) { return [CoachBlock(.text(prose))] + blocks }
         return blocks.isEmpty ? [CoachBlock(.notice("That answer didn't match what this phone counted."))] : blocks
+    }
+
+    /// "day since your last drink": the server words a label for many.
+    static func one(_ label: String) -> String {
+        let words = label.split(separator: " ", maxSplits: 1).map(String.init)
+        guard let many = words.first, many.count > 3, many.hasSuffix("s") else { return label }
+        let one = many.hasSuffix("ies") ? many.dropLast(3) + "y" : many.hasSuffix("sses") ? many.dropLast(2) : many.dropLast()
+        return ([String(one)] + words.dropFirst()).joined(separator: " ")
     }
 
     /// The cell a figure shows, with its column: the only one, or the one after the day it was counted for.
@@ -303,7 +312,8 @@ extension WireValue {
             }
             // "13:00:00", as SQLite's time() writes it.
             if text.wholeMatch(of: /\d\d:\d\d:\d\d/) != nil { return String(text.prefix(5)) }
-            return text
+            // "710.0 kcal", as it joins a figure to its unit.
+            return text.replacing(/(\d)\.0(?!\d)/) { String($0.1) }
         }
     }
 
