@@ -114,9 +114,10 @@ static float3 over(float3 under, float3 ink, float alpha) { return mix(under, in
             float cell = 26.0;
             float2 id = floor(position / cell);
             float n = neonHash(id + 3.1);
-            float density = 0.55 * (1.0 - k);
-            if (n < density) {
-                float2 at = (id + float2(neonHash(id + 7.7), neonHash(id + 1.3))) * cell;
+            // A whole star or none: clear of its cell's edge, where the next cell would cut it off, and shown or not by
+            // its own height, not by each pixel's.
+            float2 at = id * cell + mix(2.0, cell - 2.0, float2(neonHash(id + 7.7), neonHash(id + 1.3)));
+            if (n < 0.55 * (1.0 - at.y / hy)) {
                 float grp = floor(neonHash(id + 5.9) * 3.0);
                 float tw = 0.6 + 0.4 * sin(t * (0.9 + 0.55 * grp) + 2.1 * grp);
                 float pr = 0.5 * (1.2 + 0.6 * grp);

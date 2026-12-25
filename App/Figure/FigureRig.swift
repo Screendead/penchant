@@ -278,7 +278,8 @@ extension Fig {
         func drawLine(_ a: Offset, _ b: Offset, weight: Double, faint: Bool)
         func drawCircle(_ c: Offset, _ r: Double, fill: Bool)
         func drawBox(_ r: Rect, radius: Double)
-        func drawPath(_ points: [Offset], faint: Bool, close: Bool)
+        /// `hot` draws it as the working segments are drawn.
+        func drawPath(_ points: [Offset], faint: Bool, close: Bool, hot: Bool)
     }
 
     typealias PropsAt = (PropCanvas, Rig, Double) -> Void
@@ -313,8 +314,8 @@ extension Fig.PropCanvas {
     }
     func circle(_ c: Fig.Offset, _ r: Double, fill: Bool = true) { drawCircle(c, r, fill: fill) }
     func box(_ r: Fig.Rect, radius: Double = 0.03) { drawBox(r, radius: radius) }
-    func path(_ points: [Fig.Offset], faint: Bool = false, close: Bool = false) {
-        drawPath(points, faint: faint, close: close)
+    func path(_ points: [Fig.Offset], faint: Bool = false, close: Bool = false, hot: Bool = false) {
+        drawPath(points, faint: faint, close: close, hot: hot)
     }
 }
 
