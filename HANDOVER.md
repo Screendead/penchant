@@ -38,9 +38,13 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Flutter app again, 0.2.0 (3365), since 22:21 on 2026-12-24: "put the old app on my phone so i can
-  still log stuff". The Swift app was on it for seven hours that day (0.3.0, 4327). **It goes back only when he says so.**
-  His Mac keeps Flutter build 3155.
+- Jack's iPhone: the Swift app, 0.3.0 (4347), since 03:09 on 2026-12-25: "Put the new app on my phone." It had been on it for seven
+  hours on the 24th (4327), then the Flutter app overnight. His Mac keeps Flutter build 3155.
+- **Three things the Swift app lacked are back** (Jack, 2026-12-25, of a list of seven): "I want to keep Habit entries written to
+  Health, deleting your account from inside the app, and photos the coach can look back at." So two rows of the cut list are
+  reversed and `delete-proof-1` ("hold it back") is answered. Night out, Ask from Siri, experiments and search by meaning stay out.
+  Health: `App/Health/HabitHealth*.swift`, the older app's sync identifiers, so a rewrite replaces its samples. Photos: `App/Photos/`,
+  `coachPhotos` as the older app writes them, `photos1` and `see_photos` in `functions/coach_turn/`. Delete account: `App/Erase/`.
 - **The coach first answered on the live server on 2026-12-24.** Jack's first message failed ("Claude is busy"): since
   its first deploy on 19 December `coachTurn` had read Firestore as an identity with no role there, and every local
   drive passed, because the emulators check no access. Asked for the role, Jack said "why would it need that when the
@@ -210,10 +214,10 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **Where it stands (2026-12-25, 02:00).** The Swift app was on Jack's phone from 15:32 to 22:21 on the 24th. What sent it back
-     was the coach: it had never worked live, then it left part of a sentence out, then logged a drink without its
-     food. All three are fixed (#842 to #844 on `master`, #841 here), and the coach now does what the older one did (next
-     item). It goes back when he says so, then his ten minutes with the Watch on.
+   - **Where it stands (2026-12-25).** The Swift app is on Jack's phone since 03:09. What had sent it back on the 24th was the coach: it
+     had never worked live, then it left part of a sentence out, then logged a drink without its food. All three are fixed
+     (#842 to #844 on `master`, #841 here), and the coach now does what the older one did (next item). Open: his ten minutes
+     with the Watch on.
    - **The coach does what the older one did** (Jack, 2026-12-24: "Build them first", before the app goes back on his
      phone). Comparing the two servers' tools that night found what the approved plan keeps and nobody had built. Built
      since (#846 to #848 on `master`; `CoachBook.swift` in Actions, `App/CoachBook/`): notes it is given back every
@@ -319,9 +323,9 @@ Nothing open.
 old file); `second-phone-1`, **update it** (current `master` Ad Hoc); `ladder-chart-1`, **a published UK chart**
 (not the dietitian's: one widely used published UK chart, copied word for word, checked by Jack before it acts);
 `typed-dinner-1`, **Coach fills the recipe**; `ladder-offline-1`, **act on it at once**; `milk-form-1`, **carry the
-form over**; `saved-in-picker-1`, **after the old app retires**; `delete-proof-1`, **hold it back** (Delete account
-stays out of his phone's build until a throwaway-account test runs on it; when it does, drop erase's `allowance` step,
-then `allowances` from the rules and the sweep, and `eraseAllowance`: nothing writes that collection); `create-words-1`, **point to sign-in**
+form over**; `saved-in-picker-1`, **after the old app retires**; `delete-proof-1`, **hold it back**, answered on 2026-12-25
+(Now, above: he wants it, and the app no longer calls `eraseAllowance`; `allowances` in the rules and the sweep, and that
+callable, can go once the older app has, by hand: a deploy cannot remove a function); `create-words-1`, **point to sign-in**
 ("Couldn't create that account. If you already have one, sign in."); `falls-rises-1`, **shown untested**;
 `not-clear-1`, **closest pair and why**; `screen-calendar-1`, **Screen Time from 90 days**; `made-up-people-1`,
 **rewrite it for the new app**; `model-gate-1`, **ship the rest**.

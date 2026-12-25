@@ -84,8 +84,9 @@ into one door (Food "One logging door" merge). It is checked against Apple's doc
 it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
 (rule 10).
 
-**Photos to the coach** (Food 2) are cut (`cut-list.md`, approved 2026-12-18), except a label the phone could not read, sent on the
-person's tap. Old `coachPhotos` stay readable, sealed and deletable. The design kept for a later build: meal, label,
+**Photos to the coach** (Food 2) were cut (`cut-list.md`, approved 2026-12-18) and are back: "I want to keep … photos the coach
+can look back at" (Jack, 2026-12-25). Up to six a message, kept sealed in `coachPhotos` as the older app keeps them, with a page of
+all of them (`App/Photos/`, `docs/architecture/server.md`). The design kept for a later build: meal, label,
 shelf and receipt photos use one attach control. Mac paste and drop waits for the Mac build (settled:
 later).
 

@@ -175,7 +175,7 @@ No action here reads the training profile (debt rule 4). A test runs each one wi
 | `meal.countAs` | mealId, habitId or none | `gone` | restore | now | Meal card "What does it count as?" |
 | `food.save` / `.edit` / `.delete` (alias `save_food`) | food fields | `nutrients`, `energy`, `in_use` (delete) | restore | confirm | Foods page |
 | *(cut, food 4; `cut-list.md`)* `food.saveBatch` (alias `save_batch`) | ingredients, portions | `nutrients`, `needs_update` | delete, restore kitchen | confirm | Kitchen › "I cooked" |
-| *(cut, food 2 for new photos; old photos stay deletable; `cut-list.md`)* `photo.caption` / `photo.delete` (alias `note_photo`) | photoId, caption | `no_photo` | restore | now | Photo strip |
+| *(back, Jack, 2026-12-25)* `photo.note` (alias `note_photo`) / `photo.delete` | photoId, caption | `no_photo` | restore | now | Photo strip |
 | `kitchen.add` / `.set` / `.edit` / `.use` / `.remove` | item fields, amounts; `.set` replaces one place's items (a shelf photo) | `no_item`, `kitchen_full` | restore rows | now | Kitchen page: add by hand, a new UI entry (food row 8); item › Edit |
 | `mealPlan.set` (alias `set_meal_plan`) | week, meals[], cook? | the current plan checks: `over_budget`, `child_meals`, `child_allergen`, `ladder_disallowed`, `avoid`, `portions`, `leftover`, `kitchen_only`, `prices` | restore previous plan | confirm | Meal plan › Edit week |
 | `mealPlan.editMeal` | week, slot, dishId or text | as above | restore | confirm | Plan › meal › Change; "Dishes you've had" picker (food row 13) |
