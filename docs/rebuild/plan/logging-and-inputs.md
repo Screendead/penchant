@@ -158,7 +158,7 @@ fills it again.
 
 **Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
 reader on the phone, for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
-the habit form's strength line and the amount flow's More; the meal flow and Food › Foods join with meal logging
+the strength page of a habit and of an entry; the meal flow and Food › Foods join with meal logging
 (`build-order.md` section 7). The coach can open it too. It is one full-window flow, streamlined to three steps: the camera (reads on its own once the label is steady,
 with a shutter as backup), the read result as one confirm page (strength or nutrients, Save as the one primary), and
 done, back on the page it came from with the figure filled in and an Undo. No sheet, no extra buttons on the pages it
@@ -166,6 +166,8 @@ opens from: one "Read a label" line on each (`food-and-household.md` section 2 h
 never guesses a figure it did not read. When the reader fails it offers **Ask the coach to read it**; the photo is
 sent only on that tap, with the attach sheet's words ("This photo is sent to Claude to read"), never automatically. A
 meal photo goes only when the person attaches it (`coach-brain.md` section 9). An entry's own strength wins over the habit's (contract §5).
+The strength page sets it by hand: a drink's percent and size, or milligrams of caffeine. A habit keeps the unit it is counted
+in (UK units, grams or a standard drink of so many grams), and a new drink takes the unit the person's others use.
 
 **Price** is stored per unit of measure; spend is measure times price (contract §5). Nothing in the pipeline changes it.
 

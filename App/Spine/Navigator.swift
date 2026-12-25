@@ -118,10 +118,10 @@ enum Route: Hashable {
 enum LabelTarget: Hashable, Sendable {
     /// From the Log chooser's "Read a label": the person picks or makes the habit after the read.
     case log(day: DayKey)
-    /// From the habit form's strength line; nil for a habit not saved yet. The form shows `LabelFlow` as one of
-    /// its own pages and takes the values from its `done`.
+    /// From the habit's strength page; nil for a habit not saved yet. The page shows `LabelFlow` as one of its own
+    /// and takes the values from its `done`.
     case habitStrength(habitID: String?)
-    /// From the amount flow's More, for one entry of `habitID` on `day`.
+    /// From the strength page of one entry of `habitID` on `day`.
     case amount(habitID: String, day: DayKey)
     /// From the meal flow's first page: the food read becomes an item of the meal being logged on `day`.
     case meal(day: DayKey)
