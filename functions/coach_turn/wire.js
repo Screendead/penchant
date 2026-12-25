@@ -21,16 +21,20 @@ const REASONS = [
   'apiError', 'appCheck', 'other',
 ];
 const STAGES = ['routing', 'reading', 'counting', 'writing'];
-const PHONE_TOOLS = ['run_queries', 'look_up'];
+const PHONE_TOOLS = ['run_queries', 'look_up', 'see_photos'];
 const CAPS_FAMILY = 'coach1';
+// A phone that keeps the photos it sends: several a message, an album, and see_photos.
+const PHOTOS_CAP = 'photos1';
+// The phone follows a turn it gave to one ability when another answers it.
+const MOVES_CAP = 'moves1';
 
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
   ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training', remembered: 'training',
-  coachBook: 'training',
+  coachBook: 'training', trainPhotos: 'training', album: 'training',
   outsideTraining: 'health',
-  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food',
+  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food', foodPhotos: 'food',
   health: 'health', body: 'health', breach: 'health',
   habits: 'habits', habit: 'habits', log: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
   mood: 'mood',
@@ -45,6 +49,13 @@ const LOOK_UP_PARTS = [
   'plan', 'logs', 'ledger', 'intake', 'medals', 'remembered', 'coachBook', 'outsideTraining', 'findings', 'descriptions', 'letters', 'moments', 'markers',
 ];
 const PHOTOS = ['labelPhoto', 'kitPhoto'];
+// A message's new photos, each {id, day, data}. A later round brings them again: the carry holds none.
+const NEW_PHOTOS = ['foodPhotos', 'trainPhotos'];
+const MAX_NEW_PHOTOS = 6;
+const MAX_SEEN_PHOTOS = 4;
+const MAX_ALBUM = 60;
+const PHOTO_ID = /^f\d{1,6}$/;
+const PHOTO_KINDS = ['label', 'meal', 'kit', 'body', 'other'];
 
 const MAX_TEXT = 2000;
 const MAX_CAPS = 120;
@@ -52,11 +63,12 @@ const MAX_HABITS = 200;
 const MAX_RECENT = 6;
 const MAX_RECENT_TEXT = 2000;
 const MAX_TOOL_RESULTS = 8;
-// Parts, tool outputs and carry together, as JSON characters.
+// Parts and tool outputs together, as JSON characters, photos apart.
 const MAX_PAYLOAD_CHARS = 400000;
 const MAX_CARRY_CHARS = 300000;
-// A label photo as base64 JPEG; the carry holds it as words, so only round 0 carries it.
+// One photo as base64 JPEG; the carry holds it as words.
 const MAX_PHOTO_CHARS = 200000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const BREACH_KINDS = ['hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low'];
 
@@ -116,6 +128,7 @@ function validToolResult(t) {
   if (!isObj(t) || !isStr(t.id, 128) || t.id === '' || !PHONE_TOOLS.includes(t.tool)) return null;
   if (!isAreaList(t.areas)) return null;
   if (t.refused != null && !isStr(t.refused, 40)) return null;
+  if (t.tool === 'see_photos' && t.refused == null && !validSeen(t.output)) return null;
   return { id: t.id, tool: t.tool, output: t.output ?? null, areas: [...t.areas], refused: t.refused ?? null };
 }
 
@@ -136,7 +149,8 @@ function validRequest(raw) {
   if (!Array.isArray(d.toolResults) || d.toolResults.length > MAX_TOOL_RESULTS) return null;
   const toolResults = d.toolResults.map(validToolResult);
   if (toolResults.some((t) => t == null)) return null;
-  if (JSON.stringify([d.parts, toolResults, card.hint]).length > MAX_PAYLOAD_CHARS) return null;
+  const [parts, results] = [withoutImages(d.parts), toolResults.filter((t) => t.tool !== 'see_photos')];
+  if (JSON.stringify([parts, results, card.hint]).length > MAX_PAYLOAD_CHARS) return null;
   // A later round continues a turn the server already routed; with no ability named, the carry's is used.
   if (d.round > 0 && (d.carry === null || toolResults.length === 0)) return null;
   if (d.round === 0 && (d.carry !== null || toolResults.length > 0)) return null;
@@ -147,6 +161,10 @@ function validRequest(raw) {
   if ((d.trigger === 'breach') !== (d.parts.breach !== undefined)) return null;
   if (d.parts.breach !== undefined && !validBreach(d.parts.breach)) return null;
   if (PHOTOS.some((p) => d.parts[p] !== undefined && !validPhoto(d.parts[p]))) return null;
+  if (NEW_PHOTOS.some((p) => d.parts[p] !== undefined && !(d.ability === null || d.ability === 'talk'))) return null;
+  if (NEW_PHOTOS.some((p) => d.parts[p] !== undefined && !validPhotos(d.parts[p], 1, MAX_NEW_PHOTOS))) return null;
+  if (NEW_PHOTOS.every((p) => d.parts[p] !== undefined)) return null;
+  if (d.parts.album !== undefined && !validAlbum(d.parts.album)) return null;
   if (d.ability === 'label' && (d.parts.labelPhoto === undefined || Object.keys(d.parts).length !== 1)) return null;
   if (d.ability === null && d.trigger !== 'habitNames' && (d.text == null || d.text.trim() === '')) return null;
   return {
@@ -189,6 +207,23 @@ function validBreach(b) {
 // A photo part: one JPEG, base64.
 const validPhoto = (p) => typeof p === 'string' && p.length <= MAX_PHOTO_CHARS && p.startsWith('/9j/') && BASE64.test(p);
 
+const validPhotos = (list, least, most) => Array.isArray(list) && list.length >= least && list.length <= most &&
+  new Set(list.map((p) => p?.id)).size === list.length &&
+  list.every((p) => isObj(p) && PHOTO_ID.test(p.id) && isStr(p.day, 10) && DAY.test(p.day) && validPhoto(p.data));
+const validSeen = (o) => isObj(o) && validPhotos(o.photos, 0, MAX_SEEN_PHOTOS) &&
+  Array.isArray(o.gone) && o.gone.length <= MAX_SEEN_PHOTOS && o.gone.every((id) => PHOTO_ID.test(id));
+const validAlbum = (list) => Array.isArray(list) && list.length <= MAX_ALBUM && list.every(
+  (p) => isObj(p) && Object.keys(p).every((k) => ['id', 'day', 'kind', 'note'].includes(k)) && PHOTO_ID.test(p.id) &&
+    isStr(p.day, 10) && DAY.test(p.day) && (p.kind == null || PHOTO_KINDS.includes(p.kind)) && optStr(p.note, 120),
+);
+
+// The parts as words: no photo's bytes, and a new one as its id and day.
+function withoutImages(parts) {
+  const rows = (v) => (Array.isArray(v) ? v.map((p) => ({ id: p?.id, day: p?.day })) : v);
+  return Object.fromEntries(Object.entries(parts).filter(([k]) => !PHOTOS.includes(k))
+    .map(([k, v]) => [k, NEW_PHOTOS.includes(k) ? rows(v) : v]));
+}
+
 // Every consent area this request carries content from.
 function areasCarried(req) {
   const areas = new Set();
@@ -204,7 +239,13 @@ module.exports = {
   AREAS,
   CAPS_FAMILY,
   LOOK_UP_PARTS,
+  NEW_PHOTOS,
   PHOTOS,
+  PHOTOS_CAP,
+  MOVES_CAP,
+  PHOTO_ID,
+  PHOTO_KINDS,
+  MAX_SEEN_PHOTOS,
   MAX_CAPS,
   MAX_CARRY_CHARS,
   MAX_PAYLOAD_CHARS,
@@ -221,4 +262,5 @@ module.exports = {
   validCard,
   validRequest,
   validToolResult,
+  withoutImages,
 };

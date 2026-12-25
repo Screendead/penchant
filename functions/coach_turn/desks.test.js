@@ -105,6 +105,65 @@ test('a desk the router found is given what it can\'t advise without, before a w
   }
 });
 
+test('a question beside a change is answered, and a plain change still says nothing', async () => {
+  const drop = ['a', 'entry_delete', { entryId: 'e-1' }];
+  const said = (t, replies) => run(replies, data({ domain: 'train', text: t }));
+  const both = await said('scrap that last drink, and what should I do about push-ups with this shoulder?', [uses(drop), text('Do them against a wall.')]);
+  assert.deepEqual([both.reply.actions.length, both.reply.text], [1, 'Do them against a wall.']);
+  const late = await said('scrap that last drink. how is my week going', [uses(drop), text('Done.'), text('Two of three done.')]);
+  assert.deepEqual([late.reply.text, late.client.requests.length], ['Two of three done.', 3]);
+  assert.match(late.client.requests[2].messages.at(-1).content[0].text, /answer what they asked/);
+  const claims = 'That is 2.4 units. I\'ve logged it as one glass. I\'ve also set Booze to 13.5% in 175 ml glasses. Easy on the next one.';
+  const honest = await said('scrap that last drink. how many units was it', [uses(claims, drop)]);
+  assert.equal(honest.reply.text, 'That is 2.4 units. Easy on the next one.');
+  const advice = 'Set your hands on a bench. Done slowly, that spares the shoulder. Saved foods are under Food. I\'ve added those up: five.';
+  const kept = await said('scrap that last drink. what about push-ups', [uses(`Got it. ${advice} Logged both. I\u2019ve also logged the crisps.`, drop)]);
+  assert.equal(kept.reply.text, advice);
+  const beside = await said('scrap that last drink. how is my week going', [uses('Two of three done.', drop)]);
+  assert.deepEqual([beside.reply.text, beside.client.requests.length], ['Two of three done.', 1]);
+  for (const t of ['scrap that last drink', 'can you scrap that last drink?', 'what a night, scrap that last drink']) {
+    const plain = await said(t, [uses('I have taken it out.', drop)]);
+    assert.deepEqual([plain.reply.text, plain.client.requests.length], ['', 1], t);
+  }
+});
+
+test('ask: a yes or no is counted before a chart alone goes, and a figure is one cell', async () => {
+  const chart = uses(['s', 'show_result', { as: 'chart', alt: 'Drinks', spec: { series: [{ habit: 1 }], range: 'this month' } }]);
+  const asks = (t) => data({ ability: 'ask', domain: undefined, text: t });
+  const yesNo = await run([chart, uses(['q', 'run_queries', { queries: [{ id: 'q1', sql: 'SELECT 1' }] }])], asks('do I drink more at weekends?'));
+  assert.deepEqual(yesNo.result.tools.map((t) => t.tool), ['run_queries']);
+  assert.equal((await run([chart], asks('show me my drinks'))).done.reason, 'ok');
+  const counted = await run([uses(['q', 'run_queries', { queries: [{ id: 'q1', sql: 'SELECT 1' }] }])], asks('how much protein today?'));
+  const rows = (columns) => data({ ability: 'ask', domain: undefined, text: 'how much protein today?', round: 1, parts: {}, carry: counted.result.carry,
+    toolResults: [{ id: 'q', tool: 'run_queries', output: { results: [{ id: 'q1', rows: 1, columns }] }, areas: ['food'], refused: null }] });
+  const stat = uses(['s', 'show_result', { as: 'stat', alt: 'Protein today', label: 'g protein today', query: 'q1' }]);
+  assert.equal((await run([stat], rows(['protein']))).reply.blocks[0].type, 'stat');
+  const two = await run([stat, text('')], rows(['day', 'protein']));
+  assert.match(answers(two)[0].content, /one cell/);
+});
+
+test('a page to open answers where something is, and nothing else', async () => {
+  const link = ['l', 'show_link', { route: 'settings.privacy', label: 'Privacy', style: 'chip' }];
+  const said = (t) => run([uses(link), text('Yes, it is on.')], data({ text: t }));
+  assert.equal((await said('where is my privacy page?')).reply.text, '');
+  assert.equal((await said('does my wine go into apple health?')).reply.text, 'Yes, it is on.');
+});
+
+test('a habit\'s totals say which is today so far', async () => {
+  const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
+  const sent = async (from) => {
+    const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, habits: habits(from) } }));
+    return JSON.parse(r.client.requests[0].messages[0].content.find((b) => b.text?.startsWith('{')).text).parts.habits.habits[0];
+  };
+  assert.equal((await sent('2026-12-17')).todaySoFar, 1);
+  assert.equal('todaySoFar' in (await sent('2026-12-10')), false);
+  // The same of habits looked up part way.
+  const asked = await run([uses(['l', 'look_up', { part: 'habits' }])], data({ parts: {} }));
+  const then = await run([text('Fine.')], data({ round: 1, domain: undefined, parts: {}, carry: asked.result.carry,
+    toolResults: [{ id: 'l', tool: 'look_up', output: habits('2026-12-17'), areas: ['habits'], refused: null }] }));
+  assert.equal(JSON.parse(then.client.requests[0].messages.at(-1).content[0].content).habits[0].todaySoFar, 1);
+});
+
 test('a record about a day says its weekday, and keeps its id', async () => {
   const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
   const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
@@ -310,6 +369,78 @@ test('a photo goes to the model once and skips the router; a label\'s figures co
   assert.equal((await label({}, undefined, ['habits'])).done.reason, 'areaMissing');
 });
 
+const JPEG = (n) => `/9j/${String(n).repeat(100)}`;
+const added = (...ids) => ids.map((id) => ({ id, day: '2026-12-19', data: JPEG(id.slice(1)) }));
+const ALBUM = [{ id: 'f3', day: '2026-11-20', kind: 'body', note: 'Front, relaxed' }];
+const inOrder = (content) => content.map((b) => (b.type === 'image' ? b.source.data : b.text));
+
+test('several photos: each after its id and day, the guide with them, and back where they stood in the next round', async () => {
+  const parts = { ...PARTS, trainPhotos: added('f4', 'f5'), album: ALBUM };
+  const r = await run([uses(['s', 'see_photos', { photos: ['f3', 'f4', 'f3'] }], ['n', 'note_photo', { photo: 'f4', kind: 'body', note: 'Front' }])],
+    data({ domain: 'train', text: '', parts }));
+  const first = r.client.requests[0].messages[0].content;
+  assert.deepEqual(inOrder(first).slice(0, 4), ['f4, Saturday 2026-12-19:', JPEG(4), 'f5, Saturday 2026-12-19:', JPEG(5)]);
+  assert.deepEqual(JSON.parse(first[4].text).parts.trainPhotos, [{ weekday: 'Sat', id: 'f4', day: '2026-12-19' }, { weekday: 'Sat', id: 'f5', day: '2026-12-19' }]);
+  assert.match(first[5].text, /^# photos\n[^]*note_photo/);
+  assert.deepEqual(r.result.tools, [{ id: 's', tool: 'see_photos', input: { photos: ['f3'] } }]);
+  assert.doesNotMatch(Buffer.from(r.result.carry, 'base64').toString(), /9j/);
+
+  const seen = { id: 's', tool: 'see_photos', output: { photos: [{ id: 'f3', day: '2026-11-20', data: JPEG(3) }], gone: ['f2'] }, areas: ['training'], refused: null };
+  const later = { round: 1, domain: undefined, text: '', parts: { trainPhotos: parts.trainPhotos }, carry: r.result.carry, toolResults: [seen] };
+  const then = await run([uses(['a', 'look_up', { part: 'mood' }], ['b', 'see_photos', { photos: ['f3'] }])], data(later));
+  const [asked] = then.client.requests;
+  const unmarked = (blocks) => blocks.map(({ cache_control, ...b }) => b);
+  assert.deepEqual(unmarked(asked.messages[0].content), unmarked(first));
+  assert.deepEqual(inOrder(asked.messages.at(-1).content[0].content), ['f3, Friday 2026-11-20:', JPEG(3), 'No longer kept, they deleted it: f2']);
+  assert.deepEqual(then.result.tools.map((t) => t.tool), ['look_up']);
+  assert.doesNotMatch(Buffer.from(then.result.carry, 'base64').toString(), /9j/);
+  const end = await run([text('Shoulders are wider than in f3.')], data({ ...later, round: 2, carry: then.result.carry, toolResults: [{ id: 'a', tool: 'look_up', output: null, areas: [], refused: null }] }));
+  assert.equal(end.reply.text, 'Shoulders are wider than in that photo.');
+  assert.deepEqual(end.reply.actions, [{ tool: 'photo.note', input: { photo: 'f4', kind: 'body', note: 'Front' } }]);
+  assert.equal(end.client.requests[0].messages.at(-1).content.find((b) => b.tool_use_id === 'b').is_error, true);
+});
+
+test('a photo only noted is still answered, its words stand beside the note, and only a photo sent can be deleted', async () => {
+  const parts = { ...PARTS, foodPhotos: added('f4') };
+  const note = ['n', 'note_photo', { photo: 'f4', kind: 'other', note: 'A cat' }];
+  const r = await run([uses(note), text('A cat.')], data({ domain: 'train', text: 'look', parts }));
+  assert.equal(r.reply.text, 'A cat.');
+  assert.equal((await run([uses('A cat.', note)], data({ domain: 'train', text: 'look', parts }))).reply.text, 'A cat.');
+  const gone = await run([uses(['d', 'delete_photo', { photo: 'f9' }], ['e', 'delete_photo', { photo: 'f3' }]), text('')], data({ text: 'delete it', parts: { ...PARTS, album: ALBUM } }));
+  assert.match(answers(gone)[0].content, /^refused: no_photo/);
+  assert.deepEqual(gone.reply.actions, [{ tool: 'photo.delete', input: { photo: 'f3' } }]);
+});
+
+test('photos outside the shape are refused, and one app\'s limit is not the parts\'', async () => {
+  const big = `/9j/${'A'.repeat(199996)}`;
+  const six = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((id) => ({ id, day: '2026-12-19', data: big }));
+  assert.equal((await run([text('Six.')], data({ domain: 'food', parts: { ...PARTS, foodPhotos: six } }))).done.reason, 'ok');
+  const bad = [[], [...six, { ...six[0], id: 'f7' }], [six[0], six[0]], [{ ...six[0], id: 'g1' }], [{ ...six[0], data: `${big}A` }], [{ ...six[0], day: 'today' }]];
+  for (const foodPhotos of bad) assert.equal((await run([], data({ domain: 'food', parts: { foodPhotos } }))).done.reason, 'invalid');
+  assert.equal((await run([], data({ parts: { album: [{ id: 'f1', day: '2026-12-19', doc: 'x' }] } }))).done.reason, 'invalid');
+  assert.equal((await run([], data({ parts: { trainPhotos: added('f1') } }), ['habits', 'food'])).done.reason, 'areaMissing');
+});
+
+test('an app that keeps no photos is offered nothing of them', async () => {
+  const caps = CAPS.filter((c) => c !== 'photos1');
+  const r = await run([uses(['g', 'open_guide', { names: ['photos'] }], ['m', 'more_tools', { desk: 'training' }], ['s', 'see_photos', { photos: ['f1'] }]), text('Fine.')], data({ domain: 'food', caps }));
+  const [asked] = r.client.requests;
+  assert.doesNotMatch(JSON.stringify([asked.tools, asked.system]), /note_photo|see_photos|delete_photo|album/);
+  assert.doesNotMatch(JSON.stringify(answers(r).slice(0, 2)), /note_photo|album/);
+  assert.equal(answers(r)[2].content, 'unknown_tool');
+});
+
+test('figures that cannot be right go back to be read again, before the phone would refuse them', async () => {
+  const us = (carbG) => ({ name: 'Bran twigs', figures: { unit: 'g', basis: 40, nutrients: { kcal: 110, proteinG: 4, carbG, fatG: 1.5, fibreG: 12, saltG: 0.4 } } });
+  const r = await run([uses(['a', 'save_food', us(32)]), uses(['b', 'save_food', us(20)])], data({ domain: 'food' }));
+  assert.match(answers(r)[0].content, /^refused: figures: .* add up to 124/);
+  assert.deepEqual(r.reply.actions.map((a) => a.input.figures.nutrients.carbG), [20]);
+  const meal = (kcal) => ({ day: '2026-12-19', text: 'Rice', items: [{ name: 'Rice', amount: 100, unit: 'g', est: true, nutrients: { kcal } }] });
+  const m = await run([uses(['a', 'log_meal', meal(1300)]), uses(['b', 'log_meal', meal(130)])], data({ domain: 'food' }));
+  assert.match(answers(m)[0].content, /pure fat/);
+  assert.equal(m.reply.actions.length, 1);
+});
+
 test('log: meals and moods beside entries, each only under its tick; words that record nothing go to talk', async () => {
   const out = {
     entries: [{ habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: 'a couple of beers', tags: [] }],
@@ -410,6 +541,36 @@ test('log: what no row holds takes the whole message to its desk', async () => {
   const r = await run([routed('log', 'habits'), text(JSON.stringify(out)), text('Which did you run?')], req);
   assert.equal(r.done.ability, 'talk');
   assert.equal(r.done.variant, 'train');
+});
+
+test('a drink\'s strength needs the size of one, unless the habit has it', async () => {
+  const edit = (strength) => ['a', 'habit_edit', { habitId: 'h-booze', strength }];
+  const said = async (strength, has) => {
+    const parts = structuredClone(PARTS);
+    parts.habits.habits.find((h) => h.id === 'h-booze').strength = has;
+    const r = await run([uses(edit(strength)), text('How big is a glass?')], data({ parts, text: 'my booze is 14%' }));
+    return r.reply.actions.length === 1 ? 'taken' : answers(r)[0].content.split(':')[1].trim();
+  };
+  assert.equal(await said({ unit: 'ukUnit', abv: 14 }), 'serving');
+  assert.equal(await said({ unit: 'standardDrink', abv: 14, servingMl: 175 }), 'grams');
+  assert.equal(await said({ unit: 'ukUnit', abv: 14, servingMl: 175 }), 'taken');
+  assert.equal(await said({ unit: 'standardDrink', abv: 14 }, { unit: 'standardDrink', abv: 5, servingMl: 330, drinkGrams: 14 }), 'taken');
+});
+
+test('log: words that record nothing go on to talk, where the phone can follow', async () => {
+  const log = {
+    mode: 'days', text: 'my coffee is 95 mg a cup', now: '2026-12-19T12:00', dates: [{ date: '2026-12-19', weekday: 'Saturday' }],
+    habits: [{ id: 1, name: 'Coffee', unit: 'cups', unit_one: 'cup' }],
+    read: { reason: 'unreadWords', entries: [{ habit: 1, amount: 95 }], named: [], unread: ['is'], addHabit: null },
+  };
+  const nothing = text(JSON.stringify({ entries: [], meals: [], moods: [], weighIns: [], rest: 'journal' }));
+  const said = (extra) => data({ ability: 'log', domain: undefined, text: log.text, parts: { log }, ...extra });
+  const { result: on } = await run([nothing], said());
+  assert.deepEqual([on.ability, on.tools.map((t) => t.input.part)], ['talk', ['habits']]);
+  assert.doesNotMatch(JSON.stringify(decodeCarry(on.carry)), /unreadWords/);
+  const stay = async (extra) => (await run([nothing], said(extra))).done.reason;
+  assert.equal(await stay({ caps: CAPS.filter((c) => c !== 'moves1') }), 'unclear');
+  assert.equal(await stay({ parts: { log: { ...log, read: null } } }), 'unclear');
 });
 
 test('the log line keeps the desk, the model and the trigger as codes', () => {

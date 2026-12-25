@@ -34,7 +34,7 @@ const CODES = {
 const COUNTS = [
   'round', 'modelCalls', 'phoneTools', 'serverTools', 'searches', 'blocks', 'actions', 'refused', 'dropped', 'tokensIn',
   'tokensOut', 'cacheRead', 'cacheWrite', 'apiStatus', 'parts', 'toolResults',
-  'queriesRun', 'queriesRefused', 'withheld',
+  'queriesRun', 'queriesRefused', 'withheld', 'photos', 'photosSeen',
 ];
 const FLAGS = ['routed', 'charged', 'shortened', 'trimmed', 'streamed', 'repeat'];
 
