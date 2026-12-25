@@ -89,6 +89,15 @@ const withoutPlaceWords = (text) => without(PLACE, text);
 // Beside a change: a sentence about the card that asks for their tap says what the card does.
 const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 
+// Whether a message asks something, whatever else it tells: a change answers "had a coffee", never "and should I train
+// tonight?". "Can you log it?" asks for the change itself.
+const CLAUSES = /(?<=[.?!;\n])\s+|[,;]?\s+(?:and|but|so|also|then)\s+(?=(?:what|how|why|which|who|when|where|should|shall|can|could|do|does|did|is|am|are|will|would)\b)/i;
+const QUESTION = /\?\s*$|^(?:what(?! an? )|how|why|which|who|should|shall|can i|could i|do i|does|did i|is|am i|are)\b/i;
+const REQUEST = /^(?:please\s+)?(?:can|could|will|would) you (?!tell|explain|say|show|suggest|recommend|help|remind me what)/i;
+// "Logged the cider." says what the app shows, and answers nothing.
+const onlyDone = (text) => /^(?:i(?:'ve| have)\s+)?(?:logged|noted|saved|added|recorded|done|got it)\b[^.?!]*[.!]?$/i.test(text.trim());
+const asksSomething = (text) => (text ?? '').split(CLAUSES).some((c) => QUESTION.test(c.trim()) && !REQUEST.test(c.trim()));
+
 const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
 // A photo of an album stands after the line that names it.
 const photoLine = ({ id, day }) => `${id}, ${weekday(day, 'long')} ${day}:`;
@@ -619,6 +628,7 @@ async function runTools(ctx, req, ability, short) {
   let shortened = false;
   let nudged = false;
   let explained = false;
+  const asked = ability === 'talk' && req.trigger === 'message' && asksSomething(req.text);
   let calls = 0;
   let blocks = [];
   let actions = [];
@@ -694,6 +704,7 @@ async function runTools(ctx, req, ability, short) {
     if (message.stop_reason === 'pause_turn') continue;
     const toolCalls = content.filter((b) => b && b.type === 'tool_use');
     let text = withoutIds(withoutPhotoIds(plainText(textOf(content)), parts), parts);
+    if (asked && onlyDone(text)) text = '';
     if (message.stop_reason === 'tool_use' && toolCalls.length > 0) {
       const handOff = toolCalls.find((c) => c.name === 'hand_off');
       if (handOff && !ctx.handedOff && news.length === 0 && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
@@ -726,7 +737,7 @@ async function runTools(ctx, req, ability, short) {
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
-      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted()));
+      const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted() || (asked && !said())));
       if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
     if (variant === 'breach') {
@@ -742,10 +753,10 @@ async function runTools(ctx, req, ability, short) {
     // The verdict's own text is the message.
     if (variant === 'review') return finish('');
     // Given only its tools' results, a model may end there without a word.
-    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted()) && !explained) {
+    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted() || (asked && !said())) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
-      messages.push({ role: 'user', content: [{ type: 'text', text: opens || onlyNoted() ? 'Say it to them.' : 'Say what you changed and why, in one or two short sentences.' }] });
+      messages.push({ role: 'user', content: [{ type: 'text', text: opens || onlyNoted() ? 'Say it to them.' : asked && !planned() ? 'Now answer what they asked.' : 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -773,12 +784,12 @@ async function runTools(ctx, req, ability, short) {
       }
     }
     // The journal's changes speak for themselves; beside them the model only says what it looked at.
-    // A question, or what could not be done, stays.
+    // A question, the answer to one, or what could not be done, stays.
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
     if (ability === 'talk' && changesOf(actions).length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
       const alone = variant === 'general' || (variant === 'train' && !planned());
-      if (alone && blocks.length === 0 && !matters.test(text)) text = '';
+      if (alone && blocks.length === 0 && !asked && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && changesOf(actions).length === 0) return { reason: 'other' };

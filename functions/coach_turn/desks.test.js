@@ -105,6 +105,22 @@ test('a desk the router found is given what it can\'t advise without, before a w
   }
 });
 
+test('a question beside a change is answered, and a plain change still says nothing', async () => {
+  const drop = ['a', 'entry_delete', { entryId: 'e-1' }];
+  const said = (t, replies) => run(replies, data({ domain: 'train', text: t }));
+  const both = await said('scrap that last drink, and what should I do about push-ups with this shoulder?', [uses(drop), text('Do them against a wall.')]);
+  assert.deepEqual([both.reply.actions.length, both.reply.text], [1, 'Do them against a wall.']);
+  const late = await said('scrap that last drink. how is my week going', [uses(drop), text('Done.'), text('Two of three done.')]);
+  assert.deepEqual([late.reply.text, late.client.requests.length], ['Two of three done.', 3]);
+  assert.match(late.client.requests[2].messages.at(-1).content[0].text, /answer what they asked/);
+  const beside = await said('scrap that last drink. how is my week going', [uses('Two of three done.', drop)]);
+  assert.deepEqual([beside.reply.text, beside.client.requests.length], ['Two of three done.', 1]);
+  for (const t of ['scrap that last drink', 'can you scrap that last drink?', 'what a night, scrap that last drink']) {
+    const plain = await said(t, [uses('I have taken it out.', drop)]);
+    assert.deepEqual([plain.reply.text, plain.client.requests.length], ['', 1], t);
+  }
+});
+
 test('a record about a day says its weekday, and keeps its id', async () => {
   const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
   const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
