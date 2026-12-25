@@ -280,6 +280,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     private var answers = 0
     /// The Claude turn in flight; nil when none is.
     private(set) var working: WorkingTurn?
+    /// The coach is about to speak of something by itself.
+    var opening = false
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
     var unseenReply = false
     /// How that reply begins, for Today's message bar.

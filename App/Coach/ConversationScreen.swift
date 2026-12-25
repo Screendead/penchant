@@ -127,6 +127,11 @@ struct ConversationScreen: View {
                             WorkingRow(turn: working)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[Self.working] = $0 }
                                 .id(Self.working)
+                        } else if conversation.opening {
+                            LensWorking(word: WorkingWords.waiting)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[Self.working] = $0 }
+                                .id(Self.working)
+                                .transition(.identity)
                         }
                     }
                     .padding(.horizontal, Space.gutter)
@@ -150,7 +155,7 @@ struct ConversationScreen: View {
                     guard !Task.isCancelled else { return }
                     // Once more when the arrival has come to rest: a scroll during it can stop short.
                     settle(scroller, room: room)
-                    if conversation.working == nil { following = false }
+                    if !waiting { following = false }
                 }
             }
         }
@@ -161,7 +166,10 @@ struct ConversationScreen: View {
         let working: String?
     }
 
-    private var turn: Turn { Turn(last: conversation.shown.last?.id, working: conversation.working?.messageID) }
+    private var turn: Turn {
+        Turn(last: conversation.shown.last?.id, working: conversation.working?.messageID ?? (conversation.opening ? Self.working : nil))
+    }
+    private var waiting: Bool { conversation.working != nil || conversation.opening }
 
     /// The newest turn, from the person's words to the end of the reply or the working row: its end at the foot of the
     /// window while it fits, else its start at the head.
@@ -176,12 +184,12 @@ struct ConversationScreen: View {
         // Not laid out yet: its height calls this again.
         guard messages[from...].allSatisfy({ heights[$0.id] != nil }) else { return }
         var tall = messages[from...].reduce(CGFloat(messages.count - 1 - from) * Space.l) { $0 + (heights[$1.id] ?? 0) }
-        if conversation.working != nil { tall += Space.l + (heights[Self.working] ?? 0) }
+        if waiting { tall += Space.l + (heights[Self.working] ?? 0) }
         withAnimation(look.change()) {
             if tall > room, conversation.working.map({ $0.prose.isEmpty && $0.blocks.isEmpty }) != true {
                 scroller.scrollTo(messages[from].id, anchor: .top)
             } else {
-                scroller.scrollTo(conversation.working == nil ? last.id : Self.working, anchor: .bottom)
+                scroller.scrollTo(waiting ? Self.working : last.id, anchor: .bottom)
             }
         }
     }

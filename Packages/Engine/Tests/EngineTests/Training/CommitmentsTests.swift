@@ -71,7 +71,7 @@ private func done(_ day: Int, _ outcome: SessionOutcome = .done, minutes: Int = 
     let s = state(commitments: [commitment("minutes", target: 120)], workouts: [workout("w1", day: 3, minutes: 40)])
     let c = s.commitments.single
     let logs = [done(1, minutes: 30), done(2, .partial, minutes: 30)]
-    #expect(commitmentProgress(c, logs, outsideWorkouts(s, logs), days: london) == 85)
+    #expect(commitmentProgress(c, logs, unloggedWorkouts(s, logs), days: london) == 85)
 }
 
 /// A workout ending within three hours before a trained log is that session; a credited one counts as its log.
@@ -82,16 +82,16 @@ private func done(_ day: Int, _ outcome: SessionOutcome = .done, minutes: Int = 
     let logged = [done(1, loggedAtMs: ms(1, hour: 10))]
     #expect(outsideWorkouts(s, logged).map(\.id) == ["w2"])
     let c = s.commitments.single
-    #expect(commitmentProgress(c, logged, outsideWorkouts(s, logged), days: london) == 2)
+    #expect(commitmentProgress(c, logged, unloggedWorkouts(s, logged), days: london) == 2)
     #expect(settleCommitments(s, logged, now: at(4), days: london)?.single.status == .kept, "w3 is its own log")
 }
 
-@Test func kilometresAreWholeAndOnlyFromOutsideWorkouts() {
+@Test func kilometresAreWholeAndARunCreditedAsASessionIsStillRun() {
     let s = state(
         commitments: [commitment("km", target: 10)],
-        workouts: [workout("w1", day: 1, km: 4.6), workout("w2", day: 2, km: 5.3), workout("w3", day: 7, km: 9)])
+        workouts: [workout("w1", day: 1, km: 4.6), workout("w2", day: 2, km: 5.3, credit: "counts"), workout("w3", day: 7, km: 9)])
     let c = s.commitments.single
-    #expect(commitmentProgress(c, [done(1, minutes: 60)], outsideWorkouts(s, []), days: london) == 9)
+    #expect(commitmentProgress(c, [done(1, minutes: 60)], unloggedWorkouts(s, []), days: london) == 9)
 }
 
 extension Array {

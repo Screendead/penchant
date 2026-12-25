@@ -108,7 +108,11 @@ import Store
             coach.consent.ticked(.training), let due = due(journal, said: Set(conversation.messages.map(\.id) + said))
         else { return }
         speaking = true
-        defer { speaking = false }
+        conversation.opening = true
+        defer {
+            speaking = false
+            conversation.opening = false
+        }
         guard let blocks = await speak(due, conversation, coach) else { return }
         defaults.set([today: tried + 1], forKey: key)
         guard !blocks.isEmpty else { return }

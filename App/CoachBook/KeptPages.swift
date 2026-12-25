@@ -170,11 +170,11 @@ struct CommitmentSaid: Identifiable, Equatable {
 extension JournalModel {
     var commitmentsSaid: [CommitmentSaid] {
         let logs = sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
-        let outside = outsideWorkouts(coachState, logs)
+        let workouts = unloggedWorkouts(coachState, logs)
         let done = logs + creditFacts(coachState, days: days)
         return coachState.commitments.compactMap { c in
             guard let by = DayKey(parsing: c.by) else { return nil }
-            let now = commitmentStatus(c, done, outside, now: clock(), days: days)
+            let now = commitmentStatus(c, done, workouts, now: clock(), days: days)
             let unit = switch c.measure {
             case .minutes: " minutes"
             case .km: " km"

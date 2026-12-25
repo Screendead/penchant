@@ -5,7 +5,8 @@
 #   tools/render-screens.sh <dir> [name-prefix,...]     e.g. tools/render-screens.sh "$TMPDIR/renders" today,log
 #
 # One run at a time on this Mac: a second caller waits for the first, so parallel worktrees never run Simulators at
-# once. Simulator only; nothing here installs on a device. RENDER_DEVICE names another simulator (name or UDID).
+# once. Simulator only; nothing here installs on a device. RENDER_DEVICE names another simulator (name or UDID);
+# RENDER_JOBS limits how many files compile at once.
 set -euo pipefail
 
 [ $# -ge 1 ] || { echo "usage: tools/render-screens.sh <dir> [name-prefix,...]" >&2; exit 2; }
@@ -48,7 +49,7 @@ esac
 
 cd "$root"
 xcodegen generate --quiet
-TEST_RUNNER_RENDER_DIR="$out" TEST_RUNNER_RENDER_ONLY="$only" xcodebuild test \
+TEST_RUNNER_RENDER_DIR="$out" TEST_RUNNER_RENDER_ONLY="$only" xcodebuild test ${RENDER_JOBS:+-jobs "$RENDER_JOBS"} \
   -project Penchant.xcodeproj -scheme Penchant -destination "$destination" \
   -derivedDataPath build/dd -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm" \
   -only-testing:PenchantRenders CODE_SIGNING_ALLOWED=NO -quiet

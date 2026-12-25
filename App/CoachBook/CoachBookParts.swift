@@ -31,12 +31,12 @@ import Store
         let state = journal.coachState, days = journal.days, today = journal.today
         let now = journal.clock(), nowMs = Int64(now.timeIntervalSince1970 * 1000)
         let logs = journal.sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
-        let outside = outsideWorkouts(state, logs)
+        let workouts = unloggedWorkouts(state, logs)
         let done = logs + creditFacts(state, days: days)
         var o: [String: WireValue] = [:]
         let lately = today.adding(days: -settledDays).text
         o["commitments"] = rows(state.commitments.filter { $0.status == .open || ($0.settledOn ?? $0.by) >= lately }) { c in
-            let stands = commitmentStatus(c, done, outside, now: now, days: days)
+            let stands = commitmentStatus(c, done, workouts, now: now, days: days)
             return [
                 "id": .string(c.id), "what": .string(c.what), "by": .string(c.by), "measure": .string(c.measure.rawValue),
                 "target": .number(Double(c.target)), "have": .number(Double(stands.have)), "status": .string(stands.status.rawValue),
