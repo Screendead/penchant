@@ -50,7 +50,7 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 - **Check the coach by saying things to the app.** Using the three together on 2026-12-25 showed that the app on Jack's phone lost part
   of ordinary sentences ("2 coffees and a croissant" kept the croissant): the phone and the server each passed their own
   checks, and nothing had said a sentence through both. `tests/Coach/CoachLiveTrial.swift` now does, five conversations at a time. About
-  200 made-up sentences found that and some two dozen smaller faults, all fixed (#850 to #855 on `master`, the rest here). Run it before
+  200 made-up sentences found that and some two dozen smaller faults, all fixed (#850 to #857 on `master`, the rest here). Run it before
   calling any change to the coach or to logging done.
 - **Found by deleting an account that had used the coach** (2026-12-25). iOS's web cache kept the last message to the coach on the disk
   in plain text: the words, the photo, the journal parts and the sign-in token (Firebase Functions streams over `URLSession.shared`).
