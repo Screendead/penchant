@@ -125,16 +125,16 @@ struct KeptPage: View {
     }
 }
 
-/// What the person said they would do, on the plan: how far along it is, and letting it go.
+/// What the person said they would do, on the plan: how far along it is, and letting it go. One done early stays until its day.
 struct YouSaid: View {
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
-        let open = journal.openCommitments
-        if !open.isEmpty {
+        let said = journal.commitmentsSaid.filter { $0.status == .open || $0.status == .kept && $0.by >= journal.today }
+        if !said.isEmpty {
             VStack(alignment: .leading, spacing: Space.xs) {
                 GroupLabel("You said")
-                ForEach(open) { c in
+                ForEach(said) { c in
                     AdaptiveRow(spacing: Space.m) {
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(c.what).type(TypeScale.rowTitle).fixedSize(horizontal: false, vertical: true)
@@ -142,42 +142,51 @@ struct YouSaid: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
-                        QuietButton("Let go") { Task { await journal.run(CommitmentDrop.self, .init(commitmentId: c.id)) } }
-                            .accessibilityLabel("Let go of \(c.what)")
+                        if c.status == .open {
+                            QuietButton("Let go") { Task { await journal.run(CommitmentDrop.self, .init(commitmentId: c.id)) } }
+                                .accessibilityLabel("Let go of \(c.what)")
+                        }
                     }
                     .padding(.vertical, Space.xs)
                 }
-                if open.contains(where: \.countsWorkouts) { OutsideWorkoutsRow(onlyToConnect: true) }
+                if said.contains(where: { $0.status == .open && $0.countsWorkouts }) { OutsideWorkoutsRow(onlyToConnect: true) }
             }
             .padding(.top, Space.xl)
         }
     }
 }
 
-struct OpenCommitment: Identifiable, Equatable {
+struct CommitmentSaid: Identifiable, Equatable {
     let id: String
     let what: String
-    /// "1 of 3, by Sun 27 Dec".
+    let status: CoachState.CommitStatus
+    let by: DayKey
+    /// "1 of 3, by Sun 27 Dec", "Kept, 3 of 3".
     let stands: String
     /// Workouts outside the plan count towards it, so it waits on Apple Health.
     let countsWorkouts: Bool
 }
 
 extension JournalModel {
-    var openCommitments: [OpenCommitment] {
+    var commitmentsSaid: [CommitmentSaid] {
         let logs = sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
         let outside = outsideWorkouts(coachState, logs)
         let done = logs + creditFacts(coachState, days: days)
         return coachState.commitments.compactMap { c in
-            let stands = commitmentStatus(c, done, outside, now: clock(), days: days)
-            guard stands.status == .open else { return nil }
+            guard let by = DayKey(parsing: c.by) else { return nil }
+            let now = commitmentStatus(c, done, outside, now: clock(), days: days)
             let unit = switch c.measure {
             case .minutes: " minutes"
             case .km: " km"
             case .sessions, .workouts: ""
             }
-            let by = DayKey(parsing: c.by).map { $0 == today ? "today" : dayWords($0) } ?? c.by
-            return OpenCommitment(id: c.id, what: c.what, stands: "\(stands.have) of \(c.target)\(unit), by \(by)", countsWorkouts: c.measure != .sessions)
+            let have = "\(now.have) of \(c.target)\(unit)"
+            let stands = switch now.status {
+            case .open: "\(have), by \(by == today ? "today" : dayWords(by))"
+            case .kept: "Kept, \(have)"
+            case .broken: "Not kept, \(have)"
+            }
+            return CommitmentSaid(id: c.id, what: c.what, status: now.status, by: by, stands: stands, countsWorkouts: c.measure != .sessions)
         }
     }
 }

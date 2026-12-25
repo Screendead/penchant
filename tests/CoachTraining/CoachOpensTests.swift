@@ -118,7 +118,7 @@ import XCTest
         try await until { !journal.coachState.workouts.isEmpty }
         await RecordKeeper.keep(journal, nil)
         XCTAssertEqual(journal.coachState.workouts.map(\.activity), ["running"], "a session of the plan is not training outside it")
-        XCTAssertEqual(journal.openCommitments.map(\.stands).first?.hasPrefix("5 of 10 km"), true)
+        XCTAssertEqual(journal.commitmentsSaid.map(\.stands).first?.hasPrefix("5 of 10 km"), true)
 
         let told = CoachBookParts.book(journal, health: true)?.value, untold = CoachBookParts.book(journal, health: false)?.value
         XCTAssertEqual(told?["workouts"]?.array?.first?["km"]?.number, 5.2)

@@ -112,6 +112,7 @@ struct ProgressScreen: View {
                 weeks(report)
                 lifts(logs)
                 grades
+                said
                 medals(report)
             }
             .padding(.top, Space.l)
@@ -234,14 +235,34 @@ struct ProgressScreen: View {
         }
     }
 
+    /// What they said they would do, once its day is past or it is done, the newest first.
+    @ViewBuilder private var said: some View {
+        let settled = journal.commitmentsSaid.filter { $0.status != .open }.sorted { $0.by > $1.by }.prefix(6)
+        if !settled.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                RecordSection("What you said you'd do")
+                ForEach(settled) { c in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(c.what).type(TypeScale.label).multilineTextAlignment(.leading)
+                        Text(c.stands).type(TypeScale.bodyS, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .progressTile()
+        }
+    }
+
+    /// Medals and the coach's praise, the newest first.
     @ViewBuilder private func medals(_ report: RecordReport) -> some View {
         let held = journal.coachState.medals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
             + report.newMedals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
+            + journal.coachState.commendations.map { Held(id: "praise-\($0.week)", atMs: $0.atMs, detail: nil, praise: $0.title) }
         if !held.isEmpty {
             pairs(held.sorted { $0.atMs > $1.atMs }) { m in
                 VStack(alignment: .leading, spacing: Space.xxs) {
-                    RecordSection("Medal")
-                    Text(medalRule(m.id)?.title ?? m.id).type(TypeScale.label).multilineTextAlignment(.leading)
+                    RecordSection(m.praise == nil ? "Medal" : "Commended")
+                    Text(m.praise ?? medalRule(m.id)?.title ?? m.id).type(TypeScale.label).multilineTextAlignment(.leading)
                     Text(m.detail ?? journal.dayWords(journal.days.day(containing: Date(timeIntervalSince1970: Double(m.atMs) / 1000))))
                         .type(TypeScale.bodyS, .muted).multilineTextAlignment(.leading)
                 }
@@ -255,6 +276,7 @@ struct ProgressScreen: View {
         let id: String
         let atMs: Int64
         let detail: String?
+        var praise: String? = nil
     }
 
     /// Two across, a last odd one across the page.
