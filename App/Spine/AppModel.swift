@@ -195,6 +195,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     func eraseFinished() {
         appLock.forgetIfCleared()
         erasingUID = nil
+        settings = nil
         if person == nil { phase = .signedOut }
     }
 
@@ -202,6 +203,7 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// account goes on with it.
     func signInToFinishErase() {
         erasingUID = nil
+        settings = nil
         phase = .signedOut
     }
 
@@ -367,6 +369,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         // Before the key is asked for: an erase that began must finish, and its journal must not open.
         if backend.account?.pendingErase()?.uid == next.uid {
             erasingUID = next.uid
+            settings = SettingsModel(uid: next.uid, defaults: defaults)
             phase = .erasing
             return
         }
@@ -403,7 +406,8 @@ enum TrackArea: String, CaseIterable, Sendable {
         midnights = nil
         journal?.close()
         journal = nil
-        settings = nil
+        // Its look stays on the erase's pages, whose last one shows after the account has gone.
+        if erasingUID == nil { settings = nil }
         conversation?.stop()
         conversation = nil
         coach = nil
