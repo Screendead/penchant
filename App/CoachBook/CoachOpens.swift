@@ -77,6 +77,12 @@ import Store
         return due.first { !said.contains($0.id) }
     }
 
+    /// It asked them something today and they have said nothing since: a grade given now would talk over the answer.
+    static func waitsForAnAnswer(_ conversation: ConversationModel) -> Bool {
+        guard let last = conversation.messages.last, last.from == .coach, ["after-", "checkin-"].contains(where: last.id.hasPrefix) else { return false }
+        return conversation.journal.days.day(containing: last.at) == conversation.journal.today
+    }
+
     // MARK: Saying it
 
     /// Speaks as something comes due while the app is open, and at each return to it (`open`).
@@ -107,6 +113,7 @@ import Store
         guard !speaking, !busy(), conversation.working == nil, tried < perDay, coach.allowance.band.level == .plenty,
             coach.consent.ticked(.training), let due = due(journal, said: Set(conversation.messages.map(\.id) + said))
         else { return }
+        if case .week = due, waitsForAnAnswer(conversation) { return }
         speaking = true
         conversation.opening = true
         defer {

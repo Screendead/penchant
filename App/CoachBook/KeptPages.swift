@@ -66,6 +66,8 @@ struct CoachQuestionsFlow: View {
         @State var asked: [CoachState.IntakeQuestion]
         @State private var at = 0
         @Environment(Navigator.self) private var navigator
+        @Environment(JournalModel.self) private var journal
+        @Environment(ConversationModel.self) private var conversation
 
         var body: some View {
             FlowSteps(at) { at in
@@ -76,7 +78,23 @@ struct CoachQuestionsFlow: View {
             .onAppear { if asked.isEmpty { navigator.endFlow() } }
         }
 
-        private func go(to next: Int) { if asked.indices.contains(next) { at = next } else { navigator.endFlow() } }
+        private func go(to next: Int) {
+            if asked.indices.contains(next) { return at = next }
+            navigator.endFlow()
+            if next >= asked.count { tellTheCoach() }
+        }
+
+        /// Past the last one, the coach is told, so what they said goes into their kit and their plan.
+        private func tellTheCoach() {
+            Task {
+                // The coach is sent what the listener holds, and must read these as answered.
+                for _ in 0..<20 where journal.openQuestions.contains(where: { q in asked.contains { $0.id == q.id } }) {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                let given = journal.appState.intake.answers.contains { a in !a.answer.skipped && asked.contains { $0.id == a.id } }
+                if given { await conversation.send("I've answered your training questions.") }
+            }
+        }
     }
 }
 

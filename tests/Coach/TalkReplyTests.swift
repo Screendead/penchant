@@ -107,6 +107,19 @@ import XCTest
         XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
     }
 
+    /// Praise is the message: what the same reply changed comes under it.
+    func testPraiseLeadsWhatChanged() async throws {
+        let (journal, _, context) = await open(.switchBuild)
+        let reply = Reply(
+            text: "",
+            actions: [
+                action("day.note", ["day": .string(journal.today.text), "text": .string("Slept badly")]),
+                action("coach.commend", ["title": .string("Rain run"), "text": .string("6 km when staying in was easier.")]),
+            ])
+        let blocks = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context)
+        XCTAssertEqual(blocks.map { $0.did?.tool }, ["coach.commend", "day.note"], "\(blocks.map(\.kind))")
+    }
+
     /// "Dumbbells only, Mondays and Fridays", then a session with them: the second is checked against what the first wrote.
     func testAKitChangeCountsForTheNextAction() async throws {
         let (journal, _, context) = await open(.switchBuild)

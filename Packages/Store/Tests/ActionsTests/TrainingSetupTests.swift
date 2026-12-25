@@ -18,7 +18,8 @@ import Testing
     #expect(p.weekdays == [1, 3, 5] && p.trainAtMinute == 420 && p.cardio == .running && p.startWeek == 5)
     #expect(p.equipment == [.dumbbells, .gym] && p.birthYear == 1990 && p.startedOn == World.ctx().today.text)
 
-    _ = try await run.run(TrainingSetLoads.self, .init(dumbbells: [10, 2.5, 5, 5], pairs: true), ctx: World.ctx())
+    let loads = try await run.run(TrainingSetLoads.self, .init(dumbbells: [10, 2.5, 5, 5], pairs: true), ctx: World.ctx())
+    #expect(loads.words == "Dumbbells: pairs of 2.5, 5 and 10 kg.")
     _ = try await run.run(TrainingSetProfile.self, .init(weekdays: [2]), ctx: World.ctx(), confirmed: true)
     let changed = try #require(try await j.record(.trainingProfiles, id: "uid-1")?.opened)
     let after = try #require(TrainingProfile.read(changed))

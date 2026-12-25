@@ -212,7 +212,18 @@ public enum TrainingSetLoads: Action {
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
-        "Weights saved."
+        let said = [rackWords("Dumbbells", i.dumbbells, pairs: i.pairs == true, ctx), rackWords("Kettlebells", i.kettlebells, pairs: false, ctx)]
+            .compactMap { $0 }
+        return said.isEmpty ? "Weights saved." : said.joined(separator: ". ") + "."
+    }
+
+    /// "Dumbbells: pairs of 10, 14 and 20 kg"; nil for a rack this leaves alone.
+    private static func rackWords(_ name: String, _ kg: [Double]?, pairs: Bool, _ ctx: ActionContext) -> String? {
+        guard let kg else { return nil }
+        let given = Set(kg.filter { $0 > 0 }).sorted()
+        if given.isEmpty { return "No \(name.lowercased())" }
+        let each = given.map { $0.formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(ctx.locale)) }
+        return "\(name): \(pairs ? "pairs of " : "")\(each.formatted(.list(type: .and).locale(ctx.locale))) kg"
     }
 
     public static func words(_ code: RefusalCode) -> String? {

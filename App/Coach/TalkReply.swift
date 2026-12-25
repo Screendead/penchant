@@ -29,7 +29,10 @@ import Store
         var settings: [ProposedAction] = []
         var meals: [ReviewItem] = []
         var plan: [MealPlanEditMeal.Input] = []
-        let actions = reply.actions.map { ($0.tool, aliases.realIDs($0)) }
+        // A week's grade is the message, then its praise; what was settled to give it comes under them.
+        let first = [CoachGradeWeek.id.rawValue, CoachCommend.id.rawValue]
+        let ordered = first.flatMap { id in reply.actions.filter { $0.tool == id } } + reply.actions.filter { !first.contains($0.tool) }
+        let actions = ordered.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
         let shown = refs(journal)
         for (tool, real) in actions {

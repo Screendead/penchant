@@ -288,7 +288,9 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     var unseenWords: String? {
         guard unseenReply, let last = messages.last(where: { $0.from == .coach }) else { return nil }
         let said = last.blocks.compactMap { block -> String? in
-            switch block.kind {
+            // The receipt's own words name the week first, and the bar has no room to reach the grade.
+            if block.did?.tool == CoachGradeWeek.id.rawValue, let grade = block.did?.input["grade"]?.string { return "Your week: \(grade)" }
+            return switch block.kind {
             case .text(let words): words
             case .receipt(let words, _, false): words
             default: nil

@@ -57,6 +57,10 @@ import XCTest
         try await until { journal.coachState.checkIns.isEmpty }
         await CoachOpens.open(conversation, coach, defaults: defaults)
         XCTAssertEqual(transport.requests.count, 1)
+        // A week's grade would wait until they had answered.
+        XCTAssertTrue(CoachOpens.waitsForAnAnswer(conversation))
+        conversation.append(.person, [CoachBlock(.text("Steep"))])
+        XCTAssertFalse(CoachOpens.waitsForAnAnswer(conversation))
     }
 
     func testATurnThatFailsSaysNothingAndIsTriedAgain() async throws {
