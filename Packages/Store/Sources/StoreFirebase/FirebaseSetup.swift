@@ -34,6 +34,7 @@ public struct FirebaseHandles: @unchecked Sendable {
     public func reopened() -> FirebaseHandles {
         let next = Firestore.firestore(app: app)
         guard next !== firestore else { return self }
+        EndedFirestores.began(next)
         next.settings = FirebaseSetup.settings(target, persistent: persistent)
         return FirebaseHandles(app: app, auth: auth, firestore: next, target: target, persistent: persistent)
     }

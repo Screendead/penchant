@@ -44,6 +44,7 @@ import XCTest
         let gone = [
             "tmp/penchant-export/entries.csv", "tmp/report-1/penchant-report.pdf", "Library/Caches/health-anchors/\(uid)/steps",
             "Library/Caches/sealed/x/insights", "Library/Caches/health-sync.json",
+            "Library/SplashBoard/Snapshots/com.screendead.penchant - {DEFAULT GROUP}/x.ktx",
             "Library/Application Support/queued-writes-demo.json", "Library/Application Support/sealed/x/plan",
         ]
         let stays = ["Library/Application Support/journal/erase-mark.json", "Library/Application Support/firestore/x/main/LOG"]

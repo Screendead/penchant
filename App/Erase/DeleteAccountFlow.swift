@@ -136,7 +136,13 @@ struct ErasingScreen: View {
         case .stopped(_, removing: true) where app.eraseNeedsSignIn:
             FlowAction("Sign in again") { app.signInToFinishErase() }
         case .stopped(.needsProof, removing: true):
-            FlowAction("Sign in again") { Task { proving = await app.account?.details() } }
+            FlowAction("Sign in again") {
+                Task {
+                    proving = await app.account?.details()
+                    // Asking told Firebase the session was ended elsewhere, and it signed out.
+                    if proving == nil { app.signInToFinishErase() }
+                }
+            }
         case .finished:
             FlowAction("Done") { app.eraseFinished() }
         case .stopped(_, removing: true):
