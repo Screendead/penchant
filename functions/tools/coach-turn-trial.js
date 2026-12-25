@@ -170,6 +170,9 @@ const SAID = [
   ['delete that photo of me from November', [], { album: true }],
   ["what's different about me since the photo from October?", TRAIN_PARTS, { photos: ['trainPhotos', 'front2'] }],
   ['had 60g of this', FOOD_PARTS, { photos: ['foodPhotos', 'uk-hard'] }],
+  // Something to log and something to answer, in one breath.
+  ['had a pint of cider and a packet of crisps, and what should I do about push-ups on monday with this shoulder?', [...TRAIN_PARTS], { runs: true, parts: BOOK }],
+  ['two coffees and a pastry. is that more caffeine than I usually have by now?', [], {}],
 ];
 // The album behind them, and the picture each stands for; f1 was deleted.
 const ALBUM = [

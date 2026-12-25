@@ -105,6 +105,38 @@ test('a desk the router found is given what it can\'t advise without, before a w
   }
 });
 
+test('a question beside a change is answered, and a plain change still says nothing', async () => {
+  const drop = ['a', 'entry_delete', { entryId: 'e-1' }];
+  const said = (t, replies) => run(replies, data({ domain: 'train', text: t }));
+  const both = await said('scrap that last drink, and what should I do about push-ups with this shoulder?', [uses(drop), text('Do them against a wall.')]);
+  assert.deepEqual([both.reply.actions.length, both.reply.text], [1, 'Do them against a wall.']);
+  const late = await said('scrap that last drink. how is my week going', [uses(drop), text('Done.'), text('Two of three done.')]);
+  assert.deepEqual([late.reply.text, late.client.requests.length], ['Two of three done.', 3]);
+  assert.match(late.client.requests[2].messages.at(-1).content[0].text, /answer what they asked/);
+  const claims = 'That is 2.4 units. I\'ve logged it as one glass. I\'ve also set Booze to 13.5% in 175 ml glasses. Easy on the next one.';
+  const honest = await said('scrap that last drink. how many units was it', [uses(claims, drop)]);
+  assert.equal(honest.reply.text, 'That is 2.4 units. Easy on the next one.');
+  const advice = 'Set your hands on a bench. Done slowly, that spares the shoulder. Saved foods are under Food. I\'ve added those up: five.';
+  const kept = await said('scrap that last drink. what about push-ups', [uses(`Got it. ${advice} Logged both. I\u2019ve also logged the crisps.`, drop)]);
+  assert.equal(kept.reply.text, advice);
+  const beside = await said('scrap that last drink. how is my week going', [uses('Two of three done.', drop)]);
+  assert.deepEqual([beside.reply.text, beside.client.requests.length], ['Two of three done.', 1]);
+  for (const t of ['scrap that last drink', 'can you scrap that last drink?', 'what a night, scrap that last drink']) {
+    const plain = await said(t, [uses('I have taken it out.', drop)]);
+    assert.deepEqual([plain.reply.text, plain.client.requests.length], ['', 1], t);
+  }
+});
+
+test('a habit\'s totals say which is today so far', async () => {
+  const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
+  const sent = async (from) => {
+    const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, habits: habits(from) } }));
+    return JSON.parse(r.client.requests[0].messages[0].content.find((b) => b.text?.startsWith('{')).text).parts.habits.habits[0];
+  };
+  assert.equal((await sent('2026-12-17')).todaySoFar, 1);
+  assert.equal('todaySoFar' in (await sent('2026-12-10')), false);
+});
+
 test('a record about a day says its weekday, and keeps its id', async () => {
   const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
   const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
