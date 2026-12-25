@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import HealthKit
 import Store
 import XCTest
@@ -58,6 +59,13 @@ import XCTest
         keeper.start()
         await until { health.said.count >= 2 }
         XCTAssertTrue(health.said.allSatisfy { $0.hasPrefix("write ") && $0.hasSuffix("95.0") })
+
+        // The coach is told how the switch stands, for a habit that has one.
+        let sent = try XCTUnwrap(TalkParts.habits(days: 7, journal)?.value["habits"]?.array)
+        let plain = try XCTUnwrap(journal.habits.first { HealthWriteKind($0.strength) == nil })
+        func stands(_ habit: Habit) -> WireValue? { sent.first { $0["id"]?.string == habit.id }?["writtenToAppleHealth"] }
+        XCTAssertEqual(stands(coffee), .bool(true))
+        XCTAssertNil(stands(plain))
 
         let written = health.said.count
         let receipt = await journal.logOne(coffee)

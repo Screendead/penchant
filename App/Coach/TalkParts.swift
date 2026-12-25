@@ -99,6 +99,10 @@ import Store
             if let line = habit.line {
                 o["line"] = .object(["amount": .number(line.amount), "period": .string(line.period.rawValue)])
             }
+            // The switch is theirs alone to turn, so the coach is told how it stands.
+            if let health = journal.habitHealth, health.available, HealthWriteKind(habit.strength) != nil {
+                o["writtenToAppleHealth"] = .bool(health.isOn(habit))
+            }
             return .object(o)
         }
         let value = WireValue.object(["from": .string(first.text), "days": .number(Double(days)), "habits": .array(habits)])

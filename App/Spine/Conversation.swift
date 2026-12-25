@@ -717,8 +717,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         {
             var from = b
             if andItsQuestion, b > 0, case .text(let asked) = messages[m].blocks[b - 1].kind, asked.count < 60, asked.hasSuffix("?") { from = b - 1 }
-            messages[m].blocks.replaceSubrange(from...b, with: blocks)
-            watchExpiry(blocks)
+            var put = blocks
+            // "Logged." is for a reply with nothing else in it.
+            if andItsQuestion, messages[m].blocks.count > b - from + 1, case .text? = put.first?.kind { put.removeFirst() }
+            messages[m].blocks.replaceSubrange(from...b, with: put)
+            watchExpiry(put)
         } else {
             append(.coach, blocks)
         }
