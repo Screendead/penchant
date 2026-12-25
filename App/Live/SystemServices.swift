@@ -7,7 +7,8 @@ extension Services {
     @MainActor static var live: Services {
         Services(
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
-            crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink.shared, coach: LiveCoachCalls.forThisBuild,
+            crash: CrashReports(), health: HealthSource(), healthWriter: HealthWriter(), watch: PhoneWatchLink.shared,
+            coach: LiveCoachCalls.forThisBuild,
             reach: NetworkReach(), workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
             screenTime: ScreenTimeSource(), deviceOwner: LiveDeviceOwnerAuth(), diagnostics: LiveDiagnostics(),
             appLockStore: DefaultsAppLockStore(defaults: .standard))

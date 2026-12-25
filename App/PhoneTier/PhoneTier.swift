@@ -19,6 +19,8 @@ import Store
         if let blocks = Self.next(said, journal) { return PhoneReply(blocks) }
         if let blocks = Self.count(said, journal) { return PhoneReply(blocks) }
         if let blocks = Self.open(said) { return PhoneReply(blocks) }
+        // Before the parser, which would read the habit in "stop writing coffee to Health" as an entry.
+        if let blocks = Self.health(said, journal) { return PhoneReply(blocks) }
 
         let result = Self.parser(journal, context.settings).read(text, now: journal.clock())
         let wheels = Self.wheels(result)

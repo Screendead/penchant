@@ -8,6 +8,8 @@ public actor ActionRunner {
     public let journal: Journal
     let sealer: Sealer
     public nonisolated let shelf = UndoShelf()
+    /// Who hears of entries made and deleted, for what keeps a copy of them outside the journal (Apple Health).
+    public nonisolated let entryWrites = EntryWrites()
     private var busy: Set<Line> = []
     private var waiting: [Line: [CheckedContinuation<Void, Never>]] = [:]
 
@@ -124,7 +126,9 @@ public actor ActionRunner {
     }
 
     func write(_ writes: [DocumentWrite], action: String) async throws {
-        if !writes.isEmpty { try await journal.apply(writes, action: action) }
+        if writes.isEmpty { return }
+        try await journal.apply(writes, action: action)
+        entryWrites.heard(writes)
     }
 
     /// Takes back the change `token` names.
@@ -145,6 +149,24 @@ public actor ActionRunner {
         case .badQuantity: .amount
         case .badShape: .shape
         }
+    }
+}
+
+/// The entries each action made and deleted, told once the write is durable on this device.
+public final class EntryWrites: @unchecked Sendable {
+    private let lock = NSLock()
+    private var listener: (@Sendable (_ made: [String], _ deleted: [String]) -> Void)?
+
+    public func listen(_ listener: (@Sendable (_ made: [String], _ deleted: [String]) -> Void)?) {
+        lock.withLock { self.listener = listener }
+    }
+
+    func heard(_ writes: [DocumentWrite]) {
+        let entries = writes.filter { $0.collection == .activities }
+        let made = entries.filter { $0.op == .create }.map(\.id)
+        let deleted = entries.filter { $0.op == .delete }.map(\.id)
+        if made.isEmpty, deleted.isEmpty { return }
+        lock.withLock { listener }?(made, deleted)
     }
 }
 
