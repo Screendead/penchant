@@ -43,6 +43,39 @@ private enum Admin {
         return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["name"] != nil
     }
 
+    /// The path of every document either in its id or in a value naming `uid`, in every collection the server holds:
+    /// asked of the server, so a collection the app's own table lacks is found too.
+    static func naming(_ uid: String, under parent: String = "") async throws -> [String] {
+        var found: [String] = []
+        let listed = try await request("\(parent):listCollectionIds", method: "POST", body: ["pageSize": 300])
+        let ids = (try JSONSerialization.jsonObject(with: listed) as? [String: Any])?["collectionIds"] as? [String] ?? []
+        for id in ids {
+            var token = ""
+            repeat {
+                let data = try await request("\(parent)/\(id)?pageSize=300&showMissing=true&pageToken=\(token)", method: "GET")
+                let page = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+                for document in page["documents"] as? [[String: Any]] ?? [] {
+                    let path = "/" + (document["name"] as! String).components(separatedBy: "/documents/")[1]
+                    if document["fields"] != nil, "\(path) \(document["fields"]!)".contains(uid) { found.append(path) }
+                    if id == "households" { found += try await naming(uid, under: path) }
+                }
+                token = (page["nextPageToken"] as? String)?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            } while !token.isEmpty
+        }
+        return found
+    }
+
+    /// More than the sweep's page of 500, in one commit each.
+    static func putMany(_ count: Int, _ collection: String, owner: String) async throws {
+        let root = "projects/\(Emulators.projectID)/databases/(default)/documents"
+        for start in stride(from: 0, to: count, by: 400) {
+            let writes = (start..<min(start + 400, count)).map { i in
+                ["update": ["name": "\(root)/\(collection)/many\(i)-\(owner)", "fields": ["ownerID": ["stringValue": owner]]]]
+            }
+            _ = try await request(":commit", method: "POST", body: ["writes": writes])
+        }
+    }
+
     private static func users(_ call: String, _ body: [String: Any]) async throws -> [String: Any] {
         var r = URLRequest(
             url: URL(string: "http://\(Emulators.host):\(Emulators.authPort)/identitytoolkit.googleapis.com/v1/projects/\(Emulators.projectID)/accounts:\(call)")!)
@@ -211,7 +244,9 @@ struct EraseEmulatorTests {
         let b = try await Person.make("erase-b")
         try await seedJournal(a.uid)
         try await seedJournal(b.uid)
-        let bBefore = try await journalLeft(b.uid)
+        try await Admin.putMany(620, "activities", owner: a.uid)
+        let bBefore = try await Set(Admin.naming(b.uid))
+        #expect(try await Admin.naming(a.uid).count == 620 + EraseTable.ownedCollections.count + photos)
 
         let doorA = a.store.householdDoor(journalKey: a.key)
         let started = try await doorA.create()
@@ -224,8 +259,9 @@ struct EraseEmulatorTests {
 
         let outcome = await EraseRun(uid: a.uid, door: a.door(), marks: a.marks).run(appleCode: nil)
         #expect(outcome == .finished)
-        #expect(try await journalLeft(a.uid) == [:])
-        #expect(try await journalLeft(b.uid) == bBefore)
+        // The household is still b's: it keeps who started it.
+        #expect(try await Admin.naming(a.uid) == ["/households/\(started.hid)"])
+        #expect(try await Set(Admin.naming(b.uid)).isSuperset(of: bBefore))
         #expect(try await !Admin.exists("/householdInvites/\(unused.invite.inviteID)"))
         for shelf in ["summaries", "eveningSpans"] {
             #expect(try await !Admin.exists("/households/\(started.hid)/\(shelf)/\(a.uid)"), "\(shelf)")
