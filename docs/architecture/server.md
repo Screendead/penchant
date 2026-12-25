@@ -75,7 +75,8 @@ else).
     itself. A view is streamed as `{type: "block"}` as soon as it is made, and `ask` sends its chart beside its queries.
     `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
   - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
-    proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins.
+    proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins, and
+    with `tables3` what each habit costs. A figure (`stat`) is one cell, and a yes or no is counted before it is answered.
   - **A drink is one event** (`docs/fitness/one-event.md`; Jack, 2026-12-24: "it's also a food, so it has nutrients and
     amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
     that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
@@ -86,10 +87,18 @@ else).
   - `log` (`log_rows.js`) fills the phone's "Is this right?" card: entries, meals under Food, moods under Mood, weigh-ins. A
     wrong amount there is one tap to change and a missing row is never seen, so its rules ask for every row, where the
     older `readEntries` leaves out what it is unsure of, and its checks mend a row (a missing or future time, a note that is
-    not a quote, figures the phone would refuse) rather than drop it. What no row can hold (a workout, a question) goes to
-    talk with the whole message, as do words that record nothing. What a habit counts, and how much a bottle or a mug is, is
+    not a quote, figures the phone would refuse) rather than drop it. It gives every row itself and is never shown what the
+    phone made of the words (`parts.log.read`), since the card holds this answer's rows alone: told to leave those out, it
+    lost the coffees in "2 coffees and a croissant" (#853). What no row can hold (a workout, a question) goes to
+    talk with the whole message, as do words that record nothing ("my coffee is 95 mg a cup"). A phone that named `log`
+    itself must say it can follow (`moves1`): an older one would run the desk's reads as the log's. What a habit counts, and how much a bottle or a mug is, is
     one text (`COUNTING`) for `log` and every desk, and every desk can log an entry and a meal.
-    `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key.
+    `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key, those the phone had read in
+    part among them. It sees the server alone: `CoachLiveTrial` in the app's tests says sentences through the phone's own
+    code and accepts the cards, which is what found #853 and #854.
+  - **A habit's own facts** (what one holds, its size, price, limit, name) are set on the habit with `habit_edit` or
+    `habit_set_line`, never noted, and change nothing already logged. A drink's strength needs the size of one unless
+    `parts.habits` shows the habit has it; the phone keeps what was not said, and what its drinks are counted in.
   - **The coach's book.** `parts.remembered` (its notes) and `parts.coachBook` (commitments, check-ins, suggestions to buy,
     the last grades and praise) come with every talk turn, under the Training tick, and every desk can add to them (`BOOK`
     in `desks.js`). Workouts done outside the plan come from Apple Health, so they are a part of their own,
