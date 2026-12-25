@@ -178,9 +178,132 @@
         "additionalProperties": false
       }
     },
+    "coach.askQuestion": {
+      "policy": "now",
+      "refusals": ["full","locked","long","same","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": ["goals","history","health","body","activity","strength","diet","sleep","habits","schedule","kit","push","style","motivation","now"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["text","choice","multi","scale","number","yesNo"]
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-minUtf16": 1,
+              "x-maxUtf16": 60,
+              "x-refusal": "long"
+            },
+            "maxItems": 8
+          },
+          "low": {
+            "type": "integer",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "high": {
+            "type": "integer",
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "lowWord": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40,
+            "x-refusal": "long"
+          },
+          "highWord": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 40,
+            "x-refusal": "long"
+          },
+          "unit": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 20,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["section","kind","text"],
+        "additionalProperties": false
+      }
+    },
+    "coach.commend": {
+      "policy": "now",
+      "refusals": ["already_given","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 60,
+            "x-refusal": "long"
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 400,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["title","text"],
+        "additionalProperties": false
+      }
+    },
+    "coach.forget": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "noteId": {
+            "type": "string",
+            "pattern": "^m[0-9]{1,6}$",
+            "x-refusal": "gone"
+          }
+        },
+        "required": ["noteId"],
+        "additionalProperties": false
+      }
+    },
+    "coach.remember": {
+      "policy": "now",
+      "refusals": ["full","locked","long","same","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          },
+          "topic": {
+            "type": "string",
+            "enum": ["health","injury","body","food","schedule","preference","life","goal","other"]
+          }
+        },
+        "required": ["note","topic"],
+        "additionalProperties": false
+      }
+    },
     "coach.setRunsPlan": {
       "policy": "confirm",
-      "refusals": ["shape"],
+      "refusals": ["already","shape"],
       "input": {
         "type": "object",
         "properties": {
@@ -189,6 +312,135 @@
           }
         },
         "required": ["on"],
+        "additionalProperties": false
+      }
+    },
+    "coach.suggestPurchase": {
+      "policy": "now",
+      "refusals": ["already","cost","full","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 80,
+            "x-refusal": "long"
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 400,
+            "x-refusal": "long"
+          },
+          "basis": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          },
+          "costLow": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "cost"
+          },
+          "costHigh": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "cost"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "x-refusal": "cost"
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^ /]+\\.[^ ]*$",
+            "x-maxUtf16": 500
+          },
+          "price": {
+            "type": "number",
+            "maximum": 100000.0,
+            "x-refusal": "cost"
+          }
+        },
+        "required": ["item","why","basis","costLow","costHigh","currency"],
+        "additionalProperties": false
+      }
+    },
+    "coach.weeklyVerdict": {
+      "policy": "now",
+      "refusals": ["already_given","future","locked","long","shape","week_start"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "x-refusal": "week_start"
+          },
+          "grade": {
+            "type": "string",
+            "enum": ["A","B","C","D","F"]
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["week","grade","text"],
+        "additionalProperties": false
+      }
+    },
+    "commitment.drop": {
+      "policy": "now",
+      "refusals": ["closed","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "commitmentId": {
+            "type": "string",
+            "pattern": "^k[0-9]{1,6}$",
+            "x-refusal": "gone"
+          }
+        },
+        "required": ["commitmentId"],
+        "additionalProperties": false
+      }
+    },
+    "commitment.make": {
+      "policy": "now",
+      "refusals": ["amount","full","locked","long","past","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "measure": {
+            "type": "string",
+            "enum": ["sessions","workouts","minutes","km"]
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1500,
+            "x-refusal": "amount"
+          }
+        },
+        "required": ["what","by","measure","target"],
         "additionalProperties": false
       }
     },
@@ -1319,7 +1571,7 @@
           "id": {
             "type": "string",
             "pattern": "^(?:[a-z]+\\.[a-z][a-zA-Z0-9]{0,30}|c[0-9]{1,4})$",
-            "x-minUtf16": 3,
+            "x-minUtf16": 2,
             "x-maxUtf16": 40
           },
           "text": {
@@ -2691,6 +2943,28 @@
         "additionalProperties": false
       }
     },
+    "owed.writeOff": {
+      "policy": "now",
+      "refusals": ["locked","long","no_session","not_owed","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "owed": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["owed","why"],
+        "additionalProperties": false
+      }
+    },
     "plan.recordRetest": {
       "policy": "now",
       "refusals": ["already_given","amount","day","expired","future","locked","long","no_retest","shape"],
@@ -3375,6 +3649,65 @@
           }
         },
         "required": ["weekStart","sessions","why"],
+        "additionalProperties": false
+      }
+    },
+    "purchase.mark": {
+      "policy": "now",
+      "refusals": ["gone","locked","same","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string",
+            "pattern": "^p[0-9]{1,6}$",
+            "x-refusal": "gone"
+          },
+          "bought": {
+            "type": "boolean"
+          }
+        },
+        "required": ["purchaseId","bought"],
+        "additionalProperties": false
+      }
+    },
+    "reminder.coachCheckIn": {
+      "policy": "now",
+      "refusals": ["full","hour","locked","long","notice_words","past","per_day","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "topic": {
+            "type": "string",
+            "enum": ["session","week","food","general"]
+          },
+          "text": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 120,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["at","topic","text"],
+        "additionalProperties": false
+      }
+    },
+    "reminder.dropCoachCheckIn": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["at"],
         "additionalProperties": false
       }
     },
@@ -4176,6 +4509,33 @@
           }
         },
         "required": ["value","unit"],
+        "additionalProperties": false
+      }
+    },
+    "workout.credit": {
+      "policy": "now",
+      "refusals": ["already","gone","locked","logged","long","no_session","not_owed","shape","too_far"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "workoutId": {
+            "type": "string",
+            "pattern": "^w[0-9]{1,6}$",
+            "x-refusal": "gone"
+          },
+          "session": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{1,2}$",
+            "x-refusal": "no_session"
+          },
+          "why": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 200,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["workoutId","why"],
         "additionalProperties": false
       }
     }

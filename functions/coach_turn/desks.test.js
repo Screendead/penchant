@@ -385,3 +385,92 @@ test('the log line keeps the desk, the model and the trigger as codes', () => {
   const fields = { variant: 'breach', model: 'claude-opus-5-5', trigger: 'weekStart', ability: 'label' };
   assert.deepEqual(logFields({ ...fields, words: 'secret' }), fields);
 });
+
+// ------------------------------------------------ what the coach keeps, and when it speaks first
+
+const BOOK = {
+  ...PARTS,
+  remembered: [{ id: 'm1', topic: 'preference', note: 'Hates running', day: '2026-12-01' }],
+  coachBook: {
+    weekToGrade: '2026-12-07', grades: [{ week: '2026-11-30', grade: 'B' }], praise: [],
+    commitments: [{ id: 'k1', what: 'Three walks', by: '2026-12-20', measure: 'workouts', target: 3, have: 1, status: 'open' }],
+    checkIns: [{ at: '2026-12-20T18:00', ms: 1797789600000, topic: 'session', text: 'How did it go?', due: false }],
+    purchases: [{ id: 'p1', item: 'A mat', status: 'open', thisWeek: true }],
+  },
+  intake: { answers: [], coachQuestions: [{ id: 'c1', section: 'goals', kind: 'yesNo', q: 'Is the race still on?', state: 'open' }], finished: true },
+  logs: [{ id: 'log-1', day: '2026-12-19', title: 'Strength A' }],
+};
+const opening = (trigger) => data({ trigger, text: null, domain: undefined, parts: BOOK });
+const refusals = (r, i = 1) => answers(r, i).map((c) => (c.is_error ? c.content.match(/^refused: (\w+)/)?.[1] ?? c.content : 'ok'));
+
+test('a note is kept once, and dropped by an id it holds', async () => {
+  const r = await run([uses(
+    ['a', 'remember', { note: 'hates running ', topic: 'preference' }], ['b', 'remember', { note: 'Works nights Wed to Fri', topic: 'schedule' }],
+    ['c', 'forget', { noteId: 'm1' }], ['d', 'forget', { noteId: 'm9' }],
+  ), text('Which note?')], data({ parts: BOOK }));
+  assert.deepEqual(refusals(r), ['noted', 'ok', 'ok', 'gone']);
+  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['coach.remember', 'coach.forget']);
+});
+
+test('what they said they would do, and when it asks after them, stay inside the phone\'s limits', async () => {
+  const commit = (by, target) => ({ what: 'Sessions', by, measure: 'sessions', target });
+  const ask = (at, words = 'How did it go?') => ({ at, topic: 'session', text: words });
+  const r = await run([uses(
+    ['a', 'commit', commit('2026-12-27', 3)], ['b', 'commit', commit('2026-12-18', 3)], ['c', 'commit', commit('2026-12-27', 60)],
+    ['d', 'check_in_later', ask('2026-12-22T18:00')], ['e', 'check_in_later', ask('2026-12-20T09:00')], ['f', 'check_in_later', ask('2026-12-21T23:00')],
+    ['g', 'check_in_later', ask('2026-12-23T18:00', 'Any booze tonight?')], ['h', 'check_in_later', ask('2026-12-23T18:00', 'Did you do all 3?')],
+    ['i', 'cancel_check_in', { at: 1797789600000 }], ['j', 'cancel_check_in', { at: 5 }],
+  ), text('Which one?')], data({ parts: BOOK, domain: 'train' }));
+  assert.deepEqual(refusals(r), ['ok', 'commit_day', 'commit_target', 'ok', 'check_in_day', 'check_in_time', 'notice_words', 'notice_words', 'ok', 'gone']);
+  assert.equal(r.reply.actions.find((a) => a.tool === 'reminder.coachCheckIn').input.at, '2026-12-22T18:00:00+00:00');
+});
+
+test('a question of its own is asked once and answered under its id', async () => {
+  const r = await run([uses(
+    ['a', 'intake_answer', { id: 'c1', yes: true }], ['b', 'intake_answer', { id: 'c2', yes: true }],
+    ['c', 'ask_question', { section: 'goals', kind: 'yesNo', text: 'is the race still on?' }], ['d', 'ask_question', { section: 'goals', kind: 'choice', text: 'Which?', choices: ['10k'] }],
+    ['e', 'ask_question', { section: 'goals', kind: 'text', text: 'What would a good year look like?' }],
+    ['f', 'ask_question', { section: 'diet', kind: 'number', text: 'Meals a day, usually?', low: 1, high: 8 }],
+  ), text('Which race?')], data({ parts: BOOK, domain: 'train' }));
+  assert.deepEqual(refusals(r), ['ok', 'answer', 'asked', 'choices', 'ok', 'on_page']);
+});
+
+test('what is so already is not proposed again', async () => {
+  const bought = { ...BOOK, plan: { ...BOOK.plan, runsPlan: true }, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p1', item: 'A mat', status: 'bought', thisWeek: true }] } };
+  const r = await run([uses(['a', 'run_my_plan', { on: true }], ['b', 'purchase_answer', { purchaseId: 'p1', bought: true }], ['c', 'run_my_plan', { on: false }]), text('I run it already.')], data({ parts: bought, domain: 'train' }));
+  assert.deepEqual(refusals(r), ['already_so', 'already_so', 'ok']);
+});
+
+test('the week\'s verdict is asked for until it is given, once a week, and is the whole message', async () => {
+  const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'Two of three, and the long one in the rain. A B.' }];
+  const r = await run([text('Not bad.'), uses(grade('2026-11-30')), uses(grade('2026-12-14')), uses('There you go.', grade('2026-12-07'))], opening('weekReview'));
+  assert.match(r.client.requests[0].messages[0].content[1].text, /verdict on a week that is over/);
+  assert.equal(r.client.requests[0].model, VARIANTS.review.model);
+  assert.match(r.client.requests[1].messages.at(-1).content[0].text, /weekly_verdict/);
+  assert.deepEqual([refusals(r, 2), refusals(r, 3)], [['graded'], ['not_over']]);
+  assert.deepEqual([r.reply.text, r.reply.actions.map((a) => a.input.week), r.done.variant], ['', ['2026-12-07'], 'train']);
+});
+
+test('after a session it speaks first, in words, whatever else it does', async () => {
+  const note = ['a', 'remember', { note: 'Left knee sore on lunges', topic: 'injury' }];
+  const r = await run([uses('Twelve reps on every set, two more than Monday. Lunges are out until the knee settles.', note)], opening('afterSession'));
+  assert.match(r.client.requests[0].messages[0].content[1].text, /Debrief it now/);
+  assert.match(r.reply.text, /^Twelve reps/);
+  const mute = await run([uses(note), { stop_reason: 'end_turn', content: [] }, text('Twelve reps on every set.')], opening('checkInDue'));
+  assert.equal(mute.reply.text, 'Twelve reps on every set.');
+});
+
+test('the web opens with the buying guide, and only a page it found can be suggested', async () => {
+  const names = (req) => req.tools.map((t) => t.name);
+  const suggest = (id, url, item = '24 kg dumbbell') => [id, 'suggest_purchase', { item, why: 'You have reps left at 20 kg.', basis: 'Four sessions', costLow: 45, costHigh: 70, currency: 'GBP', price: 55, url }];
+  const found = uses(suggest('b', 'https://shop.example.com/other'), suggest('c', 'https://shop.example.com/db24'), suggest('d', 'https://shop.example.com/db24', 'a mat'));
+  found.content.unshift(
+    { type: 'server_tool_use', id: 's', name: 'web_search', input: { query: '24 kg dumbbell UK £' } },
+    { type: 'web_search_tool_result', tool_use_id: 's', content: [{ type: 'web_search_result', url: 'https://shop.example.com/db24', title: '24 kg dumbbell' }] },
+  );
+  const r = await run([uses(['a', 'open_guide', { names: ['buying'] }]), found, text('A 24 kg dumbbell, £55. You have had reps to spare at 20 for four sessions.')], data({ parts: BOOK, domain: 'train', text: 'what should I buy?' }));
+  assert.equal(names(r.client.requests[0]).includes('web_search'), false);
+  assert.equal(names(r.client.requests[1]).includes('web_search'), true);
+  assert.deepEqual(refusals(r, 2), ['page', 'ok', 'suggested']);
+  assert.equal(r.reply.actions[0].input.url, 'https://shop.example.com/db24');
+});
