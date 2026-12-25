@@ -146,6 +146,11 @@ const SAID = [
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'afterSession', runs: true, parts: BOOK }],
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'weekReview', runs: true, parts: BOOK }],
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'checkInDue', runs: true, parts: BOOK }],
+  // What is so already, or asked already, is said rather than proposed.
+  ['run my plan for me from now on', TRAIN_PARTS, { runs: true, parts: BOOK }],
+  ['what else do you need to know about me to train me properly? put the questions where I can answer them later', [...TRAIN_PARTS, 'intake'], { parts: BOOK }],
+  ['I bought it: Doorway pull-up bar', TRAIN_PARTS, { runs: true, parts: { ...BOOK, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p7', item: 'Doorway pull-up bar', status: 'bought', day: '2026-12-23', thisWeek: true }] } } }],
+  ["I'll run twenty k by sunday week, hold me to it", TRAIN_PARTS, { parts: BOOK }],
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 
