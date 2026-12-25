@@ -41,7 +41,7 @@ struct DeleteAccountFlow: View {
                 ) {
                     VStack(alignment: .leading, spacing: Space.xl) {
                         EraseList(title: "Goes", lines: EraseWords.whatGoes(inHousehold: inHousehold))
-                        EraseList(title: "Stays", lines: EraseWords.whatStays)
+                        EraseList(title: "Stays", lines: EraseWords.whatStays(habitsInHealth: app.journal?.writesHabitsToHealth ?? false))
                     }
                 }
             }
@@ -215,5 +215,7 @@ enum EraseWords {
 
     /// The confirm page's other list: what is the person's own and out of Penchant's hands. Everything Penchant writes to
     /// Apple Health belongs in its line.
-    static let whatStays = ["Files you exported", "Workouts in Apple Health"]
+    static func whatStays(habitsInHealth: Bool) -> [String] {
+        ["Files you exported", habitsInHealth ? "Workouts, drinks and caffeine in Apple Health" : "Workouts in Apple Health"]
+    }
 }
