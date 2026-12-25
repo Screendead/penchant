@@ -20,7 +20,8 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
 
     /// Nil when the bytes are no picture.
     init?(_ data: Data) {
-        for edge in [Self.longEdge, 1000, 700] {
+        // Words on a label survive a smaller picture better than a coarser one; only the noisiest goes past the third.
+        for edge in [Self.longEdge, 1000, 700, 500] {
             guard let image = Picture.sized(data, edge: edge) else { return nil }
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
@@ -32,7 +33,7 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
                 c.fill(CGRect(origin: .zero, size: size))
                 UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
             }
-            for quality in stride(from: 0.8, through: 0.4, by: -0.1) {
+            for quality in stride(from: 0.8, through: edge > 500 ? 0.4 : 0.1, by: -0.1) {
                 if let out = drawn.jpegData(compressionQuality: quality), out.count <= Self.mostBytes {
                     jpeg = out
                     return

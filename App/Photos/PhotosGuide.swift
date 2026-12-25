@@ -8,7 +8,7 @@ enum PhotosGuide {
             GuideEntry(
                 title: "Photos you've sent",
                 asks: ["photos", "my photos", "photos i sent", "photos i've sent", "old photos", "delete a photo", "send a photo"],
-                body: "The camera beside Coach's message box sends up to six photos. Each is kept sealed in your journal: tap one to share or delete it. All of them: Training › Settings › About you › Photos you've sent.",
+                body: "The camera beside Coach's message box sends up to six photos. Each is kept sealed in your journal: tap one to share or delete it. All of them: Training › Training settings › About you › Photos you've sent.",
                 target: .route(route))
         case .bodyPhotos:
             GuideEntry(
