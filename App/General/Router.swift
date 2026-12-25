@@ -57,7 +57,9 @@ import Foundation
     static let training: Set<String> = [
         "train", "training", "session", "sessions", "workout", "workouts", "exercise", "exercises", "gym", "dumbbell",
         "dumbbells", "kettlebell", "kettlebells", "squat", "squats", "deadlift", "deadlifts", "lifting", "reps", "sets", "cardio",
-        "mobility", "programme",
+        "mobility", "programme", "lunge", "lunges", "plank", "planks", "burpee", "burpees",
+        // Push-ups, pull-ups, sit-ups.
+        "ups",
     ]
     static let food: Set<String> = [
         "meal", "meals", "dinner", "dinners", "lunch", "lunches", "breakfast", "breakfasts", "protein", "calories", "recipe",

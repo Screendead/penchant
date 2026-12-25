@@ -236,9 +236,9 @@ struct StrengthFlow: View {
         VStack(alignment: .leading, spacing: Space.m) {
             WordFlow(spacing: Space.xs) {
                 ForEach(sizeChoices, id: \.self) { choice in
-                    WordChip("\(journal.number(choice)) ml", selected: choice == shownMl) { ml = choice }
+                    WordChip("\(journal.number(choice)) ml", selected: choice == shownMl, tight: true) { ml = choice }
                 }
-                WordChip("Other", selected: false, says: "Another size") {
+                WordChip("Other", selected: false, says: "Another size", tight: true) {
                     sizing = shownMl
                     step = .size
                 }

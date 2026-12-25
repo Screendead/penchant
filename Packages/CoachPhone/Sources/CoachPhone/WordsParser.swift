@@ -184,6 +184,15 @@ public struct WordsParser: Sendable {
         "ok", "okay", "easy", "quiet", "slow", "stuck", "sure", "seen", "safe", "soft", "sorry", "cross", "green",
         "heavy", "raw", "rough", "spent", "void", "loss", "lost", "hope", "trust", "fancy", "fun", "crush", "beat",
         "drawn", "blank", "empty", "fried", "moved", "warm", "good", "great", "alone", "tight", "hurt", "want", "lust",
+        // A drink's, a meal's or a session's ("cheeky pint", "pint of bitter"), or an answer to something ("alright", "nothing today").
+        "nothing", "whatever", "alright", "bitter", "sour", "salty", "cheeky", "blue", "bold", "bright", "boring", "chill", "chilled",
+        "cloudy", "fuzzy", "gentle", "intense", "lively", "merry", "mad", "neutral", "positive", "romantic", "silly", "snug", "steady",
+        "sunny", "tender", "jolly", "limp", "lesser", "love", "loved", "loving", "liking", "hate", "keen", "interested", "impressed",
+        "appreciated", "absorbed", "accepted", "achieved", "alert", "connected", "creative", "crushed", "deadline", "detached", "distant",
+        "doom", "driven", "dumped", "engaged", "entertained", "excluded", "exposed", "failure", "floored", "fond", "forgotten", "guarded",
+        "hanging", "hollow", "hooked", "hyper", "ignored", "included", "itchy", "overlooked", "pointless", "prickly", "protected",
+        "pumped", "pushed", "regret", "rested", "rushed", "secure", "settled", "shock", "stirred", "stretched", "stung", "surprise",
+        "tickled", "touched", "unexpected", "valued", "wanting", "warmed", "winning", "wiped", "wonder", "wounded",
     ]
     static let moodCues: Set<String> = ["felt", "feel", "feeling", "feels", "mood", "i'm", "im", "am", "was", "been"]
     static let moodQualifiers: Set<String> = [

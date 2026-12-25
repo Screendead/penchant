@@ -110,7 +110,7 @@ import SwiftUI
                 let label = fields["label"]?.string ?? ""
                 let value = cells.words(first, column: column)
                 // "2 coffees this week", but "Last drink: Wed 9 Dec, 21:00".
-                let when = if case .text = first { true } else { false }
+                let when = if case .text(let text) = first { DayKey(parsing: String(text.prefix(10))) != nil } else { false }
                 let words = label.isEmpty ? value : when ? "\(label.capitalizedFirst): \(value)" : "\(value) \(label)"
                 blocks.append(CoachBlock(.stat(words), id: block.id))
             default:
