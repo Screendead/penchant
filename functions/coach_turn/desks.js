@@ -28,7 +28,7 @@ const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or e
 const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
-  ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names.'],
+  ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names. What they say of the habit itself is set here: "my coffee is 95 mg a cup", "a glass is 175 ml at 13%" (strength: caffeineMg in unit mg; abv and servingMl in unit ukUnit, or the one parts.habits gives it), "it costs me 3.50".'],
   ['habit.setLine', 'habit_set_line', 'Set the line they want to stay under: amount for each period (day or week); amount null takes it away.'],
   ['habit.archive', 'habit_archive', 'Put a habit away: its entries stay.'],
   ['habit.unarchive', 'habit_unarchive', 'Bring an archived habit back.'],
@@ -51,9 +51,9 @@ const JOURNAL = [
 ];
 // The coach's own book, at every desk: what it keeps of them, and when it asks after them.
 const BOOK = [
-  ['coach.remember', 'remember', 'Keep a note about them for every later turn: note, one fact in plain words ("Can\'t stand running", "Works nights Wed to Fri"), and its topic.'],
+  ['coach.remember', 'remember', 'Keep a note about them for every later turn: note, one fact in plain words ("Can\'t stand running", "Works nights Wed to Fri"), and its topic. Never a habit\'s own strength, size, price or limit: that is habit_edit or habit_set_line.'],
   ['coach.forget', 'forget', 'Drop a note that no longer holds, by its id in parts.remembered.'],
-  ['reminder.coachCheckIn', 'check_in_later', 'Ask after them later: at (yyyy-MM-ddTHH:mm on their clock, 07:00 to 21:59, at most 14 days ahead, one a day), topic, and text, the one line their lock screen shows: no figure, no link, no habit\'s name.'],
+  ['reminder.coachCheckIn', 'check_in_later', 'Ask after them later: at (yyyy-MM-ddTHH:mm on their clock, 07:00 to 21:59, at most 14 days ahead, one a day; a bare hour is the next one that suits it, so "at 9" about tonight\'s drinks is 21:00), topic, and text, the one line their lock screen shows: no figure, no link, no habit\'s name.'],
   ['reminder.dropCoachCheckIn', 'cancel_check_in', 'Cancel a check-in of yours: at is its ms in parts.coachBook.checkIns.'],
   ['coach.askQuestion', 'ask_question', 'Ask a question of your own that they can answer now or later under About you, when a gap in what you know limits what you can do: section, kind, text; choices for choice and multi; low and high for scale and number. ' +
     'Two or more questions always go here, one call each, and never in prose: they come up as one card that is answered a page at a time. Each text is one short question that stands alone. ' +
@@ -266,6 +266,7 @@ function checkView(parts, card, actions) {
     changing: new Set(actions.filter((a) => /^entry\.(edit|delete)$/.test(a.tool)).map((a) => a.input.entryId)),
     zone: card.timeZone,
     habits: (card.habits ?? []).map((h) => h.name.trim().toLowerCase()),
+    strengths: new Map((parts.habits?.habits ?? []).map((h) => [h.id, h.strength])),
     sent: stringsIn(parts),
     setUp: parts.trainingNow?.setUp !== false || actions.some((a) => a.tool === 'training.setProfile'),
     morningCheck: parts.trainingNow?.morningCheck?.logID ?? null,
@@ -422,8 +423,14 @@ function refusalCode(tool, input, view) {
   switch (id) {
     case 'habit.create':
       return view.habits.includes(input.name.trim().toLowerCase()) ? 'same_name' : null;
-    case 'habit.edit':
-      return Object.keys(input).length < 2 ? 'shape' : null;
+    case 'habit.edit': {
+      if (Object.keys(input).length < 2) return 'shape';
+      const said = input.strength;
+      if (said == null || said.unit === 'mg') return null;
+      const has = view.strengths.get(input.habitId);
+      if (said.servingMl == null && has?.servingMl == null) return 'serving';
+      return said.unit === 'standardDrink' && said.drinkGrams == null && has?.unit !== 'standardDrink' ? 'grams' : null;
+    }
     case 'marker.add':
       return realDay(input.day) == null || input.name.trim() === '' ? 'shape' : null;
     case 'callIt.guess':
@@ -501,6 +508,8 @@ const HINTS = {
   follows: 'you already change that drink\'s entry, and its food follows',
   no_session: 'use a session\'s ref as parts.plan gives it',
   same_name: 'they already have a habit of that name',
+  serving: 'a drink\'s strength needs servingMl, the size of one as the habit counts it: a glass of wine 175, a pint 568, a can 440, a single 25',
+  grams: 'a standard drink needs its drinkGrams; in unit ukUnit it needs none',
   future: 'that day is still to come',
   off_menu: 'use an exercise id from the menu whose kit they have',
   week_start: 'weekStart must be one of parts.plan.weekStarts, and call_it is for this week\'s Monday',

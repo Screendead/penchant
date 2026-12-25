@@ -102,6 +102,7 @@ const DONE = new RegExp('^\\s*(?:' + [
   '(?:logged|noted|saved|added|recorded|updated|deleted|removed)(?=\\s+(?:the|your|both|it|that|those|them|as|an?|one|two|three|\\d+)\\b|\\s*[.,!:]|\\s*$)',
   '(?:done|got it)(?=\\s*[.,!:]|\\s*$)',
 ].join('|') + ')', 'i');
+const WHERE = /\b(where|how (?:do|can|would) i|open|show me|take me|go to|find)\b/i;
 const asksSomething = (text) => (text ?? '').split(CLAUSES).some((c) => QUESTION.test(c.trim()) && !REQUEST.test(c.trim()));
 
 const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
@@ -693,8 +694,9 @@ async function runTools(ctx, req, ability, short) {
   const missing = () => must != null && !actions.some((a) => a.tool === must);
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
-  // A photo looked at and noted has still to be answered, and replies to tap answer nothing by themselves.
-  const said = () => blocks.some((b) => b.type !== 'replies');
+  // A photo looked at and noted has still to be answered, replies to tap answer nothing by themselves, and a page to open
+  // answers only where something is.
+  const said = () => blocks.some((b) => b.type !== 'replies' && (b.type !== 'link' || WHERE.test(req.text ?? '')));
   const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];

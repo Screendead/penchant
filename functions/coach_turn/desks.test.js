@@ -127,6 +127,13 @@ test('a question beside a change is answered, and a plain change still says noth
   }
 });
 
+test('a page to open answers where something is, and nothing else', async () => {
+  const link = ['l', 'show_link', { route: 'settings.privacy', label: 'Privacy', style: 'chip' }];
+  const said = (t) => run([uses(link), text('Yes, it is on.')], data({ text: t }));
+  assert.equal((await said('where is my privacy page?')).reply.text, '');
+  assert.equal((await said('does my wine go into apple health?')).reply.text, 'Yes, it is on.');
+});
+
 test('a habit\'s totals say which is today so far', async () => {
   const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
   const sent = async (from) => {
@@ -514,6 +521,20 @@ test('log: what no row holds takes the whole message to its desk', async () => {
   const r = await run([routed('log', 'habits'), text(JSON.stringify(out)), text('Which did you run?')], req);
   assert.equal(r.done.ability, 'talk');
   assert.equal(r.done.variant, 'train');
+});
+
+test('a drink\'s strength needs the size of one, unless the habit has it', async () => {
+  const edit = (strength) => ['a', 'habit_edit', { habitId: 'h-booze', strength }];
+  const said = async (strength, has) => {
+    const parts = structuredClone(PARTS);
+    parts.habits.habits.find((h) => h.id === 'h-booze').strength = has;
+    const r = await run([uses(edit(strength)), text('How big is a glass?')], data({ parts, text: 'my booze is 14%' }));
+    return r.reply.actions.length === 1 ? 'taken' : answers(r)[0].content.split(':')[1].trim();
+  };
+  assert.equal(await said({ unit: 'ukUnit', abv: 14 }), 'serving');
+  assert.equal(await said({ unit: 'standardDrink', abv: 14, servingMl: 175 }), 'grams');
+  assert.equal(await said({ unit: 'ukUnit', abv: 14, servingMl: 175 }), 'taken');
+  assert.equal(await said({ unit: 'standardDrink', abv: 14 }, { unit: 'standardDrink', abv: 5, servingMl: 330, drinkGrams: 14 }), 'taken');
 });
 
 test('log: words that record nothing go on to talk, where the phone can follow', async () => {
