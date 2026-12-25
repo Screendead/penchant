@@ -6,8 +6,13 @@ import SwiftUI
 
 /// The coach's photos as pages, with made-up pictures drawn here.
 enum PhotoRenders {
-    @MainActor static var cases: [RenderCase] {
-        [
+    @MainActor static var cases: [RenderCase] { [("", nil), ("-neon", .neon), ("-terminal", .terminal)].flatMap(looks) }
+
+    @MainActor private static func looks(_ suffix: String, _ theme: Theme?) -> [RenderCase] {
+        func kept<V: View>(_ name: String, seed: PreviewJournal.Seed = .threeHabits, @ViewBuilder view: @escaping @MainActor (JournalModel) -> V) -> RenderCase {
+            RenderCase(name + suffix, seed: seed, theme: theme, prepare: { await album($0) }, view: view)
+        }
+        return [
             kept("photos-composer") { _ in
                 Attaching { Threaded([.person("How do I look?"), .coach(.text("Send me one from the front."))]) { CoachShell() } }
             },
@@ -25,10 +30,6 @@ enum PhotoRenders {
             kept("photos-delete") { _ in PhotoFlow(doc: "r3", among: ["r3"], deleting: true) },
             kept("photos-progress", seed: .switchBuild) { _ in ProgressScreen() },
         ]
-    }
-
-    @MainActor static func kept<V: View>(_ name: String, seed: PreviewJournal.Seed = .threeHabits, @ViewBuilder view: @escaping @MainActor (JournalModel) -> V) -> RenderCase {
-        RenderCase(name, seed: seed, prepare: { await album($0) }, view: view)
     }
 
     /// Labels, kit and a figure across three months; `lost` is in no album and no store.

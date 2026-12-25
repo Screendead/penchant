@@ -137,12 +137,14 @@ struct AttachedPhotos: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             AdaptiveRow(spacing: Space.m) {
                 Text("Sent to Claude, and kept sealed in your journal").type(TypeScale.bodyS, .muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 // With words the field has its own.
                 if conversation.draft.allSatisfy(\.isWhitespace) { Pill("Send", filled: true, action: send) }
             }
             .padding(.horizontal, Space.gutter)
         }
+        // It stands over the conversation: at the largest sizes it would leave none of it.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.top, Space.s)
     }
 

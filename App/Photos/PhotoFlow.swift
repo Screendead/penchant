@@ -78,7 +78,7 @@ private struct PhotoPage: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(alignment: .firstTextBaseline) {
+                AdaptiveRow(spacing: Space.xs) {
                     if let row {
                         Text("\(journal.photoDay(row.at)), \(journal.timeWords(row.at))").type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
                     }
@@ -86,7 +86,7 @@ private struct PhotoPage: View {
                     if among.count > 1, let n = among.firstIndex(of: at) { Text("\(n + 1) of \(among.count)").type(TypeScale.bodyS, .muted) }
                 }
                 if let note = row?.note { Text(note).type(TypeScale.bodyL, .muted).fixedSize(horizontal: false, vertical: true) }
-                HStack(spacing: Space.l) {
+                AdaptiveRow(spacing: Space.l) {
                     if case .jpeg(let bytes)? = state { Pill("Share", filled: false) { share(bytes) } }
                     if state == .unreached { Pill("Try again", filled: false) { Task { await journal.photos.read(at) } } }
                     if case .jpeg? = state { QuietButton("Delete", ink: .danger, action: delete) }
@@ -94,7 +94,10 @@ private struct PhotoPage: View {
                 }
                 .padding(.top, Space.s)
                 .frame(minHeight: Sizes.hitTarget)
+                .fixedSize(horizontal: false, vertical: true)
             }
+            // The photo is the page: its words leave it at least half.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Space.gutter)
             .padding(.bottom, Space.m)
