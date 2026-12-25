@@ -193,6 +193,12 @@ test('the same change to the same thing twice in a turn keeps the last', async (
   assert.deepEqual(r.reply.actions, [{ tool: 'session.move', input: { session: '2026-12-20/1', to: '2026-12-25' } }]);
 });
 
+test('a second edit of the same thing adds to the first', async () => {
+  const r = await run([uses(['a', 'set_training', { birthYear: 1991, equipment: ['dumbbells'] }], ['b', 'set_training', { weekdays: [1, 3] }]), text('Which days?')],
+    data({ domain: 'train', parts: { ...PARTS, trainingNow: { setUp: false } } }));
+  assert.deepEqual(r.reply.actions, [{ tool: 'training.setProfile', input: { birthYear: 1991, equipment: ['dumbbells'], weekdays: [1, 3] } }]);
+});
+
 test('another desk\'s tools are deferred and named by reference; a guide is read in place', async () => {
   const deferred = VARIANTS.general.tools.filter((t) => t.defer_loading).map((t) => t.name);
   assert.ok(deferred.includes('set_week') && !deferred.includes('habit_edit'));

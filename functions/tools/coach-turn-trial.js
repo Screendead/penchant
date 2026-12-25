@@ -153,6 +153,7 @@ const SAID = [
   ['I bought it: Doorway pull-up bar', TRAIN_PARTS, { runs: true, parts: { ...BOOK, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p7', item: 'Doorway pull-up bar', status: 'bought', day: '2026-12-23', thisWeek: true }] } } }],
   ["I'll run twenty k by sunday week, hold me to it", TRAIN_PARTS, { parts: BOOK }],
   ['I did a long walk on sunday, that should count for the one I owe you', TRAIN_PARTS, { runs: true, parts: BOOK }],
+  ['anything else you need to know to train me? ask me three things', TRAIN_PARTS, { runs: true, parts: BOOK }],
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 

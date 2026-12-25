@@ -508,6 +508,9 @@ const SUBJECT = {
   'entry.delete': ['entryId'], 'meal.fix': ['mealId'], 'meal.delete': ['mealId'], 'day.note': ['day'], 'food.save': ['name'], 'food.edit': ['food'],
 };
 
+// These say only what changes, so a second one to the same thing adds to the first.
+const EDITS = new Set(['training.setProfile', 'training.setLoads', 'habit.edit', 'entry.edit', 'meal.fix', 'food.edit']);
+
 function propose(turn, call, no) {
   const { req, spec, actions, today } = turn;
   const act = (spec.actionTools ?? []).find((t) => t.name === call.name);
@@ -527,7 +530,7 @@ function propose(turn, call, no) {
   // The same change to the same thing again in one turn is a correction, and takes the first one's place.
   const target = SUBJECT[act.id];
   const again = target ? actions.findIndex((a) => a.tool === act.id && target.every((k) => a.input[k] === input[k])) : -1;
-  if (again >= 0) actions.splice(again, 1);
+  const first = again >= 0 ? actions.splice(again, 1)[0].input : null;
   // A drink's entry carries its food with it, so a change to the food alone, made before, gives way.
   if (act.id === 'entry.edit' || act.id === 'entry.delete') {
     const food = view.twins.filter((t) => t.entryId === input.entryId).map((t) => t.mealId);
@@ -535,7 +538,7 @@ function propose(turn, call, no) {
       if (/^meal\.(fix|delete)$/.test(actions[i].tool) && food.includes(actions[i].input.mealId)) actions.splice(i, 1);
     }
   }
-  actions.push({ tool: act.id, input });
+  actions.push({ tool: act.id, input: EDITS.has(act.id) ? { ...first, ...input } : input });
   return { content: proposed };
 }
 
