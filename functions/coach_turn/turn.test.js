@@ -417,7 +417,7 @@ test('log reads parts.log as the phone sends it and proposes entry.log in the re
   assert.deepEqual(Object.keys(e.input), ['habit', 'amount', 'date', 'time', 'note', 'tags']);
   assert.equal(e.input.habit, 60);
   assert.equal(e.input.note, 'after the gym');
-  assert.match(r.client.requests[0].messages[0].content, /Already read/);
+  assert.doesNotMatch(JSON.stringify(r.client.requests[0]), /already read|leftover/i);
   assert.deepEqual(r.client.requests[0].output_config.format.schema.properties.entries.items.properties.habit.enum, [60]);
   const bad = data({ ability: 'log', parts: { log: logPart({ dates: [{ date: '2026-12-19', weekday: 'Monday' }] }) } });
   assert.equal((await run({ reqData: bad })).result.done.reason, 'invalid');

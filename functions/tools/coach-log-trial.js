@@ -3,7 +3,7 @@
 // Says everyday logging sentences to coachTurn and scores what it would log: every habit the words name is there in the
 // right amount, nothing is logged that was not said, the food is there too, and what a habit counts that is eaten or drunk
 // is one row with its figures, never two. Prints each miss and the share right.
-// Run: ANTHROPIC_API_KEY=... UAT_SPEND_FILE=... UAT_SPEND_CAP_USD=2 node functions/tools/coach-log-trial.js [times] [only words containing]
+// Run: ANTHROPIC_API_KEY=... UAT_SPEND_FILE=... UAT_SPEND_CAP_USD=2 node functions/tools/coach-log-trial.js [times] [only words containing, or --read]
 
 const Anthropic = require('@anthropic-ai/sdk');
 const { say } = require('./coach-turn-trial.js');
@@ -13,9 +13,12 @@ const set = (...rows) => rows.map(([name, unit, category]) => [`h-${name}`, name
 const DRINKS = set(['Booze', 'drinks', 'alcohol'], ['Coffee', 'cups', 'caffeine'], ['Vapes', 'puffs', 'nicotine']);
 const GLASSES = set(['Wine', 'glasses', 'alcohol'], ['Beer', 'pints', 'alcohol'], ['Coffee', 'cups', 'caffeine']);
 const UNITS = set(['Alcohol', 'units', 'alcohol'], ['Cigarettes', 'cigarettes', 'nicotine'], ['Sweets', 'portions', 'sugar']);
+const SMOKES = set(['Cigarettes', 'cigarettes', 'nicotine'], ['Coffee', 'cups', 'caffeine']);
 const CANS = set(['Weed', 'joints', 'cannabis'], ['Energy drinks', 'cans', 'caffeine'], ['Chocolate', 'bars', 'sugar']);
 
-// [words, habits, {habit: amount or [least, most]}, foods as patterns, {day: days back, now: said as just had, did: another action it needs}]
+// [words, habits, {habit: amount or [least, most]}, foods as patterns, {day: days back, now: said as just had, did: another action
+// it needs, note: what the entry's note must hold, read: [[habit by number, amount]] and left: the words the phone could not
+// place, for a message it read in part and sent straight to the step}]
 const SAID = [
   ['A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)', DRINKS, { Booze: 1 }, [/ginger|biscuit/i], { now: true }],
   ['A mug of hot spiced wine and some ginger biscuits (3 or 4 little ones)', GLASSES, { Wine: 1 }, [/ginger|biscuit/i]],
@@ -76,6 +79,17 @@ const SAID = [
   ['bout 20 puffs n a red bull', DRINKS, { Vapes: 20, Coffee: [0, 1] }, []],
   ['had some wine and a couple slices of pizza at Mias, feeling good', GLASSES, { Wine: 1 }, [/pizza/i], { did: 'mood.log' }],
   ['mug of mulled wine 🎄 and i am knackered', DRINKS, { Booze: 1 }, [], { did: 'mood.log' }],
+  ['Had 2 coffees after the gym', DRINKS, { Coffee: 2 }, [], { read: [[2, 2]], left: ['after the gym'], note: /after the gym/i }],
+  ['2 coffees and a croissant', DRINKS, { Coffee: 2 }, [/croissant/i], { read: [[2, 2]], left: ['a croissant'] }],
+  ["had a glass of wine with dinner at Tom's", GLASSES, { Wine: 1 }, [], { read: [[1, 1]], left: ["at Tom's"], note: /tom's/i }],
+  ['3 cigs and a coffee this morning waiting for the bus', SMOKES, { Cigarettes: 3, Coffee: 1 }, [], { read: [[1, 3], [2, 1]], left: ['waiting for the bus'], note: /waiting for the bus/i }],
+  ['one coffee and a big glass of red watching telly', GLASSES, { Coffee: 1, Wine: [1, 2] }, [], { read: [[3, 1]], left: ['big glass of red watching telly'] }],
+  ['2 beers and a kebab last night, feeling rough', DRINKS, { Booze: 2 }, [/kebab/i], { day: 1, read: [[1, 2]], back: 1, left: ['a kebab', 'rough'], did: 'mood.log' }],
+  ['had a flat white and a chocolate brownie', DRINKS, { Coffee: 1 }, [/brownie/i], { read: [[2, 1]], left: ['a', 'chocolate brownie'] }],
+  ['smoked 3 cigarettes, stressed about work', SMOKES, { Cigarettes: 3 }, [], { read: [[1, 3]], left: ['stressed about work'] }],
+  ['2 pints at the pub with the lads yesterday', GLASSES, { Beer: 2 }, [], { day: 1, read: [[2, 2]], back: 1, left: ['at the pub with the lads'], note: /pub|lads/i }],
+  ["another coffee because I'm knackered", DRINKS, { Coffee: 1 }, [], { read: [[2, 1]], left: ["because I'm knackered"] }],
+  ['4 puffs outside work', DRINKS, { Vapes: 4 }, [], { read: [[3, 4]], left: ['outside work'], note: /outside work/i }],
 ];
 
 function misses(want, foods, extra, habits, r) {
@@ -110,6 +124,7 @@ function misses(want, foods, extra, habits, r) {
   if (when.some((w) => w.slice(0, 10) !== day && /^\d{4}/.test(w))) out.push(`on ${when}, not ${day}`);
   if (extra?.now && when.some((w) => w.slice(11) < '18:50')) out.push(`at ${when}, not now`);
   if (extra?.did && !r.actions.some((a) => a.tool === extra.did)) out.push(`no ${extra.did}`);
+  if (extra?.note && !logs.some((e) => extra.note.test(e.item ? e.item.counts.map((c) => c.note).join() : e.note))) out.push(`no note of ${extra.note.source}`);
   return out;
 }
 
@@ -118,7 +133,7 @@ async function main() {
   const only = process.argv[3]?.toLowerCase();
   const meter = new SpendMeter({ file: process.env.UAT_SPEND_FILE, cap: Number(process.env.UAT_SPEND_CAP_USD ?? 2), log: () => {} });
   const client = metered(new Anthropic({ maxRetries: 6 }), 'trial', meter);
-  const runs = SAID.filter(([w]) => !only || w.toLowerCase().includes(only)).flatMap((s) => Array.from({ length: times }, () => s));
+  const runs = SAID.filter(([w, , , , extra]) => !only || (only === '--read' ? extra?.read : w.toLowerCase().includes(only))).flatMap((s) => Array.from({ length: times }, () => s));
   const before = meter.read().totalUsd;
   const lines = [];
   let right = 0;
@@ -126,8 +141,13 @@ async function main() {
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (next < runs.length) {
       const [words, habits, want, foods, extra] = runs[next++];
-      const r = await say([words, [], { habits }], client, meter);
-      const wrong = r.reason === 'ok' || Object.keys(want).length + foods.length === 0 ? misses(want, foods, extra, habits, r) : [`${r.reason} ${r.api ?? ''}`];
+      const day = new Date(Date.UTC(2026, 11, 23) - (extra?.back ?? 0) * 86400000).toISOString().slice(0, 10);
+      const read = extra?.read && {
+        reason: 'unreadWords', named: [], unread: extra.left, addHabit: null,
+        entries: extra.read.map(([habit, amount]) => ({ habit, amount, date: day, time: extra.back ? '21:00' : '19:05' })),
+      };
+      const r = await say([words, [], { habits, read }], client, meter);
+      const wrong = r.reason === 'ok' || !extra?.did && Object.keys(want).length + foods.length === 0 ? misses(want, foods, extra, habits, r) : [`${r.reason} ${r.api ?? ''}`];
       if (wrong.length === 0) right++;
       else lines.push(`"${words}" [${habits.map(([, n, u]) => `${n} in ${u}`).join(', ')}] ${r.ability}: ${wrong.join('; ')}`);
     }
