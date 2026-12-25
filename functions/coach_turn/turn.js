@@ -12,7 +12,7 @@ const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const {
-  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
+  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, MOVES_CAP, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
   withoutImages,
 } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -224,7 +224,8 @@ function todayNamed(value, day) {
 }
 
 function firstMessage(req) {
-  const parts = withoutImages(req.parts);
+  // `log` is the logging step's own copy of the words, with what the phone made of them.
+  const { log: _, ...parts } = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.
@@ -450,9 +451,11 @@ async function runStructured(ctx, req, ability) {
     // The review card is built on the phone from these actions.
     const { rows, dropped, rest } = logRows(out, logInput, { ...ctx, view: checkView(req.parts, req.card, []) });
     ctx.stats.dropped += dropped;
-    // What no row can hold, or words that record nothing, go to a desk, which logs it all in one go.
+    // What no row can hold, or words that record nothing ("my coffee is 95 mg a cup"), go to a desk, which does it all in one
+    // go. What the phone read whole stays here: it logs that itself when this finds nothing.
     if (rows.length === 0 || rest != null) {
-      if (ctx.stats.routed && !ctx.handedOff) {
+      const moves = ctx.stats.routed || (logInput.read != null && req.caps.includes(MOVES_CAP));
+      if (moves && !ctx.handedOff) {
         ctx.domain = rest ?? ctx.domain;
         return { handOff: 'talk' };
       }
@@ -628,7 +631,8 @@ const DESK_PARTS = {
   food: ['meals', 'foods', 'aim', 'kitchen', 'household', 'shopping', 'intake'],
 };
 function unread(req, variant) {
-  const own = DESK_PARTS[variant];
+  // A message that came here from the logging step brought nothing else, and a habit is changed by its id.
+  const own = DESK_PARTS[variant] ?? (req.parts.log === undefined ? null : ['habits']);
   if (own == null || req.trigger !== 'message' || own.some((p) => p in req.parts)) return [];
   if (variant === 'train' && req.parts.trainingNow?.setUp === false) return [];
   return own.filter((p) => !(p in req.parts) && req.card.areas.includes(PART_AREAS[p]));

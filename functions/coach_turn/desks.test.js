@@ -516,6 +516,22 @@ test('log: what no row holds takes the whole message to its desk', async () => {
   assert.equal(r.done.variant, 'train');
 });
 
+test('log: words that record nothing go on to talk, where the phone can follow', async () => {
+  const log = {
+    mode: 'days', text: 'my coffee is 95 mg a cup', now: '2026-12-19T12:00', dates: [{ date: '2026-12-19', weekday: 'Saturday' }],
+    habits: [{ id: 1, name: 'Coffee', unit: 'cups', unit_one: 'cup' }],
+    read: { reason: 'unreadWords', entries: [{ habit: 1, amount: 95 }], named: [], unread: ['is'], addHabit: null },
+  };
+  const nothing = text(JSON.stringify({ entries: [], meals: [], moods: [], weighIns: [], rest: 'journal' }));
+  const said = (extra) => data({ ability: 'log', domain: undefined, text: log.text, parts: { log }, ...extra });
+  const { result: on } = await run([nothing], said());
+  assert.deepEqual([on.ability, on.tools.map((t) => t.input.part)], ['talk', ['habits']]);
+  assert.doesNotMatch(JSON.stringify(decodeCarry(on.carry)), /unreadWords/);
+  const stay = async (extra) => (await run([nothing], said(extra))).done.reason;
+  assert.equal(await stay({ caps: CAPS.filter((c) => c !== 'moves1') }), 'unclear');
+  assert.equal(await stay({ parts: { log: { ...log, read: null } } }), 'unclear');
+});
+
 test('the log line keeps the desk, the model and the trigger as codes', () => {
   const fields = { variant: 'breach', model: 'claude-opus-5-5', trigger: 'weekStart', ability: 'label' };
   assert.deepEqual(logFields({ ...fields, words: 'secret' }), fields);
