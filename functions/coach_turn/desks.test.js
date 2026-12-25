@@ -430,8 +430,15 @@ test('a question of its own is asked once and answered under its id', async () =
     ['a', 'intake_answer', { id: 'c1', yes: true }], ['b', 'intake_answer', { id: 'c2', yes: true }],
     ['c', 'ask_question', { section: 'goals', kind: 'yesNo', text: 'is the race still on?' }], ['d', 'ask_question', { section: 'goals', kind: 'choice', text: 'Which?', choices: ['10k'] }],
     ['e', 'ask_question', { section: 'goals', kind: 'text', text: 'What would a good year look like?' }],
+    ['f', 'ask_question', { section: 'diet', kind: 'number', text: 'Meals a day, usually?', low: 1, high: 8 }],
   ), text('Which race?')], data({ parts: BOOK, domain: 'train' }));
-  assert.deepEqual(refusals(r), ['ok', 'answer', 'asked', 'choices', 'ok']);
+  assert.deepEqual(refusals(r), ['ok', 'answer', 'asked', 'choices', 'ok', 'on_page']);
+});
+
+test('what is so already is not proposed again', async () => {
+  const bought = { ...BOOK, plan: { ...BOOK.plan, runsPlan: true }, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p1', item: 'A mat', status: 'bought', thisWeek: true }] } };
+  const r = await run([uses(['a', 'run_my_plan', { on: true }], ['b', 'purchase_answer', { purchaseId: 'p1', bought: true }], ['c', 'run_my_plan', { on: false }]), text('I run it already.')], data({ parts: bought, domain: 'train' }));
+  assert.deepEqual(refusals(r), ['already_so', 'already_so', 'ok']);
 });
 
 test('the week\'s verdict is asked for until it is given, once a week, and is the whole message', async () => {

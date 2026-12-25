@@ -303,7 +303,7 @@
     },
     "coach.setRunsPlan": {
       "policy": "confirm",
-      "refusals": ["shape"],
+      "refusals": ["already","shape"],
       "input": {
         "type": "object",
         "properties": {

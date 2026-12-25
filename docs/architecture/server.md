@@ -90,8 +90,10 @@ else).
     one text (`COUNTING`) for `log` and every desk, and every desk can log an entry and a meal.
     `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key.
   - **The coach's book.** `parts.remembered` (its notes) and `parts.coachBook` (commitments, check-ins, suggestions to buy,
-    the last grades and praise, training outside the plan) come with every talk turn, under the Training tick, and every
-    desk can add to them (`BOOK` in `desks.js`). The limits are the older coach's and the phone holds the same ones: eighty
+    the last grades and praise) come with every talk turn, under the Training tick, and every desk can add to them (`BOOK`
+    in `desks.js`). Workouts done outside the plan come from Apple Health, so they are a part of their own,
+    `parts.outsideTraining`, under the Health tick; `credit_workout` counts one of them. A commitment's `have` is the app's
+    own count and counts them either way, as the older app's does. The limits are the older coach's and the phone holds the same ones: eighty
     notes, five commitments within four weeks, three check-ins (one a day, 07:00 to 21:59, words with no figure, link or
     habit's name), one grade and one commendation a week, two suggestions a week. `desks.js` refuses with a way to mend it.
   - **Speaking first.** `afterSession`, `weekReview` (Opus, ends with `weekly_verdict`) and `checkInDue` carry no text; what

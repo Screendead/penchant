@@ -68,8 +68,9 @@ const BOOK = {
     weekToGrade: '2026-12-14', grades: [{ week: '2026-12-07', grade: 'C' }], praise: [],
     commitments: [{ id: 'k1', what: 'Three walks by the end of the week', by: '2026-12-27', measure: 'workouts', target: 3, have: 1, status: 'open' }],
     checkIns: [{ at: '2026-12-23T18:30', ms: Date.UTC(2026, 11, 23, 18, 30), topic: 'session', text: 'How are the legs after the squats?', due: true }],
-    purchases: [{ id: 'p1', item: 'An exercise mat', status: 'open', day: '2026-12-16' }], workouts: [{ id: 'w1', day: '2026-12-20', activity: 'Walk', minutes: 50, km: 4.6 }],
+    purchases: [{ id: 'p1', item: 'An exercise mat', status: 'open', day: '2026-12-16' }],
   },
+  outsideTraining: [{ id: 'w1', day: '2026-12-20', activity: 'walking', minutes: 50, km: 4.6 }],
   ledger: [
     { ref: '2026-12-15/1', title: 'Strength A', outcome: 'done' }, { ref: '2026-12-17/1', title: 'Easy walk', outcome: 'missed', skip: 'owed' }, { ref: '2026-12-19/1', title: 'Strength B', outcome: 'done' },
   ],
@@ -146,6 +147,12 @@ const SAID = [
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'afterSession', runs: true, parts: BOOK }],
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'weekReview', runs: true, parts: BOOK }],
   [null, TRAIN_PARTS, { ability: 'talk', trigger: 'checkInDue', runs: true, parts: BOOK }],
+  // What is so already, or asked already, is said rather than proposed.
+  ['run my plan for me from now on', TRAIN_PARTS, { runs: true, parts: BOOK }],
+  ['what else do you need to know about me to train me properly? put the questions where I can answer them later', [...TRAIN_PARTS, 'intake'], { parts: BOOK }],
+  ['I bought it: Doorway pull-up bar', TRAIN_PARTS, { runs: true, parts: { ...BOOK, coachBook: { ...BOOK.coachBook, purchases: [{ id: 'p7', item: 'Doorway pull-up bar', status: 'bought', day: '2026-12-23', thisWeek: true }] } } }],
+  ["I'll run twenty k by sunday week, hold me to it", TRAIN_PARTS, { parts: BOOK }],
+  ['I did a long walk on sunday, that should count for the one I owe you', TRAIN_PARTS, { runs: true, parts: BOOK }],
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 
