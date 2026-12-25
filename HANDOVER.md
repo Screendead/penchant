@@ -50,7 +50,7 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 - **Check the coach by saying things to the app.** Using the three together on 2026-12-25 showed that the app on Jack's phone lost part
   of ordinary sentences ("2 coffees and a croissant" kept the croissant): the phone and the server each passed their own
   checks, and nothing had said a sentence through both. `tests/Coach/CoachLiveTrial.swift` now does, five conversations at a time. About
-  200 made-up sentences found that and some thirty smaller faults, all fixed (#850 to #855 on `master`, the rest here). Run it before
+  200 made-up sentences found that and some two dozen smaller faults, all fixed (#850 to #855 on `master`, the rest here). Run it before
   calling any change to the coach or to logging done.
 - **A habit's strength is set by hand** (`App/Habit/StrengthFlow.swift`), as in the older app: Health needs one, and until now only a label
   or the coach could give it. A habit that counts in grams or standard drinks keeps doing so, whoever changes it.
