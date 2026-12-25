@@ -21,8 +21,9 @@ import Store
             WireValue.object(["id": .string(n.id), "topic": .string(n.topic.rawValue), "note": .string(n.note), "day": day(n.atMs, journal)])
         }
         return AttachedPart(
-            .training, .array(rows), count: TalkParts.counted(rows.count, "note", "notes"),
-            rows: .init(areas: notes.map { $0.topic == .food ? [.training, .food] : [.training] }, one: "note", many: "notes"))
+            .training, .array(rows), count: TalkParts.counted(rows.count, "thing it remembers", "things it remembers"),
+            rows: .init(
+                areas: notes.map { $0.topic == .food ? [.training, .food] : [.training] }, one: "thing it remembers", many: "things it remembers"))
     }
 
     /// What it has said and set: commitments as they stand, check-ins, suggestions, its last grades and praise, the week it

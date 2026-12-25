@@ -68,9 +68,9 @@ struct ReadFooter: View {
 
     private var open: Bool { tapped ?? startOpen }
 
-    /// The counts, then "No notes." when notes stayed on the phone.
+    /// The counts, then "none of your notes" when they stayed on the phone.
     private var lines: [String] {
-        read.counts.map(\.words) + (read.areas.contains(.notes) ? [] : ["No notes."])
+        read.counts.map(\.words) + (read.areas.contains(.notes) ? [] : ["none of your notes"])
     }
 
     var body: some View {

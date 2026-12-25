@@ -49,8 +49,15 @@ esac
 
 cd "$root"
 xcodegen generate --quiet
-TEST_RUNNER_RENDER_DIR="$out" TEST_RUNNER_RENDER_ONLY="$only" xcodebuild test ${RENDER_JOBS:+-jobs "$RENDER_JOBS"} \
-  -project Penchant.xcodeproj -scheme Penchant -destination "$destination" \
-  -derivedDataPath build/dd -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm" \
-  -only-testing:PenchantRenders CODE_SIGNING_ALLOWED=NO -quiet
+run() {
+  xcodebuild "$@" -project Penchant.xcodeproj -scheme Penchant -destination "$destination" \
+    -derivedDataPath build/dd -clonedSourcePackagesDirPath "$HOME/Library/Caches/penchant-spm" \
+    -only-testing:PenchantRenders CODE_SIGNING_ALLOWED=NO -quiet
+}
+run build-for-testing ${RENDER_JOBS:+-jobs "$RENDER_JOBS"}
+# Over a copy from a signed build the test app hangs before it starts. Booted without the system's sounds.
+xcrun simctl boot "$device" --disabledJob=com.apple.audio.systemsoundserver-simd 2>/dev/null || true
+xcrun simctl bootstatus "$device" >/dev/null
+xcrun simctl uninstall "$device" com.screendead.penchant 2>/dev/null || true
+TEST_RUNNER_RENDER_DIR="$out" TEST_RUNNER_RENDER_ONLY="$only" run test-without-building
 echo "render-screens: wrote $(ls "$out"/*.png | wc -l | tr -d ' ') PNGs to $out"
