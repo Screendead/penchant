@@ -124,6 +124,16 @@ test('a question beside a change is answered, and a plain change still says noth
   }
 });
 
+test('a habit\'s totals say which is today so far', async () => {
+  const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
+  const sent = async (from) => {
+    const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, habits: habits(from) } }));
+    return JSON.parse(r.client.requests[0].messages[0].content.find((b) => b.text?.startsWith('{')).text).parts.habits.habits[0];
+  };
+  assert.equal((await sent('2026-12-17')).todaySoFar, 1);
+  assert.equal('todaySoFar' in (await sent('2026-12-10')), false);
+});
+
 test('a record about a day says its weekday, and keeps its id', async () => {
   const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
   const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);

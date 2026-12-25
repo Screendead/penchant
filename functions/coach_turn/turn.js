@@ -212,6 +212,13 @@ function dated(value) {
   return day == null || 'weekday' in out ? out : { weekday: weekday(day.slice(0, 10), 'short'), ...out };
 }
 
+// The daily totals run to today, and a model asked "am I over today?" took the last of them for a finished day, or for
+// nothing: today's figure is named.
+function todayNamed(value, day) {
+  if (!Array.isArray(value?.habits) || !Number.isInteger(value.days) || addDays(value.from, value.days - 1) !== day) return value;
+  return { ...value, habits: value.habits.map((h) => (Array.isArray(h.totals) && h.totals.length === value.days ? { ...h, todaySoFar: h.totals.at(-1) } : h)) };
+}
+
 function firstMessage(req) {
   const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
@@ -221,7 +228,7 @@ function firstMessage(req) {
   const named = (d) => `${weekday(d, 'long')} ${d}`;
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
-  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts) }) });
+  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts.habits ? { ...parts, habits: todayNamed(parts.habits, day) } : parts) }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
   return [{ role: 'user', content }];
