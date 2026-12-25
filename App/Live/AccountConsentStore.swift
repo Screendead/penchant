@@ -10,6 +10,9 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
     private let cache: DeviceConsentStore
     private let lock = NSLock()
     private var last: Task<Void, Never>?
+    /// The server refused this phone's copy. The SDK takes the change back, which is itself a snapshot, so sending on
+    /// that one would never end: the next choice or the next launch tries again.
+    private var refused = false
 
     init(uid: String, firestore: Firestore, cache: DeviceConsentStore) {
         self.uid = uid
@@ -31,6 +34,7 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
     func save(_ record: ConsentRecord?) {
         cache.save(record)
         setFlag(dirtyKey, true)
+        lock.withLock { refused = false }
         push(record)
     }
 
@@ -40,7 +44,10 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
                 guard let self, let snapshot, !snapshot.metadata.isFromCache, !snapshot.metadata.hasPendingWrites else {
                     return
                 }
-                if self.flag(self.dirtyKey) { return self.push(self.cache.load()) }
+                if self.flag(self.dirtyKey) {
+                    if self.lock.withLock({ !self.refused }) { self.push(self.cache.load()) }
+                    return
+                }
                 let server = snapshot.data()?["consent"].flatMap(Self.record)
                 if server == nil, !self.flag(self.uploadedKey) {
                     if let local = self.cache.load() { return self.push(local) }
@@ -75,6 +82,8 @@ final class AccountConsentStore: ConsentStoring, @unchecked Sendable {
                     self.setFlag(self.dirtyKey, false)
                 } catch {
                     // Stays dirty: the next server snapshot sends this phone's copy again.
+                    let code = (error as NSError).domain == FirestoreErrorDomain ? (error as NSError).code : nil
+                    if code != FirestoreErrorCode.unavailable.rawValue { self.lock.withLock { self.refused = true } }
                 }
             }
         }

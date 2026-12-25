@@ -13,6 +13,7 @@ struct PenchantApp: App {
         #if DEBUG
             guard LatencyHarness.theme == nil else { return }
         #endif
+        WebCache.off()
         let app = LiveBackend.forThisBuild().map { AppModel(backend: $0, services: .live, clock: Self.clock) }
         _app = State(initialValue: app)
         // Here, not in the window's task: an intent may launch the process with no window.
