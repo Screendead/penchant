@@ -199,7 +199,7 @@ private struct ChangeRowView: View {
         // A meal in the words of its card, as it is now.
         if let input = meal.map(MealLog.Input.init) ?? logged {
             let said = journal.words(input)
-            return [said.counts, said.when, said.more.joined(separator: " · ")].compactMap { $0 }.filter { !$0.isEmpty }
+            return [said.counts, said.when, said.unbroken.joined(separator: " · ")].compactMap { $0 }.filter { !$0.isEmpty }
         }
         let stats: [String] = row.isUndone ? [] : row.under.compactMap { if case .stat(let s) = $0.kind { s } else { nil } }
         let own: [String] = [words.time, words.detail, row.sessions(journal)].compactMap { $0 }
