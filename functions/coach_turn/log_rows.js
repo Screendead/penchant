@@ -143,6 +143,9 @@ function foodItem(food) {
   return { name: food.name.trim().slice(0, 60), amount: food.amount, unit: food.unit, nutrients: n };
 }
 
+// Nothing was eaten or drunk: a vape the model named all the same, or water, which its entry says whole.
+const nothingIn = (item) => Object.values(item.nutrients).every((n) => !(n > 0));
+
 // The meal if the phone would take it, else without its figures, else null.
 function takes(meal, view) {
   if (refusal(MEAL_TOOL, meal, view) == null) return meal;
@@ -157,7 +160,8 @@ function entryRows(raw, input, { mealsOn, view }) {
   for (const row of raw) {
     const entry = entryRow(row, input);
     if (entry == null) continue;
-    const item = mealsOn ? foodItem(row.food) : null;
+    const food = mealsOn ? foodItem(row.food) : null;
+    const item = food && !nothingIn(food) ? food : null;
     const { habit, amount: quantity, note, tags, date: day, time } = entry;
     const same = item && rows.find((r) => r.tool === 'meal.log' && r.input.day === day && r.input.time === time &&
       r.input.items[0].name.toLowerCase() === item.name.toLowerCase() && r.input.items[0].counts.every((c) => c.habit !== habit));

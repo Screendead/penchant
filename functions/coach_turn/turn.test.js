@@ -229,6 +229,23 @@ test('a figure asked for is left to the view, a comparison is answered in words 
   assert.equal(await answered('how much coffee do I have on weekdays compared to weekends?'), 'About the same, 4 a day.');
 });
 
+test('a yes or no is answered in words beside its chart', async () => {
+  const asked = 'do I drink more at weekends';
+  const first = await run({ reqData: data({ ability: 'ask', text: asked }), replies: [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
+  ] });
+  const output = { results: [{ id: 'a', rows: 2, columns: ['weekend', 'glasses'], first: [0, 4] }] };
+  const answered = async (...words) => (await run({
+    reqData: data({ ability: 'ask', text: asked, round: 1, carry: first.result.carry, toolResults: [{ id: 'q1', tool: 'run_queries', output, areas: ['habits'], refused: null }] }),
+    replies: [{ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 's1', name: 'show_result', input: { query: 'a', as: 'table', alt: 'Glasses by day' } }] }, ...words.map(text)],
+  })).result.done.reply;
+  const said = await answered('Yes, twice as much.');
+  assert.equal(said.text, 'Yes, twice as much.');
+  assert.equal(said.blocks.length, 1);
+  // Asked once: a figure the phone never sent is still dropped.
+  assert.equal((await answered('Yes, 99 glasses.')).text, '');
+});
+
 test('a later round with no ability takes the carry\'s, as the phone sends it', async () => {
   const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
     { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },

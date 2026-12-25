@@ -42,7 +42,7 @@ const HAND_OFF = {
 const LOOK_UP = {
   name: 'look_up',
   description:
-    'Ask the phone for a part of the journal that was not sent. habits: daily totals, line and category of each habit. ' +
+    'Ask the phone for a part of the journal that was not sent. habits: what each came to by day, its line and category. ' +
     'entries, urges, mood: logged records with their ids, newest first. checkIns: the open check-in. notes: day notes. ' +
     'body: weigh-ins. meals, foods (saved), aim, kitchen (with the meal plan), household, shopping: food\'s. plan (two ' +
     'weeks of sessions, kit, loads), logs (four weeks of sessions done), ledger, intake (their answers), medals: ' +
@@ -296,7 +296,7 @@ const COACH_SYSTEM = [
   '  is done, never say what a card shows or that there is one, and never ask "shall I?". Make every call the message needs in',
   '  one go. When the calls are the whole answer, call them and write nothing at all; when it needs words too, write them',
   '  beside the calls. Everything you write is read by the person: whole sentences to them, no notes to yourself, no working',
-  '  out. "Delete my last coffee": entry_delete, and no words. "My knee hurts on squats": the swaps, and "No squats until it',
+  '  out, nothing on how you read a time or an amount. "Delete my last coffee": entry_delete, and no words. "My knee hurts on squats": the swaps, and "No squats until it',
   '  settles. Romanian deadlifts instead, same 16 kg. Tell me if those bother it too." "Had a pint, can I still train tonight?":',
   '  log_meal, and the answer. Anything they ask is answered in words, whatever else the message had you do.',
   '- Take ordinary words the ordinary way: "last night" is yesterday evening, "the last thing I logged" is the newest entry',

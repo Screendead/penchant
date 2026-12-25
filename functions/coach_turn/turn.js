@@ -218,12 +218,20 @@ function dated(value) {
   return day == null || 'weekday' in out ? out : { weekday: weekday(day.slice(0, 10), 'short'), ...out };
 }
 
-// The daily totals run to today, and a model asked "am I over today?" took the last of them for a finished day, or for
-// nothing: today's figure is named.
-function todayNamed(value, day) {
-  if (!Array.isArray(value?.habits) || !Number.isInteger(value.days) || addDays(value.from, value.days - 1) !== day) return value;
-  return { ...value, habits: value.habits.map((h) => (Array.isArray(h.totals) && h.totals.length === value.days ? { ...h, todaySoFar: h.totals.at(-1) } : h)) };
+// What a habit came to, by the name of the day. The phone sends a row of numbers, oldest first; counting along it, a model
+// put yesterday's wine on the 8th, on Tuesday and two days ago, and took today's figure for a finished day.
+function daysNamed(value, today) {
+  if (!Array.isArray(value?.habits) || !/^\d{4}-\d{2}-\d{2}$/.test(value.from)) return value;
+  const named = (day) => (day === today ? 'today so far'
+    : `${weekday(day, 'short')} ${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}${day === addDays(today, -1) ? ', yesterday' : ''}`);
+  return { ...value, habits: value.habits.map((h) => {
+    if (!Array.isArray(h.totals)) return h;
+    const days = h.totals.map((n, i) => [addDays(value.from, i), n]);
+    const had = days.filter(([day, n]) => n > 0 || day === today).map(([day, n]) => [named(day), n]);
+    return { ...h, totals: Object.fromEntries(had.length < days.length ? [...had, ['every other day', 0]] : had) };
+  }) };
 }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function firstMessage(req) {
   // `log` is the logging step's own copy of the words, with what the phone made of them.
@@ -235,7 +243,7 @@ function firstMessage(req) {
   const named = (d) => `${weekday(d, 'long')} ${d}`;
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
-  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts.habits ? { ...parts, habits: todayNamed(parts.habits, day) } : parts) }) });
+  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, day) } : parts) }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
   return [{ role: 'user', content }];
@@ -680,7 +688,7 @@ async function runTools(ctx, req, ability, short) {
           ctx.stats.photosSeen = r.output.photos.length;
           return { type: 'tool_result', tool_use_id: call.id, content: seenResult(r.output) };
         }
-        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(todayNamed(r.output, today))) };
+        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(daysNamed(r.output, today))) };
       }),
     });
   }
@@ -795,14 +803,16 @@ async function runTools(ctx, req, ability, short) {
     if (ability === 'ask') {
       const sent = JSON.stringify([req.text, req.toolResults.map((t) => t.output), messages.filter((m) => m.role === 'user')]);
       const counted = messages.some((m) => m.content.some?.((b) => b.type === 'tool_use' && b.name === 'run_queries'));
-      // A yes or no with a chart and nothing counted has still to be answered.
-      if (blocks.length > 0 && !counted && !explained && YES_NO.test((req.text ?? '').trim()) && req.round < spec.rounds) {
-        explained = true;
-        messages.push({ role: 'user', content: [{ type: 'text', text: 'Run what settles it, then open with the verdict.' }] });
-        continue;
-      }
       const placed = withoutPlaceWords(text);
       const sound = numeralsFromSent(text, sent) && placed !== '';
+      // A yes or no with a chart, and nothing counted or no verdict, has still to be answered.
+      if (blocks.length > 0 && !(counted && sound) && !explained && YES_NO.test((req.text ?? '').trim()) && (counted || req.round < spec.rounds)) {
+        explained = true;
+        if (content.length === 0) messages.pop();
+        messages.push({ role: 'user', content: [{ type: 'text', text: counted
+          ? 'Now the verdict in one sentence, yes or no, with no figure the phone did not send.' : 'Run what settles it, then open with the verdict.' }] });
+        continue;
+      }
       // The view alone answers how many or when; and words beside one are dropped when nothing was counted yet, which makes
       // a verdict a guess, or when they give a figure the phone never sent.
       if (blocks.length > 0) text = sound && counted && !answeredByView(req.text ?? '') ? placed : '';
