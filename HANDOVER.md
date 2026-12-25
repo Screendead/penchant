@@ -52,6 +52,11 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   checks, and nothing had said a sentence through both. `tests/Coach/CoachLiveTrial.swift` now does, five conversations at a time. About
   200 made-up sentences found that and some two dozen smaller faults, all fixed (#850 to #855 on `master`, the rest here). Run it before
   calling any change to the coach or to logging done.
+- **Found by deleting an account that had used the coach** (2026-12-25). iOS's web cache kept the last message to the coach on the disk
+  in plain text: the words, the photo, the journal parts and the sign-in token (Firebase Functions streams over `URLSession.shared`).
+  It is off, and what it left is removed at launch (`App/Live/WebCache.swift`). To check it again: type an odd word, then search
+  every file of the app's containers for it. And a new email account could not reach the coach at all: no link was sent, "Verify"
+  opened nothing, and a verified email went on being refused for up to an hour. All three work now, through the screens.
 - **A habit's strength is set by hand** (`App/Habit/StrengthFlow.swift`), as in the older app: Health needs one, and until now only a label
   or the coach could give it. A habit that counts in grams or standard drinks keeps doing so, whoever changes it.
 - **The coach first answered on the live server on 2026-12-24.** Jack's first message failed ("Claude is busy"): since
