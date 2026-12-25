@@ -1113,10 +1113,11 @@ service cloud.firestore {
     }
 
     // Written only by the monthly summaries function, whose Admin SDK bypasses
-    // these rules; nobody edits a typical by hand.
+    // these rules; nobody edits a typical by hand. Its owner deletes it with
+    // the account, or it would outlive them until the next month's run.
     match /summaries/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if false;
     }
 
     // The orphaned guest data job's state: uids whose accounts are gone. Only
