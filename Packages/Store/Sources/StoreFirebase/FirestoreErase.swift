@@ -77,7 +77,7 @@ public final class FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
             }
         }
         // An empty queue answers at once offline; one read from the server proves the sweep can run.
-        try await firestore { [self] in _ = try await db.collection("keys").document(uid).getDocument(source: .server) }
+        try await firestore(within: min(patience, .seconds(10))) { [self] in _ = try await db.collection("keys").document(uid).getDocument(source: .server) }
     }
 
     public func revokeApple(authorizationCode: String) async throws(EraseFailure) {
@@ -104,7 +104,7 @@ public final class FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         let door = FirestoreHouseholdDoor(
             uid: uid, db: db, journalKey: JournalKey.generate(), timeZone: .current, now: { Date() })
         for hid in hids {
-            try await inTime { () async throws(EraseFailure) in
+            try await inTime(patience) { () async throws(EraseFailure) in
                 do throws(HouseholdRefusal) { try await door.leave(hid: hid, opened: nil) } catch {
                     throw error == .offline ? EraseFailure.offline : .failed
                 }
@@ -198,16 +198,15 @@ public final class FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
         }
     }
 
-    private func firestore<T>(_ body: @escaping () async throws -> T) async throws(EraseFailure) -> T {
-        try await inTime { () async throws(EraseFailure) in
+    private func firestore<T>(within limit: Duration? = nil, _ body: @escaping () async throws -> T) async throws(EraseFailure) -> T {
+        try await inTime(limit ?? patience) { () async throws(EraseFailure) in
             do { return try await body() } catch { throw Self.firestoreFailure(error) }
         }
     }
 
     /// `ask`'s answer, or `offline` when none comes. What was asked is not taken back: a delete that lands later was wanted.
-    private func inTime<T>(_ ask: @escaping () async throws(EraseFailure) -> T) async throws(EraseFailure) -> T {
+    private func inTime<T>(_ limit: Duration, _ ask: @escaping () async throws(EraseFailure) -> T) async throws(EraseFailure) -> T {
         nonisolated(unsafe) let ask = ask
-        let patience = patience
         let answer: Result<Answer<T>, EraseFailure> = await withCheckedContinuation { c in
             let once = Mutex(Optional(c))
             let say = { @Sendable (r: Result<Answer<T>, EraseFailure>) in once.withLock { $0.take() }?.resume(returning: r) }
@@ -215,7 +214,7 @@ public final class FirestoreEraseDoor: EraseDoor, @unchecked Sendable {
                 do throws(EraseFailure) { say(.success(Answer(value: try await ask()))) } catch { say(.failure(error)) }
             }
             Task {
-                try? await Task.sleep(for: patience)
+                try? await Task.sleep(for: limit)
                 say(.failure(.offline))
             }
         }

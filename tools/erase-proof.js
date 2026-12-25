@@ -21,7 +21,8 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 initializeApp({ projectId: 'demo-tracker' });
 const db = getFirestore();
 const auth = getAuth();
-const SERVER_ONLY = ['cleanup', 'households', 'householdInvites', 'keys'];
+// `allowances` is closed to clients and nothing writes it any more.
+const SERVER_ONLY = ['allowances', 'cleanup', 'households', 'householdInvites', 'keys'];
 
 async function everyDocument(visit, from = db) {
   for (const collection of await from.listCollections()) {
@@ -61,7 +62,7 @@ async function seed(email) {
       const ref = byUid ? db.doc(`${name}/${uid}`) : db.collection(name).doc();
       if (byUid && (await ref.get()).exists) continue;
       const extra = name === 'activities' ? { viceID, quantity: 1 } : { sealed: sealed(name === 'coachPhotos' ? 400000 : 93) };
-      const own = ['summaries', 'allowances'].includes(name) ? {} : { ownerID: uid };
+      const own = name === 'summaries' ? {} : { ownerID: uid };
       writer.set(ref, name === 'summaries' ? { computedAt: at(0), windowDays: 28, vices: { [viceID]: 3 } } : { ...own, createdAt: at(i + 1), ...extra });
       made[name] = (made[name] ?? 0) + 1;
     }
