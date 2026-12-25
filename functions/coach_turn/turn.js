@@ -11,7 +11,7 @@ const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
-const { ABILITIES, CAPS_FAMILY, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
+const { ABILITIES, CAPS_FAMILY, PART_AREAS, PHONE_TOOLS, PHOTOS, TRAIN_TRIGGERS, areasCarried, validRequest } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
 const { chartSpec } = require('./chart.js');
 
@@ -149,16 +149,27 @@ function modelRequest(spec, messages) {
   return req;
 }
 
+const weekday = (day, style) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: style, timeZone: 'UTC' });
+
+// Each row that is about a day says which weekday it was: told only the date, a model calls a Tuesday's session Monday's.
+function dated(value) {
+  if (Array.isArray(value)) return value.map(dated);
+  if (value == null || typeof value !== 'object') return value;
+  const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, dated(v)]));
+  const day = [value.day, value.date, value.ref].find((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}(\/|$)/.test(d));
+  return day == null || 'weekday' in out ? out : { weekday: weekday(day.slice(0, 10), 'short'), ...out };
+}
+
 function firstMessage(req) {
   const parts = Object.fromEntries(Object.entries(req.parts).filter(([k]) => !PHOTOS.includes(k)));
   const content = PHOTOS.filter((p) => req.parts[p] !== undefined)
     .map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: req.parts[p] } }));
   // Weekdays are where a model slips, so the days either side are spelt out.
   const { day, time } = localNow(req.card.now, req.card.timeZone);
-  const named = (d) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${d}`;
+  const named = (d) => `${weekday(d, 'long')} ${d}`;
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
-  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts }) });
+  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts) }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   return [{ role: 'user', content }];
 }
@@ -508,6 +519,9 @@ const SUBJECT = {
   'entry.delete': ['entryId'], 'meal.fix': ['mealId'], 'meal.delete': ['mealId'], 'day.note': ['day'], 'food.save': ['name'], 'food.edit': ['food'],
 };
 
+// These say only what changes, so a second one to the same thing adds to the first.
+const EDITS = new Set(['training.setProfile', 'training.setLoads', 'habit.edit', 'entry.edit', 'meal.fix', 'food.edit']);
+
 function propose(turn, call, no) {
   const { req, spec, actions, today } = turn;
   const act = (spec.actionTools ?? []).find((t) => t.name === call.name);
@@ -527,7 +541,7 @@ function propose(turn, call, no) {
   // The same change to the same thing again in one turn is a correction, and takes the first one's place.
   const target = SUBJECT[act.id];
   const again = target ? actions.findIndex((a) => a.tool === act.id && target.every((k) => a.input[k] === input[k])) : -1;
-  if (again >= 0) actions.splice(again, 1);
+  const first = again >= 0 ? actions.splice(again, 1)[0].input : null;
   // A drink's entry carries its food with it, so a change to the food alone, made before, gives way.
   if (act.id === 'entry.edit' || act.id === 'entry.delete') {
     const food = view.twins.filter((t) => t.entryId === input.entryId).map((t) => t.mealId);
@@ -535,8 +549,21 @@ function propose(turn, call, no) {
       if (/^meal\.(fix|delete)$/.test(actions[i].tool) && food.includes(actions[i].input.mealId)) actions.splice(i, 1);
     }
   }
-  actions.push({ tool: act.id, input });
+  actions.push({ tool: act.id, input: EDITS.has(act.id) ? { ...first, ...input } : input });
   return { content: proposed };
+}
+
+// What a desk can't advise without. The phone sends it when the words make the desk plain; when the router found the desk
+// instead, none of it came, and it is read from the phone before a word is written.
+const DESK_PARTS = {
+  train: ['plan', 'logs', 'outsideTraining', 'intake'],
+  food: ['meals', 'foods', 'aim', 'kitchen', 'household', 'shopping', 'intake'],
+};
+function unread(req, variant) {
+  const own = DESK_PARTS[variant];
+  if (own == null || req.trigger !== 'message' || own.some((p) => p in req.parts)) return [];
+  if (variant === 'train' && req.parts.trainingNow?.setUp === false) return [];
+  return own.filter((p) => !(p in req.parts) && req.card.areas.includes(PART_AREAS[p]));
 }
 
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
@@ -571,7 +598,7 @@ async function runTools(ctx, req, ability, short) {
         const r = results.get(call.id);
         if (r == null) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'not_run' };
         if (r.refused) return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: `refused: ${r.refused}` };
-        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(r.output) };
+        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(r.output)) };
       }),
     });
   }
@@ -588,6 +615,18 @@ async function runTools(ctx, req, ability, short) {
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
+  const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
+  if (first.length > 0) {
+    const reads = first.map((part) => ({ type: 'tool_use', id: `read_${part}`, name: 'look_up', input: { part } }));
+    ctx.stats.phoneTools += reads.length;
+    messages.push({ role: 'assistant', content: reads });
+    return {
+      need: {
+        type: 'need', ability, tools: reads.map((c) => ({ id: c.id, tool: c.name, input: c.input })),
+        carry: encodeCarry({ a: ability, s: short, m: messages, v: variant, b: blocks, p: actions, r: [] }),
+      },
+    };
+  }
   for (;;) {
     if (++calls > MAX_CALLS) return actions.length > 0 ? finish('') : { reason: 'other' };
     const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams && !shortened });

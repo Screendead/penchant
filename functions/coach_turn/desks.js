@@ -55,6 +55,7 @@ const BOOK = [
   ['reminder.coachCheckIn', 'check_in_later', 'Ask after them later: at (yyyy-MM-ddTHH:mm on their clock, 07:00 to 21:59, at most 14 days ahead, one a day), topic, and text, the one line their lock screen shows: no figure, no link, no habit\'s name.'],
   ['reminder.dropCoachCheckIn', 'cancel_check_in', 'Cancel a check-in of yours: at is its ms in parts.coachBook.checkIns.'],
   ['coach.askQuestion', 'ask_question', 'Ask a question of your own that they can answer now or later under About you, when a gap in what you know limits what you can do: section, kind, text; choices for choice and multi; low and high for scale and number. ' +
+    'Two or more questions always go here, one call each, and never in prose: they come up as one card that is answered a page at a time. Each text is one short question that stands alone. ' +
     `About you asks these already, so never ask them again: ${INTAKE.filter((q) => q.page).map((q) => q.id).join(', ')}.`],
 ];
 const WEIGHT = ['weight.log', 'weight_log', `Log a weigh-in they tell you: value in unit (kg or lb), waistCm, neckCm and hipsCm only from a tape, at (${WHEN}).`];
@@ -316,6 +317,8 @@ const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]
 function readInput(tool, raw, view) {
   const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
   if (tool.id === 'plan.setWeek') return untimed(input);
+  // The letter stands above the paragraph, so a paragraph that opens with it again loses it.
+  if (tool.id === 'coach.weeklyVerdict' && typeof input?.text === 'string') return { ...input, text: input.text.replace(/^[A-F][+-]?\s*[.:,–—]\s+/, '') };
   if (input == null || typeof input !== 'object' || Array.isArray(input) || !TIMED.has(tool.id)) return input;
   return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, MOMENTS.includes(k) ? zoned(v, view.zone) : v]));
 }

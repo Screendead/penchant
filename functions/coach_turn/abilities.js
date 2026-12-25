@@ -102,7 +102,7 @@ const SHOW_LINK = {
 
 const SHOW_REPLIES = {
   name: 'show_replies',
-  description: 'Offer at most two short replies the person can tap to send as their next message.',
+  description: 'Offer at most two short replies the person can tap to send as their next message: answers to one question, a few words each.',
   input_schema: {
     type: 'object',
     properties: {

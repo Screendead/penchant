@@ -88,6 +88,31 @@ test('the phone names the desk and the router is skipped; the router\'s domain p
   assert.equal((await run([], data({ domain: 'sideways' }))).done.reason, 'invalid');
 });
 
+test('a desk the router found is given what it can\'t advise without, before a word is written', async () => {
+  const about = { ability: null, domain: undefined, text: 'what gets me to five pull-ups?', parts: { trainingNow: PARTS.trainingNow } };
+  const asked = await run([routed('talk', 'train')], data(about));
+  assert.deepEqual(asked.result.tools.map((t) => t.input.part), ['plan', 'logs', 'outsideTraining', 'intake']);
+  assert.equal(asked.client.requests.length, 1);
+  const read = asked.result.tools.map((t) => ({ id: t.id, tool: t.tool, output: [], areas: ['training'], refused: null }));
+  const then = await run([text('Negatives.')], data({ round: 1, domain: undefined, parts: {}, carry: asked.result.carry, toolResults: read }));
+  assert.equal(then.reply.text, 'Negatives.');
+  assert.equal(then.client.requests[0].messages.at(-1).content.length, 4);
+  // Not what consent holds back, nor before training is set up, nor when the phone sent it.
+  const held = await run([routed('talk', 'train')], data(about), AREAS.filter((a) => a !== 'health'));
+  assert.deepEqual(held.result.tools.map((t) => t.input.part), ['plan', 'logs', 'intake']);
+  for (const parts of [{ trainingNow: { setUp: false } }, PARTS]) {
+    assert.equal((await run([routed('talk', 'train'), text('Negatives.')], data({ ...about, parts }))).reply.text, 'Negatives.');
+  }
+});
+
+test('a record about a day says its weekday, and keeps its id', async () => {
+  const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
+  const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
+  assert.deepEqual(parts.logs, [{ weekday: 'Tue', id: 'l-1', day: '2026-12-15' }, { weekday: 'Thu', ref: '2026-12-17/1' }]);
+  assert.equal(parts.plan.days[0].weekday, 'Sun');
+  assert.equal('weekday' in parts.entries[0], false);
+});
+
 test('an app without the actions gets the base tools and no desk', async () => {
   const r = await run([routed('talk', 'food'), text('Eggs.')], data({ ability: null, domain: undefined, caps: CAPS.filter((c) => c !== 'acts1') }));
   assert.deepEqual(r.client.requests[1].tools, SPECIALISTS.talk.tools);
@@ -119,7 +144,7 @@ test('a shop is corrected and a child taken off a meal only by the ids sent; a m
   const check = { logID: 'l-1', felt: 'fine' };
   const shut = await run([uses(['a', 'morning_check', check]), text('No.')], data({ domain: 'train', parts: { ...parts, logs: [{ id: 'l-1' }] } }));
   assert.match(answers(shut)[0].content, /^refused: no_check/);
-  const open = await run([uses(['a', 'morning_check', check])], data({ domain: 'train', parts: { ...parts, trainingNow: { ...parts.trainingNow, morningCheck: { logID: 'l-1', title: 'Strength A' } } } }));
+  const open = await run([uses(['a', 'morning_check', check])], data({ domain: 'train', parts: { ...parts, logs: [{ id: 'l-1' }], trainingNow: { ...parts.trainingNow, morningCheck: { logID: 'l-1', title: 'Strength A' } } } }));
   assert.deepEqual(open.reply.actions.map((x) => x.tool), ['session.morningCheck']);
 });
 
@@ -191,6 +216,12 @@ test('training: the menu, the kit and the loads hold a week, and a kit changed i
 test('the same change to the same thing twice in a turn keeps the last', async () => {
   const r = await run([uses('Friday.', ['a', 'move_session', { session: '2026-12-20/1', to: '2026-12-22' }], ['b', 'move_session', { session: '2026-12-20/1', to: '2026-12-25' }])], data({ domain: 'train' }));
   assert.deepEqual(r.reply.actions, [{ tool: 'session.move', input: { session: '2026-12-20/1', to: '2026-12-25' } }]);
+});
+
+test('a second edit of the same thing adds to the first', async () => {
+  const r = await run([uses(['a', 'set_training', { birthYear: 1991, equipment: ['dumbbells'] }], ['b', 'set_training', { weekdays: [1, 3] }]), text('Which days?')],
+    data({ domain: 'train', parts: { ...PARTS, trainingNow: { setUp: false } } }));
+  assert.deepEqual(r.reply.actions, [{ tool: 'training.setProfile', input: { birthYear: 1991, equipment: ['dumbbells'], weekdays: [1, 3] } }]);
 });
 
 test('another desk\'s tools are deferred and named by reference; a guide is read in place', async () => {
@@ -442,13 +473,14 @@ test('what is so already is not proposed again', async () => {
 });
 
 test('the week\'s verdict is asked for until it is given, once a week, and is the whole message', async () => {
-  const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'Two of three, and the long one in the rain. A B.' }];
+  const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'B. Two of three, and the long one in the rain.' }];
   const r = await run([text('Not bad.'), uses(grade('2026-11-30')), uses(grade('2026-12-14')), uses('There you go.', grade('2026-12-07'))], opening('weekReview'));
   assert.match(r.client.requests[0].messages[0].content[1].text, /verdict on a week that is over/);
   assert.equal(r.client.requests[0].model, VARIANTS.review.model);
   assert.match(r.client.requests[1].messages.at(-1).content[0].text, /weekly_verdict/);
   assert.deepEqual([refusals(r, 2), refusals(r, 3)], [['graded'], ['not_over']]);
   assert.deepEqual([r.reply.text, r.reply.actions.map((a) => a.input.week), r.done.variant], ['', ['2026-12-07'], 'train']);
+  assert.equal(r.reply.actions[0].input.text, 'Two of three, and the long one in the rain.');
 });
 
 test('after a session it speaks first, in words, whatever else it does', async () => {
