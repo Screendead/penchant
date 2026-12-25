@@ -492,8 +492,8 @@ because the store keeps them apart and the person should not have to wonder.
   content. The server refuses a request whose `parts` hold an area the record does not tick, so a
   buggy or old client cannot over-send. A new area in a later version is unticked until the person sees it.
 - **A photo the person attaches** to a message is sent because they attached it; that is said on the attach sheet,
-  not in the consent. In the first build that is a label the phone could not read; meal and shelf photos are cut
-  (food 2; `cut-list.md`, approved 2026-12-18).
+  not in the consent. It is kept, sealed, so that the coach can ask to look at it again (food 2; `cut-list.md`,
+  2026-12-25).
 - **Area missing for one request.** The gate card offers **Allow this area**, which ticks it on `accountState`
   through the same switch as the Privacy page, and **Not now**. There is no one-time send: the server checks every
   request against the stored record, and a per-request exception would be a flag any client could set.

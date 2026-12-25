@@ -136,7 +136,7 @@ delete and a create (the rules never change `viceID`), done as one action with o
 
 **Defining a habit** (logging 4). Name, unit or own unit word with its singular, category, price per unit with
 currency, a line per day or week, strength (ABV with serving size, grams per standard drink, or caffeine mg), and a
-Health write switch for alcohol and caffeine (the switch is cut: logging 5, `cut-list.md`, approved 2026-12-18). Same fields and stored shape as today (contract §2.1). Colour is
+Health write switch for alcohol and caffeine (logging 5: cut on 2026-12-18, back on 2026-12-25; kept per phone). Same fields and stored shape as today (contract §2.1). Colour is
 creation order; lists are oldest first. Presets at first run add session-style units ("a vape" beside puffs; [kev]).
 
 The coach creates and edits habits by talk ("add a habit for gum", "wine is 13%") through a confirm card, through the
@@ -441,8 +441,8 @@ write shows a banner naming the reason in its own words (rule 6).
 | Speech | Nothing; transcribed on the device | — |
 | A sentence the phone tier parses | Nothing until saved; then the entries above | Firestore |
 | A sentence that needs Claude | The sentence and what the endpoint needs (at least habit names and units), under the one consent | The coach callables (`coach-brain.md`) |
-| Label photos | Nothing from the on-phone reader; a photo only on the person's tap of "Ask the coach to read it", or one they attach | The coach |
-| Health writes (workouts only; habit writes and State of Mind are cut) | Written to HealthKit on the phone | Apple Health, per its own sync |
+| Photos | Nothing from the on-phone label reader; a photo only on the person's tap of "Ask the coach to read it", or one they attach, which is then kept sealed and sent again when the coach asks to look back | The coach; Firestore, sealed |
+| Health writes (workouts, and the drinks or caffeine of a habit whose switch is on; State of Mind is cut) | Written to HealthKit on the phone; the coach is told how a habit's switch stands, nothing else | Apple Health, per its own sync |
 | Notifications | No habit, amount or feeling in any title, body or payload | Apple's notification service carries nothing of the journal: all are scheduled locally |
 
 ## 14. Verdicts in scope
