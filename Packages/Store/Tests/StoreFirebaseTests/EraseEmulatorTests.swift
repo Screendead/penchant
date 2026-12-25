@@ -166,11 +166,11 @@ private struct Person {
     }
 
     /// `open` false is a launch that resumes: no journal is open.
-    func door(open: Bool = true) -> FirestoreEraseDoor {
+    func door(open: Bool = true, patience: Duration = .seconds(30)) -> FirestoreEraseDoor {
         let uid = uid
         let calls = calls
         return FirestoreEraseDoor(
-            handles: handles, uid: uid, store: open ? store : nil, files: files, keys: keys, wait: .seconds(2),
+            handles: handles, uid: uid, store: open ? store : nil, files: files, keys: keys, wait: .seconds(2), patience: patience,
             reopen: { [handles] in handles.reopened().firestore }, wipeApp: { await calls.addWipe($0) })
     }
 
@@ -448,6 +448,20 @@ struct EraseEmulatorTests {
         #expect(await EraseRun(uid: a.uid, door: door, marks: a.marks).run(appleCode: nil) == .finished)
         #expect(try await Admin.naming(a.uid) == [])
         await a.expectPhoneCleared()
+    }
+
+    /// Firestore holds a write for a connection and never fails it.
+    @Test func aLineCutBetweenAReadAndItsDeleteStopsItAndTryAgainFinishes() async throws {
+        let a = try await Person.make("erase-cut", persistent: true)
+        try await seedJournal(a.uid)
+        let door = a.door(patience: .seconds(2))
+        try a.marks.write(EraseMark(uid: a.uid, next: .key))
+        try await a.handles.firestore.disableNetwork()
+        let run = EraseRun(uid: a.uid, door: door, marks: a.marks)
+        #expect(await run.run(appleCode: nil) == .stopped(.offline, removing: true))
+        try await a.handles.firestore.enableNetwork()
+        #expect(await run.run(appleCode: nil) == .finished)
+        #expect(try await Admin.naming(a.uid) == [])
     }
 
     @Test func changesNotSentStopItBeforeAnythingGoes() async throws {

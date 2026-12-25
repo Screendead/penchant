@@ -41,7 +41,8 @@ struct LiveBackend: Backend {
             // Not a real key. Firebase Installations, which Crashlytics starts, aborts on a key that does not look like
             // one (39 characters starting with A).
             options.apiKey = "AdemoKeyForTheLocalEmulatorsOnly0000000"
-            return configured(.emulators(host: host, firestorePort: 8080, authPort: 9099), options: options)
+            let shift = UserDefaults.standard.integer(forKey: "emulatorPortShift")
+            return configured(.emulators(host: host, firestorePort: 8080 + shift, authPort: 9099 + shift), options: options)
         }
     #else
         /// The Flutter app's own registration, from the bundled `GoogleService-Info.plist` (a copy of its file, kept out
