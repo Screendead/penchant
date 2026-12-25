@@ -84,7 +84,8 @@ const answeredByView = (asked) => ASKS_A_FIGURE.test(asked) && !COMPARES.test(as
 
 // For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
 const PLACE = /\b(above|below|beneath|underneath)\b/i;
-const without = (what, text) => (text.match(/[^.?!]+(?:[.?!]+|$)/g) || []).filter((s) => !what.test(s)).join('').trim();
+// A sentence ends where a space or the text does: the point in "2.4 units" is not one.
+const without = (what, text) => (text.match(/\s*\S[^]*?(?:[.?!]+(?=\s|$)|$)/g) || []).filter((s) => !what.test(s)).join('').trim();
 const withoutPlaceWords = (text) => without(PLACE, text);
 // Beside a change: a sentence about the card that asks for their tap says what the card does.
 const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
@@ -94,8 +95,9 @@ const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 const CLAUSES = /(?<=[.?!;\n])\s+|[,;]?\s+(?:and|but|so|also|then)\s+(?=(?:what|how|why|which|who|when|where|should|shall|can|could|do|does|did|is|am|are|will|would)\b)/i;
 const QUESTION = /\?\s*$|^(?:what(?! an? )|how|why|which|who|should|shall|can i|could i|do i|does|did i|is|am i|are)\b/i;
 const REQUEST = /^(?:please\s+)?(?:can|could|will|would) you (?!tell|explain|say|show|suggest|recommend|help|remind me what)/i;
-// "Logged the cider." says what the app shows, and answers nothing.
-const onlyDone = (text) => /^(?:i(?:'ve| have)\s+)?(?:logged|noted|saved|added|recorded|done|got it)\b[^.?!]*[.!]?$/i.test(text.trim());
+// "Logged the cider.", "I've also set Booze to 13.5%": the app shows it, often on a card still to be tapped, and it answers
+// nothing. Beside an answer such a sentence goes.
+const DONE = /^\s*(?:(?:i(?:'ve| have)?|also|and|both)\s+(?:(?:also|now|just|both|are|is)\s+)?)?(?:logged|noted|saved|added|recorded|set|changed|updated|deleted|removed|done|got it)\b/i;
 const asksSomething = (text) => (text ?? '').split(CLAUSES).some((c) => QUESTION.test(c.trim()) && !REQUEST.test(c.trim()));
 
 const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
@@ -704,7 +706,6 @@ async function runTools(ctx, req, ability, short) {
     if (message.stop_reason === 'pause_turn') continue;
     const toolCalls = content.filter((b) => b && b.type === 'tool_use');
     let text = withoutIds(withoutPhotoIds(plainText(textOf(content)), parts), parts);
-    if (asked && onlyDone(text)) text = '';
     if (message.stop_reason === 'tool_use' && toolCalls.length > 0) {
       const handOff = toolCalls.find((c) => c.name === 'hand_off');
       if (handOff && !ctx.handedOff && news.length === 0 && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
@@ -737,9 +738,11 @@ async function runTools(ctx, req, ability, short) {
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
+      if (asked && !planned()) text = without(DONE, text);
       const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted() || (asked && !said())));
       if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
+    if (asked && actions.length > 0 && !planned()) text = without(DONE, text);
     if (variant === 'breach') {
       const decide = actions.find((a) => a.tool === 'session.decide');
       return decide == null ? { reason: 'other' } : finish(plainText(decide.input.why).slice(0, 200));

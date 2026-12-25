@@ -113,6 +113,9 @@ test('a question beside a change is answered, and a plain change still says noth
   const late = await said('scrap that last drink. how is my week going', [uses(drop), text('Done.'), text('Two of three done.')]);
   assert.deepEqual([late.reply.text, late.client.requests.length], ['Two of three done.', 3]);
   assert.match(late.client.requests[2].messages.at(-1).content[0].text, /answer what they asked/);
+  const claims = 'That is 2.4 units. I\'ve logged it as one glass. I\'ve also set Booze to 13.5% in 175 ml glasses. Easy on the next one.';
+  const honest = await said('scrap that last drink. how many units was it', [uses(claims, drop)]);
+  assert.equal(honest.reply.text, 'That is 2.4 units. Easy on the next one.');
   const beside = await said('scrap that last drink. how is my week going', [uses('Two of three done.', drop)]);
   assert.deepEqual([beside.reply.text, beside.client.requests.length], ['Two of three done.', 1]);
   for (const t of ['scrap that last drink', 'can you scrap that last drink?', 'what a night, scrap that last drink']) {
