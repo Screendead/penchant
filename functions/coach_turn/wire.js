@@ -25,6 +25,8 @@ const PHONE_TOOLS = ['run_queries', 'look_up', 'see_photos'];
 const CAPS_FAMILY = 'coach1';
 // A phone that keeps the photos it sends: several a message, an album, and see_photos.
 const PHOTOS_CAP = 'photos1';
+// The phone follows a turn it gave to one ability when another answers it.
+const MOVES_CAP = 'moves1';
 
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
@@ -240,6 +242,7 @@ module.exports = {
   NEW_PHOTOS,
   PHOTOS,
   PHOTOS_CAP,
+  MOVES_CAP,
   PHOTO_ID,
   PHOTO_KINDS,
   MAX_SEEN_PHOTOS,

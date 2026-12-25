@@ -90,6 +90,16 @@ const SAID = [
   ['2 pints at the pub with the lads yesterday', GLASSES, { Beer: 2 }, [], { day: 1, read: [[2, 2]], back: 1, left: ['at the pub with the lads'], note: /pub|lads/i }],
   ["another coffee because I'm knackered", DRINKS, { Coffee: 1 }, [], { read: [[2, 1]], left: ["because I'm knackered"] }],
   ['4 puffs outside work', DRINKS, { Vapes: 4 }, [], { read: [[3, 4]], left: ['outside work'], note: /outside work/i }],
+  // Wanted, or asked after, and not had.
+  ['craving a vape', DRINKS, {}, [], { did: 'urge.log', read: [[3, 1]], left: ['craving'] }],
+  ['dying for a coffee', DRINKS, {}, [], { did: 'urge.log', read: [[2, 1]], left: ['dying'] }],
+  ['fancy a pint', DRINKS, {}, [], { did: 'urge.log' }],
+  ['average coffees a day', DRINKS, {}, [], { read: [[2, 1]], left: ['average'] }],
+  // About the habit itself: nothing was had.
+  ['My coffee is 95 mg of caffeine a cup', DRINKS, {}, [], { did: 'habit.edit', read: [[2, 95], [2, 1]], left: ['is', 'mg of caffeine'] }],
+  ['my booze is 13% and a glass is 175 ml', DRINKS, {}, [], { did: 'habit.edit', read: [[1, 1]], left: ['is 13%', 'is 175 ml'] }],
+  ['my limit is 3 coffees', DRINKS, {}, [], { did: 'habit.setLine', read: [[2, 3]], left: ['limit is'] }],
+  ['coffee costs 3.50', DRINKS, {}, [], { did: 'habit.edit', read: [[2, 3.5]], left: ['costs'] }],
 ];
 
 function misses(want, foods, extra, habits, r) {

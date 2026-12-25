@@ -5,14 +5,14 @@ const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
 const entryReader = require('../entry_reader.js');
-const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, ROUTER, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
+const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, ROUTER, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
 const { logRows, logSpec } = require('./log_rows.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { localNow, logFromCard, validLogPart } = require('./log_part.js');
 const {
-  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
+  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, MOVES_CAP, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
   withoutImages,
 } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -80,6 +80,7 @@ const ON_LOG = new Set(['session.logWithoutPlayer', 'session.fixSet', 'session.d
 const ASKS_A_FIGURE = /^\s*(how (many|much|often|long)|when|which|what (day|time|have|did))\b/i;
 const COMPARES = /\b(compared?|than|versus|vs|or|between|against|differ\w*|more|less|fewer|usually|usual|average|normal|change[ds]?)\b/i;
 // A figure or a day is on the view; which of two is the more is not.
+const YES_NO = /^(?:am|are|is|was|were|do|does|did|have|has)\b/i;
 const answeredByView = (asked) => ASKS_A_FIGURE.test(asked) && !COMPARES.test(asked);
 
 // For ask: a sentence that points at a place on the screen (the phone lays blocks out, not the model) is dropped.
@@ -93,7 +94,7 @@ const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
 // Whether a message asks something, whatever else it tells: a change answers "had a coffee", never "and should I train
 // tonight?". "Can you log it?" asks for the change itself.
 const CLAUSES = /(?<=[.?!;\n])\s+|[,;]?\s+(?:and|but|so|also|then)\s+(?=(?:what|how|why|which|who|when|where|should|shall|can|could|do|does|did|is|am|are|will|would)\b)/i;
-const QUESTION = /\?\s*$|^(?:what(?! an? )|how|why|which|who|should|shall|can i|could i|do i|does|did i|is|am i|are)\b/i;
+const QUESTION = /\?\s*$|^i(?:'m trying| want| need|'d like) to (?!log|add|delete|remove|change|move|set|see)|^(?:what(?! an? )|how|why|which|who|should|shall|can i|could i|do i|does|did i|is|am i|are)\b/i;
 const REQUEST = /^(?:please\s+)?(?:can|could|will|would) you (?!tell|explain|say|show|suggest|recommend|help|remind me what)/i;
 // "Logged the cider.", "I've also set Booze to 13.5%": the app shows it, often on a card still to be tapped, and it answers
 // nothing. Beside an answer such a sentence goes; "Set your hands on a bench." and "Saved foods are under Food." are answers.
@@ -102,6 +103,7 @@ const DONE = new RegExp('^\\s*(?:' + [
   '(?:logged|noted|saved|added|recorded|updated|deleted|removed)(?=\\s+(?:the|your|both|it|that|those|them|as|an?|one|two|three|\\d+)\\b|\\s*[.,!:]|\\s*$)',
   '(?:done|got it)(?=\\s*[.,!:]|\\s*$)',
 ].join('|') + ')', 'i');
+const WHERE = /\b(where|how (?:do|can|would) i|open|show me|take me|go to|find)\b/i;
 const asksSomething = (text) => (text ?? '').split(CLAUSES).some((c) => QUESTION.test(c.trim()) && !REQUEST.test(c.trim()));
 
 const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
@@ -224,7 +226,8 @@ function todayNamed(value, day) {
 }
 
 function firstMessage(req) {
-  const parts = withoutImages(req.parts);
+  // `log` is the logging step's own copy of the words, with what the phone made of them.
+  const { log: _, ...parts } = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.
@@ -240,10 +243,11 @@ function firstMessage(req) {
 
 function specFor(ability, variant, caps) {
   if (ability === 'talk' && caps.includes(ACTS_CAP)) return variantOf(variant, caps);
-  if (ability === 'ask' && caps.includes('tables2')) return ASK_WITH_TABLES;
+  if (ability === 'ask' && caps.includes('tables2')) return caps.includes('tables3') ? ASK_WITH_PRICES : ASK_WITH_TABLES;
   return SPECIALISTS[ability];
 }
 const ASK_WITH_TABLES = { ...SPECIALISTS.ask, system: [...SPECIALISTS.ask.system, MORE_TABLES] };
+const ASK_WITH_PRICES = { ...SPECIALISTS.ask, system: [...SPECIALISTS.ask.system, `${MORE_TABLES}\n${PRICES}`] };
 
 // The pages this turn's searches returned: only one of them can be suggested.
 const pagesFound = (messages) => new Set(messages.flatMap((m) => (Array.isArray(m.content) ? m.content : []))
@@ -256,13 +260,13 @@ function toolsNow(spec, messages) {
   return open ? { ...spec, tools: [...spec.tools, SEARCH_TOOL] } : spec;
 }
 
-// The queries the phone ran in this turn, by id: only their rows can be shown.
+// The queries the phone ran in this turn, by id, with how many columns each has: only their rows can be shown.
 function queriesRan(messages) {
-  const ran = new Set();
+  const ran = new Map();
   for (const b of messages.flatMap((m) => m.content)) {
     if (b.type !== 'tool_result' || b.is_error || typeof b.content !== 'string' || !b.content.startsWith('{"results"')) continue;
     try {
-      for (const r of JSON.parse(b.content).results) if (r?.id && !r.refused) ran.add(r.id);
+      for (const r of JSON.parse(b.content).results) if (r?.id && !r.refused) ran.set(r.id, r.columns?.length);
     } catch {
       // Not a query's result.
     }
@@ -450,9 +454,11 @@ async function runStructured(ctx, req, ability) {
     // The review card is built on the phone from these actions.
     const { rows, dropped, rest } = logRows(out, logInput, { ...ctx, view: checkView(req.parts, req.card, []) });
     ctx.stats.dropped += dropped;
-    // What no row can hold, or words that record nothing, go to a desk, which logs it all in one go.
+    // What no row can hold, or words that record nothing ("my coffee is 95 mg a cup"), go to a desk, which does it all in one
+    // go. What the phone read whole stays here: it logs that itself when this finds nothing.
     if (rows.length === 0 || rest != null) {
-      if (ctx.stats.routed && !ctx.handedOff) {
+      const moves = ctx.stats.routed || (logInput.read != null && req.caps.includes(MOVES_CAP));
+      if (moves && !ctx.handedOff) {
         ctx.domain = rest ?? ctx.domain;
         return { handOff: 'talk' };
       }
@@ -561,6 +567,7 @@ function showResult({ req, ran }, input, show, no) {
   }
   if (typeof input.query !== 'string') return no('invalid: name a query');
   if (!ran.has(input.query)) return no('invalid: name a query the phone has run and not refused; show it once its count is back');
+  if (kind === 'stat' && ran.get(input.query) > 1) return no('invalid: a stat shows one cell, so its query returns that one column');
   const block = { type: kind, alt, query: input.query };
   if (kind === 'table') {
     block.maxRows = 20;
@@ -628,7 +635,8 @@ const DESK_PARTS = {
   food: ['meals', 'foods', 'aim', 'kitchen', 'household', 'shopping', 'intake'],
 };
 function unread(req, variant) {
-  const own = DESK_PARTS[variant];
+  // A message that came here from the logging step brought nothing else, and a habit is changed by its id.
+  const own = DESK_PARTS[variant] ?? (req.parts.log === undefined ? null : ['habits']);
   if (own == null || req.trigger !== 'message' || own.some((p) => p in req.parts)) return [];
   if (variant === 'train' && req.parts.trainingNow?.setUp === false) return [];
   return own.filter((p) => !(p in req.parts) && req.card.areas.includes(PART_AREAS[p]));
@@ -636,6 +644,7 @@ function unread(req, variant) {
 
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
 async function runTools(ctx, req, ability, short) {
+  const today = localNow(req.card.now, req.card.timeZone).day;
   let messages;
   let shortened = false;
   let nudged = false;
@@ -671,7 +680,7 @@ async function runTools(ctx, req, ability, short) {
           ctx.stats.photosSeen = r.output.photos.length;
           return { type: 'tool_result', tool_use_id: call.id, content: seenResult(r.output) };
         }
-        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(r.output)) };
+        return { type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(dated(todayNamed(r.output, today))) };
       }),
     });
   }
@@ -681,7 +690,7 @@ async function runTools(ctx, req, ability, short) {
   const spec = specFor(ability, variant, req.caps);
   const parts = partsSent(messages);
   const turn = {
-    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today: localNow(req.card.now, req.card.timeZone).day,
+    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today,
     view: () => ({ ...checkView(parts, req.card, actions), pages: pagesFound(messages) }),
   };
   const opens = Object.hasOwn(OPENINGS, req.trigger);
@@ -689,8 +698,9 @@ async function runTools(ctx, req, ability, short) {
   const missing = () => must != null && !actions.some((a) => a.tool === must);
   ctx.status(ability === 'ask' ? 'counting' : 'writing');
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
-  // A photo looked at and noted has still to be answered, and replies to tap answer nothing by themselves.
-  const said = () => blocks.some((b) => b.type !== 'replies');
+  // A photo looked at and noted has still to be answered, replies to tap answer nothing by themselves, and a page to open
+  // answers only where something is.
+  const said = () => blocks.some((b) => b.type !== 'replies' && (b.type !== 'link' || WHERE.test(req.text ?? '')));
   const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
@@ -769,7 +779,7 @@ async function runTools(ctx, req, ability, short) {
     if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted() || (asked && !said())) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
-      messages.push({ role: 'user', content: [{ type: 'text', text: opens || onlyNoted() ? 'Say it to them.' : asked && !planned() ? 'Now answer what they asked.' : 'Say what you changed and why, in one or two short sentences.' }] });
+      messages.push({ role: 'user', content: [{ type: 'text', text: blocks.length > 0 && blocks.every((b) => b.type === 'replies') ? 'Ask them, in one short line, what those replies answer.' : opens || onlyNoted() ? 'Say it to them.' : asked && !planned() ? 'Now answer what they asked.' : 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
     }
     if (short && words(text) > SHORT_WORDS) {
@@ -785,6 +795,12 @@ async function runTools(ctx, req, ability, short) {
     if (ability === 'ask') {
       const sent = JSON.stringify([req.text, req.toolResults.map((t) => t.output), messages.filter((m) => m.role === 'user')]);
       const counted = messages.some((m) => m.content.some?.((b) => b.type === 'tool_use' && b.name === 'run_queries'));
+      // A yes or no with a chart and nothing counted has still to be answered.
+      if (blocks.length > 0 && !counted && !explained && YES_NO.test((req.text ?? '').trim()) && req.round < spec.rounds) {
+        explained = true;
+        messages.push({ role: 'user', content: [{ type: 'text', text: 'Run what settles it, then open with the verdict.' }] });
+        continue;
+      }
       const placed = withoutPlaceWords(text);
       const sound = numeralsFromSent(text, sent) && placed !== '';
       // The view alone answers how many or when; and words beside one are dropped when nothing was counted yet, which makes
@@ -801,7 +817,7 @@ async function runTools(ctx, req, ability, short) {
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
     if (ability === 'talk' && changesOf(actions).length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
-      const alone = variant === 'general' || (variant === 'train' && !planned());
+      const alone = ['general', 'train'].includes(variant) && !planned();
       if (alone && blocks.length === 0 && !asked && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
