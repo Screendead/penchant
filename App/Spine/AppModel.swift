@@ -193,6 +193,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The run answered `.finished`, and the person has read it: the account and this phone's copy are gone.
     func eraseFinished() {
+        appLock.forgetIfCleared()
         erasingUID = nil
         if person == nil { phase = .signedOut }
     }
@@ -378,6 +379,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         wiping = true
         Task {
             await account.finishWipe()
+            appLock.forgetIfCleared()
             wiping = false
         }
     }

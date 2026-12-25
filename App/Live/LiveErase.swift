@@ -54,7 +54,7 @@ enum LooseFiles {
 enum AppGroupStore {
     static func wipe() {
         if let defaults = UserDefaults(suiteName: AppGroup.id) {
-            for key in defaults.persistentDomain(forName: AppGroup.id)?.keys ?? [:].keys { defaults.removeObject(forKey: key) }
+            for key in defaults.dictionaryRepresentation().keys { defaults.removeObject(forKey: key) }
         }
         let fm = FileManager.default
         guard let folder = fm.containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id) else { return }

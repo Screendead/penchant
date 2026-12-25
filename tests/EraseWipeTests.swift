@@ -23,6 +23,20 @@ import XCTest
         XCTAssertEqual(Set(defaults.persistentDomain(forName: name)?.keys.map { $0 } ?? []), Set(kept))
     }
 
+    /// The switch is cleared from the phone while the model still holds it on: the sign-in page must not stay locked.
+    func testAppLockGoesWithItsSwitch() {
+        let store = MemoryAppLockStore(on: true, turnedItselfOff: true)
+        let model = AppLockModel(store: store, auth: PreviewDeviceOwnerAuth())
+        model.forgetIfCleared()
+        XCTAssertTrue(model.on)
+        store.set(on: false)
+        store.set(turnedItselfOff: false)
+        model.forgetIfCleared()
+        XCTAssertFalse(model.on)
+        XCTAssertFalse(model.covered)
+        XCTAssertFalse(model.turnedItselfOff)
+    }
+
     func testLooseFilesGoAndTheFrameworksStay() throws {
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appending(path: "EraseWipeTests-\(UUID())")
