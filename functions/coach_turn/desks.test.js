@@ -149,19 +149,19 @@ test('a page to open answers where something is, and nothing else', async () => 
   assert.equal((await said('does my wine go into apple health?')).reply.text, 'Yes, it is on.');
 });
 
-test('a habit\'s totals say which is today so far', async () => {
+test('a habit\'s totals are told by the name of the day', async () => {
   const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
   const sent = async (from) => {
     const r = await run([text('Fine.')], data({ domain: 'train', parts: { ...PARTS, habits: habits(from) } }));
     return JSON.parse(r.client.requests[0].messages[0].content.find((b) => b.text?.startsWith('{')).text).parts.habits.habits[0];
   };
-  assert.equal((await sent('2026-12-17')).todaySoFar, 1);
-  assert.equal('todaySoFar' in (await sent('2026-12-10')), false);
+  assert.deepEqual((await sent('2026-12-17')).totals, { 'Fri 18 Dec, yesterday': 2, 'today so far': 1, 'every other day': 0 });
+  assert.deepEqual((await sent('2026-12-10')).totals, { 'Fri 11 Dec': 2, 'Sat 12 Dec': 1, 'every other day': 0 });
   // The same of habits looked up part way.
   const asked = await run([uses(['l', 'look_up', { part: 'habits' }])], data({ parts: {} }));
   const then = await run([text('Fine.')], data({ round: 1, domain: undefined, parts: {}, carry: asked.result.carry,
     toolResults: [{ id: 'l', tool: 'look_up', output: habits('2026-12-17'), areas: ['habits'], refused: null }] }));
-  assert.equal(JSON.parse(then.client.requests[0].messages.at(-1).content[0].content).habits[0].todaySoFar, 1);
+  assert.equal(JSON.parse(then.client.requests[0].messages.at(-1).content[0].content).habits[0].totals['today so far'], 1);
 });
 
 test('a record about a day says its weekday, and keeps its id', async () => {
@@ -488,6 +488,8 @@ test('log: a row with a gap is mended, never lost without a word', async () => {
 test('log: a drink a habit counts is one row, food and entry both', async () => {
   const wine = { name: 'Mulled wine', amount: 250, unit: 'ml', nutrients: { kcal: 90, proteinG: 0, carbG: 22, sugarG: 30, fatG: 0, fibreG: 0, alcoholG: 20, caffeineMg: 0 } };
   const none = { name: '', amount: 0, unit: 'g', nutrients: {} };
+  // Named and given an amount all the same, as a model did for a vape.
+  const vape = { name: 'Vape', amount: 2, unit: 'serving', nutrients: { kcal: 0, proteinG: 0, carbG: 0, sugarG: 0, fatG: 0, fibreG: 0, alcoholG: 0, caffeineMg: 0 } };
   const at = { date: '2026-12-19', time: '11:30' };
   const out = {
     entries: [
@@ -495,6 +497,7 @@ test('log: a drink a habit counts is one row, food and entry both', async () => 
       { habit: 2, amount: 1, ...at, note: '', tags: [], food: { ...wine, name: 'mulled wine' } },
       { habit: 1, amount: 3, ...at, note: '', tags: [], food: none },
       { habit: 1, amount: 1, ...at, note: '', tags: [], food: { ...wine, name: 'Port', unit: 'ml', amount: 99999 } },
+      { habit: 2, amount: 2, ...at, note: '', tags: [], food: vape },
     ],
     meals: [], moods: [], weighIns: [], rest: 'none',
   };
@@ -502,7 +505,7 @@ test('log: a drink a habit counts is one row, food and entry both', async () => 
   const req = (text) => data({ ability: null, domain: undefined, parts: {}, text, card: { ...data().card, habits } });
   const r = await run([routed('log', 'habits'), text(JSON.stringify(out))], req('mulled wine at the market'));
   const [drink, cigs, port] = r.reply.actions;
-  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['meal.log', 'entry.log', 'entry.log']);
+  assert.deepEqual(r.reply.actions.map((a) => a.tool), ['meal.log', 'entry.log', 'entry.log', 'entry.log']);
   const { counts, ...item } = drink.input.items[0];
   assert.deepEqual(counts, [
     { habit: 1, quantity: 1, note: 'at the market', tags: [] }, { habit: 2, quantity: 1, note: '', tags: [] },
