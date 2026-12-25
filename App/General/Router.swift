@@ -19,6 +19,10 @@ import Foundation
         // Logging with leftovers: the parser read part of it, so the words are entries.
         if let hint = ask.hint, !hint.read.isEmpty { return RoutePlan(ability: .log, needs: [.habits]) }
         let said = PhoneTier.plain(ask.text)
+        // Of a photo sent before: only talk can look back at one.
+        if !context.journal.coachState.album.isEmpty, PhotoWords.about(ask.text) {
+            return RoutePlan(ability: .talk, domain: Self.domain(said) ?? PhotoWords.desk(ask.text))
+        }
         if let domain = Self.domain(said) { return RoutePlan(ability: .talk, domain: domain) }
         // Said to a coach, "can't be arsed" is about the session, and never a mood to log.
         if context.journal.trainingProfile != nil, said.range(of: Self.reluctance, options: .regularExpression) != nil {

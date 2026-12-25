@@ -110,12 +110,6 @@ enum TalkRenders {
             talk("coach-food-logged", "eggs on toast this morning", seed: .switchBuild) { _ in
                 Reply(text: "", blocks: [block("meal", ["meal": .string("seed-meal")])])
             },
-            RenderCase("coach-photo") { _ in
-                VStack {
-                    Spacer()
-                    if let photo = samplePhoto { AttachedPhoto(photo: photo) {} send: {} }
-                }
-            },
             talk("coach-train-progress", "how am I doing?", seed: .switchBuild) { _ in
                 Reply(text: "Four weeks without a miss.", blocks: [block("progress", [:])])
             },

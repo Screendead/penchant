@@ -18,7 +18,7 @@ import XCTest
         let transport = try await EmulatorCoach()
         var report = "", last: (ConversationModel, JournalModel)?
         for line in try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init) {
-            var words = line, photo: CoachPhoto?, fresh = false, then = false, seed: PreviewJournal.Seed?, dress: ((ConversationModel) async throws -> Void)?
+            var words = line, photos: [CoachPhoto] = [], fresh = false, then = false, seed: PreviewJournal.Seed?, dress: ((ConversationModel) async throws -> Void)?
             while words.hasPrefix("["), let end = words.firstIndex(of: "]") {
                 let mark = words[words.index(after: words.startIndex)..<end]
                 words = words[words.index(after: end)...].trimmingCharacters(in: .whitespaces)
@@ -27,14 +27,15 @@ import XCTest
                 if mark == "home" { seed = .mealWeek }
                 if mark == "morning" { dress = trainedLastNight }
                 if mark == "dinners" { (seed, dress) = (.mealWeekAlone, chickenTwice) }
-                if mark.hasPrefix("photo ") { photo = try CoachPhoto(Data(contentsOf: URL(fileURLWithPath: String(mark.dropFirst(6))))) }
+                if mark.hasPrefix("photo ") { photos += try [CoachPhoto(Data(contentsOf: URL(fileURLWithPath: String(mark.dropFirst(6)))))].compactMap(\.self) }
             }
             let (conversation, journal) = then && last != nil ? last! : await open(setUp: !fresh, seed: seed, transport)
             try await dress?(conversation)
             last = (conversation, journal)
             let before = conversation.messages.count
             let started = Date(), calls = transport.calls
-            await conversation.send(words, photo: photo)
+            conversation.attached = photos
+            await conversation.send(words)
             let seconds = Date().timeIntervalSince(started)
             report += "\n\"\(line)\"\n   \(String(format: "%.1f", seconds)) s, \(transport.calls - calls) call(s), \(conversation.messages.last.map { "\($0.answeredBy)" } ?? "")\n"
             for block in conversation.messages[(before + 1)...].flatMap(\.blocks) { report += "   \(show(block))\n" }

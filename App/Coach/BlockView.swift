@@ -142,6 +142,11 @@ struct BlockView: View {
                     HabitDot(slot: slot)
                     VStack(alignment: .leading, spacing: Space.xxs) { split(proposal.line) }
                 }
+            } else if case .action(let p) = proposal, let photo = photo(p.action) {
+                HStack(alignment: .top, spacing: Space.m) {
+                    PhotoTile(doc: photo.doc, among: [], side: 72, says: photo.note ?? "Photo")
+                    VStack(alignment: .leading, spacing: Space.xxs) { split(proposal.line) }
+                }
             } else {
                 split(proposal.line)
             }
@@ -155,6 +160,11 @@ struct BlockView: View {
                 Pill(p.button, filled: true) { Task { await conversation.confirm(block) } }.disabled(busy)
             }
         }
+    }
+
+    /// The photo a change is to.
+    private func photo(_ action: ProposedAction) -> CoachState.AlbumPhoto? {
+        action.input["photo"]?.string.flatMap { id in journal.coachState.album.first { $0.id == id } }
     }
 
     /// The colour of the habit a change is to, or whose entry it is to.

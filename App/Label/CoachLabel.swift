@@ -11,7 +11,7 @@ import Foundation
         guard gate == .open, let consent = coach.consent.record else { return .failure(.gate(gate)) }
         let input = TurnInput(
             ability: .label, text: nil, card: coach.card(hint: nil, thread: [], context: context),
-            parts: ["labelPhoto": photo.part(for: .food).part])
+            parts: ["labelPhoto": AttachedPart(.food, .string(photo.jpeg.base64EncodedString()), count: "1 photo")])
         var outcome: TurnOutcome?
         for await update in coach.client.run(input, consent: consent) { if case .finished(let done) = update { outcome = done } }
         guard let outcome else { return .failure(.reason(.stopped)) }

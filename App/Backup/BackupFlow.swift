@@ -99,6 +99,7 @@ struct BackupMaker: View {
                     if let missing = BackupWords.newerOnly(draft.counts) {
                         Text("An older Penchant restores this file without \(missing).").type(TypeScale.body, .muted)
                     }
+                    if let photos = BackupWords.photos(journal.coachState.album.count) { Text(photos).type(TypeScale.body, .muted) }
                     if saveFailed {
                         Text("It wasn't saved. Try again.").type(TypeScale.body, .danger)
                     }
@@ -184,6 +185,11 @@ enum BackupWords {
         let names = counts.filter { $0.documents > 0 && !BackupFile.oldAppCollections.contains($0.collection) }
             .map { noun($0.collection, 2) }
         return names.isEmpty ? nil : names.formatted(.list(type: .and))
+    }
+
+    /// The coach's photos, which no backup holds.
+    static func photos(_ n: Int) -> String? {
+        n == 0 ? nil : n == 1 ? "The photo you've sent your coach isn't in it." : "The \(n.formatted()) photos you've sent your coach aren't in it."
     }
 
     static func made(_ date: Date) -> String {

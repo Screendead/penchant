@@ -53,8 +53,8 @@ import Store
         guard let conversation, let kept = conversation.coach?.kept, !kept.isEmpty else { return }
         let messages = kept.map { k in
             CoachMessage(
-                id: k.id, from: .person, at: k.since, blocks: [CoachBlock(.text(k.text))], waitingSince: k.since,
-                keptUntil: k.until, keptSince: k.since)
+                id: k.id, from: .person, at: k.since, blocks: k.text.isEmpty ? [] : [CoachBlock(.text(k.text))], waitingSince: k.since,
+                keptUntil: k.until, keptSince: k.since, photos: k.photos ?? [])
         }
         for m in messages { saved[m.id] = ThreadCoding.text(of: m) }
         conversation.restore(messages)

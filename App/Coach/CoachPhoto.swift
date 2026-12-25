@@ -1,77 +1,87 @@
+import Actions
 import CoachPhone
 import Kit
 import PhotosUI
 import SwiftUI
 import UIKit
 
-/// A photo given to the coach: held in memory for the one message it goes with, never stored, and sent once.
-struct CoachPhoto: Equatable, Sendable {
+/// A photo given to the coach, as it is sent and as it is kept.
+struct CoachPhoto: Equatable, Identifiable, Sendable {
+    /// Its `coachPhotos` document, once a message takes it.
+    let id = ActionContext.firestoreID()
     /// JPEG, inside what the server takes.
     let jpeg: Data
 
     /// The server's `MAX_PHOTO_CHARS`, 200,000 characters of base64.
     static let mostBytes = 148_000
     static let longEdge: CGFloat = 1400
+    /// The server's `MAX_NEW_PHOTOS`.
+    static let most = 6
 
     /// Nil when the bytes are no picture.
     init?(_ data: Data) {
-        guard let image = UIImage(data: data) else { return nil }
-        let scale = min(1, Self.longEdge / max(image.size.width, image.size.height, 1))
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        // Drawn again, so the camera's place and time do not travel with it.
-        let drawn = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        for quality in stride(from: 0.8, through: 0.2, by: -0.1) {
-            if let out = drawn.jpegData(compressionQuality: quality), out.count <= Self.mostBytes {
-                jpeg = out
-                return
+        for edge in [Self.longEdge, 1000, 700] {
+            guard let image = Picture.sized(data, edge: edge) else { return nil }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let size = CGSize(width: image.width, height: image.height)
+            // Drawn again, so the camera's place and time do not travel with it.
+            let drawn = UIGraphicsImageRenderer(size: size, format: format).image { c in
+                UIColor.white.setFill()
+                c.fill(CGRect(origin: .zero, size: size))
+                UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
+            }
+            for quality in stride(from: 0.8, through: 0.4, by: -0.1) {
+                if let out = drawn.jpegData(compressionQuality: quality), out.count <= Self.mostBytes {
+                    jpeg = out
+                    return
+                }
             }
         }
         return nil
     }
 
-    /// A label, food or a fridge is Food's; kit is Training's.
-    @MainActor static func domain(_ words: String) -> TalkDomain { CoachRouter.domain(PhoneTier.plain(words)) == .train ? .train : .food }
+    /// Off the main actor: a camera's picture takes a moment to make smaller.
+    static func made(from data: Data) async -> CoachPhoto? { await Task.detached { CoachPhoto(data) }.value }
 
-    func part(for domain: TalkDomain) -> (name: String, part: AttachedPart) {
-        let value = WireValue.string(jpeg.base64EncodedString())
-        return domain == .train
-            ? ("kitPhoto", AttachedPart(.training, value, count: "1 photo")) : ("labelPhoto", AttachedPart(.food, value, count: "1 photo"))
+    /// A kept photo as it may be sent again: the older app kept larger ones.
+    static func sendable(_ kept: Data) async -> Data? {
+        kept.count <= mostBytes ? kept : await made(from: kept)?.jpeg
     }
 
     static let words = "This photo is sent to Claude to read."
 }
 
-/// The composer's camera: take or choose a photo for the next message.
+/// The composer's camera: take a photo or choose some for the next message.
 struct AttachButton: View {
-    @Binding var photo: CoachPhoto?
+    @Environment(ConversationModel.self) private var conversation
     @Environment(\.look) private var look
     @State private var choosing = false
     @State private var taking = false
-    @State private var picked: PhotosPickerItem?
+    @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
+        let room = CoachPhoto.most - conversation.attached.count
         Menu {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo") { taking = true } }
-            Button("Choose a photo") { choosing = true }
+            Button("Choose photos") { choosing = true }
         } label: {
-            AppIcon(.camera).foregroundStyle(look.palette.text.color)
+            AppIcon(.camera).foregroundStyle(look.palette.text.color).opacity(room > 0 ? 1 : 0.4)
                 .frame(width: Sizes.hitTarget, height: Sizes.pillHeight).contentShape(Rectangle())
         }
-        .accessibilityLabel("Add a photo")
+        .disabled(room <= 0)
+        .accessibilityLabel("Add photos")
         .accessibilityIdentifier("coach.photo")
-        .photosPicker(isPresented: $choosing, selection: $picked, matching: .images)
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) { photo = CoachPhoto(data) }
-                picked = nil
-            }
+        .photosPicker(isPresented: $choosing, selection: $picked, maxSelectionCount: max(room, 1), selectionBehavior: .ordered, matching: .images)
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []
+            conversation.attach(items.map { item in { try? await item.loadTransferable(type: Data.self) } })
         }
         .fullScreenCover(isPresented: $taking) {
             Camera { data in
-                photo = data.flatMap(CoachPhoto.init)
+                if let data { conversation.attach([{ data }]) }
                 taking = false
             }
             .ignoresSafeArea()
@@ -101,25 +111,50 @@ struct AttachButton: View {
     }
 }
 
-/// The photo waiting to go with the next message: what sending it does, Send for a photo with no words, and a way out.
-struct AttachedPhoto: View {
-    let photo: CoachPhoto
-    let drop: () -> Void
+/// The photos waiting to go with the next message: each with a way to drop it, what sending does, and Send for photos with
+/// no words.
+struct AttachedPhotos: View {
     let send: () -> Void
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(\.look) private var look
+
+    private static let side: CGFloat = 72
 
     var body: some View {
-        AdaptiveRow(spacing: Space.m) {
-            HStack(spacing: Space.m) {
-                PhotoThumb(photo: photo, side: 64)
-                Text(CoachPhoto.words).type(TypeScale.bodyS, .muted).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.xs) {
+                    ForEach(Array(conversation.attached.enumerated()), id: \.element.id) { n, photo in
+                        PhotoThumb(photo: photo, side: Self.side)
+                            .overlay(alignment: .topTrailing) { drop(photo, n) }
+                            .transition(look.transition(.scale(scale: 0.8).combined(with: .opacity)))
+                    }
+                    if conversation.attaching { ProgressView().frame(width: Self.side, height: Self.side) }
+                }
+                .padding(.horizontal, Space.gutter)
             }
-            HStack(spacing: Space.m) {
-                QuietButton("Remove", action: drop)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            AdaptiveRow(spacing: Space.m) {
+                Text("Sent to Claude, and kept sealed in your journal").type(TypeScale.bodyS, .muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Pill("Send", filled: true, action: send)
             }
+            .padding(.horizontal, Space.gutter)
         }
-        .padding(.horizontal, Space.gutter)
         .padding(.top, Space.s)
+    }
+
+    private func drop(_ photo: CoachPhoto, _ n: Int) -> some View {
+        Button { withAnimation(look.change()) { conversation.detach(photo.id) } } label: {
+            AppIcon(.close, size: 14).foregroundStyle(look.palette.text.color)
+                .frame(width: 26, height: 26)
+                .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(13)))
+                .overlay(RoundedRectangle(cornerRadius: look.corner(13)).strokeBorder(look.palette.outline.color, lineWidth: 1))
+                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .topTrailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Remove photo \(n + 1)")
     }
 }
 

@@ -158,7 +158,7 @@ public actor CoachClient {
         if !consent.areas.contains(.habits) { card.habits = nil }
 
         var readAreas = Set(parts.values.map(\.area)).union(card.recent.flatMap(\.areas))
-        let counts = parts.sorted { $0.key < $1.key }.map { ReadCount($0.value.area, $0.value.count) }
+        var counts = parts.sorted { $0.key < $1.key }.map { ReadCount($0.value.area, $0.value.count) }
         var request = TurnRequest(
             v: CoachCaps.version, caps: CoachCaps.all, turnId: input.turnId, round: 0, ability: input.ability,
             trigger: input.trigger, text: input.text.map { String($0.prefix(2000)) }, card: card,
@@ -230,12 +230,15 @@ public actor CoachClient {
                     result = ToolResult(id: call.id, tool: call.tool, refused: "area")
                 }
                 readAreas.formUnion(result.areas)
+                if let seen = result.output["photos"]?.array?.count, seen > 0, let area = result.areas.first {
+                    counts.append(ReadCount(area, seen == 1 ? "1 earlier photo" : "\(seen) earlier photos"))
+                }
                 results.append(result)
             }
             if Task.isCancelled { return finish(.stopped) }
             request.round += 1
             request.ability = ability
-            request.parts = [:]
+            request.parts = request.parts.filter { CoachCaps.photoParts.contains($0.key) }
             request.carry = need.carry
             request.toolResults = results
             retried = false

@@ -66,6 +66,9 @@ import Store
             to += (items ?? []).map { "\($0.name), \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
             to.append(items.map { figures($0.map { named($0.nutrients ?? [:]) }, journal) } ?? nil)
             return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
+        case PhotoDelete.id.rawValue:
+            guard let photo = journal.coachState.album.first(where: { $0.id == id("photo") }) else { break }
+            return ("Delete the photo from \(journal.photoDay(photo.at))?" + detail([photo.note]), "Delete")
         case SpendDelete.id.rawValue:
             guard let shop = journal.shops.first(where: { $0.id == id("id") })?.entry else { break }
             let total = shop.total.formatted(.currency(code: shop.currency).locale(journal.locale))

@@ -108,6 +108,10 @@ enum Route: Hashable {
     case year(Int?)
     /// One saved letter.
     case letter(id: String)
+    /// Every photo sent to the coach, newest first.
+    case photos
+    /// The photos of the person's body, two side by side.
+    case bodyPhotos
 }
 
 /// What a label read is for: where its values go when the flow ends.
@@ -224,6 +228,8 @@ enum FlowRoute: Hashable, Identifiable {
     case letterWrite(LetterSpan?)
     /// "Connect your calendar", then the system's sheet.
     case connectCalendar
+    /// A photo sent to the coach, over the whole window; a swipe goes through `among`.
+    case photo(doc: String, among: [String])
 
     var id: Self { self }
 }

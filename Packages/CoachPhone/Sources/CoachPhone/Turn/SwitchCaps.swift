@@ -9,6 +9,11 @@ extension CoachCaps {
     ]
 
     /// `acts1`: this build applies every action of its catalogue from a talk reply and answers every `look_up` part.
-    /// `tables2`: its question database holds meals, sessions and weigh-ins.
-    public static let abilities: [String] = ["acts1", "tables2"]
+    /// `tables2`: its question database holds meals, sessions and weigh-ins. `photos1`: it keeps the photos it sends, sends up
+    /// to six a message and answers `see_photos`.
+    public static let abilities: [String] = ["acts1", "tables2", "photos1"]
+    /// Every photo sent, and those of the person's body side by side.
+    public static let photoRoutes: [String] = ["coach.photos", "training.photos"]
+    /// The parts that hold a message's own photos. The server's carry holds none, so each later round brings them again.
+    public static let photoParts: Set<String> = ["foodPhotos", "trainPhotos"]
 }

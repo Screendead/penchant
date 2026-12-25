@@ -110,6 +110,7 @@ struct ProgressScreen: View {
                 totals(logs)
                 trend(logs)
                 weeks(report)
+                BodyPhotosTile()
                 lifts(logs)
                 grades
                 said

@@ -225,7 +225,10 @@ struct ReplyRecovery: View {
         guard let at = thread.firstIndex(where: { $0.id == message.id }), at > 0 else { return nil }
         // A phone reply does not record the message it answers; it always follows it.
         let asked = message.answers ?? (thread[at - 1].from == .person ? thread[at - 1].id : nil)
-        guard let asked, let person = thread.first(where: { $0.id == asked }), person.waitingSince == nil else {
+        guard let asked, let person = thread.first(where: { $0.id == asked }), person.waitingSince == nil,
+            // Only talk looks at a photo, so there is no other reading to offer.
+            person.photos.isEmpty
+        else {
             return nil
         }
         guard !thread[(at + 1)...].contains(where: { $0.answers == asked }) else { return nil }

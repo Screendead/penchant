@@ -198,6 +198,8 @@ struct CoachAsk: Sendable {
     var domain: TalkDomain?
     /// Set when the phone read every word and only the food is asked for.
     var whole: ReadWhole?
+    /// How many photos go with it.
+    var photos = 0
 }
 
 /// What the router decided on the phone. `ability` nil: the server's router chooses.
@@ -273,6 +275,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
     var since: Date
     /// Kept for the allowance: when it sends. Optional so files written before it still decode.
     var until: Date?
+    /// Its photos' documents; optional as `until` is.
+    var photos: [String]?
 }
 
 @MainActor @Observable final class CoachCenter {
@@ -348,8 +352,8 @@ struct KeptMessage: Codable, Equatable, Sendable {
                 guard answered else { return nil }
                 claude = nil
             }
-            let text = message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }
-                .joined(separator: " ")
+            let text = (message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } } + [PhotoParts.line(message.photos, journal)])
+                .filter { !$0.isEmpty }.joined(separator: " ")
             guard !text.isEmpty else { return nil }
             let areas = thread.first { $0.answers == message.id && $0.read != nil }?.read?.areas ?? message.read?.areas ?? []
             return CardTurn(who: message.from == .person ? .person : .coach, ability: claude, text: text, areas: areas)
@@ -374,7 +378,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
             guard let since = message.waitingSince else { return nil }
             let text = message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }
                 .joined(separator: "\n")
-            return KeptMessage(id: message.id, text: text, since: message.keptSince ?? since, until: message.keptUntil)
+            return KeptMessage(id: message.id, text: text, since: message.keptSince ?? since, until: message.keptUntil, photos: message.photos)
         }
         keptFile?.write(kept)
     }

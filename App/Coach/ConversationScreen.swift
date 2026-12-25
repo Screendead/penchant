@@ -10,7 +10,6 @@ struct ConversationScreen: View {
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
     @State private var pulled: CGFloat = 0
-    @State private var photo: CoachPhoto?
     /// Each message's height, and the working row's under `working`.
     @State private var heights: [String: CGFloat] = [:]
     /// The thread keeps the newest turn in place until it has settled or the person scrolls.
@@ -30,17 +29,15 @@ struct ConversationScreen: View {
             UndoSlot(gap: Space.xs)
             AllowanceLine()
             VStack(spacing: 0) {
-                if let photo {
-                    AttachedPhoto(photo: photo) { self.photo = nil } send: { send(conversation.draft, spoken: false) }
-                }
+                if !conversation.attached.isEmpty || conversation.attaching { AttachedPhotos { send(conversation.draft, spoken: false) } }
                 HStack(spacing: Space.xs) {
-                    AttachButton(photo: $photo)
+                    AttachButton()
                     InputBar(text: $conversation.draft, opens: entry) { words, spoken in send(words, spoken: spoken) }
                 }
                 .padding(.horizontal, Space.gutter)
                 .padding(.vertical, Space.s)
             }
-            .changes(on: photo)
+            .changes(on: conversation.attached)
             .overlay(alignment: .top) { LineRule() }
         }
         .ground()
@@ -55,11 +52,9 @@ struct ConversationScreen: View {
     }
 
     private func send(_ words: String, spoken: Bool) {
-        let with = photo
-        photo = nil
         // The reply gets the whole window; Send, unlike Return, leaves the keyboard up.
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        Task { await conversation.send(words, spoken: spoken, photo: with) }
+        Task { await conversation.send(words, spoken: spoken) }
     }
 
     private func seen() {
@@ -206,17 +201,20 @@ private struct MessageView: View {
         switch message.from {
         case .person:
             VStack(alignment: .trailing, spacing: Space.xs) {
-                if let photo = message.photo { PhotoThumb(photo: photo, side: 160) }
-                HStack {
-                    Spacer(minLength: Space.xxxl)
-                    if !words.isEmpty { TranscriptLine(words, role: .person) }
+                if !message.photos.isEmpty { MessagePhotos(docs: message.photos) }
+                if !words.isEmpty || message.photos.isEmpty {
+                    HStack {
+                        Spacer(minLength: Space.xxxl)
+                        TranscriptLine(words, role: .person)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
                 if message.waitingSince != nil {
                     if let until = message.keptUntil { KeptLine(until: until) } else { WaitingLine(message: message) }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
                 ReplyView(blocks: standing)

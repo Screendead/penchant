@@ -46,8 +46,10 @@ struct ReportFile {
 
 /// The system share sheet over whatever is on screen; `done` runs once it answers, shared or not.
 @MainActor enum ShareSheet {
-    static func present(_ url: URL, done: @escaping () -> Void) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    static func present(_ url: URL, done: @escaping () -> Void) { present([url], done: done) }
+
+    static func present(_ items: [Any], done: @escaping () -> Void) {
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.completionWithItemsHandler = { _, _, _, _ in done() }
         guard
             let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

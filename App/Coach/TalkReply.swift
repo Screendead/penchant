@@ -50,6 +50,8 @@ import Store
                 }
             case MealPlanEditMeal.id.rawValue:
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
+            // Written on the photo's own page: no row in the conversation.
+            case PhotoNote.id.rawValue: _ = await apply(action, journal: journal)
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
             default: out.append(await apply(action, journal: journal))
@@ -121,6 +123,7 @@ import Store
             journal.refreshWhole(receipt.refs)
             if action.tool.hasPrefix("marker.") || action.tool.hasPrefix("callIt.") { await journal.patterns?.loadRecords() }
             await before.moved(by: receipt.refs, journal)
+            for ref in receipt.refs where action.tool == PhotoDelete.id.rawValue && ref.collection == .coachPhotos { journal.photos.deleted(ref.id) }
             let words = action.tool == IntakeAnswerSave.id.rawValue ? ProposalWords.noted(action.input) : receipt.words
             return CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action), did: action)
         }
@@ -152,6 +155,7 @@ import Store
         switch family {
         case "session" where PlanChange.onLog.contains(action.tool):
             return (action.input["logID"] ?? action.input["logId"])?.string.map { .route(.sessionLog(id: $0)) }
+        case "photo": return .route(.photos)
         case "child": return .route(action.input["childId"]?.string.map { .child(id: $0) } ?? .children)
         case "spend": return .route(.shopping)
         case "coach" where [CoachRemember.id, CoachForget.id, CoachAskQuestion.id].contains(where: { $0.rawValue == action.tool }), "reminder":

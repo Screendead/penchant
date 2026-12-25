@@ -180,6 +180,8 @@ struct LiveSource: JournalSource {
 
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { Self.snapshots(store.dayNotes()) }
 
+    func photo(_ doc: String) async throws -> PhotoRead { try await store.coachPhoto(doc) }
+
     func reopened() { store.reopened() }
 
     func household(sinceWeek: String) -> AsyncStream<HouseholdView>? {

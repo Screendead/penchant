@@ -84,6 +84,8 @@ extension ThreadCoding {
         case .lookBack: ("lookBack", nil, nil)
         case .year(let year): ("year", year.map(String.init), nil)
         case .letter(let id): ("letter", id, nil)
+        case .photos: ("photos", nil, nil)
+        case .bodyPhotos: ("bodyPhotos", nil, nil)
         }
     }
 
@@ -140,6 +142,8 @@ extension ThreadCoding {
         case "lookBack": return .lookBack
         case "year": return .year(id.flatMap(Int.init))
         case "letter": return id.map { .letter(id: $0) }
+        case "photos": return .photos
+        case "bodyPhotos": return .bodyPhotos
         default: return nil
         }
     }
@@ -199,7 +203,7 @@ extension ThreadCoding {
         case .week(let week, _): ("week", nil, week)
         case .markDate(let habitID): ("markDate", habitID, nil)
         case .letterWrite: ("letterWrite", nil, nil)
-        case .connectCalendar: nil
+        case .connectCalendar, .photo: nil
         }
     }
 

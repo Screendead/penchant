@@ -12,12 +12,14 @@ struct TalkCoach: AbilityHandling {
         if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
         if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food + ["intake"]) }
         if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake", "outsideTraining"]) }
+        if ask.photos > 0 || PhotoWords.about(ask.text) { names.insert("album") }
         let named = await TalkParts.parts(names, journal: journal)
         return named.merging(await PatternParts.all(journal)) { a, _ in a }
     }
 
     func tool(_ call: ToolCall, areas: Set<CoachArea>, context: PhoneTierContext) async -> ToolResult {
-        await TalkParts.lookUp(call, areas: areas, journal: context.journal)
+        if call.tool == "see_photos" { return await PhotoParts.see(call, areas: areas, journal: context.journal) }
+        return await TalkParts.lookUp(call, areas: areas, journal: context.journal)
     }
 
     func blocks(_ outcome: TurnOutcome, ask: CoachAsk, context: PhoneTierContext) async -> [CoachBlock] {
