@@ -49,6 +49,14 @@ private func fresh() -> (MemoryJournal, ActionRunner) {
     }
 }
 
+/// The older app keeps up to 520,000 bytes; the rules' largest envelope holds one.
+@Test func thePhotosOfTheOlderAppOpen() throws {
+    let large = Data([0xFF, 0xD8, 0xFF, 0xE1]) + Data(repeating: 9, count: CoachPhotoFile.maxBytes - 4)
+    let envelope = World.sealer.sealFile(large, context: "coachPhotos/theirs")
+    #expect(envelope.count == 524_288 + 29)
+    #expect(PhotoRead.open(StoredDocument(id: "theirs", data: [("sealed", .bytes(envelope))]), sealer: World.sealer) == .jpeg(large))
+}
+
 @Test func theAlbumDropsItsOldestAndNoIdComesBack() {
     var s = CoachState()
     for n in 1...305 { s.addPhoto(doc: "doc\(n)", atMs: 1) }

@@ -95,4 +95,16 @@ import XCTest
         let old = #"[{"id":"m1","text":"hello","since":786000000}]"#
         XCTAssertNil(try JSONDecoder().decode([KeptMessage].self, from: Data(old.utf8)).first?.photos)
     }
+
+    /// The coach gives no figures for a food it names as saved: the meal takes the food's own, kept or about to be.
+    func testASavedFoodsFiguresReachTheMeal() async throws {
+        let (journal, _) = await open(ScriptedCoachTransport())
+        let twigs = FoodSave.Input(name: "Bran Twigs", figures: .init(unit: "g", basis: 40, nutrients: ["kcal": 110, "proteinG": 4]), serving: 40)
+        let had = [MealItemInput(name: "Bran twigs", amount: 80, unit: "g"), MealItemInput(name: "Bran Twigs", amount: 1, unit: "serving"),
+            MealItemInput(name: "Bran Twigs", amount: 1, unit: "pack"), MealItemInput(name: "Toast", amount: 1, unit: "serving")]
+        XCTAssertEqual(journal.filled(had, saving: [twigs]).map { $0.nutrients?["kcal"] }, [220, 110, nil, nil])
+        await journal.run(FoodSave.self, twigs, confirmed: true)
+        for _ in 0..<100 where journal.coachState.foods.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(journal.filled(had, saving: []).map { $0.nutrients?["proteinG"] }, [8, 4, nil, nil])
+    }
 }
