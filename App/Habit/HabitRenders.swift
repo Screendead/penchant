@@ -1,4 +1,5 @@
 import Actions
+import Store
 import SwiftUI
 
 enum HabitRenders {
@@ -25,6 +26,28 @@ enum HabitRenders {
             RenderCase("habit-new-unit") { _ in HabitEditFlow(habitID: nil, step: .unit) },
             RenderCase("habit-edit") { journal in HabitEditFlow(habitID: id("Wine", journal)) },
             RenderCase("habit-edit-unit") { journal in HabitEditFlow(habitID: id("Wine", journal), step: .unit) },
+            RenderCase("habit-health", prepare: { await health($0) }) { journal in HabitEditFlow(habitID: id("Coffee", journal)) },
+            RenderCase("habit-health-neon", theme: .neon, prepare: { await health($0) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal))
+            },
+            RenderCase("habit-health-terminal", theme: .terminal, prepare: { await health($0) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal))
+            },
+            RenderCase("habit-health-refused", prepare: { await health($0, .refused) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal), refused: true)
+            },
+            RenderCase("habit-health-refused-terminal", theme: .terminal, prepare: { await health($0, .refused) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal), refused: true)
+            },
+            RenderCase("habit-health-takeout", prepare: { await health($0) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal), step: .takeOut)
+            },
+            RenderCase("habit-health-takeout-neon", theme: .neon, prepare: { await health($0) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal), step: .takeOut)
+            },
+            RenderCase("habit-health-takeout-terminal", theme: .terminal, prepare: { await health($0) }) { journal in
+                HabitEditFlow(habitID: id("Coffee", journal), step: .takeOut)
+            },
             RenderCase("habit-line") { journal in HabitLineFlow(habitID: id("Wine", journal)) },
             RenderCase("habit-line-amount") { journal in HabitLineFlow(habitID: id("Wine", journal), page: 1) },
         ]
@@ -42,6 +65,19 @@ enum HabitRenders {
             await journal.run(UrgeResolve.self, .init(urgeId: urge, outcome: .passed), confirmed: true)
         }
         journal.dismissOffer()
+    }
+
+    /// Coffee with a strength, switched to write to a Health that answers `answer`.
+    @MainActor private static func health(_ journal: JournalModel, _ answer: HealthWritePermission = .allowed) async {
+        let coffee = id("Coffee", journal)
+        var input = HabitEdit.Input(habitId: coffee)
+        input.strength = .set(StrengthInput(unit: "mg", caffeineMg: 95))
+        await journal.run(HabitEdit.self, input, confirmed: true)
+        journal.dismissOffer()
+        let health = HabitHealth(journal: journal, writer: PreviewHealthWriter(answer), defaults: nil)
+        journal.habitHealth = health
+        for _ in 0..<100 where journal.habit(coffee)?.strength == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        if answer == .allowed, let habit = journal.habit(coffee) { _ = await health.turnOn(habit) }
     }
 
     @MainActor private static var oldEntryID = ""

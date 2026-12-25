@@ -102,7 +102,8 @@ struct HabitEditFlow: View {
                     guard health.chosen.contains(habit.id), health.permission(habit) == .notAsked else { return }
                     refused = !(await health.turnOn(habit))
                 }
-            if !health.isOn(habit), refused || health.chosen.contains(habit.id) && health.permission(habit) == .refused {
+            // Gone as soon as Health allows it, whatever was refused before.
+            if health.permission(habit) == .refused, refused || health.chosen.contains(habit.id) {
                 Text(Self.allowWords)
                     .type(TypeScale.body, .muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,7 +133,8 @@ struct HabitEditFlow: View {
     @ViewBuilder private var takeOutPage: some View {
         if let habit {
             FlowPage(
-                "Take \(habit.name) out of Apple Health?", back: { step = .all }, leave: leave,
+                "Take \(habit.name)'s \(HealthWriteKind(habit.strength) == .alcohol ? "drinks" : "caffeine") out of Apple Health?",
+                back: { step = .all }, leave: leave,
                 primary: FlowAction("Take it out", enabled: !saving) { Task { await takeOut(habit) } },
                 secondary: FlowAction("Keep it there", enabled: !saving) { step = .all }
             ) {
