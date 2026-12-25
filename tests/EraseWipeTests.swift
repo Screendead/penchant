@@ -57,4 +57,27 @@ import XCTest
         XCTAssertEqual(gone.filter { fm.fileExists(atPath: home.appending(path: $0).path) }, [])
         XCTAssertEqual(stays.filter { fm.fileExists(atPath: home.appending(path: $0).path) }, stays)
     }
+
+    /// An export left by a quit under its share sheet, and iOS's copy of the last message to the coach.
+    func testALaunchClearsWhatWasLeftInPlainText() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appending(path: "PlainFilesTests-\(UUID())")
+        let cache = URLCache.shared
+        defer {
+            URLCache.shared = cache
+            try? fm.removeItem(at: home)
+        }
+        let gone = [
+            "tmp/penchant-export/penchant-export.json", "tmp/report-1/penchant-report.pdf", "Library/Caches/app/Cache.db",
+            "Library/Caches/app/Cache.db-wal", "Library/Caches/app/fsCachedData/1",
+        ]
+        for path in gone {
+            let url = home.appending(path: path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+        }
+        PlainFiles.clear(home: home, bundle: "app")
+        XCTAssertEqual(gone.filter { fm.fileExists(atPath: home.appending(path: $0).path) }, [])
+        XCTAssertEqual(URLCache.shared.diskCapacity, 0)
+    }
 }

@@ -10,7 +10,6 @@ struct ReportFile {
 
     /// One `ImageRenderer` call a page into one PDF context.
     @MainActor static func write(_ data: ReportData, paper: ReportOptions.Paper) throws -> ReportFile {
-        discardAll()
         let folder = FileManager.default.temporaryDirectory.appending(path: "report-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "penchant-report-\(data.made.text).pdf")
@@ -35,13 +34,6 @@ struct ReportFile {
     }
 
     func discard() { try? FileManager.default.removeItem(at: folder) }
-
-    /// Every report folder left behind, as by a quit while the share sheet was up.
-    static func discardAll() {
-        let temporary = FileManager.default.temporaryDirectory
-        let left = (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
-        for url in left where url.lastPathComponent.hasPrefix("report-") { try? FileManager.default.removeItem(at: url) }
-    }
 }
 
 /// The system share sheet over whatever is on screen; `done` runs once it answers, shared or not.

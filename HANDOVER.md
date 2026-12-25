@@ -54,7 +54,7 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   calling any change to the coach or to logging done.
 - **Found by deleting an account that had used the coach** (2026-12-25). iOS's web cache kept the last message to the coach on the disk
   in plain text: the words, the photo, the journal parts and the sign-in token (Firebase Functions streams over `URLSession.shared`).
-  It is off, and what it left is removed at launch (`App/Live/WebCache.swift`). To check it again: type an odd word, then search
+  It is off, and what it left is removed at launch (`App/Live/PlainFiles.swift`), as is an export whose share sheet was cut off. To check it again: type an odd word, then search
   every file of the app's containers for it. And a new email account could not reach the coach at all: no link was sent, "Verify"
   opened nothing, and a verified email went on being refused for up to an hour. All three work now, through the screens.
 - **A habit's strength is set by hand** (`App/Habit/StrengthFlow.swift`), as in the older app: Health needs one, and until now only a label
