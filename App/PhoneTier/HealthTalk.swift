@@ -20,9 +20,9 @@ extension PhoneTier {
             if HealthWriteKind(habit.strength) == nil {
                 "Only a habit with a strength can be written. \(habit.name) has none."
             } else if journal.habitHealth?.isOn(habit) == true {
-                "Written. The switch is on \(habit.name)'s page, under Edit."
+                "It's on. The switch is on \(habit.name)'s page, under Edit."
             } else {
-                "Not written. The switch is on \(habit.name)'s page, under Edit."
+                "It's off. The switch is on \(habit.name)'s page, under Edit."
             }
         return [CoachBlock(.guide(title: "\(habit.name) and Apple Health", body: body, target: .route(.habit(id: habit.id))))]
     }
