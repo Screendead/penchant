@@ -257,7 +257,6 @@ public struct EraseRun: Sendable {
             // seen on the emulators (25 December 2026), with nothing to say so. A count is the server's own.
             var hidden = 0
             for name in EraseTable.ownedCollections { hidden += try await door.countLeft(in: name) }
-            NSLog("ERASE hidden %d", hidden)
             if hidden == 0 { return }
             try await door.startFresh()
         }
