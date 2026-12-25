@@ -200,6 +200,13 @@ struct HabitScreen: View {
 }
 
 extension Habit {
+    /// "glass": one of what it is counted in; nil where that is no thing, such as a time or an hour.
+    var oneWord: String? { Self.oneWord(unit: unit, plural: unitLabel, singular: unitSingular) }
+
+    static func oneWord(unit: HabitUnit, plural: String?, singular: String?) -> String? {
+        plural == nil ? (unit == .drink ? "drink" : nil) : singular
+    }
+
     /// "sweets" for Sweets and "vapes" for Vape: the units of a habit that is counted in itself.
     var countedAs: String? {
         let name = name.lowercased(), units = (unitLabel ?? unit.rawValue + "s").lowercased()

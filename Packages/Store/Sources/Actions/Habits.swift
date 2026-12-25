@@ -17,6 +17,10 @@ public struct StrengthInput: Codable, Sendable, Equatable {
         self.caffeineMg = caffeineMg
     }
 
+    public init(_ s: HabitStrength) {
+        self.init(unit: s.unit.rawValue, servingMl: s.servingMl, abv: s.abv, drinkGrams: s.drinkGrams, caffeineMg: s.caffeineMg)
+    }
+
     static let schema = Schema.object(
         properties: [
             ("unit", .string(values: ["ukUnit", "grams", "standardDrink", "mg"], refusal: .strength)),

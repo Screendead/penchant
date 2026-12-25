@@ -11,9 +11,9 @@ struct LabelResult: Equatable {
     /// Alcohol only: one serving in ml, which the units are counted against.
     var servingMl: Double?
 
-    /// The strength to store on a habit, or nil when the label gave too little for one.
-    var strength: StrengthInput? {
-        if let abv = fields.abv, let servingMl { return StrengthInput(unit: "ukUnit", servingMl: servingMl, abv: abv) }
+    /// The strength to store on a habit, a drink counted as `kept` counts one, or nil when the label gave too little.
+    func strength(like kept: StrengthInput?) -> StrengthInput? {
+        if let abv = fields.abv, let servingMl { return .drink(abv: abv, servingMl: servingMl, like: kept) }
         if fields.abv == nil, let mg = fields.caffeineMg { return StrengthInput(unit: "mg", caffeineMg: mg) }
         return nil
     }
@@ -24,9 +24,6 @@ struct LabelResult: Equatable {
         if let mg = fields.caffeineMg { return (nil, mg) }
         return nil
     }
-
-    /// UK units in one serving: ml times ABV over 1000.
-    var units: Double? { fields.abv.flatMap { abv in servingMl.map { $0 * abv / 1000 } } }
 
     /// How many of the habit's own servings `count` of this drink are, so the journal, which counts the habit's
     /// serving, holds the millilitres and units the page showed: one 250 ml glass is 250/175 of a 175 ml habit's. The
@@ -48,6 +45,8 @@ struct LabelFlow: View {
     enum Step: Hashable { case camera, result, meal, name }
 
     let target: LabelTarget
+    /// The size already picked on the page this was opened from.
+    let serving: Double?
     var back: (() -> Void)?
     var done: ((LabelResult) -> Void)?
 
@@ -78,10 +77,11 @@ struct LabelFlow: View {
 
     /// `start` and `fields` open on a later page, for renders.
     init(
-        target: LabelTarget, back: (() -> Void)? = nil, done: ((LabelResult) -> Void)? = nil, start: Step = .camera,
-        fields: LabelFields? = nil, unread: CoachPhoto? = nil
+        target: LabelTarget, serving: Double? = nil, back: (() -> Void)? = nil, done: ((LabelResult) -> Void)? = nil,
+        start: Step = .camera, fields: LabelFields? = nil, unread: CoachPhoto? = nil
     ) {
         self.target = target
+        self.serving = serving
         self.back = back
         self.done = done
         _step = State(initialValue: start)
@@ -221,6 +221,7 @@ struct LabelFlow: View {
     // MARK: Result
 
     private var result: LabelResult { LabelResult(fields: fields ?? LabelFields(), servingMl: servingMl) }
+    private var strength: StrengthInput? { result.strength(like: journal.drinkCount(for: habit?.id)) }
     private var hasStrength: Bool { fields.map { $0.abv != nil || $0.caffeineMg != nil || $0.nicotineMg != nil } ?? false }
 
     @ViewBuilder private var resultPage: some View {
@@ -270,9 +271,8 @@ struct LabelFlow: View {
         AdaptiveRow(spacing: Space.xxl) {
             if let abv = fields?.abv {
                 figure("\(journal.number(abv))%", "alcohol")
-                if !target.isAmount, let units = result.units {
-                    let all = ((target.isLog ? count : 1) * units * 10).rounded() / 10
-                    figure(journal.number(all), all == 1 ? "unit" : "units")
+                if !target.isAmount, let (value, words) = strength?.comesTo(target.isLog ? count : 1) {
+                    figure(journal.number(value), words)
                 }
             } else if let mg = fields?.caffeineMg {
                 figure(journal.number((target.isLog ? count : 1) * mg), "mg caffeine")
@@ -326,7 +326,7 @@ struct LabelFlow: View {
 
     /// The habit's own serving, else a glass of wine or a measure of a spirit, else the container.
     private var defaultServing: Double? {
-        if let ml = habit?.strength?.servingMl { return ml }
+        if let ml = serving ?? habit?.strength?.servingMl { return ml }
         if target.isAmount { return nil }
         guard let abv = fields?.abv else { return nil }
         if abv >= 20 { return 25 }
@@ -338,12 +338,10 @@ struct LabelFlow: View {
         switch target {
         case .log:
             return FlowAction(logWords, enabled: !saving && habit != nil) { if let habit { Task { await log(habit) } } }
-        case .habitStrength:
-            return FlowAction("Save", enabled: !saving && result.strength != nil) { done?(result) }
         case .meal, .food:
             return FlowAction("Read it again") { readAgain() }
-        case .amount:
-            let figure = fields?.abv.map { "\(journal.number($0))%" } ?? fields?.caffeineMg.map { "\(journal.number($0)) mg caffeine" }
+        case .habitStrength, .amount:
+            let figure = journal.strengthFigure(abv: fields?.abv, caffeineMg: fields?.caffeineMg)
             return FlowAction("Use \(figure ?? "it")", enabled: figure != nil) { done?(result) }
         }
     }
@@ -403,9 +401,9 @@ struct LabelFlow: View {
         guard let fields else { return [] }
         let kind: HabitCategory, words: [String]
         if fields.abv != nil {
-            (kind, words) = (.alcohol, Self.drinkWords)
+            (kind, words) = (.alcohol, StrengthKind.alcohol.words)
         } else if fields.caffeineMg != nil {
-            (kind, words) = (.caffeine, Self.caffeineWords)
+            (kind, words) = (.caffeine, StrengthKind.caffeine.words)
         } else if fields.nicotineMg != nil {
             (kind, words) = (.nicotine, Self.nicotineWords)
         } else {
@@ -415,17 +413,9 @@ struct LabelFlow: View {
             h.category == kind || (h.strength.map { kind == .alcohol ? $0.unit != .mg : kind == .caffeine && $0.unit == .mg } ?? false)
         }
         if !known.isEmpty { return known }
-        // From the start of a word, so "cola" is not in Chocolate.
-        return open.filter { h in
-            h.name.lowercased().split { !$0.isLetter }.contains { part in words.contains { part.hasPrefix($0) } }
-        }
+        return open.filter { StrengthKind.says($0.name, words) }
     }
 
-    private static let drinkWords = [
-        "wine", "beer", "cider", "lager", "ale", "gin", "vodka", "whisk", "rum", "prosecco", "champagne", "spirit",
-        "drink", "alcohol", "booze",
-    ]
-    private static let caffeineWords = ["coffee", "tea", "caffeine", "energy", "cola", "espresso"]
     private static let nicotineWords = ["vape", "vaping", "cig", "smok", "nicotine", "gum", "snus", "pouch", "patch", "tobacco"]
 
     private var namePage: some View {
@@ -454,7 +444,7 @@ struct LabelFlow: View {
         saving = true
         defer { saving = false }
         let quantity = result.quantity(count, of: habit.strength)
-        if habit.strength == nil, let strength = result.strength {
+        if habit.strength == nil, let strength {
             var input = HabitEdit.Input(habitId: habit.id)
             input.strength = .set(strength)
             guard await journal.run(HabitEdit.self, input, confirmed: true)?.outcome == .applied else { return }
@@ -478,7 +468,7 @@ struct LabelFlow: View {
             fields?.abv != nil ? .alcohol : fields?.caffeineMg != nil ? .caffeine : fields?.nicotineMg != nil ? .nicotine : nil
         var input = HabitCreate.Input(
             name: name, unit: word == nil ? "drink" : "item", unitLabel: word.map { $0 == "glass" ? "glasses" : "\($0)s" },
-            unitSingular: word, strength: result.strength)
+            unitSingular: word, strength: strength)
         input.category = category?.rawValue
         let receipt = await journal.run(HabitCreate.self, input, confirmed: true)
         saving = false

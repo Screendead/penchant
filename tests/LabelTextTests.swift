@@ -48,8 +48,8 @@ final class LabelTextTests: XCTestCase {
 
     func testUnitsAreServingTimesStrength() {
         let r = LabelResult(fields: LabelFields(abv: 13.5, volumeMl: 750), servingMl: 175)
-        XCTAssertEqual(r.units ?? 0, 2.3625, accuracy: 0.0001)
-        XCTAssertEqual(r.strength, StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13.5))
+        XCTAssertEqual(r.strength(like: nil), StrengthInput(unit: "ukUnit", servingMl: 175, abv: 13.5))
+        XCTAssertEqual(r.strength(like: nil)?.perServing ?? 0, 2.3625, accuracy: 0.0001)
     }
 
     /// What the page shows is what the journal counts: a 250 ml glass on a habit of 175 ml glasses is 250 ml.
@@ -59,7 +59,7 @@ final class LabelTextTests: XCTestCase {
         let quantity = read.quantity(2, of: habit)
         XCTAssertEqual(quantity * 175, 500, accuracy: 0.0001)
         let counted = try XCTUnwrap(FigureStrength(habit).perServing(abv: 13.5)) * quantity
-        XCTAssertEqual(counted, 2 * (try XCTUnwrap(read.units)), accuracy: 0.0001)
+        XCTAssertEqual(counted, 2 * (try XCTUnwrap(read.strength(like: nil)?.perServing)), accuracy: 0.0001)
         XCTAssertEqual(LabelResult(fields: LabelFields(abv: 13.5), servingMl: 175).quantity(1, of: habit), 1)
         XCTAssertEqual(read.quantity(2, of: nil), 2)
         XCTAssertEqual(LabelResult(fields: LabelFields(caffeineMg: 80), servingMl: 250).quantity(2, of: habit), 2)
