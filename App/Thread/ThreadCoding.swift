@@ -25,7 +25,8 @@ enum ThreadCoding {
     static func envelope(_ m: CoachMessage) -> ThreadMessage {
         let blocks = m.blocks.map(block)
         let said = m.blocks.compactMap { if case .text(let s) = $0.kind { s } else { nil } }
-        let text = said.isEmpty ? blocks.map(\.alt).filter { !$0.isEmpty }.joined(separator: " ") : said.joined(separator: "\n")
+        var text = said.isEmpty ? blocks.map(\.alt).filter { !$0.isEmpty }.joined(separator: " ") : said.joined(separator: "\n")
+        if text.isEmpty, !m.photos.isEmpty { text = m.photos.count == 1 ? "A photo." : "\(m.photos.count) photos." }
         var ability: String?
         var by = "phone"
         if case .claude(let a) = m.answeredBy {
@@ -34,7 +35,7 @@ enum ThreadCoding {
         }
         return ThreadMessage(
             role: m.from == .person ? .person : .coach, text: text, answeredBy: by, ability: ability,
-            read: m.read.flatMap(value), blocks: blocks, spoken: m.spoken, answers: m.answers)
+            read: m.read.flatMap(value), blocks: blocks, spoken: m.spoken, answers: m.answers, photos: m.photos)
     }
 
     /// The envelope's JSON as `thread.add` and `thread.change` take it; nil when it cannot fit the bound.
@@ -49,13 +50,13 @@ enum ThreadCoding {
 
     static func message(_ t: ThreadMessage, id: String, at: Date) -> CoachMessage? {
         var blocks = t.blocks.compactMap(block)
-        if blocks.isEmpty, !t.text.isEmpty { blocks = [CoachBlock(.text(t.text))] }
-        guard !blocks.isEmpty else { return nil }
+        if blocks.isEmpty, t.photos.isEmpty, !t.text.isEmpty { blocks = [CoachBlock(.text(t.text))] }
+        guard !blocks.isEmpty || !t.photos.isEmpty else { return nil }
         let answered: CoachMessage.Answerer =
             t.answeredBy == "claude" ? .claude(t.ability.flatMap(Ability.init(rawValue:))) : .phone
         return CoachMessage(
             id: id, from: t.role == .person ? .person : .coach, at: at, blocks: blocks, spoken: t.spoken,
-            answeredBy: answered, read: t.read.flatMap { decode(ReadLine.self, $0) }, answers: t.answers)
+            answeredBy: answered, read: t.read.flatMap { decode(ReadLine.self, $0) }, answers: t.answers, photos: t.photos)
     }
 
     // MARK: Blocks

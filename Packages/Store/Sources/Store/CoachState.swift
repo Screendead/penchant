@@ -532,7 +532,7 @@ extension CoachState {
         }
     }
 
-    public enum PhotoKind: String, Sendable { case label, meal, kit, body, other }
+    public enum PhotoKind: String, CaseIterable, Sendable { case label, meal, kit, body, other }
 
     public struct AlbumPhoto: Equatable, Sendable {
         public var id: String

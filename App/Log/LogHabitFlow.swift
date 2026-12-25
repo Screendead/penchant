@@ -25,7 +25,7 @@ struct LogHabitFlow: View {
 /// The pages of one entry, new or existing: its amount, with its time and strength under it. A new entry closes on
 /// Log; an existing one also has what was going on, and Delete.
 struct EntryPages: View {
-    enum Step: Hashable { case amount, time, day, context, label }
+    enum Step: Hashable { case amount, time, day, context, strength }
 
     let habitID: String
     /// The entry the flow opened on; nil while logging a new one.
@@ -37,7 +37,7 @@ struct EntryPages: View {
     @State private var at: Date?
     @State private var amount: Double
     @State private var minutes = 0
-    /// The entry's own strength, from a label read here; it wins over the habit's.
+    /// The entry's own strength; it wins over the habit's.
     @State private var abv: Double?
     @State private var caffeineMg: Double?
     /// The drink's name from the label.
@@ -86,9 +86,11 @@ struct EntryPages: View {
                             entryID: editing.id, opened: journal.entry(editing.id) ?? editing, back: { self.step = .amount },
                             done: { self.step = .amount })
                     }
-                case .label:
-                    LabelFlow(
-                        target: .amount(habitID: habitID, day: day), back: { self.step = .amount }, done: useStrength)
+                case .strength:
+                    StrengthFlow(
+                        target: .amount(habitID: habitID, day: day), name: habit.name, one: habit.oneWord,
+                        category: habit.category, set: ownStrength, usual: habit.strength.map(StrengthInput.init),
+                        back: { self.step = .amount }, done: useStrength)
                 }
             } else {
                 FlowPage("That habit isn't there any more.", leave: leave)
@@ -123,8 +125,8 @@ struct EntryPages: View {
                     step: counted(habit) ? 1 : 0.5, whole: counted(habit), text: { journal.number($0) })
                 VStack(spacing: 0) {
                     LinkRow("Time", value: timeLine) { openTime() }
-                    if habit.strength != nil || strengthLine != nil || [.alcohol, .caffeine].contains(habit.category) {
-                        LinkRow("Strength", value: strengthLine ?? "Read a label") { step = .label }
+                    if habit.strength != nil || ownStrength != nil || StrengthKind(habit.category) != nil {
+                        LinkRow("Strength", value: strengthLine(habit)) { step = .strength }
                     }
                     if let editing, let (mealID, item) = journal.food(of: editing.id) {
                         LinkRow(item.name, value: MealWords.figures([MealItemInput(item)], journal: journal)) { navigator.start(.mealEdit(id: mealID)) }
@@ -181,10 +183,17 @@ struct EntryPages: View {
         return at == nil && day == journal.today ? "Now, \(time)" : "\(time), \(journal.nearDayWords(day))"
     }
 
-    /// "13.5%, Rioja Reserva", "40 mg caffeine", or nil before a label is read.
-    private var strengthLine: String? {
-        let figure = abv.map { "\(journal.number($0))%" } ?? caffeineMg.map { "\(journal.number($0)) mg caffeine" }
-        return figure.map { [$0, readName].compactMap { $0 }.joined(separator: ", ") }
+    /// "13.5%, Rioja Reserva", "40 mg caffeine", the habit's own figure, or "None".
+    private func strengthLine(_ habit: Habit) -> String {
+        if let own = journal.strengthFigure(abv: abv, caffeineMg: caffeineMg) {
+            return [own, readName].compactMap { $0 }.joined(separator: ", ")
+        }
+        return journal.strengthFigure(abv: habit.strength?.abv, caffeineMg: habit.strength?.caffeineMg) ?? "None"
+    }
+
+    private var ownStrength: StrengthInput? {
+        if let abv { return StrengthInput(unit: StrengthUnit.ukUnit.rawValue, abv: abv) }
+        return caffeineMg.map { StrengthInput(unit: StrengthUnit.mg.rawValue, caffeineMg: $0) }
     }
 
     private func contextLine(_ entry: Entry) -> String? {
@@ -266,11 +275,11 @@ struct EntryPages: View {
         return now.map { .set($0) } ?? .clear
     }
 
-    /// The label's figure becomes this entry's own strength, written by the amount page's Log or Save.
-    private func useStrength(_ read: LabelResult) {
-        abv = read.fields.abv
-        caffeineMg = read.fields.abv == nil ? read.fields.caffeineMg : nil
-        readName = read.fields.name
+    /// This entry's own strength, written by the amount page's Log or Save.
+    private func useStrength(_ answer: StrengthAnswer) {
+        abv = answer.strength?.abv
+        caffeineMg = answer.strength?.caffeineMg
+        readName = answer.name
         step = .amount
     }
 

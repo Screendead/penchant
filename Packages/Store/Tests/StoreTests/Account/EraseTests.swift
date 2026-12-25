@@ -17,9 +17,19 @@ actor MemoryEraseDoor: EraseDoor {
         self.failure = failure
     }
 
+    /// Another phone's documents, landing as `call` is made: once, or every time.
+    private var landing: (count: Int, collection: String, call: String, always: Bool)?
+    func write(_ count: Int, to collection: String, when call: String, always: Bool = false) {
+        landing = (count, collection, call, always)
+    }
+
     private func note(_ call: String) throws(EraseFailure) {
         if failAt == call { throw failure }
         calls.append(call)
+        if let landing, landing.call == call {
+            documents[landing.collection, default: 0] += landing.count
+            if !landing.always { self.landing = nil }
+        }
     }
 
     func drain() throws(EraseFailure) { try note("drain") }
@@ -32,8 +42,16 @@ actor MemoryEraseDoor: EraseDoor {
         documents[collection] = left - taken
         return taken
     }
+    /// Documents the server holds and this phone's copy hides until a fresh start.
+    var hidden: [String: Int] = [:]
+    func hide(_ count: Int, in collection: String) { hidden[collection] = count }
+    func countLeft(in collection: String) throws(EraseFailure) -> Int { (documents[collection] ?? 0) + (hidden[collection] ?? 0) }
+    func startFresh() throws(EraseFailure) {
+        try note("fresh")
+        documents.merge(hidden) { $0 + $1 }
+        hidden = [:]
+    }
     func deleteKey() throws(EraseFailure) { try note("key") }
-    func eraseAllowance() throws(EraseFailure) { try note("allowance") }
     func deleteAccount() throws(EraseFailure) { try note("account") }
     func wipeDevice(_ items: [EraseTable.DeviceItem]) throws(EraseFailure) { try note("device") }
 }
@@ -68,7 +86,7 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         #expect(!EraseTable.ownedCollections.contains("keys"))
     }
 
-    @Test func theOrderIsRevokeLeaveCollectionsKeyAllowanceAccountDevice() async {
+    @Test func theOrderIsRevokeLeaveCollectionsKeyLastLookAccountDevice() async {
         let door = MemoryEraseDoor(documents: ["activities": 1200, "coachPhotos": 25])
         let marks = MemoryEraseMarks()
         let outcome = await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: "code")
@@ -76,10 +94,53 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         #expect(marks.read() == nil)
         let calls = await door.calls
         #expect(calls.prefix(3) == ["drain", "revoke", "leave"])
-        #expect(calls.suffix(4) == ["key", "allowance", "account", "device"])
-        #expect(calls.filter { $0 == "delete:activities" }.count == 4)
-        #expect(calls.filter { $0 == "delete:coachPhotos" }.count == 4)
-        #expect(calls.filter { $0.hasPrefix("delete:") }.map { String($0.dropFirst(7)) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } } == Self.masters)
+        let swept = calls.filter { $0.hasPrefix("delete:") }.map { String($0.dropFirst(7)) }
+        #expect(swept.filter { $0 == "activities" }.count == 5)
+        #expect(swept.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } } == Self.masters + Self.masters)
+        #expect(Array(calls.suffix(Self.masters.count + 4)) == ["leave"] + Self.masters.map { "delete:\($0)" } + ["key", "account", "device"])
+    }
+
+    @Test func whatAnotherPhoneWroteAfterItsCollectionWasSweptIsFoundBeforeTheAccountGoes() async {
+        let door = MemoryEraseDoor()
+        await door.write(3, to: "activities", when: "key")
+        let marks = MemoryEraseMarks()
+        #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .finished)
+        #expect(await door.documents["activities"] == 0)
+    }
+
+    @Test func whatThisPhonesCopyHidesIsCountedByTheServerAndDeleted() async {
+        let door = MemoryEraseDoor()
+        await door.hide(1, in: "accountState")
+        let marks = MemoryEraseMarks()
+        #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .finished)
+        #expect(await door.documents["accountState"] == 0)
+        #expect(await door.hidden.isEmpty)
+        #expect(await door.calls.filter { $0 == "fresh" }.count == 1)
+    }
+
+    @Test func aPhoneThatNeverStopsWritingLeavesTheAccountThereAndSaysSo() async {
+        let door = MemoryEraseDoor()
+        await door.write(1, to: "vices", when: "key", always: true)
+        let marks = MemoryEraseMarks()
+        #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .stopped(.failed, removing: true))
+        #expect(await !door.calls.contains("account"))
+    }
+
+    /// Build 1.0 of 25 December 2026 ran a step `allowance` between the key and the account.
+    @Test func anEraseBegunByTheBuildWithTheAllowanceStepGoesOn() throws {
+        let json = Data(#"{"v":1,"uid":"u","next":"allowance","collection":26}"#.utf8)
+        #expect(EraseMark(try JSON.decode(json)) == EraseMark(uid: "u", next: .account, collection: 26))
+    }
+
+    /// The SDK signs out by itself when a password change elsewhere ended the session: nobody signed in, and the
+    /// account still there.
+    @Test func anAccountTheServerRefusedToDeleteIsNeverWipedAsDone() async {
+        let door = MemoryEraseDoor()
+        await door.fail(at: "account", with: .needsProof)
+        let marks = MemoryEraseMarks()
+        #expect(await EraseRun(uid: "u", door: door, marks: marks).run(appleCode: nil) == .stopped(.needsProof, removing: true))
+        #expect(await EraseRun.finishWipe(door: door, marks: marks) == false)
+        #expect(marks.read() == EraseMark(uid: "u", next: .account, collection: Self.masters.count, refused: true))
     }
 
     @Test func offlineStopsBeforeAnythingIsRemoved() async {
@@ -111,7 +172,7 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         await door.fail(at: nil)
         #expect(await run.run(appleCode: nil) == .finished)
         let calls = await door.calls
-        #expect(calls.filter { $0 == "revoke" || $0 == "drain" || $0 == "leave" } == ["drain", "revoke", "leave"])
+        #expect(calls.filter { $0 == "revoke" || $0 == "drain" } == ["drain", "revoke"])
         #expect(calls.last == "device")
     }
 
@@ -124,7 +185,7 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
         #expect(marks.read()?.next == .account)
         await door.fail(at: nil)
         #expect(await run.run(appleCode: "second") == .finished)
-        #expect(await door.calls.suffix(3) == ["revoke", "account", "device"])
+        #expect(await door.calls.filter { ["revoke", "account", "device"].contains($0) } == ["revoke", "account", "device"])
     }
 
     @Test func aMarkAtDeviceIsFinishedWithNobodySignedIn() async {
@@ -148,7 +209,7 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
     }
 
     @Test func theMarkHoldsAUidAndAStepOnly() throws {
-        let mark = EraseMark(uid: "u", next: .allowance, collection: 24)
+        let mark = EraseMark(uid: "u", next: .key, collection: 24)
         #expect(mark.json.object?.keys.sorted() == ["collection", "next", "uid", "v"])
         #expect(EraseMark(mark.json) == mark)
         let url = FileManager.default.temporaryDirectory.appending(path: "erase-\(UUID().uuidString)/mark.json")
@@ -160,6 +221,8 @@ final class MemoryEraseMarks: EraseMarks, @unchecked Sendable {
     }
 
     @Test func signOutKeepsTheKeychainItemAndTheLockSetting() {
-        #expect(EraseTable.DeviceItem.allCases.filter { !$0.removedBySignOut } == [.settings, .appLockSetting, .keychainItem])
+        #expect(EraseTable.DeviceItem.allCases.filter { !$0.removedBySignOut } == [
+            .settings, .appLockSetting, .keychainItem, .looseFiles, .notifications, .screenTime,
+        ])
     }
 }

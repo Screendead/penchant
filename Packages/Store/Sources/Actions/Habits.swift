@@ -17,6 +17,10 @@ public struct StrengthInput: Codable, Sendable, Equatable {
         self.caffeineMg = caffeineMg
     }
 
+    public init(_ s: HabitStrength) {
+        self.init(unit: s.unit.rawValue, servingMl: s.servingMl, abv: s.abv, drinkGrams: s.drinkGrams, caffeineMg: s.caffeineMg)
+    }
+
     static let schema = Schema.object(
         properties: [
             ("unit", .string(values: ["ukUnit", "grams", "standardDrink", "mg"], refusal: .strength)),
@@ -36,6 +40,21 @@ public struct StrengthInput: Codable, Sendable, Equatable {
         }
         guard let servingMl, caffeineMg == nil, (unit == .standardDrink) == (drinkGrams != nil) else { return nil }
         return HabitStrength(unit: unit, servingMl: servingMl, abv: abv, drinkGrams: drinkGrams)
+    }
+
+    /// Said of a habit that has a strength already ("it's 14%"): what is left out stays, and giving a percent or a size
+    /// never changes what its drinks are counted in.
+    func over(_ old: HabitStrength?) -> HabitStrength? {
+        guard unit != StrengthUnit.mg.rawValue else { return strength }
+        var said = self
+        if let old, old.unit != .mg {
+            said.servingMl = servingMl ?? old.servingMl
+            said.abv = abv ?? old.abv
+            if drinkGrams == nil, abv != nil || servingMl != nil { said.unit = old.unit.rawValue }
+            if said.unit == StrengthUnit.standardDrink.rawValue { said.drinkGrams = drinkGrams ?? old.drinkGrams }
+        }
+        if said.unit == StrengthUnit.standardDrink.rawValue, said.drinkGrams == nil { said.unit = StrengthUnit.ukUnit.rawValue }
+        return said.strength
     }
 }
 
@@ -257,7 +276,7 @@ public enum HabitEdit: Action {
         }
         let next = edited(h, i)
         if HabitRules.label(i.unitSingular.value) != nil && next.unitLabel == nil { codes.append(.unit) }
-        if case .set(let s) = i.strength, s.strength == nil { codes.append(.strength) }
+        if case .set(let s) = i.strength, s.over(h.strength) == nil { codes.append(.strength) }
         if (next.costPerUnit == nil) != (next.currency == nil) { codes.append(.cost) }
         return codes
     }
@@ -277,7 +296,7 @@ public enum HabitEdit: Action {
         switch i.strength {
         case .keep: break
         case .clear: h.strength = nil
-        case .set(let s): h.strength = s.strength
+        case .set(let s): h.strength = s.over(old.strength)
         }
         switch i.aliases {
         case .keep: break

@@ -2,6 +2,9 @@
   "coach1",
   "acts1",
   "tables2",
+  "tables3",
+  "photos1",
+  "moves1",
   "meals1",
   "patterns1",
   "block.text",
@@ -90,5 +93,7 @@
   "route.history.year",
   "route.week",
   "route.letter.write",
-  "route.history.markDate"
+  "route.history.markDate",
+  "route.coach.photos",
+  "route.training.photos"
 ]

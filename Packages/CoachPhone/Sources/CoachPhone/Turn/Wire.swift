@@ -118,7 +118,7 @@ public enum CoachCaps {
     ]
     public static var all: [String] {
         [family] + abilities + mealPlanActions + patternActions + (blocks + switchBlocks + mealPlanBlocks + patternBlocks).map { "block." + $0 }
-            + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes + patternRoutes).map { "route." + $0 }
+            + (routes + switchRoutes + historyRoutes + mealPlanRoutes + accountRoutes + patternRoutes + photoRoutes).map { "route." + $0 }
     }
 }
 
@@ -192,7 +192,7 @@ public struct ContextCard: Codable, Equatable, Sendable {
 
 public struct ToolCall: Codable, Equatable, Sendable {
     public var id: String
-    /// "run_queries", "look_up".
+    /// "run_queries", "look_up", "see_photos".
     public var tool: String
     public var input: WireValue
 

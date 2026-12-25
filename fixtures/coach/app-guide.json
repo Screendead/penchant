@@ -15,7 +15,7 @@
         "coach",
         "chat"
       ],
-      "body" : "Type or say what you had, ask a count, or change a setting.",
+      "body" : "Type or say what you had, send a photo, ask a count, or change a setting.",
       "route" : "coach",
       "title" : "Coach"
     },
@@ -119,7 +119,7 @@
         "my account",
         "my email"
       ],
-      "body" : "Your email, units, App lock and Sign out.",
+      "body" : "Your email, units, App lock, Sign out and Delete account.",
       "route" : "settings.you",
       "title" : "You"
     },
@@ -475,6 +475,31 @@
     },
     {
       "asks" : [
+        "photos",
+        "my photos",
+        "photos i sent",
+        "photos i've sent",
+        "old photos",
+        "delete a photo",
+        "send a photo"
+      ],
+      "body" : "The camera beside Coach's message box sends up to six photos. Each is kept sealed in your journal: tap one to share or delete it. All of them: Training › Training settings › About you › Photos you've sent.",
+      "route" : "coach.photos",
+      "title" : "Photos you've sent"
+    },
+    {
+      "asks" : [
+        "progress photos",
+        "body photos",
+        "compare photos",
+        "before and after"
+      ],
+      "body" : "Training › Progress › You, over time: two of the photos of you your coach has, side by side. Tap a day, then a photo below, to change that side.",
+      "route" : "training.photos",
+      "title" : "You, over time"
+    },
+    {
+      "asks" : [
         "day's food",
         "what i ate today",
         "calories today",
@@ -762,6 +787,18 @@
     },
     {
       "asks" : [
+        "delete my account",
+        "delete account",
+        "close my account",
+        "delete my data",
+        "erase my data"
+      ],
+      "body" : "Settings, then You, then Delete account. It offers an export first and asks you to prove it's you. It can't be undone.",
+      "route" : "settings.you",
+      "title" : "Delete your account"
+    },
+    {
+      "asks" : [
         "change my email",
         "change email",
         "new email",
@@ -828,6 +865,18 @@
       "body" : "Settings, then You, then Sign out. Entries that haven't been sent are sent first.",
       "route" : "settings.you",
       "title" : "Sign out"
+    },
+    {
+      "asks" : [
+        "apple health",
+        "write to apple health",
+        "write to health",
+        "stop writing to health",
+        "health writing"
+      ],
+      "body" : "Tap the habit on Today, then Edit: Write to Apple Health. For a habit with a strength, on this phone: how many drinks, or mg of caffeine. Only you can turn it on or off.",
+      "route" : "habit",
+      "title" : "Write a habit to Apple Health"
     },
     {
       "asks" : [

@@ -23,10 +23,10 @@ const ENTRY_RULES = [
   '- date and time are when they had it, always both. With no day or time said, that is now. "Last night" is yesterday at',
   '  21:00, "with lunch" 13:00, "this morning" 09:00, an earlier day with no time a likely one. A weekday is the last one',
   '  listed of that name: "Monday" is never the Monday before it. Never after now.',
-  '- No row for what they did not have, someone else had or they only plan to have. An alcohol-free beer is not alcohol.',
-  '- note: what was going on, in their exact words ("at the in-laws\'", "after a long day"), or "". Never the thing itself,',
-  '  how much or when.',
-  '- Entries listed under "Already read" were read by the phone: never give them again.',
+  '- No row for what they did not have, someone else had, or they only want or plan to have ("craving a vape", "fancy a pint"),',
+  '  nor for a question ("average coffees a day"). An alcohol-free beer is not alcohol.',
+  '- note: what was going on, in their exact words ("at the in-laws\'", "after the gym", "waiting for the bus"), or "".',
+  '  Never the thing itself, how much, or a plain time ("last night", "at 5", "with lunch").',
   ...entryReader.TAG_RULES,
   ...entryReader.TAG_LIST,
 ].join('\n');
@@ -52,15 +52,16 @@ const MEAL_RULE = [
 const MOOD_RULE = [
   'moods: each feeling they say they have or had, one for each time, with date from the dates listed, time HH:MM or "",',
   'family and the closest word of that family, or "" when none is close. "Feeling rough", "wiped out" and "good day" are',
-  'feelings too, a pain is not; strength 1 to 5 only when they give a number, else 0.',
+  'feelings too, a pain or an illness is not; strength 1 to 5 only when they give a number, else 0.',
   `Families and words: ${MOODS.map((f) => `${f.id}: ${f.words.join(' ')}`).join('; ')}.`,
 ].join(' ');
 
 const WEIGH_IN_RULE = 'weighIns: a weight they say they are, value in unit, with date and time as for a meal.';
 
 const REST_RULE = [
-  'rest: what else the text holds that no row above can. training for a workout they did or how one went; food for shopping,',
-  'the kitchen or a meal plan; journal for a question, a change they want or anything else; none when the rows hold it all.',
+  'rest: what else the text holds that no row above can. training for a workout they did, how one went, or being ill or hurt;',
+  'food for shopping, the kitchen or a meal plan; journal for a craving, a question, a change they want or anything else; none',
+  'when the rows hold it all.',
 ].join(' ');
 // The desk that takes the whole message when the rows cannot.
 const REST = { training: 'train', food: 'food', journal: 'general' };
@@ -142,6 +143,9 @@ function foodItem(food) {
   return { name: food.name.trim().slice(0, 60), amount: food.amount, unit: food.unit, nutrients: n };
 }
 
+// Nothing was eaten or drunk: a vape the model named all the same, or water, which its entry says whole.
+const nothingIn = (item) => Object.values(item.nutrients).every((n) => !(n > 0));
+
 // The meal if the phone would take it, else without its figures, else null.
 function takes(meal, view) {
   if (refusal(MEAL_TOOL, meal, view) == null) return meal;
@@ -156,7 +160,8 @@ function entryRows(raw, input, { mealsOn, view }) {
   for (const row of raw) {
     const entry = entryRow(row, input);
     if (entry == null) continue;
-    const item = mealsOn ? foodItem(row.food) : null;
+    const food = mealsOn ? foodItem(row.food) : null;
+    const item = food && !nothingIn(food) ? food : null;
     const { habit, amount: quantity, note, tags, date: day, time } = entry;
     const same = item && rows.find((r) => r.tool === 'meal.log' && r.input.day === day && r.input.time === time &&
       r.input.items[0].name.toLowerCase() === item.name.toLowerCase() && r.input.items[0].counts.every((c) => c.habit !== habit));

@@ -92,6 +92,17 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     #expect(decoded.aliases == .clear)
 }
 
+/// "It's 14%": what was not said of a strength stays, and so does what its drinks are counted in.
+@Test func aStrengthSaidInPartKeepsTheRest() throws {
+    let older = HabitStrength(unit: .standardDrink, servingMl: 330, abv: 5, drinkGrams: 14)
+    #expect(StrengthInput(unit: "ukUnit", abv: 4.5).over(older) == HabitStrength(unit: .standardDrink, servingMl: 330, abv: 4.5, drinkGrams: 14))
+    #expect(StrengthInput(unit: "ukUnit", servingMl: 440).over(older) == HabitStrength(unit: .standardDrink, servingMl: 440, abv: 5, drinkGrams: 14))
+    #expect(StrengthInput(unit: "grams").over(older) == HabitStrength(unit: .grams, servingMl: 330, abv: 5))
+    #expect(StrengthInput(unit: "standardDrink", servingMl: 175, abv: 13).over(nil) == HabitStrength(unit: .ukUnit, servingMl: 175, abv: 13))
+    #expect(StrengthInput(unit: "ukUnit", abv: 13).over(nil) == nil)
+    #expect(StrengthInput(unit: "mg", caffeineMg: 95).over(older) == HabitStrength(unit: .mg, caffeineMg: 95))
+}
+
 @Test func habitCreateRefusals() async throws {
     let (j, run) = try await World.journal()
     func code(_ i: HabitCreate.Input) async throws -> Outcome {

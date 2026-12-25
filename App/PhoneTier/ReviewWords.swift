@@ -16,10 +16,12 @@ struct ReviewWords {
 
     /// A figure keeps its unit when the line breaks.
     var detail: String? {
-        let parts = [when].compactMap { $0 } + more.map { $0.count > 24 ? $0 : $0.replacing(" ", with: "\u{00A0}") }
+        let parts = [when].compactMap { $0 } + unbroken
         let lines = [counts, parts.isEmpty ? nil : parts.joined(separator: " · ")].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
+    /// `more`, each of a line's length kept on one: a line never ends in "~40" with "g protein" on the next.
+    var unbroken: [String] { more.map { $0.count > 24 ? $0 : $0.replacing(" ", with: "\u{00A0}") } }
     /// The change once saved, as `ChangeRow` reads a receipt: the title, then the rest.
     var receipt: String { [title, when].compactMap { $0 }.joined(separator: " · ") }
 }

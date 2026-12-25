@@ -254,6 +254,22 @@ package enum Writes {
         return .value(.bytes(envelope))
     }
 
+    // MARK: The coach's photos
+
+    /// A picture sent to the coach: the JPEG itself in the envelope, at the device's time.
+    package static func createPhoto(id: String, ownerID: String, jpeg: Data, createdAt: Date, sealer: Sealer) throws(WriteRefusal) -> DocumentWrite {
+        guard CoachPhotoFile.isJPEG(jpeg) else { throw .badShape }
+        guard jpeg.count <= CoachPhotoFile.maxBytes else { throw .tooLarge }
+        let at = Timestamp(date: createdAt)
+        return DocumentWrite(
+            collection: .coachPhotos, id: id, op: .create,
+            fields: [
+                ("sealed", try sealedFile(jpeg, .coachPhotos, id, cap: StoreCollection.coachPhotos.fileCap!, sealer)),
+                ("ownerID", .value(.string(ownerID))),
+                ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
+            ])
+    }
+
     // MARK: The coach state and the app state
 
     /// `coachState/{uid}` written whole from `plaintext` (`CoachState.encode` or `.rewrite`). `rev` is the stored

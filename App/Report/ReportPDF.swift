@@ -10,7 +10,6 @@ struct ReportFile {
 
     /// One `ImageRenderer` call a page into one PDF context.
     @MainActor static func write(_ data: ReportData, paper: ReportOptions.Paper) throws -> ReportFile {
-        discardAll()
         let folder = FileManager.default.temporaryDirectory.appending(path: "report-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "penchant-report-\(data.made.text).pdf")
@@ -35,19 +34,14 @@ struct ReportFile {
     }
 
     func discard() { try? FileManager.default.removeItem(at: folder) }
-
-    /// Every report folder left behind, as by a quit while the share sheet was up.
-    static func discardAll() {
-        let temporary = FileManager.default.temporaryDirectory
-        let left = (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? []
-        for url in left where url.lastPathComponent.hasPrefix("report-") { try? FileManager.default.removeItem(at: url) }
-    }
 }
 
 /// The system share sheet over whatever is on screen; `done` runs once it answers, shared or not.
 @MainActor enum ShareSheet {
-    static func present(_ url: URL, done: @escaping () -> Void) {
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    static func present(_ url: URL, done: @escaping () -> Void) { present([url], done: done) }
+
+    static func present(_ items: [Any], done: @escaping () -> Void) {
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.completionWithItemsHandler = { _, _, _, _ in done() }
         guard
             let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })

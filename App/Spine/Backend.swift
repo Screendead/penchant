@@ -78,6 +78,8 @@ protocol JournalSource: AccountSource {
     /// One page of a habit's entries, newest first, at or before `through` (nil: from the newest), read once. The
     /// next page asks `through` the last row's `createdAt`; the caller drops ids it already holds.
     func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry>
+    /// One of the coach's photos; throws when nothing could say whether it is there.
+    func photo(_ doc: String) async throws -> PhotoRead
     /// Every day note, listened whole.
     func dayNotes() -> AsyncStream<Snapshot<DayNote>>
     /// Where this journal's sealed device files live; sign-out deletes it. Nil keeps them in memory.
@@ -103,6 +105,7 @@ protocol JournalSource: AccountSource {
 
 extension JournalSource {
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { AsyncStream { $0.finish() } }
+    func photo(_ doc: String) async throws -> PhotoRead { .gone }
     var deviceFiles: URL? { nil }
     var backups: (any BackupSource)? { nil }
     func consentStore(over cache: DeviceConsentStore) -> (any ConsentStoring)? { nil }

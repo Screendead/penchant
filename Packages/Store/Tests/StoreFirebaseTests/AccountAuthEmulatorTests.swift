@@ -30,6 +30,18 @@ private func fakeAppleToken(sub: String, email: String) -> String {
         #expect(details.name == nil)
     }
 
+    @Test func aNewAccountIsSentItsLinkAndLinkingAppleIsEnoughForClaude() async throws {
+        let h = try Emulators.app("created")
+        let auth = AccountAuth(h)
+        let email = address("created")
+        let made = try await auth.createAccount(email: email, password: Emulators.password)
+        #expect(!made.emailVerified)
+        #expect(try await Emulators.linksSent(to: email) == 1)
+        try await auth.linkApple(idToken: fakeAppleToken(sub: "created-\(made.uid)", email: address("apple")), rawNonce: "n", fullName: nil)
+        #expect(auth.current?.emailVerified == true)
+        #expect(auth.details?.emailVerified == false)
+    }
+
     @Test func aNameIsSetAndCleared() async throws {
         let h = try Emulators.app("name")
         let auth = AccountAuth(h)

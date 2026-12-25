@@ -11,14 +11,21 @@ public struct QueryJournal: Sendable {
         public var unitOne: String
         public var archived: Bool
         public var category: String
+        /// What one of its unit costs, with its currency; both nil when none was given.
+        public var price: Double?
+        public var currency: String?
 
-        public init(n: Int, name: String, unit: String, unitOne: String, archived: Bool, category: String) {
+        public init(
+            n: Int, name: String, unit: String, unitOne: String, archived: Bool, category: String, price: Double? = nil, currency: String? = nil
+        ) {
             self.n = n
             self.name = name
             self.unit = unit
             self.unitOne = unitOne
             self.archived = archived
             self.category = category
+            self.price = price
+            self.currency = currency
         }
     }
 
@@ -206,7 +213,7 @@ public actor JournalQueryDB {
     /// Which area each table's columns belong to. `days` holds only the calendar.
     static let columns: [String: [String: CoachArea?]] = [
         "habits": ["n": .habits, "name": .habits, "unit": .habits, "unit_one": .habits, "archived": .habits,
-                   "category": .habits],
+                   "category": .habits, "price": .habits, "currency": .habits],
         "entries": ["id": .habits, "habit": .habits, "at": .habits, "day": .habits, "hour": .habits,
                     "weekday": .habits, "week": .habits, "month": .habits, "year": .habits, "amount": .habits,
                     "urge": .habits, "note": .notes],
@@ -349,7 +356,7 @@ public actor JournalQueryDB {
         try exec(db, """
             PRAGMA temp_store = MEMORY;
             CREATE TABLE habits (n INTEGER PRIMARY KEY, name TEXT, unit TEXT, unit_one TEXT, archived INTEGER,
-              category TEXT);
+              category TEXT, price REAL, currency TEXT);
             CREATE TABLE entries (id INTEGER PRIMARY KEY, habit INTEGER, at TEXT, day TEXT, hour INTEGER,
               weekday INTEGER, week TEXT, month TEXT, year INTEGER, amount REAL, urge INTEGER, note TEXT);
             CREATE TABLE entry_tags (entry INTEGER, tag TEXT);
@@ -368,8 +375,11 @@ public actor JournalQueryDB {
             BEGIN;
             """)
         let clock = LocalClock(journal.timeZone)
-        try insert(db, "INSERT INTO habits VALUES (?,?,?,?,?,?)", journal.habits) { h in
-            [.int(Int64(h.n)), .text(h.name), .text(h.unit), .text(h.unitOne), .int(h.archived ? 1 : 0), .text(h.category)]
+        try insert(db, "INSERT INTO habits VALUES (?,?,?,?,?,?,?,?)", journal.habits) { h in
+            [
+                .int(Int64(h.n)), .text(h.name), .text(h.unit), .text(h.unitOne), .int(h.archived ? 1 : 0), .text(h.category), real(h.price),
+                h.currency.map(QueryCell.text) ?? .null,
+            ]
         }
         let entries = journal.entries.sorted { $0.at < $1.at }
         try insert(db, "INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", Array(entries.enumerated())) { i, e in

@@ -5,6 +5,7 @@
 #
 #   tools/store-emulator-tests.sh                        # on the first available "iPhone 18 Pro" Simulator
 #   STORE_DEST=<simulator udid> tools/store-emulator-tests.sh
+#   STORE_ONLY=EraseEmulatorTests tools/store-emulator-tests.sh   # one suite
 #
 # The tests run in an iOS Simulator, hosted by a small app (tools/store-emulator-host): Firebase Auth keeps the
 # signed-in user in the keychain, which neither an unsigned macOS test process nor a host-less Simulator test bundle
@@ -66,7 +67,7 @@ sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
 TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
 -project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
--derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -quiet"
+-derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -jobs 4 ${STORE_ONLY:+-only-testing:StoreEmulatorTests/$STORE_ONLY} -quiet"
 rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"

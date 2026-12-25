@@ -74,6 +74,8 @@ enum AppleProvider {
 public struct SignedIn: Equatable, Sendable {
     public let uid: String
     public let isAnonymous: Bool
+    /// What the server asks before Claude answers (`functions/caller.js`): Sign in with Apple linked counts, whatever
+    /// the account's own address, since Apple verified theirs.
     public let emailVerified: Bool
 }
 
@@ -87,7 +89,9 @@ public struct AccountAuth: @unchecked Sendable {
     public var current: SignedIn? { auth.currentUser.map(Self.signedIn) }
 
     static func signedIn(_ u: User) -> SignedIn {
-        SignedIn(uid: u.uid, isAnonymous: u.isAnonymous, emailVerified: u.isEmailVerified)
+        SignedIn(
+            uid: u.uid, isAnonymous: u.isAnonymous,
+            emailVerified: u.isEmailVerified || u.providerData.contains { $0.providerID == AppleProvider.id })
     }
 
     /// The signed-in user now and on every change. The app makes a store per uid from this and tears the old one
@@ -106,7 +110,10 @@ public struct AccountAuth: @unchecked Sendable {
     }
 
     public func createAccount(email: String, password: String) async throws(AuthFailure) -> SignedIn {
-        try await run { try await auth.createUser(withEmail: email, password: password).user }
+        let made = try await run { try await auth.createUser(withEmail: email, password: password).user }
+        // The account exists by now, and the app offers to send the link again.
+        try? await auth.currentUser?.sendEmailVerification()
+        return made
     }
 
     /// Sign in with Apple's credential exchange: the identity token and the raw nonce whose SHA-256 the request
@@ -133,10 +140,14 @@ public struct AccountAuth: @unchecked Sendable {
         do { try await user.sendEmailVerification() } catch { throw AuthFailure(error) }
     }
 
-    /// Asks the server again who is signed in, so a verified email shows without signing out.
+    /// Asks the server again who is signed in, so a verified email shows without signing out. The token is renewed
+    /// too: a reload leaves it saying, for up to an hour, what the account was before.
     public func reload() async throws(AuthFailure) -> SignedIn {
         guard let user = auth.currentUser else { throw .noAccount }
-        do { try await user.reload() } catch { throw AuthFailure(error) }
+        do {
+            try await user.reload()
+            _ = try await user.getIDTokenResult(forcingRefresh: true)
+        } catch { throw AuthFailure(error) }
         return Self.signedIn(auth.currentUser ?? user)
     }
 

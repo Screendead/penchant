@@ -297,6 +297,8 @@ extension Route {
         case .lookBack: LookBackScreen()
         case .year(let year): YearScreen(year: year)
         case .letter(let id): LetterScreen(letterID: id)
+        case .photos: PhotosScreen()
+        case .bodyPhotos: BodyPhotosScreen()
         }
     }
 }
@@ -360,6 +362,7 @@ extension FlowRoute {
         case .markDate(let habitID): MarkDateFlow(habitID: habitID)
         case .letterWrite(let span): LetterFlow(span: span)
         case .connectCalendar: ConnectCalendarFlow()
+        case .photo(let doc, let among): PhotoFlow(doc: doc, among: among)
         }
     }
 }

@@ -35,6 +35,7 @@ import Store
         let actions = ordered.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
         let shown = refs(journal)
+        let saving = reply.actions.filter { $0.tool == FoodSave.id.rawValue }.compactMap { FoodCoach.decode(FoodSave.Input.self, $0.input) }
         for (tool, real) in actions {
             guard let action = real.map({ standing($0, shown: shown, journal) }) else {
                 out.append(refused(unknownName(tool)))
@@ -43,13 +44,23 @@ import Store
             switch action.tool {
             case "setting.set", "reminders.allOff": settings.append(action)
             case MealLog.id.rawValue:
-                if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                if var input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                    input.items = journal.filled(input.items, saving: saving)
                     meals.append(FoodCoach.review(.meal(input), line: FoodCoach.mealLine(input, journal: journal)))
                 } else {
                     out.append(refused(notMade))
                 }
             case MealPlanEditMeal.id.rawValue:
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
+            case MealFix.id.rawValue:
+                var filled = action
+                if var fix = FoodCoach.decode(MealFix.Input.self, action.input), let items = fix.items {
+                    fix.items = journal.filled(items, saving: saving)
+                    filled.input = FoodCoach.wire(fix) ?? action.input
+                }
+                out.append(await apply(filled, journal: journal))
+            // Written on the photo's own page: no row in the conversation.
+            case PhotoNote.id.rawValue: _ = await apply(action, journal: journal)
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
             default: out.append(await apply(action, journal: journal))
@@ -121,7 +132,12 @@ import Store
             journal.refreshWhole(receipt.refs)
             if action.tool.hasPrefix("marker.") || action.tool.hasPrefix("callIt.") { await journal.patterns?.loadRecords() }
             await before.moved(by: receipt.refs, journal)
-            let words = action.tool == IntakeAnswerSave.id.rawValue ? ProposalWords.noted(action.input) : receipt.words
+            for ref in receipt.refs where action.tool == PhotoDelete.id.rawValue && ref.collection == .coachPhotos { journal.photos.deleted(ref.id) }
+            let words = switch action.tool {
+            case IntakeAnswerSave.id.rawValue: ProposalWords.noted(action.input)
+            case MoodNew.id.rawValue: ProposalWords.felt(action.input, receipt.words)
+            default: receipt.words
+            }
             return CoachBlock(.receipt(words: words, undo: receipt.undo?.id, refused: false), change: page(of: action), did: action)
         }
     }
@@ -152,6 +168,7 @@ import Store
         switch family {
         case "session" where PlanChange.onLog.contains(action.tool):
             return (action.input["logID"] ?? action.input["logId"])?.string.map { .route(.sessionLog(id: $0)) }
+        case "photo": return .route(.photos)
         case "child": return .route(action.input["childId"]?.string.map { .child(id: $0) } ?? .children)
         case "spend": return .route(.shopping)
         case "coach" where [CoachRemember.id, CoachForget.id, CoachAskQuestion.id].contains(where: { $0.rawValue == action.tool }), "reminder":

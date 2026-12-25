@@ -17,6 +17,8 @@ import XCTest
         ("where is the shopping list?", .answers), ("turn on check-ins", .answers), ("check in with me twice a day", .answers),
         ("use pounds", .answers), ("switch to the neon theme", .answers), ("turn off all reminders", .answers),
         ("what's still in me?", .answers), ("make a report for my GP", .answers),
+        ("Thanks!", .answers), ("craving a vape", .claude), ("nothing today", .claude), ("alright", .claude),
+        ("cheeky glass of wine", .claude), ("average coffees a day", .claude), ("I had 3 coffees yesterday not 2", .claude),
         ("had a couple of beers and a kebab last night, feeling rough", .claude),
         ("had a coffee before my check-in", .claude), ("2 coffees and turn off check-ins", .claude),
         ("how do I lose weight?", .claude), ("what should I eat today?", .claude), ("what's my weight doing?", .claude),
@@ -44,6 +46,34 @@ import XCTest
             XCTAssertFalse(reply.blocks.isEmpty, said)
             XCTAssertEqual(journal.entries.count, before, said)
         }
+    }
+
+    /// What a habit is or may come to is nothing to save, even while Claude cannot be asked.
+    func testAFactAboutAHabitIsNoEntry() async {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        for said in ["My coffee is 95 mg of caffeine a cup", "my limit is 4 coffees", "wine is 13% and a glass is 175 ml", "coffee costs 3.50"] {
+            let reply = await PhoneTier().answer(said, spoken: false, context: context)
+            XCTAssertNotNil(reply.handOff, said)
+            XCTAssertNil(reply.handOff?.hint, said)
+            XCTAssertTrue(reply.blocks.isEmpty, said)
+        }
+        let had = await PhoneTier().answer("had 2 coffees, the second was awful", spoken: false, context: context)
+        XCTAssertFalse(had.blocks.isEmpty)
+    }
+
+    /// "So far" says the day's total, not that many more.
+    func testSoFarIsTheDaysTotal() async throws {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        let vape = try XCTUnwrap(journal.habits.first { $0.name == "Vape" }).id
+        let before = journal.count(of: vape, on: journal.today)
+        _ = await PhoneTier().answer("\(Int(before) + 1) vapes so far today", spoken: false, context: context)
+        XCTAssertEqual(journal.count(of: vape, on: journal.today), before + 1)
+        let again = await PhoneTier().answer("\(Int(before) + 1) vapes today so far", spoken: false, context: context)
+        XCTAssertEqual(journal.count(of: vape, on: journal.today), before + 1)
+        XCTAssertNil(again.handOff)
+        XCTAssertFalse(again.blocks.isEmpty)
     }
 
     /// Every suggestion in an empty conversation does something: all here without Claude; with it, the question and the change go there.

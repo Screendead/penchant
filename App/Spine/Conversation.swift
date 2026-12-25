@@ -255,8 +255,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     var keptUntil: Date?
     /// When the message was first kept. A failed automatic send keeps it, so the ten-minute rule counts from here.
     var keptSince: Date?
-    /// Sent with a person's message; never stored, so it is gone at the next launch.
-    var photo: CoachPhoto?
+    /// The `coachPhotos` documents sent with a person's message.
+    var photos: [String] = []
 }
 
 /// What the phone tier reads to answer. Everything is on the phone; nothing here reaches a server.
@@ -300,6 +300,13 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     }
     /// What is typed or being heard in the input bar.
     var draft = ""
+    /// The photos waiting to go with it.
+    var attached: [CoachPhoto] = []
+    /// More are being read from the camera or the library.
+    var attaching = false
+    @ObservationIgnored var attachTask: Task<Void, Never>?
+    /// The words waiting for their photos: Send tapped again meanwhile is the same message.
+    @ObservationIgnored private var sending: String?
 
     /// Advances when a receipt's Undo window closes, so `canUndo` is read again.
     private var undoTick = 0
@@ -337,15 +344,20 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     }
 
     /// Sends the person's words and appends the phone's answer.
-    func send(_ text: String, spoken: Bool = false, photo: CoachPhoto? = nil) async {
+    func send(_ text: String, spoken: Bool = false) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty || photo != nil else { return }
+        guard sending != words else { return }
+        sending = words
+        if attaching { await attachTask?.value }
+        let photos = attached
+        attached = []
+        let kept = photos.isEmpty ? true : await keepPhotos(photos)
+        sending = nil
+        guard kept else { return attached = photos + attached }
+        guard !words.isEmpty || !photos.isEmpty else { return }
         draft = ""
-        let id = append(.person, words.isEmpty ? [] : [CoachBlock(.text(words))], spoken: spoken)
-        if let photo {
-            if let m = messages.firstIndex(where: { $0.id == id }) { messages[m].photo = photo }
-            return await askClaude(id, ability: .talk)
-        }
+        let id = append(.person, words.isEmpty ? [] : [CoachBlock(.text(words))], spoken: spoken, photos: photos.map(\.id))
+        if !photos.isEmpty { return await askClaude(id, ability: .talk) }
         answers += 1
         let reply = await tier.answer(words, spoken: spoken, context: context)
         answers -= 1
@@ -411,13 +423,18 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let (messageID, trigger, hint, fallback) = (asked.messageID, asked.trigger, asked.hint, asked.fallback)
         guard let coach, let text = words(of: messageID) else { return }
         var ask = CoachAsk(messageID: messageID, text: text, trigger: trigger, hint: hint, whole: asked.whole)
-        let plan = coach.router.plan(ask, ability: asked.ability, context: context)
-        let photo = messages.first { $0.id == messageID }?.photo
-        let domain = photo == nil ? plan.domain : CoachPhoto.domain(text)
+        let docs = messages.first { $0.id == messageID }?.photos ?? []
+        // Listed whatever becomes of the message, so that each can be seen and deleted.
+        let listing = Task { await listPhotos(docs) }
+        // Only talk can look at a photo.
+        let plan = coach.router.plan(ask, ability: docs.isEmpty ? asked.ability : .talk, context: context)
+        let ticked = coach.consent.record?.areas ?? Set(CoachArea.allCases)
+        let domain = docs.isEmpty ? plan.domain : PhotoWords.domain(text, after: lastSaid(before: messageID), ticked: ticked)
         ask.domain = domain
+        ask.photos = docs.count
         let handler = coach.handler(for: plan.ability)
         var needs = plan.needs.union(handler.needs(ask, context: context))
-        if photo != nil { needs.insert(domain == .train ? .training : .food) }
+        if !docs.isEmpty { needs.insert(domain == .train ? .training : .food) }
         let gate = await coach.gate(needs: needs)
         guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
@@ -439,9 +456,24 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         // `keptSince` stays, so a send that goes offline again keeps the first time the message was kept.
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID)
+        await listing.value
+        var photos: [(doc: String, jpeg: Data)] = [], lost = 0
+        for doc in docs {
+            switch await journal.photos.read(doc) {
+            case .jpeg(let bytes): if let jpeg = await CoachPhoto.sendable(bytes) { photos.append((doc, jpeg)) }
+            case .unreached:
+                working = nil
+                return wait(messageID)
+            case .gone, .locked: lost += 1
+            }
+        }
+        if lost > 0, photos.isEmpty, text.isEmpty {
+            working = nil
+            return reply([CoachBlock(.notice(lost == 1 ? "That photo was deleted." : "Those photos were deleted."))], to: messageID)
+        }
         await RecordKeeper.beforeTurn(context.journal, self)
         var parts = await handler.parts(ask, attach: plan.parts, context: context)
-        if let sent = photo?.part(for: domain ?? .food) { parts[sent.name] = sent.part }
+        if let sent = await PhotoParts.new(photos, for: domain ?? .food, context.journal) { parts[sent.name] = sent.part }
         let input = TurnInput(
             ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
             parts: parts, domain: domain)
@@ -593,6 +625,13 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 
     private func alone(_ whole: ReadWhole, _ messageID: String) async { reply(await whole.alone(), to: messageID) }
 
+    /// What the coach last said before a message, which a photo with no words answers.
+    private func lastSaid(before messageID: String) -> String? {
+        let at = messages.firstIndex { $0.id == messageID } ?? messages.endIndex
+        guard let said = messages[..<at].last, said.from == .coach else { return nil }
+        return said.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } }.joined(separator: " ")
+    }
+
     /// The text of a person's message.
     func words(of messageID: String) -> String? {
         guard let message = messages.first(where: { $0.id == messageID && $0.from == .person }) else { return nil }
@@ -682,8 +721,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         {
             var from = b
             if andItsQuestion, b > 0, case .text(let asked) = messages[m].blocks[b - 1].kind, asked.count < 60, asked.hasSuffix("?") { from = b - 1 }
-            messages[m].blocks.replaceSubrange(from...b, with: blocks)
-            watchExpiry(blocks)
+            var put = blocks
+            // "Logged." is for a reply with nothing else in it.
+            if andItsQuestion, messages[m].blocks.count > b - from + 1, case .text? = put.first?.kind { put.removeFirst() }
+            messages[m].blocks.replaceSubrange(from...b, with: put)
+            watchExpiry(put)
         } else {
             append(.coach, blocks)
         }
@@ -726,14 +768,14 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     func append(
         _ from: CoachMessage.Speaker, _ blocks: [CoachBlock], spoken: Bool = false,
         answeredBy: CoachMessage.Answerer = .phone, read: ReadLine? = nil, waitingSince: Date? = nil, answers: String? = nil,
-        keptUntil: Date? = nil, id: String = UUID().uuidString
+        keptUntil: Date? = nil, photos: [String] = [], id: String = UUID().uuidString
     ) -> String {
         cleared = nil
         messages.append(
             CoachMessage(
                 id: id, from: from, at: context.journal.clock(), blocks: blocks, spoken: spoken, answeredBy: answeredBy,
                 read: read, waitingSince: waitingSince, answers: answers, keptUntil: keptUntil,
-                keptSince: waitingSince))
+                keptSince: waitingSince, photos: photos))
         watchExpiry(blocks)
         return id
     }

@@ -15,8 +15,6 @@ public enum TransportError: Error, Equatable, Sendable {
 /// from a script. Nothing else in the app calls a callable.
 public protocol CoachTransport: Sendable {
     func turn(_ callable: CoachCallable, _ request: TurnRequest) -> AsyncThrowingStream<TurnEvent, Error>
-    /// `eraseAllowance`: part of erasing the account.
-    func eraseAllowance() async throws
 }
 
 /// A part ready to attach: its area, the data, and its line for the "what I read" list.
@@ -60,7 +58,7 @@ public struct AttachedPart: Sendable, Equatable {
 
 /// Runs the tools a specialist asks the phone for. `areas` is the consent now; a tool reads nothing outside it.
 public protocol PhoneTools: Sendable {
-    /// `ability`: the turn's, as the server's router chose it when the phone sent none.
+    /// `ability`: the one that answers, which may be another than the phone named.
     func run(_ call: ToolCall, areas: Set<CoachArea>, ability: Ability?) async -> ToolResult
 }
 
@@ -144,7 +142,6 @@ public actor CoachClient {
         }
     }
 
-    public func eraseAllowance() async -> Bool { (try? await transport.eraseAllowance()) != nil }
 
     private func drive(
         _ input: TurnInput, consent: ConsentRecord, tools: any PhoneTools,
@@ -158,7 +155,7 @@ public actor CoachClient {
         if !consent.areas.contains(.habits) { card.habits = nil }
 
         var readAreas = Set(parts.values.map(\.area)).union(card.recent.flatMap(\.areas))
-        let counts = parts.sorted { $0.key < $1.key }.map { ReadCount($0.value.area, $0.value.count) }
+        var counts = parts.sorted { $0.key < $1.key }.map { ReadCount($0.value.area, $0.value.count) }
         var request = TurnRequest(
             v: CoachCaps.version, caps: CoachCaps.all, turnId: input.turnId, round: 0, ability: input.ability,
             trigger: input.trigger, text: input.text.map { String($0.prefix(2000)) }, card: card,
@@ -190,6 +187,8 @@ public actor CoachClient {
                     case .block(let block): continuation.yield(.block(block))
                     case .need(let calls, let carry, let routed): next = (calls, carry, routed)
                     case .done(let done):
+                        // The server reads this in the sign-in token, which says what the account was when it was issued.
+                        if done.reason == .unverified, !retried { throw TransportError.permissionDenied }
                         if done.reason == .enough, done.left.level != .spent { band = AllowanceBand(.spent) }
                         return finish(done.reason, done)
                     }
@@ -218,8 +217,9 @@ public actor CoachClient {
             }
             if Task.isCancelled { return finish(.stopped) }
             guard let need = next else { return finish(.other) }
-            // The router's choice holds for the rest of the turn; later rounds name it so the server skips routing.
-            if ability == nil, let routed = need.ability, routed != .none { ability = routed }
+            // The ability that answers holds for the rest of the turn, whichever the phone named: later rounds name it, so the
+            // server skips routing.
+            if let answering = need.ability, answering != .none { ability = answering }
             let limit = (ability ?? .talk).rounds
             guard request.round < limit else { return finish(.other) }
 
@@ -230,12 +230,15 @@ public actor CoachClient {
                     result = ToolResult(id: call.id, tool: call.tool, refused: "area")
                 }
                 readAreas.formUnion(result.areas)
+                if let seen = result.output["photos"]?.array?.count, seen > 0, let area = result.areas.first {
+                    counts.append(ReadCount(area, seen == 1 ? "1 earlier photo" : "\(seen) earlier photos"))
+                }
                 results.append(result)
             }
             if Task.isCancelled { return finish(.stopped) }
             request.round += 1
             request.ability = ability
-            request.parts = [:]
+            request.parts = request.parts.filter { CoachCaps.photoParts.contains($0.key) }
             request.carry = need.carry
             request.toolResults = results
             retried = false

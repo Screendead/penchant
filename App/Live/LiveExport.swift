@@ -10,7 +10,7 @@ extension LiveSource {
 }
 
 /// Export my data from the server's copy into one fixed temporary folder, emptied at the start of each export and
-/// when the share sheet answers, so a quit mid-export leaves an opened journal on the phone only until the next.
+/// when the share sheet answers. One left by a quit mid-export goes at the next launch (`PlainFiles`).
 struct LiveExports: ExportSource {
     let reader: any ExportReading
 

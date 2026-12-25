@@ -13,11 +13,13 @@ struct LiveBackend: Backend {
     let firebase: LiveFirebase
     let auth: AccountAuth
     let files: URL
+    let gone = GoneCheck()
 
     var handles: FirebaseHandles { firebase.handles }
     var resolver: KeyResolver {
         KeyResolver(
-            store: KeychainJournalKeyStore(), directory: FirestoreKeyDirectory(handles.firestore),
+            store: KeychainJournalKeyStore(),
+            directory: FirestoreKeyDirectory(handles.firestore, gone: { [auth, files, gone] in await gone.check(auth, files: files) }),
             unpublished: DefaultsUnpublishedKeys())
     }
 
@@ -179,6 +181,8 @@ struct LiveSource: JournalSource {
     }
 
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { Self.snapshots(store.dayNotes()) }
+
+    func photo(_ doc: String) async throws -> PhotoRead { try await store.coachPhoto(doc) }
 
     func reopened() { store.reopened() }
 

@@ -40,7 +40,7 @@ both from the screens and through the coach. Each must work.
 
 ## 2. Logging a meal
 
-One record, four doors (a fifth, the meal photo, is cut: Food 2, `cut-list.md`, approved 2026-12-18). Every door ends in the **logging pipeline** (owner `logging-and-inputs.md`) through one action,
+One record, five doors (the fifth, a photo sent to the coach, is back: Food 2, `cut-list.md`, 2026-12-25). Every door ends in the **logging pipeline** (owner `logging-and-inputs.md`) through one action,
 `meal.log`. A meal is a `meals` document (sealed file envelope), as today. A coffee that is also a habit entry stays
 one event that counts as both, as today (`docs/fitness/one-event.md`).
 
@@ -84,8 +84,9 @@ into one door (Food "One logging door" merge). It is checked against Apple's doc
 it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
 (rule 10).
 
-**Photos to the coach** (Food 2) are cut (`cut-list.md`, approved 2026-12-18), except a label the phone could not read, sent on the
-person's tap. Old `coachPhotos` stay readable, sealed and deletable. The design kept for a later build: meal, label,
+**Photos to the coach** (Food 2) were cut (`cut-list.md`, approved 2026-12-18) and are back: "I want to keep … photos the coach
+can look back at" (Jack, 2026-12-25). Up to six a message, kept sealed in `coachPhotos` as the older app keeps them, with a page of
+all of them (`App/Photos/`, `docs/architecture/server.md`). The design kept for a later build: meal, label,
 shelf and receipt photos use one attach control. Mac paste and drop waits for the Mac build (settled:
 later).
 
@@ -151,7 +152,7 @@ and as a coach card ("When do I eat?"). Nothing is stored or sent. The statistic
 Food 8, Improve. Each item is a `kitchenItems` document (personal) or `households/{hid}/kitchenItems` (shared): a name,
 a rough amount and unit, where it is (fridge, freezer, cupboard) and an optional use-by. That shape is unchanged.
 
-- **The coach keeps it true** (shelf photos are cut with Food 2): from talk (`kitchen.set` replaces one place, `kitchen.add` adds, `kitchen.edit`
+- **The coach keeps it true**: from talk, or a photo of a shelf (`kitchen.set` replaces one place, `kitchen.add` adds, `kitchen.edit`
   corrects an item), and from
   cooking (`kitchen.use`, the same `takeFrom` arithmetic that "I had this" uses).
 - **The person adds by hand.** An empty kitchen is no longer a dead end (Jo, Jo-2 step 12).
@@ -575,7 +576,7 @@ Need).
 
 Under decision 3 food is one specialist of the one coach (`coach-brain.md`). My lean on models, for that owner to
 settle: the routing call on `claude-haiku-5-5`; reading a meal from words, or a label it was sent, on
-`claude-sonnet-5-5` (meal and shelf photos and batches are cut); planning a week on `claude-opus-5-5` at medium effort, because a wrong plan for
+`claude-sonnet-5-5`, a photo too (batches are cut); planning a week on `claude-opus-5-5` at medium effort, because a wrong plan for
 a child is hard to spot. The code checks remain the safety net, whatever the model. These ids are the ones the spine
 lists.
 

@@ -476,13 +476,16 @@ struct WordChip: View {
     let title: String
     let selected: Bool
     let says: String?
+    /// Four on one line in Terminal's wide letters.
+    let tight: Bool
     let action: () -> Void
     @Environment(\.look) private var look
 
-    init(_ title: String, selected: Bool, says: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, selected: Bool, says: String? = nil, tight: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.selected = selected
         self.says = says
+        self.tight = tight
         self.action = action
     }
 
@@ -491,7 +494,7 @@ struct WordChip: View {
         Button(action: action) {
             Text(title)
                 .type(TypeScale.label, selected ? .onAccent : .text)
-                .padding(.horizontal, Space.m)
+                .padding(.horizontal, tight ? Space.s : Space.m)
                 .frame(minHeight: Sizes.hitTarget)
                 .background(selected ? look.palette.accent.color : look.palette.surface.color, in: shape)
                 .overlay(

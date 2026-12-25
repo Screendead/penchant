@@ -80,7 +80,7 @@ targets:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
         INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect to find patterns in your days and plan your training.
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health, and the drinks and caffeine of the habits you choose.
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
@@ -89,6 +89,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Penchant listens only while the microphone is on, to turn what you say into text on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: What you say is turned into text on this iPhone and never sent anywhere.
         INFOPLIST_KEY_NSCameraUsageDescription: Penchant reads a label on this iPhone. A photo is sent only when you give it to your coach.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Penchant saves a photo you share to your library when you choose Save Image.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Penchant reads when you are busy, never what an event is, and adds the meal blocks you choose.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Penchant asks for Face ID to open while App lock is on.
         TARGETED_DEVICE_FAMILY: "1"

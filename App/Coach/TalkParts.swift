@@ -17,7 +17,7 @@ import Store
         "descriptions": .habits, "letters": .habits, "moments": .habits, "findings": .findings, "mood": .mood, "notes": .notes,
         "body": .health, "meals": .food, "foods": .food, "aim": .food, "kitchen": .food, "household": .food, "shopping": .food,
         "foodToday": .food, "plan": .training, "logs": .training, "ledger": .training, "intake": .training, "medals": .training,
-        "trainingNow": .training, "remembered": .training, "coachBook": .training, "outsideTraining": .health,
+        "trainingNow": .training, "remembered": .training, "coachBook": .training, "album": .training, "outsideTraining": .health,
     ]
 
     static func part(_ name: String, days: Int? = nil, journal: JournalModel) async -> AttachedPart? {
@@ -42,6 +42,7 @@ import Store
         case "plan", "logs", "ledger", "intake", "medals": return TrainingParts.part(name, journal: journal)
         case "remembered": return CoachBookParts.remembered(journal)
         case "coachBook": return CoachBookParts.book(journal)
+        case "album": return await PhotoParts.listed(journal)
         case "outsideTraining": return CoachBookParts.outsideTraining(journal)
         case "markers", "findings", "descriptions", "letters", "moments": return await PatternParts.all(journal)[name]
         default: return nil
@@ -97,6 +98,14 @@ import Store
             ]
             if let line = habit.line {
                 o["line"] = .object(["amount": .number(line.amount), "period": .string(line.period.rawValue)])
+            }
+            if let s = habit.strength {
+                let figures = ["servingMl": s.servingMl, "abv": s.abv, "drinkGrams": s.drinkGrams, "caffeineMg": s.caffeineMg]
+                o["strength"] = .object(figures.compactMapValues { $0.map(WireValue.number) }.merging(["unit": .string(s.unit.rawValue)]) { a, _ in a })
+            }
+            // The switch is theirs alone to turn, so the coach is told how it stands.
+            if let health = journal.habitHealth, health.available, HealthWriteKind(habit.strength) != nil {
+                o["writtenToAppleHealth"] = .bool(health.isOn(habit))
             }
             return .object(o)
         }

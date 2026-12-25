@@ -68,6 +68,9 @@ enum TrackArea: String, CaseIterable, Sendable {
     /// Held while an erase runs, since the person becomes nil at its account step and the run still has the phone
     /// to clear.
     @ObservationIgnored private var erasingUID: String?
+    private var wiping = false
+    /// The account this phone was signed in to was deleted on another one; said until someone signs in.
+    private(set) var deletedElsewhere = false
     @ObservationIgnored private var peopleTask: Task<Void, Never>?
     @ObservationIgnored private var keyTask: Task<Void, Never>?
 
@@ -134,8 +137,13 @@ enum TrackArea: String, CaseIterable, Sendable {
         // Shut before the folder goes, so a write finishing during sign-out cannot make it again.
         let open = journal
         open?.shutDeviceFiles()
+        // The journal's list empties as its cache is cleared, which is no delete.
+        open?.habitHealth?.stop()
         let failure = await backend.signOut(source, discardUnsynced: discardUnsynced)
-        if failure != nil, journal === open { open?.reopenDeviceFiles() }
+        if failure != nil, journal === open {
+            open?.reopenDeviceFiles()
+            open?.habitHealth?.start()
+        }
         return failure
     }
 
@@ -165,8 +173,12 @@ enum TrackArea: String, CaseIterable, Sendable {
         conversation = nil
         coach = nil
         patterns = PatternsModel(calendar: LiveCalendar())
+        // Paused, so nothing sounds over the erase, and kept: one that stops before anything goes gives it back.
+        if sessionHost.run?.paused == false { sessionHost.apply(.pause) }
         sessionHost.refusesSaves = true
         journal?.shutDeviceFiles()
+        // What is in Health stays there: the sweep must not be followed into it.
+        journal?.habitHealth?.stop()
         phase = .erasing
     }
 
@@ -180,11 +192,36 @@ enum TrackArea: String, CaseIterable, Sendable {
         return account.erase(source, uid: uid, appleCode: eraseCode)
     }
 
-    /// The run answered `.finished`: the account and this phone's copy are gone.
+    /// Something is going now, so a session on the clock goes too, its workout with it.
+    func eraseUnderWay() {
+        guard sessionHost.run != nil else { return }
+        Task { await sessionHost.end(save: false) }
+    }
+
+    /// The run answered `.finished`, and the person has read it: the account and this phone's copy are gone.
     func eraseFinished() {
+        appLock.forgetIfCleared()
         erasingUID = nil
+        settings = nil
         if person == nil { phase = .signedOut }
     }
+
+    /// An erase stopped and nobody is signed in, as when the password was changed elsewhere: signing in to the same
+    /// account goes on with it.
+    func signInToFinishErase() {
+        erasingUID = nil
+        settings = nil
+        phase = .signedOut
+    }
+
+    /// Nobody is signed in and an erase has more to do on the server. One with only this phone left needs no sign-in.
+    var eraseNeedsSignIn: Bool {
+        guard person == nil, let mark = backend.account?.pendingErase() else { return false }
+        return mark.next != .device
+    }
+
+    /// For the sign-in page: an erase waits for its account.
+    var eraseOwed: Bool { phase == .signedOut && !wiping && eraseNeedsSignIn }
 
     /// The erase stopped before anything was removed: back to the journal.
     func abandonErase() {
@@ -192,6 +229,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         erasingUID = nil
         sessionHost.refusesSaves = false
         journal.reopenDeviceFiles()
+        journal.habitHealth?.start()
         patterns = PatternsModel(records: JournalLookBackRecords(journal: journal), calendar: LiveCalendar())
         if let settings, let source, let person {
             let conversation = talk(journal, source, settings, uid: person.uid)
@@ -332,17 +370,40 @@ enum TrackArea: String, CaseIterable, Sendable {
             // finds the account already gone finishes the wipe here.
             if erasingUID != nil { return }
             phase = .signedOut
-            if let account = backend.account, account.pendingErase() != nil { Task { await account.finishWipe() } }
+            finishWipe()
             return
         }
+        deletedElsewhere = false
         // Before the key is asked for: an erase that began must finish, and its journal must not open.
         if backend.account?.pendingErase()?.uid == next.uid {
             erasingUID = next.uid
+            settings = SettingsModel(uid: next.uid, defaults: defaults)
             phase = .erasing
             return
         }
         phase = .waitingForKey
         watchKey(uid: next.uid, confirmed: false)
+    }
+
+    private func finishWipe() {
+        guard !wiping, let account = backend.account else { return }
+        wiping = true
+        Task {
+            await account.finishWipe()
+            appLock.forgetIfCleared()
+            wiping = false
+        }
+    }
+
+    /// Asked at each launch and return: Firebase tells a phone nothing when another deletes the account, and a journal
+    /// left open would go on writing to a deleted one until its sign-in ran out.
+    private func leaveIfGone() {
+        guard phase != .erasing, let uid = person?.uid, let account = backend.account else { return }
+        Task {
+            guard await account.leaveIfGone() else { return }
+            deletedElsewhere = true
+            if person?.uid == uid { changed(to: nil) } else { finishWipe() }
+        }
     }
 
     /// Lets go of the open journal and everything reading or writing it.
@@ -351,9 +412,11 @@ enum TrackArea: String, CaseIterable, Sendable {
         surfaces = nil
         midnights?.cancel()
         midnights = nil
+        journal?.habitHealth?.stop()
         journal?.close()
         journal = nil
-        settings = nil
+        // Its look stays on the erase's pages, whose last one shows after the account has gone.
+        if erasingUID == nil { settings = nil }
         conversation?.stop()
         conversation = nil
         coach = nil
@@ -389,6 +452,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The app came to the foreground: Health and the surfaces catch up with what changed while it was away.
     func foregrounded() {
+        leaveIfGone()
         guard phase != .erasing, let journal, journal.loaded else { return }
         surfaces?.write()
         let health = services.health, files = journal.healthFiles
@@ -433,6 +497,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.picked = trackedAreas
         model.notifier = services.notifier
+        model.habitHealth = HabitHealth(journal: model, writer: services.healthWriter, defaults: defaults)
         services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)
         self.source = source
@@ -458,6 +523,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await model.firstLoad()
             guard journal === model else { return }
             feed.start()
+            model.habitHealth?.start()
             Task { await RecordKeeper.keep(model, conversation) }
             midnights = RecordKeeper.midnights(model, conversation)
             Task { await SurfaceHost.shared.drainHandoff() }

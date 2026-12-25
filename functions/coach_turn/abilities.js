@@ -3,10 +3,10 @@
 const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 
-const { ACTS_CAP, BREACH_ACTIONS, DESKS, MOODS } = require('./desks.js');
+const { ACTS_CAP, BREACH_ACTIONS, DESKS, MOODS, PHOTO_TOOLS } = require('./desks.js');
 const { SHOW_BLOCK } = require('./blocks.js');
 const { OPEN_GUIDE, indexOf, read } = require('./guides.js');
-const { LOOK_UP_PARTS } = require('./wire.js');
+const { LOOK_UP_PARTS, PHOTOS_CAP } = require('./wire.js');
 
 const HAIKU = 'claude-haiku-5-5';
 const SONNET = 'claude-sonnet-5-5';
@@ -42,7 +42,7 @@ const HAND_OFF = {
 const LOOK_UP = {
   name: 'look_up',
   description:
-    'Ask the phone for a part of the journal that was not sent. habits: daily totals, line and category of each habit. ' +
+    'Ask the phone for a part of the journal that was not sent. habits: what each came to by day, its line and category. ' +
     'entries, urges, mood: logged records with their ids, newest first. checkIns: the open check-in. notes: day notes. ' +
     'body: weigh-ins. meals, foods (saved), aim, kitchen (with the meal plan), household, shopping: food\'s. plan (two ' +
     'weeks of sessions, kit, loads), logs (four weeks of sessions done), ledger, intake (their answers), medals: ' +
@@ -63,6 +63,23 @@ const LOOK_UP = {
     additionalProperties: false,
   },
   // Not strict: strict tool schemas refuse minimum and maximum.
+};
+
+// For a phone that keeps its photos.
+const LOOK_UP_ALBUM = {
+  ...LOOK_UP,
+  description: `${LOOK_UP.description} album: the photos they sent you, by id and day, with your words about each.`,
+  input_schema: {
+    ...LOOK_UP.input_schema,
+    properties: { ...LOOK_UP.input_schema.properties, part: { type: 'string', enum: [...LOOK_UP_PARTS, 'album'] } },
+  },
+};
+const SEE_PHOTOS = {
+  name: 'see_photos',
+  description:
+    'See up to 4 of the photos they sent before, by their ids, when your words about one do not settle it. A round trip, and ' +
+    'once a turn: ask for all of them, and for any look_up you need, in the same message.',
+  input_schema: { type: 'object', properties: { photos: { type: 'array', items: { type: 'string' } } }, required: ['photos'], additionalProperties: false },
 };
 
 // The other desks' tools are deferred: they join the model's tools only when this names them, so the cached prefix stays.
@@ -279,8 +296,9 @@ const COACH_SYSTEM = [
   '  is done, never say what a card shows or that there is one, and never ask "shall I?". Make every call the message needs in',
   '  one go. When the calls are the whole answer, call them and write nothing at all; when it needs words too, write them',
   '  beside the calls. Everything you write is read by the person: whole sentences to them, no notes to yourself, no working',
-  '  out. "Delete my last coffee": entry_delete, and no words. "My knee hurts on squats": the swaps, and "No squats until it',
-  '  settles. Romanian deadlifts instead, same 16 kg. Tell me if those bother it too."',
+  '  out, nothing on how you read a time or an amount. "Delete my last coffee": entry_delete, and no words. "My knee hurts on squats": the swaps, and "No squats until it',
+  '  settles. Romanian deadlifts instead, same 16 kg. Tell me if those bother it too." "Had a pint, can I still train tonight?":',
+  '  log_meal, and the answer. Anything they ask is answered in words, whatever else the message had you do.',
   '- Take ordinary words the ordinary way: "last night" is yesterday evening, "the last thing I logged" is the newest entry',
   '  of that day. Ask one short question only when two readings would do different things and nothing sent settles it; offer',
   '  the readings with show_replies.',
@@ -297,6 +315,9 @@ const COACH_SYSTEM = [
   '  hate, shifts, a baby, an exam, how they want to be spoken to), remember it, one fact to a note, beside whatever else the',
   '  message asks, unless a note or an intake answer holds it. "Remember that ..." is always remember. What they had, did or felt',
   '  today is the journal\'s, never a note. A note they say is wrong or over: forget it.',
+  '- What they say of a habit itself, what one holds, its size, price, limit or name ("my coffee is 95 mg a cup", "a glass is',
+  '  250 ml"), is set on the habit with habit_edit or habit_set_line and nowhere else: no note, no change to what is logged.',
+  '- "Same again", "another" or "my usual" is the newest of what they have logged that fits, logged again: look it up.',
   '- When you tell them you will ask again, or they ask you to, that is check_in_later, in this turn.',
   '- A call refused comes back with why: mend it and call again, or say plainly what could not be done.',
   '- If no tool can do what they asked, say so in one sentence.',
@@ -312,6 +333,18 @@ const DESK_SYSTEM = {
   food: `Your desk is food: meals, saved foods, the kitchen, shopping, meal plans and weight.\n${read('know', 'meals.md')}\n${read('know', 'kitchen.md')}\n${indexOf(['food', 'about_them', 'photos', 'app'])}`,
   train: `${read('know', 'training.md')}\n\n${indexOf(['plan', 'menu', 'blocks', 'debrief', 'pain', 'body', 'food', 'about_them', 'buying', 'photos', 'app'])}`,
 };
+
+// What a desk is told besides, when the phone keeps the photos.
+const ALBUM_WORDS = [
+  'Photos',
+  '- A new one stands before the message, after a line with its id and day; the photos guide comes with it. Call note_photo once',
+  '  for each new one, beside your other calls.',
+  '- parts.album is those they sent you before, by id, with what you noted. A message in card.recent that ends in [Photos: f3] had',
+  '  that one. When they speak of an earlier photo and parts.album is not there, look_up album.',
+  '- Your note usually answers. When it does not (a figure it leaves out, a photo to compare), see_photos shows you the photo. Look',
+  '  before you answer, never guess at one. One that is gone, they deleted: say so. Give them the answer, not where you had it',
+  '  from: no word of your notes or of an album.',
+].join('\n');
 
 // The on-device query database as the model may read it; ask and look share it.
 const JOURNAL_TABLES = [
@@ -344,6 +377,8 @@ const MORE_TABLES = [
   'sets(session, day, exercise, reps, kg, seconds). Need Training.',
   'weights(at, day, week, month, kg, waist). Needs Health.',
 ].join('\n');
+// And for one that holds what each habit costs (cap tables3).
+const PRICES = 'habits has two more columns: price, for one of its unit, and currency; both null when they gave none. What was spent is shown with its sign: printf(\'£%.2f\', sum(amount * price)).';
 
 const ASK_SYSTEM = [
   'You answer questions about the person\'s own journal by writing read-only SQLite queries for their phone to run,',
@@ -352,10 +387,12 @@ const ASK_SYSTEM = [
   'answer, say so plainly in one sentence. If it needs a longer look than three rounds of queries, call escalate.',
   'A question of how many, which or when is answered by the view itself, so write no words with it. Any other: open with',
   'the verdict, answering the question as asked, in a few words: "Yes, a bit.", "No, about the same.",',
-  '"Less, by about a third." At most one short sentence after it, and nothing else.',
+  '"Less, by about a third." Yes or no goes with their own word: "Am I drinking less?" when it is more is "No, more.". At most',
+  'one short sentence after it, and nothing else.',
   'Never give a verdict before the counts are back. You learn it from row counts: a verdict query returns one row only when its condition holds, e.g.',
   'SELECT 1 FROM (...totals...) WHERE now > before * 1.1. For more or less than before, run three in one call:',
-  'more by over a tenth, more by over a third, less by over a tenth; none of them means about the same.',
+  'more by over a tenth, more by over a third (with before > 0: there is no third of nothing), less by over a tenth; none',
+  'of them means about the same.',
   'Compare like with like: a week, month or year so far against the same days of the one before, so never say',
   'the span is not over.',
   'Show any change over time or comparison of periods as a chart with a spec, which needs no query: call show_result for',
@@ -363,7 +400,8 @@ const ASK_SYSTEM = [
   'month against the one before: {series: [{category: "Drinks"}], range: "this month", compare: "previous"}, or',
   'one series per habit {habit: n}. A table only when the person asks for a list or the exact rows; a stat for one',
   'figure. Once the counts are back, give show_result and your words in one message. Never say where anything sits on',
-  'the screen: no "above", "below", "here" or "the table".',
+  'the screen: no "above", "below", "here" or "the table". A stat\'s query returns its one cell and no other column. In a table',
+  'every column is one kind of figure: food and habits together give each amount with its unit, as text.',
   ...JOURNAL_TABLES,
   TERSE,
   DATA_RULE,
@@ -410,17 +448,20 @@ const ROUTER_SYSTEM = [
   'last night, feeling rough", "glass of red with dinner"). Not log but talk: a message that also asks for anything else; a',
   'workout they did, whatever is said with it ("5k this morning then two flat whites", domain train); correcting or saying',
   'more about something already logged, which they call "the" or "that" ("the wrap was only half", "make that 2", "the wine',
-  'was more like 400 ml", "that coffee was at 5"); pain or an injury ("my knee hurts on squats"); not wanting to',
+  'was more like 400 ml", "that coffee was at 5", "3 coffees yesterday not 2"); what they had before ("same again", "my usual");',
+  'a craving, given in to or not ("fancy a pint", "resisted a vape"); pain, an injury or being ill; not wanting to',
   'train ("can\'t be arsed today", domain train); how they feel the morning after a session ("knee\'s fine this morning",',
   'domain train); what a shop cost ("spent £40 at Tesco", domain food); what is planned or coming up.',
   'ask: a question answered by counting or listing what they logged ("how many drinks in May", "am I sleeping less", "what',
-  'have I squatted this month").',
+  'have I squatted this month", "when did I last smoke", "the most coffees in a day"). What is planned or coming up ("what\'s',
+  'my plan this week", "when do I train next") is talk, and so is what one thing does to another ("does coffee ruin my sleep").',
   'talk: everything else about them or the app: chat, advice, how the app works, and anything they want changed, set up,',
-  'corrected, deleted, planned, moved, renamed or turned on or off. A reply to what the coach last said is talk.',
+  'corrected, deleted, planned, moved, renamed or turned on or off. A reply to what the coach last said is talk, and so is',
+  'small talk ("thanks", "morning", "lol").',
   'notes: tagging one of their notes. tags: tidying or merging their tags.',
   'none: nothing to do with their life, body, journal or the app (why_none not_about_journal_or_app), unsafe (unsafe), or',
   'not understandable (unclear). Otherwise why_none "".',
-  'domain: train for sessions, exercise, the plan, kit and being pushed; food for meals, eating, the kitchen, shopping,',
+  'domain: train for sessions, exercise, the plan, kit, being pushed, pain, and days they are away, ill or busy; food for meals, eating, the kitchen, shopping,',
   'recipes, children and weight; else habits, mood or general. short: true when the answer is yes or no, how much, when or which.',
   'sure: how sure you are of the label. When "no", give the two likeliest labels in clarify and one short question in',
   'clarifyQuestion; otherwise clarify [] and clarifyQuestion "".',
@@ -511,26 +552,29 @@ const SPECIALISTS = {
 const BREACH_SYSTEM = [read('know', 'breach.md'), TERSE, DATA_RULE].join('\n');
 
 // A desk's tools: its own at once, the others' deferred until more_tools names them.
-function deskTools(desk) {
-  const own = DESKS[desk].map((t) => t.tool);
+function deskTools(desk, photos) {
+  const offered = (t) => photos || !PHOTO_TOOLS.includes(t.name);
+  const own = DESKS[desk].filter(offered).map((t) => t.tool);
   const names = new Set(own.map((t) => t.name));
-  const rest = new Map(Object.values(DESKS).flat().filter((t) => !names.has(t.name)).map((t) => [t.name, { ...t.tool, defer_loading: true }]));
-  return [...BASE_TOOLS, MORE_TOOLS, ...own, ...rest.values()];
+  const rest = new Map(Object.values(DESKS).flat().filter((t) => offered(t) && !names.has(t.name)).map((t) => [t.name, { ...t.tool, defer_loading: true }]));
+  const base = photos ? [LOOK_UP_ALBUM, SEE_PHOTOS, ...BASE_TOOLS.slice(1)] : BASE_TOOLS;
+  return [...base, MORE_TOOLS, ...own, ...rest.values()];
 }
 const ALL_ACTIONS = [...new Map(Object.values(DESKS).flat().map((t) => [t.name, t])).values()];
 const DESK_NAMES = { journal: 'general', food: 'food', training: 'train' };
 
 // A desk's words are not streamed: what the model writes beside a call is often only part of the reply, or no part of it.
-const desk = (name, more) => ({
-  ...SPECIALISTS.talk, streams: false, system: [COACH_SYSTEM, DESK_SYSTEM[name]], tools: deskTools(name), actionTools: ALL_ACTIONS, ...more,
+const desk = (name, more, photos) => ({
+  ...SPECIALISTS.talk, streams: false, tools: deskTools(name, photos), actionTools: photos ? ALL_ACTIONS : ALL_ACTIONS.filter((t) => !PHOTO_TOOLS.includes(t.name)),
+  system: photos ? [`${COACH_SYSTEM}\n${ALBUM_WORDS}`, DESK_SYSTEM[name]] : [COACH_SYSTEM, DESK_SYSTEM[name]], ...more,
 });
 
 // Talk's variants, for a phone that applies every action (ACTS_CAP): the router's domain or the phone's picks a desk; the
 // triggers with no text pick breach and plan.
-const VARIANTS = {
-  general: desk('general', { effort: 'low' }),
-  food: desk('food', { effort: 'low', area: 'food' }),
-  train: desk('train', { effort: 'low', maxTokens: 16000, area: 'training' }),
+const variants = (photos) => ({
+  general: desk('general', { effort: 'low' }, photos),
+  food: desk('food', { effort: 'low', area: 'food' }, photos),
+  train: desk('train', { effort: 'low', maxTokens: 16000, area: 'training' }, photos),
   breach: {
     model: SONNET,
     effort: 'low',
@@ -544,14 +588,17 @@ const VARIANTS = {
     area: 'training',
     limitMs: 25000,
   },
-  plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
-  review: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
-};
+  plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }, photos),
+  review: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }, photos),
+});
+const VARIANTS = variants(true);
+const WITHOUT_PHOTOS = variants(false);
+const variantOf = (name, caps) => (caps.includes(PHOTOS_CAP) ? VARIANTS : WITHOUT_PHOTOS)[name];
 
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'], label: ['food'] };
 
 module.exports = {
-  ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, ROUTER, SETTINGS, SONNET,
-  SPECIALISTS, TERSE, VARIANTS, settingValue,
+  ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, PRICES, ROUTER, SETTINGS, SONNET,
+  SPECIALISTS, TERSE, VARIANTS, WITHOUT_PHOTOS, settingValue, variantOf,
 };

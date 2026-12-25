@@ -66,6 +66,9 @@ import Store
             to += (items ?? []).map { "\($0.name), \(journal.number($0.amount)) \(unit($0.unit, $0.amount))" }
             to.append(items.map { figures($0.map { named($0.nutrients ?? [:]) }, journal) } ?? nil)
             return ("Change \(what)?" + detail(to, lead: "To ", between: "\n"), "Change")
+        case PhotoDelete.id.rawValue:
+            guard let photo = journal.coachState.album.first(where: { $0.id == id("photo") }) else { break }
+            return ("Delete the photo from \(journal.photoDay(photo.at))?" + detail([photo.note, "This can't be undone"], between: "\n"), "Delete")
         case SpendDelete.id.rawValue:
             guard let shop = journal.shops.first(where: { $0.id == id("id") })?.entry else { break }
             let total = shop.total.formatted(.currency(code: shop.currency).locale(journal.locale))
@@ -74,14 +77,18 @@ import Store
             let name = journal.children.first { $0.id == id("childId") }?.value.name ?? "this child"
             return ("Remove \(name)?\nTheir page, allergies and milk ladder go too.", "Remove")
         case FoodSave.id.rawValue:
-            return ("Save \([i["brand"]?.string, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
+            // "Hilltop" is often the first word of the name already.
+            let brand = i["brand"]?.string.flatMap { id("name").localizedCaseInsensitiveContains($0) ? nil : $0 }
+            return ("Save \([brand, id("name")].compactMap { $0 }.joined(separator: " "))?" + detail(food(i, journal)), "Save")
         case FoodEdit.id.rawValue: return ("Change \(id("food"))?" + detail([i["name"]?.string] + food(i, journal), lead: "To "), "Change")
         case FoodDelete.id.rawValue: return ("Delete \(id("food")) from your foods?", "Delete")
         case WorkoutLog.id.rawValue:
             let at = i["start"]?.string.flatMap(Schema.date).map { when($0, journal) }
             let km = i["distanceM"]?.number.map { "\(journal.number(($0 / 10).rounded() / 100)) km" }
             let minutes = i["minutes"]?.number.map { "\(journal.number($0)) min" }
-            return ("Log a \(id("kind").replacingOccurrences(of: "-", with: " "))?" + detail([minutes, km, at]), "Log")
+            let kind = id("kind"), noun = WorkoutLog.noun(kind.lowercased())
+            let what = noun == "workout" && kind != "other" ? kind.replacingOccurrences(of: "-", with: " ").capitalizedFirst : nil
+            return ("Log a \(noun)?" + detail([what, minutes, km, at]), "Log")
         case SessionDeleteLog.id.rawValue:
             guard let log = journal.sessionLogs.first(where: { $0.id == id("logId") }) else { break }
             let title = log.served?.spec.title ?? "the session"
@@ -95,6 +102,15 @@ import Store
         default: break
         }
         return (summary, "Do it")
+    }
+
+    /// "Logged a mood, stressed, at 09:12.", as an urge's receipt names its habit.
+    static func felt(_ input: WireValue, _ receipt: String) -> String {
+        let said = [input, input["also"]].compactMap { $0 }.filter { $0["family"]?.string != nil }
+            .map { MoodVocabulary.shared.label(word: $0["word"]?.string, family: $0["family"]?.string).lowercased() }
+        guard !said.isEmpty else { return receipt }
+        return receipt.replacingOccurrences(of: "a mood", with: "a mood, \(said.joined(separator: " and ")),")
+            .replacingOccurrences(of: ",.", with: ".")
     }
 
     /// "Noted: 9 out of 10": what the coach wrote down about the person, in their terms.

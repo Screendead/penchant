@@ -6,7 +6,7 @@ import SwiftUI
 /// A new habit's name and unit, one after the other; or everything an existing habit is set up with on one page, each
 /// changed and saved on a page of its own.
 struct HabitEditFlow: View {
-    enum Step: Hashable { case all, name, unit, label, line, names }
+    enum Step: Hashable { case all, name, unit, strength, line, names, takeOut }
 
     let habitID: String?
     @Environment(JournalModel.self) private var journal
@@ -22,11 +22,18 @@ struct HabitEditFlow: View {
     /// A new habit's strength, saved with it.
     @State private var strength: StrengthInput?
     @State private var saving = false
+    /// Health's sheet is up: the switch stays where it was put until it is answered.
+    @State private var asking = false
+    /// Health said no to the last try.
+    @State private var refused = false
 
-    /// `step` is for renders of the later pages.
-    init(habitID: String?, step: Step? = nil) {
+    static let allowWords = "Allow it in Health › Sharing › Apps › Penchant."
+
+    /// `step` and `refused` are for renders of the later pages and states.
+    init(habitID: String?, step: Step? = nil, refused: Bool = false) {
         self.habitID = habitID
         _step = State(initialValue: step ?? (habitID == nil ? .name : .all))
+        _refused = State(initialValue: refused)
     }
 
     private var habit: Habit? { habitID.flatMap { journal.habit($0) } }
@@ -40,19 +47,22 @@ struct HabitEditFlow: View {
             case .all: allPage
             case .name: namePage
             case .unit: unitPage
-            case .label:
-                LabelFlow(
-                    target: .habitStrength(habitID: habitID), back: { self.step = isNew ? .unit : .all },
-                    done: { read in
+            case .strength:
+                StrengthFlow(
+                    target: .habitStrength(habitID: habitID), name: habit?.name ?? trimmed, one: one,
+                    category: habit?.category ?? .other, set: shownStrength, saving: saving,
+                    back: { self.step = isNew ? .unit : .all },
+                    done: { answer in
                         if isNew {
-                            strength = read.strength
+                            strength = answer.strength
                             self.step = .unit
-                        } else if let s = read.strength {
-                            Task { await change { $0.strength = .set(s) } }
+                        } else {
+                            Task { await change { $0.strength = answer.strength.map { .set($0) } ?? .clear } }
                         }
                     })
             case .line: HabitLineFlow(habitID: habitID ?? "", back: { self.step = .all })
             case .names: namesPage
+            case .takeOut: takeOutPage
             }
         }
         .onAppear(perform: fill)
@@ -72,15 +82,73 @@ struct HabitEditFlow: View {
                     LinkRow("Name", value: habit.name) { step = .name }
                     LinkRow("Counted in", value: journal.unitWord(2, of: habit)) { step = .unit }
                     LinkRow("Your line", value: lineWords(habit)) { step = .line }
-                    LinkRow("Strength", value: strengthWords ?? "Read a label") { step = .label }
+                    LinkRow("Strength", value: strengthWords) { step = .strength }
                     if let names = habit.aliases, !names.isEmpty {
                         LinkRow("Other names", value: names.joined(separator: ", ")) { step = .names }
                     }
+                    healthRow(habit)
                 }
             }
         } else {
             FlowPage("That habit isn't there any more.", leave: leave)
         }
+    }
+
+    // MARK: Apple Health
+
+    @ViewBuilder private func healthRow(_ habit: Habit) -> some View {
+        if let health = journal.habitHealth, health.available, !habit.locked, let kind = HealthWriteKind(habit.strength) {
+            SwitchRow("Write to Apple Health", on: healthSwitch(habit, health))
+                // A strength that became the other kind needs the other type, asked here beside its switch.
+                .task(id: kind) {
+                    guard health.chosen.contains(habit.id), health.permission(habit) == .notAsked else { return }
+                    refused = !(await health.turnOn(habit))
+                }
+            // Gone as soon as Health allows it, whatever was refused before.
+            if health.permission(habit) == .refused, refused || health.chosen.contains(habit.id) {
+                Text(Self.allowWords)
+                    .type(TypeScale.body, .muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Space.s)
+            }
+        }
+    }
+
+    private func healthSwitch(_ habit: Habit, _ health: HabitHealth) -> Binding<Bool> {
+        Binding(
+            get: { asking || health.isOn(habit) },
+            set: { on in
+                refused = false
+                if on {
+                    asking = true
+                    Task {
+                        refused = !(await health.turnOn(habit))
+                        asking = false
+                    }
+                } else {
+                    health.turnOff(habit.id)
+                    step = .takeOut
+                }
+            })
+    }
+
+    @ViewBuilder private var takeOutPage: some View {
+        if let habit {
+            FlowPage(
+                "Take \(habit.name)'s \(HealthWriteKind(habit.strength) == .alcohol ? "drinks" : "caffeine") out of Apple Health?",
+                back: { step = .all }, leave: leave,
+                primary: FlowAction("Take it out", enabled: !saving) { Task { await takeOut(habit) } },
+                secondary: FlowAction("Keep it there", enabled: !saving) { step = .all }
+            ) {
+                if refused { Text(Self.allowWords).type(TypeScale.bodyL, .muted) }
+            }
+        }
+    }
+
+    private func takeOut(_ habit: Habit) async {
+        saving = true
+        defer { saving = false }
+        if await journal.habitHealth?.takeOut(habit.id) == true { step = .all } else { refused = true }
     }
 
     private func lineWords(_ habit: Habit) -> String {
@@ -174,21 +242,24 @@ struct HabitEditFlow: View {
                 }
             }
             .changes(on: unit)
-            if isNew { LinkRow("Strength", value: strengthWords ?? "Read a label") { step = .label }.padding(.top, Space.xl) }
+            if isNew { LinkRow("Strength", value: strengthWords) { step = .strength }.padding(.top, Space.xl) }
         }
     }
 
-    /// "13.5%, 175 ml", "80 mg caffeine", or nil for none.
-    private var strengthWords: String? {
-        let shown =
-            strength
-            ?? habit?.strength.map {
-                StrengthInput(unit: $0.unit.rawValue, servingMl: $0.servingMl, abv: $0.abv, caffeineMg: $0.caffeineMg)
-            }
-        guard let shown else { return nil }
-        if let mg = shown.caffeineMg { return "\(journal.number(mg)) mg caffeine" }
-        guard let ml = shown.servingMl else { return nil }
-        return [shown.abv.map { "\(journal.number($0))%" }, "\(journal.number(ml)) ml"].compactMap { $0 }.joined(separator: ", ")
+    private var shownStrength: StrengthInput? { strength ?? habit?.strength.map(StrengthInput.init) }
+
+    /// "13.5%, 175 ml", "80 mg caffeine", "None".
+    private var strengthWords: String {
+        guard let shown = shownStrength else { return "None" }
+        let words = [
+            journal.strengthFigure(abv: shown.abv, caffeineMg: shown.caffeineMg), shown.servingMl.map { "\(journal.number($0)) ml" },
+        ].compactMap { $0 }
+        return words.isEmpty ? "None" : words.joined(separator: ", ")
+    }
+
+    /// One of what the habit is counted in.
+    private var one: String? {
+        habit.map(\.oneWord) ?? stored.flatMap { Habit.oneWord(unit: $0.unit, plural: $0.plural, singular: $0.singular) }
     }
 
     private var canSave: Bool {

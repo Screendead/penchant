@@ -89,7 +89,7 @@ model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The c
 
 | Cut | What is lost | What still does the job |
 | --- | --- | --- |
-| 5 Write to Apple Health | A habit's entries copied into Apple Health | Entries stay in Penchant and its export; Health reads are untouched |
+| 5 Write to Apple Health. **Back (Jack, 2026-12-25)** | A habit's entries copied into Apple Health | Entries stay in Penchant and its export; Health reads are untouched |
 | 7 Usual food or drink | A coffee logged as a habit also adding its nutrients to the day | Log the food too, or tell the coach "a latte", which logs both |
 | 22 "Last night" line | Today's line comparing last night's heart rate with the usual | Training's readiness reads the same Health data for anyone who trains; the coach can answer it |
 | 29 Heavy-day question | The evening prompt after an above-usual day asking what went on | Day notes, "What was going on?" on each entry, and the check-in; the heavy-day test stays in the engine |
@@ -156,7 +156,7 @@ stay; only the Siri door goes.
 
 | Cut | What is lost | What still does the job |
 | --- | --- | --- |
-| 2 Photos to the coach | A meal or fridge photo for the coach to read | Type or say the meal; add kitchen items by hand or by talk |
+| 2 Photos to the coach. **Back, kept so that it can look again (Jack, 2026-12-25)** | A meal or fridge photo for the coach to read | Type or say the meal; add kitchen items by hand or by talk |
 | 4 A cooked batch | Saving a dish cooked once and eaten over days, by portion | A saved food with a portion count |
 | 12 Buying level and food budget | A setting that tells the planner to plan cheaper or dearer | Say it while planning ("cheap this week"); spend's weekly total shows the result |
 | 13 Cookbook | A list of saved recipes | The meal plan, where dinners can now be added by hand, and saved foods |

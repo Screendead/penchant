@@ -36,6 +36,8 @@ struct Flash: Equatable {
     let days: DayModel
     @ObservationIgnored let clock: @Sendable () -> Date
     @ObservationIgnored let runner: ActionRunner
+    /// The photos sent to the coach, as read.
+    let photos: PhotoShelf
     @ObservationIgnored private let source: any JournalSource
     /// Dinner names typed in the slot picker, waiting for the coach's recipe.
     @ObservationIgnored private(set) lazy var typedDinners = TypedDinners(file: deviceFile(.typedDinners))
@@ -68,6 +70,10 @@ struct Flash: Equatable {
     @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
     /// Health's workouts since a time, for the record of training outside the plan; nil in previews.
     @ObservationIgnored var healthWorkouts: ((Date) async -> [HealthWorkout])?
+    /// What this phone writes to Apple Health from the journal; nil where nothing is written (renders, previews).
+    var habitHealth: HabitHealth?
+    /// Whether any habit on this phone writes to Health. What is there stays when an account is deleted.
+    var writesHabitsToHealth: Bool { habitHealth?.writesAny ?? false }
     /// Counts writes to the sealed `health-daily` file through any handle this journal gave out.
     private var healthWrites = 0
     /// What the last of those writes held.
@@ -198,6 +204,7 @@ struct Flash: Equatable {
         days = DayModel(timeZone: timeZone)
         uid = source.uid
         runner = ActionRunner(journal: source.journal, sealer: source.sealer)
+        photos = PhotoShelf { try await source.photo($0) }
         let today = days.day(containing: clock())
         day = today
         turnedTo = today
@@ -356,6 +363,7 @@ struct Flash: Equatable {
     /// Stops listening. The model is dropped after this.
     func close() {
         fileGate.shut()
+        photos.empty()
         tasks.forEach { $0.cancel() }
         entriesTask?.cancel()
         offerTask?.cancel()
@@ -719,6 +727,9 @@ struct Flash: Equatable {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         }
     }
+
+    /// Words with nothing to undo, where the Undo bar shows.
+    func say(_ words: String) { show(UndoOffer(id: UUID().uuidString, words: words, token: nil, refused: true)) }
 
     /// Puts a settings change in the Undo bar; its Undo calls `restore`.
     func offer(_ change: SettingChange, words: String, restore: @escaping @MainActor () -> Void) {

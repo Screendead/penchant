@@ -54,7 +54,8 @@ carries at most 120 caps. Refusals end in a `done` event with a reason from `wir
 words for each; `busy` is Claude's own rate limit or overload and nothing else. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
-- `coachTurn` (270 s, 512 MiB): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
+- `coachTurn` (270 s, 512 MiB; one turn with six of the largest photos peaks at 166 MiB, twelve at once at 307 and twenty at 405,
+  measured with `node functions/tools/coach-photo-memory.js <turns> coachTurn`): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
   - **The contract** is `fixtures/coach/`, written by the Swift build: every action's schema, the phone's capability list, the
     app guide, the exercise menu, the intake questions and the mood words. `functions/coach_turn/contract/` holds the copies
     a deploy uploads, and `contract.test.js` fails when they differ, when an action is on no desk, or when the coach's words
@@ -74,7 +75,10 @@ else).
     itself. A view is streamed as `{type: "block"}` as soon as it is made, and `ask` sends its chart beside its queries.
     `ask` gives no verdict before something was counted, and a sentence holding an id or a wire date is dropped.
   - **Reads.** `look_up` names one part a call (`LOOK_UP_PARTS`), at most three rounds; what a turn had already shown or
-    proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins.
+    proposed travels in `carry`. `ask` for a phone with `tables2` may also query meals, sessions, sets and weigh-ins, and
+    with `tables3` what each habit costs. A figure (`stat`) is one cell; a yes or no is counted before it is answered, and is
+    answered in words. A habit's daily totals arrive as a row of numbers and go to the model by the name of the day
+    (`daysNamed`): counting along the row, it named the wrong day more often than not.
   - **A drink is one event** (`docs/fitness/one-event.md`; Jack, 2026-12-24: "it's also a food, so it has nutrients and
     amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
     that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
@@ -85,10 +89,18 @@ else).
   - `log` (`log_rows.js`) fills the phone's "Is this right?" card: entries, meals under Food, moods under Mood, weigh-ins. A
     wrong amount there is one tap to change and a missing row is never seen, so its rules ask for every row, where the
     older `readEntries` leaves out what it is unsure of, and its checks mend a row (a missing or future time, a note that is
-    not a quote, figures the phone would refuse) rather than drop it. What no row can hold (a workout, a question) goes to
-    talk with the whole message, as do words that record nothing. What a habit counts, and how much a bottle or a mug is, is
+    not a quote, figures the phone would refuse) rather than drop it. It gives every row itself and is never shown what the
+    phone made of the words (`parts.log.read`), since the card holds this answer's rows alone: told to leave those out, it
+    lost the coffees in "2 coffees and a croissant" (#853). What no row can hold (a workout, a question) goes to
+    talk with the whole message, as do words that record nothing ("my coffee is 95 mg a cup"). A phone that named `log`
+    itself must say it can follow (`moves1`): an older one would run the desk's reads as the log's. What a habit counts, and how much a bottle or a mug is, is
     one text (`COUNTING`) for `log` and every desk, and every desk can log an entry and a meal.
-    `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key.
+    `node functions/tools/coach-log-trial.js` scores it on everyday sentences with a real key, those the phone had read in
+    part among them. It sees the server alone: `CoachLiveTrial` in the app's tests says sentences through the phone's own
+    code and accepts the cards, which is what found #853 and #854.
+  - **A habit's own facts** (what one holds, its size, price, limit, name) are set on the habit with `habit_edit` or
+    `habit_set_line`, never noted, and change nothing already logged. A drink's strength needs the size of one unless
+    `parts.habits` shows the habit has it; the phone keeps what was not said, and what its drinks are counted in.
   - **The coach's book.** `parts.remembered` (its notes) and `parts.coachBook` (commitments, check-ins, suggestions to buy,
     the last grades and praise) come with every talk turn, under the Training tick, and every desk can add to them (`BOOK`
     in `desks.js`). Workouts done outside the plan come from Apple Health, so they are a part of their own,
@@ -103,6 +115,15 @@ else).
     those searches returned. A search names the product and the country or currency, nothing about the person.
   - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. In talk, `labelPhoto` goes to the food
     desk and `kitPhoto` (Training) to training; the model sees a photo once and `carry` never holds one.
+  - **Photos that are kept** (`photos1`, `docs/fitness/coach-food-photos.md`, "In the Swift app"). `parts.foodPhotos` or
+    `parts.trainPhotos` is the message's new photos, 1 to 6 of `{id: "f<n>", day, data}`, each at most 200,000 characters of
+    base64 and outside `MAX_PAYLOAD_CHARS`; the part's name picks the desk. The model gets each after a line with its id and
+    day. The phone sends them again with every later round of the turn, and `photosBack` puts them where they stood, so the
+    coach can set one beside an old one and the cached prefix still matches. `parts.album` is the newest 60 as words, sent
+    when the message has a photo or speaks of one, else read with `look_up`. `see_photos` (1 to 4 ids, once a turn unless every one was gone, beside
+    any `look_up`) is a phone tool answered `{photos, gone}`; after another round those are words again. `note_photo` is no
+    change to tell of: a turn that only noted still has to say something (`changesOf`). A phone without `photos1` is asked,
+    offered and told exactly what it was before (`WITHOUT_PHOTOS`). The log counts photos and nothing else about them.
   - `breach` (one `decide`, 25 s, needs Health and Training), `weekStart` and `intakeDone` (Opus, ends with `set_week`) are
     training's turns with no words; `planDay` is food's.
 - `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`

@@ -149,7 +149,7 @@ public enum WorkoutLog: Action {
         }
     }
 
-    static func noun(_ kind: String) -> String {
+    public static func noun(_ kind: String) -> String {
         switch kind {
         case "strength": "strength session"
         case "run", "walk", "ride", "swim": kind

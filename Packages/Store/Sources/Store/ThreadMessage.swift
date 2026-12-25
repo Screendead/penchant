@@ -56,13 +56,15 @@ public struct ThreadMessage: Equatable, Sendable {
     public var spoken: Bool
     /// The person's message a reply answers.
     public var answers: String?
+    /// The `coachPhotos` documents a person's message was sent with, at most six.
+    public var photos: [String]
     /// Keys this build does not know, written back as they came.
     public var rest: JSONObject
 
     public init(
         role: Role, text: String, answeredBy: String = "phone", ability: String? = nil, read: JSONValue? = nil,
         blocks: [Block] = [], actions: [JSONValue] = [], spoken: Bool = false, answers: String? = nil,
-        rest: JSONObject = JSONObject()
+        photos: [String] = [], rest: JSONObject = JSONObject()
     ) {
         self.role = role
         self.text = text
@@ -73,10 +75,11 @@ public struct ThreadMessage: Equatable, Sendable {
         self.actions = actions
         self.spoken = spoken
         self.answers = answers
+        self.photos = photos
         self.rest = rest
     }
 
-    static let keys: Set<String> = ["v", "role", "text", "answeredBy", "ability", "read", "blocks", "actions", "spoken", "answers"]
+    static let keys: Set<String> = ["v", "role", "text", "answeredBy", "ability", "read", "blocks", "actions", "spoken", "answers", "photos"]
 
     /// Nil for a message this build cannot show: no role it knows, or a newer version.
     public static func read(_ o: JSONObject) -> ThreadMessage? {
@@ -90,7 +93,7 @@ public struct ThreadMessage: Equatable, Sendable {
             read: o["read"].flatMap { $0.isNull ? nil : $0 },
             blocks: Array((o["blocks"]?.array ?? []).compactMap(Block.read).prefix(maxBlocks)),
             actions: o["actions"]?.array ?? [], spoken: o["spoken"]?.bool ?? false, answers: o["answers"]?.string,
-            rest: rest)
+            photos: Array((o["photos"]?.array ?? []).compactMap { CoachRead.text($0, 128) }.prefix(6)), rest: rest)
     }
 
     public var json: JSONObject {
@@ -104,6 +107,7 @@ public struct ThreadMessage: Equatable, Sendable {
         if !actions.isEmpty { o["actions"] = .array(actions) }
         if spoken { o["spoken"] = .bool(true) }
         if let answers { o["answers"] = .string(answers) }
+        if !photos.isEmpty { o["photos"] = .array(photos.map(JSONValue.string)) }
         for (k, v) in rest where o[k] == nil { o[k] = v }
         return o
     }

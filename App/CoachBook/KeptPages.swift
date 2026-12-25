@@ -26,9 +26,13 @@ struct CoachAsks: View {
 struct CoachKeeps: View {
     let open: (String) -> Void
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         let state = journal.coachState
+        if !state.album.isEmpty {
+            RowGroup { LinkRow("Photos you've sent", value: "\(state.album.count)") { navigator.open(.photos) } }
+        }
         if !state.memory.isEmpty {
             RowGroup("What your coach remembers") {
                 ForEach(state.memory.reversed(), id: \.id) { note in LinkRow(note.note) { open(note.id) } }

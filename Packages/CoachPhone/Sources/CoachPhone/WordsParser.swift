@@ -167,7 +167,8 @@ public struct WordsParser: Sendable {
     }
 
     static let questionWords: Set<String> = [
-        "why", "should", "how", "what", "when", "where", "which", "who", "is", "are", "can", "could", "would",
+        "why", "should", "how", "what", "when", "where", "which", "who", "is", "are", "can", "could", "would", "what's", "whats",
+        "how's", "hows", "when's", "whens", "who's", "where's", "average", "does", "do",
     ]
     static let separators: Set<String> = ["and", "then", "plus", "&"]
     static let fillers: Set<String> = [
@@ -183,6 +184,15 @@ public struct WordsParser: Sendable {
         "ok", "okay", "easy", "quiet", "slow", "stuck", "sure", "seen", "safe", "soft", "sorry", "cross", "green",
         "heavy", "raw", "rough", "spent", "void", "loss", "lost", "hope", "trust", "fancy", "fun", "crush", "beat",
         "drawn", "blank", "empty", "fried", "moved", "warm", "good", "great", "alone", "tight", "hurt", "want", "lust",
+        // A drink's, a meal's or a session's ("cheeky pint", "pint of bitter"), or an answer to something ("alright", "nothing today").
+        "nothing", "whatever", "alright", "bitter", "sour", "salty", "cheeky", "blue", "bold", "bright", "boring", "chill", "chilled",
+        "cloudy", "fuzzy", "gentle", "intense", "lively", "merry", "mad", "neutral", "positive", "romantic", "silly", "snug", "steady",
+        "sunny", "tender", "jolly", "limp", "lesser", "love", "loved", "loving", "liking", "hate", "keen", "interested", "impressed",
+        "appreciated", "absorbed", "accepted", "achieved", "alert", "connected", "creative", "crushed", "deadline", "detached", "distant",
+        "doom", "driven", "dumped", "engaged", "entertained", "excluded", "exposed", "failure", "floored", "fond", "forgotten", "guarded",
+        "hanging", "hollow", "hooked", "hyper", "ignored", "included", "itchy", "overlooked", "pointless", "prickly", "protected",
+        "pumped", "pushed", "regret", "rested", "rushed", "secure", "settled", "shock", "stirred", "stretched", "stung", "surprise",
+        "tickled", "touched", "unexpected", "valued", "wanting", "warmed", "winning", "wiped", "wonder", "wounded",
     ]
     static let moodCues: Set<String> = ["felt", "feel", "feeling", "feels", "mood", "i'm", "im", "am", "was", "been"]
     static let moodQualifiers: Set<String> = [
@@ -598,11 +608,12 @@ public struct WordsParser: Sendable {
                 } else if let (m, len) = weight(w, i, words: words) {
                     items.append(.weight(m))
                     i += len
+                } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
+                    // Before the moods, which have "craving" too: a drink wanted is not one had.
+                    items.append(.urge(u))
+                    i += len
                 } else if let (m, len) = mood(w, i, lexicon: lexicon) {
                     items.append(.mood(m))
-                    i += len
-                } else if let (u, len) = urge(w, i, lexicon: lexicon, words: words) {
-                    items.append(.urge(u))
                     i += len
                 } else if let n = parser.name(w, i, lexicon: lexicon) {
                     items.append(.name(n, words: words(i, n.length)))

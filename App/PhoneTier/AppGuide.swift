@@ -19,7 +19,7 @@ enum AppGuide {
     static var routes: [Route] {
         [.habit(id: ""), .settings, .settingsReminders, .settingsAppearance, .settingsTracking, .settingsYou,
             .settingsPrivacy, .settingsLeaves, .settingsData, .settingsAbout] + SwitchGuide.routes + HistoryGuide.routes
-            + MealPlanGuide.routes + AccountGuide.routes + PatternsGuide.routes
+            + MealPlanGuide.routes + AccountGuide.routes + PatternsGuide.routes + PhotosGuide.routes
     }
 
     static func flows(today: DayKey) -> [FlowRoute] {
@@ -43,6 +43,7 @@ enum AppGuide {
             MealPlanGuide.entry(route)
         case .settingsAppLock, .settingsLicences, .settingsDiagnostics: AccountGuide.entry(route)
         case .patterns, .lookBack, .year, .letter: PatternsGuide.entry(route)
+        case .photos, .bodyPhotos: PhotosGuide.entry(route)
         case .habit:
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
@@ -71,9 +72,7 @@ enum AppGuide {
         case .settingsYou:
             GuideEntry(
                 title: "You", asks: ["you", "units", "pounds", "kilograms", "account", "my account", "my email"],
-                body: DeleteAccountFlow.offered
-                    ? "Your email, units, App lock, Sign out and Delete account."
-                    : "Your email, units, App lock and Sign out.",
+                body: "Your email, units, App lock, Sign out and Delete account.",
                 target: .route(.settingsYou))
         case .settingsPrivacy:
             GuideEntry(
@@ -99,8 +98,8 @@ enum AppGuide {
         case .meal, .mealEdit, .foodEdit, .foodAnswers, .trainingSetup, .startWeek, .sessionPreview, .player,
             .sessionFeedback, .morningCheck, .screenTimeSetup, .plannedSession, .addSession:
             SwitchGuide.entry(flow)
-        // The coach's questions open from the card that asked them.
-        case .planDay, .coachQuestions: nil
+        // The coach's questions open from the card that asked them, a photo from where it is shown.
+        case .planDay, .coachQuestions, .photo: nil
         case .report: HistoryGuide.entry(flow)
         case .kitchenItem, .planSlot, .dinners, .dinnerTime, .shop, .householdStart, .householdJoin, .householdLeave,
             .childEdit, .ladderStep:
@@ -185,6 +184,13 @@ enum AppGuide {
             title: name, asks: [name.lowercased()] + called, body: "\(name) is in Settings › \(page).", target: .route(route))
     }
 
+    /// A habit's switch. Its route on the wire is a habit's page, which the coach fills with the habit asked about.
+    static let healthWrite = GuideEntry(
+        title: "Write a habit to Apple Health",
+        asks: ["apple health", "write to apple health", "write to health", "stop writing to health", "health writing"],
+        body: "Tap the habit on Today, then Edit: Write to Apple Health. For a habit with a strength, on this phone: how many drinks, or mg of caffeine. Only you can turn it on or off.",
+        target: .route(.habit(id: "")))
+
     static func places() -> [GuideEntry] {
         [
             GuideEntry(
@@ -192,7 +198,7 @@ enum AppGuide {
                 body: "The day's dial, a row per habit and the trends strip.", target: .place(.today)),
             GuideEntry(
                 title: "Coach", asks: ["coach", "chat"],
-                body: "Type or say what you had, ask a count, or change a setting.", target: .coach),
+                body: "Type or say what you had, send a photo, ask a count, or change a setting.", target: .coach),
         ] + SwitchGuide.places() + HistoryGuide.places()
     }
 
@@ -200,7 +206,7 @@ enum AppGuide {
 
     @MainActor static func entries(today: DayKey) -> [GuideEntry] {
         var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) } + [ProgressGuide.record]
-            + flows(today: today).compactMap { entry($0) } + AccountGuide.rows
+            + flows(today: today).compactMap { entry($0) } + AccountGuide.rows + [healthWrite]
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
         return out
@@ -223,7 +229,7 @@ enum AppGuide {
         "food.dinners": "Who cooks and when", "children": "Children", "household": "Household",
         "household.share": "What you share", "household.start": "Start a household",
         "history.patterns": "Patterns", "history.lookBack": "Look back", "history.markDate": "Mark a date",
-        "week": "Your week", "letter.write": "A letter",
+        "week": "Your week", "letter.write": "A letter", "coach.photos": "Photos you've sent",
     ]
 
     /// Catalogue route ids with no guide entry; the coverage test expects none.
@@ -241,14 +247,19 @@ enum AppGuide {
     /// ("what's my weight") are not in the guide.
     @MainActor static func answer(_ question: String) -> GuideEntry? {
         guard let lead = leads.first(where: question.hasPrefix) else { return nil }
+        // No habit is named, so the phone opens Today, where each habit is.
+        func linked(_ e: GuideEntry) -> GuideEntry {
+            guard e.target == healthWrite.target else { return e }
+            return GuideEntry(title: e.title, asks: e.asks, body: e.body, target: .place(.today))
+        }
         var rest = String(question.dropFirst(lead.count))
         let all = entries
         func named() -> GuideEntry? { all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest } }
-        if let entry = named() { return entry }
+        if let entry = named() { return linked(entry) }
         for verb in ["turn off ", "turn on ", "change ", "find ", "see ", "open ", "use ", "set ", "the ", "my ", "a "]
         where rest.hasPrefix(verb) {
             rest = String(rest.dropFirst(verb.count))
-            if let entry = named() { return entry }
+            if let entry = named() { return linked(entry) }
         }
         return nil
     }
@@ -343,6 +354,8 @@ enum AppGuide {
         case .lookBack: "history.lookBack"
         case .year: "history.year"
         case .letter: "history.letter"
+        case .photos: "coach.photos"
+        case .bodyPhotos: "training.photos"
         }
     }
 
@@ -369,7 +382,7 @@ enum AppGuide {
         case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
         case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
-            .addSession, .planDay, .coachQuestions:
+            .addSession, .planDay, .coachQuestions, .photo:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
             .checkIn, .dayNote, .weight, .workout, .label, .backup, .restore:

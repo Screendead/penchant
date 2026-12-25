@@ -136,7 +136,7 @@ delete and a create (the rules never change `viceID`), done as one action with o
 
 **Defining a habit** (logging 4). Name, unit or own unit word with its singular, category, price per unit with
 currency, a line per day or week, strength (ABV with serving size, grams per standard drink, or caffeine mg), and a
-Health write switch for alcohol and caffeine (the switch is cut: logging 5, `cut-list.md`, approved 2026-12-18). Same fields and stored shape as today (contract §2.1). Colour is
+Health write switch for alcohol and caffeine (logging 5: cut on 2026-12-18, back on 2026-12-25; kept per phone). Same fields and stored shape as today (contract §2.1). Colour is
 creation order; lists are oldest first. Presets at first run add session-style units ("a vape" beside puffs; [kev]).
 
 The coach creates and edits habits by talk ("add a habit for gum", "wine is 13%") through a confirm card, through the
@@ -158,7 +158,7 @@ fills it again.
 
 **Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
 reader on the phone, for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
-the habit form's strength line and the amount flow's More; the meal flow and Food › Foods join with meal logging
+the strength page of a habit and of an entry; the meal flow and Food › Foods join with meal logging
 (`build-order.md` section 7). The coach can open it too. It is one full-window flow, streamlined to three steps: the camera (reads on its own once the label is steady,
 with a shutter as backup), the read result as one confirm page (strength or nutrients, Save as the one primary), and
 done, back on the page it came from with the figure filled in and an Undo. No sheet, no extra buttons on the pages it
@@ -166,6 +166,8 @@ opens from: one "Read a label" line on each (`food-and-household.md` section 2 h
 never guesses a figure it did not read. When the reader fails it offers **Ask the coach to read it**; the photo is
 sent only on that tap, with the attach sheet's words ("This photo is sent to Claude to read"), never automatically. A
 meal photo goes only when the person attaches it (`coach-brain.md` section 9). An entry's own strength wins over the habit's (contract §5).
+The strength page sets it by hand: a drink's percent and size, or milligrams of caffeine. A habit keeps the unit it is counted
+in (UK units, grams or a standard drink of so many grams), and a new drink takes the unit the person's others use.
 
 **Price** is stored per unit of measure; spend is measure times price (contract §5). Nothing in the pipeline changes it.
 
@@ -441,8 +443,8 @@ write shows a banner naming the reason in its own words (rule 6).
 | Speech | Nothing; transcribed on the device | — |
 | A sentence the phone tier parses | Nothing until saved; then the entries above | Firestore |
 | A sentence that needs Claude | The sentence and what the endpoint needs (at least habit names and units), under the one consent | The coach callables (`coach-brain.md`) |
-| Label photos | Nothing from the on-phone reader; a photo only on the person's tap of "Ask the coach to read it", or one they attach | The coach |
-| Health writes (workouts only; habit writes and State of Mind are cut) | Written to HealthKit on the phone | Apple Health, per its own sync |
+| Photos | Nothing from the on-phone label reader; a photo only on the person's tap of "Ask the coach to read it", or one they attach, which is then kept sealed and sent again when the coach asks to look back | The coach; Firestore, sealed |
+| Health writes (workouts, and the drinks or caffeine of a habit whose switch is on; State of Mind is cut) | Written to HealthKit on the phone; the coach is told how a habit's switch stands, nothing else | Apple Health, per its own sync |
 | Notifications | No habit, amount or feeling in any title, body or payload | Apple's notification service carries nothing of the journal: all are scheduled locally |
 
 ## 14. Verdicts in scope

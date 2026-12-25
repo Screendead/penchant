@@ -108,16 +108,20 @@ enum Route: Hashable {
     case year(Int?)
     /// One saved letter.
     case letter(id: String)
+    /// Every photo sent to the coach, newest first.
+    case photos
+    /// The photos of the person's body, two side by side.
+    case bodyPhotos
 }
 
 /// What a label read is for: where its values go when the flow ends.
 enum LabelTarget: Hashable, Sendable {
     /// From the Log chooser's "Read a label": the person picks or makes the habit after the read.
     case log(day: DayKey)
-    /// From the habit form's strength line; nil for a habit not saved yet. The form shows `LabelFlow` as one of
-    /// its own pages and takes the values from its `done`.
+    /// From the habit's strength page; nil for a habit not saved yet. The page shows `LabelFlow` as one of its own
+    /// and takes the values from its `done`.
     case habitStrength(habitID: String?)
-    /// From the amount flow's More, for one entry of `habitID` on `day`.
+    /// From the strength page of one entry of `habitID` on `day`.
     case amount(habitID: String, day: DayKey)
     /// From the meal flow's first page: the food read becomes an item of the meal being logged on `day`.
     case meal(day: DayKey)
@@ -224,6 +228,8 @@ enum FlowRoute: Hashable, Identifiable {
     case letterWrite(LetterSpan?)
     /// "Connect your calendar", then the system's sheet.
     case connectCalendar
+    /// A photo sent to the coach, over the whole window; a swipe goes through `among`.
+    case photo(doc: String, among: [String])
 
     var id: Self { self }
 }

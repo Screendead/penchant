@@ -14,18 +14,25 @@ import Store
     func answer(_ text: String, spoken: Bool, context: PhoneTierContext) async -> PhoneReply {
         let journal = context.journal
         let said = Self.plain(text)
+        if Self.thanks.contains(said) { return PhoneReply([CoachBlock(.text("Any time."))]) }
         if let blocks = await Self.patterns(text, said, journal: journal) { return PhoneReply(blocks) }
         if let blocks = await Self.history(said, journal: journal, settings: context.settings) { return PhoneReply(blocks) }
         if let blocks = Self.next(said, journal) { return PhoneReply(blocks) }
         if let blocks = Self.count(said, journal) { return PhoneReply(blocks) }
         if let blocks = Self.open(said) { return PhoneReply(blocks) }
+        // Before the parser, which would read the habit in "stop writing coffee to Health" as an entry.
+        if let blocks = Self.health(said, journal) { return PhoneReply(blocks) }
 
         let result = Self.parser(journal, context.settings).read(text, now: journal.clock())
         let wheels = Self.wheels(result)
         var hint: ParseHint?
         var fallback: [CoachBlock] = []
         switch result.outcome {
-        case .handled(let lines, let confirm):
+        case .handled(let read, let confirm):
+            guard let lines = Self.soFar(read, said, journal) else {
+                let had = journal.habit(read[0].input.habitId).map { journal.amountWords(journal.count(of: $0.id, on: read[0].day), of: $0) }
+                return PhoneReply([CoachBlock(.text("\(had ?? "That") already logged."))])
+            }
             let alone: @MainActor @Sendable () async -> [CoachBlock] = {
                 guard confirm.isEmpty else {
                     return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels
@@ -50,8 +57,8 @@ import Store
         if let entry = AppGuide.answer(said) {
             return PhoneReply([CoachBlock(.guide(title: entry.title, body: entry.body, target: entry.target))])
         }
-        // Words that change something already logged are not an entry to save.
-        if Self.asksForAChange(said) { (hint, fallback) = (nil, []) }
+        // Words that change something already logged, or say what a habit is, are not an entry to save.
+        if Self.asksForAChange(said) || Self.describes(said) { (hint, fallback) = (nil, []) }
         return PhoneReply(fallback, handOff: PhoneReply.HandOff(hint: hint))
     }
 
@@ -63,6 +70,20 @@ import Store
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
 
+    /// "4 vapes so far today" is the day's total, so what it adds to those already logged; nil when it adds none. Not
+    /// for food or drink, which Claude reads from the words themselves.
+    static func soFar(_ lines: [LogLine], _ said: String, _ journal: JournalModel) -> [LogLine]? {
+        guard lines.count == 1, said.contains("so far"), !journal.isEaten(lines[0].input.habitId) else { return lines }
+        var line = lines[0]
+        line.input.quantity -= journal.count(of: line.input.habitId, on: line.day)
+        return line.input.quantity > 0 ? [line] : nil
+    }
+
+    static let thanks: Set<String> = [
+        "thanks", "thank you", "thanks a lot", "thanks so much", "thank you so much", "many thanks", "thx", "ta", "cheers", "nice one",
+        "thanks mate", "cheers mate", "thanks coach", "cheers coach",
+    ]
+
     static func words(_ said: String) -> [String] {
         said.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
     }
@@ -72,7 +93,20 @@ import Store
         "wrong", "mistake", "meant", "swap", "move", "scrap", "cancel",
     ]
 
-    static func asksForAChange(_ said: String) -> Bool { words(said).contains(where: changeWords.contains) }
+    /// "I had 3 coffees yesterday, not 2".
+    static let correction = #"\bnot (?:\d+|an?|one|two|three|four|five|six)\b"#
+
+    static func asksForAChange(_ said: String) -> Bool {
+        words(said).contains(where: changeWords.contains) || said.range(of: correction, options: .regularExpression) != nil
+    }
+
+    static let factWords: Set<String> = ["is", "are", "costs", "cost", "limit", "max", "maximum"]
+
+    /// "My coffee is 95 mg a cup", "my limit is 4 coffees": a fact, with nothing had.
+    static func describes(_ said: String) -> Bool {
+        let words = Set(words(said))
+        return !words.isDisjoint(with: factWords) && words.isDisjoint(with: CoachRouter.told)
+    }
 
     // MARK: Log by words
 

@@ -2965,6 +2965,49 @@
         "additionalProperties": false
       }
     },
+    "photo.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 128
+          }
+        },
+        "required": ["photo"],
+        "additionalProperties": false
+      }
+    },
+    "photo.note": {
+      "policy": "now",
+      "refusals": ["gone","locked","long","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "string",
+            "pattern": "^f[0-9]{1,6}$",
+            "x-refusal": "gone"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["label","meal","kit","body","other"]
+          },
+          "note": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 120,
+            "x-refusal": "long"
+          }
+        },
+        "required": ["photo","kind","note"],
+        "additionalProperties": false
+      }
+    },
     "plan.recordRetest": {
       "policy": "now",
       "refusals": ["already_given","amount","day","expired","future","locked","long","no_retest","shape"],
@@ -4540,5 +4583,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
+  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
 }

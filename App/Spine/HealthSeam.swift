@@ -36,8 +36,40 @@ struct HealthDaily: Codable, Equatable, Sendable {
     var days: [String: [String: Double]] = [:]
 }
 
-/// Apple Health behind one seam: `HealthSource` in `App/Health` is the only code that imports HealthKit. Nothing
-/// read leaves the device but workouts, which join the coach's sealed record as the older app keeps them.
+/// Whether Health lets Penchant write one type. HealthKit does tell an app this, unlike what it may read.
+enum HealthWritePermission: Equatable, Sendable { case notAsked, refused, allowed }
+
+/// Writing the entries of the habits the person chose to Apple Health. Nothing of these types is ever read, and a
+/// failure here never reaches the journal: each call answers false and is tried again at the next change.
+protocol HealthWriting: Sendable {
+    var available: Bool { get }
+    func permission(_ kind: HealthWriteKind) -> HealthWritePermission
+    /// Shows the system's sheet for that one type, if it was never answered. True when Penchant may write it.
+    func request(_ kind: HealthWriteKind) async -> Bool
+    /// Saves the entry's sample, replacing the one with its identifier.
+    func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool
+    /// Removes the entry's sample, if Penchant wrote one. True when none is left that Penchant may remove.
+    func delete(entry id: String) async -> Bool
+    /// Removes every sample Penchant wrote for the habit. False when Health would not let it.
+    func delete(habit id: String) async -> Bool
+}
+
+/// Health for previews and tests: answers as told.
+final class PreviewHealthWriter: HealthWriting, @unchecked Sendable {
+    let available = true
+    private let answer: HealthWritePermission
+
+    init(_ answer: HealthWritePermission = .allowed) { self.answer = answer }
+
+    func permission(_ kind: HealthWriteKind) -> HealthWritePermission { answer }
+    func request(_ kind: HealthWriteKind) async -> Bool { answer == .allowed }
+    func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool { true }
+    func delete(entry id: String) async -> Bool { true }
+    func delete(habit id: String) async -> Bool { true }
+}
+
+/// Apple Health's readings behind one seam, `HealthSource`. Nothing read leaves the device but workouts, which join
+/// the coach's sealed record as the older app keeps them.
 protocol HealthReading: Sendable {
     func access(_ topic: HealthTopic, in files: HealthFiles) async -> HealthAccess
     /// Shows the system's sheet for `topic`'s types. True once it was answered.

@@ -12,6 +12,18 @@ extension FirestoreStore {
     }
 }
 
+/// The ids of the invites this phone made, kept for delete account: the rules let nobody list invites, and one never
+/// used names its maker until someone deletes it.
+enum MadeInvites {
+    private static func key(_ uid: String) -> String { "householdInvites.\(uid)" }
+
+    static func ids(_ uid: String, _ defaults: UserDefaults = .standard) -> [String] { defaults.stringArray(forKey: key(uid)) ?? [] }
+
+    static func add(_ id: String, uid: String, _ defaults: UserDefaults = .standard) {
+        defaults.set(Array((ids(uid, defaults) + [id]).suffix(50)), forKey: key(uid))
+    }
+}
+
 struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
     let uid: String
     let db: Firestore
@@ -55,6 +67,8 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
     func invite(to household: HouseholdOpened, sent: Bool) async throws(HouseholdRefusal) -> ShownInvite {
         let invite = HouseholdInvite.generate()
         let expiresAt = now().addingTimeInterval(sent ? ShownInvite.sentFor : ShownInvite.shownFor)
+        // Before it is made: one the phone does not know of is one an erase cannot find.
+        MadeInvites.add(invite.inviteID, uid: uid)
         do {
             try await inviteRef(invite.inviteID).setData([
                 "hid": household.hid, "sealedKey": invite.seal(household.key, hid: household.hid), "createdBy": uid,
@@ -229,6 +243,7 @@ struct FirestoreHouseholdDoor: HouseholdDoor, @unchecked Sendable {
                 let batch = db.batch()
                 batch.deleteDocument(wrapRef(r.hid))
                 batch.deleteDocument(home(r.hid).collection("summaries").document(uid))
+                batch.deleteDocument(home(r.hid).collection(FoodShelf.eveningSpans.rawValue).document(uid))
                 batch.updateData(["members": FieldValue.arrayRemove([uid])], forDocument: home(r.hid))
                 try await batch.commit()
             }

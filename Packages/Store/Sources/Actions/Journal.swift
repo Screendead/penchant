@@ -115,7 +115,7 @@ enum Fingerprint {
         case .vices: try await journal.habit(id: ref.id).map(of)
         case .activities: try await journal.entry(id: ref.id).map(of)
         case .dayNotes: try await journal.dayNote(id: ref.id).map(of)
-        case .keys: nil
+        case .keys, .coachPhotos: nil
         // Checked only for `restoreFoods`, so it covers what that step puts back (UndoAction.check).
         case .coachState: try await journal.coachState().map { FoodRules.fingerprint($0.state) } ?? "-"
         case .urges, .checkIns, .moods, .weighIns, .trainingSessions, .dayStates, .meals, .trainingProfiles,

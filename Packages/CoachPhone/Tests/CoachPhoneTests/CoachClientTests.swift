@@ -127,6 +127,44 @@ private final class Seen: PhoneTools, @unchecked Sendable {
     #expect(result?.ability == .ask)
 }
 
+private final class Token: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var renewals: Int { lock.withLock { count } }
+    func renew() -> Bool {
+        lock.withLock { count += 1 }
+        return true
+    }
+}
+
+/// The token says what the account was when it was issued, so an email verified since is refused once.
+@Test(arguments: [true, false]) func aRefusedTurnIsAskedAgainOnceWithANewToken(verified: Bool) async {
+    let token = Token()
+    let talk = ScriptedCoachTransport.sample[.talk]!
+    let transport = ScriptedCoachTransport(scripts: [
+        .talk: { verified && token.renewals > 0 ? talk($0) : [.done(TurnDone(reason: .unverified))] }
+    ])
+    let client = CoachClient(transport: transport) { token.renew() }
+    let input = TurnInput(ability: .talk, text: "why are Thursdays heavy?", card: card())
+    let result = await outcome(client.run(input, consent: ConsentRecord(areas: [.habits], at: now)))
+    #expect(transport.requests.count == 2)
+    #expect(token.renewals == 1)
+    #expect(result?.reason == (verified ? .ok : .unverified))
+}
+
+/// "My coffee is 95 mg a cup" goes to the logging step, which has nothing to log and passes it on.
+@Test func aTurnFollowsTheAbilityThatTakesItOver() async {
+    let sample = ScriptedCoachTransport.sample
+    let transport = ScriptedCoachTransport(scripts: [.log: { sample[.ask]!($0) }, .ask: sample[.ask]!])
+    let tools = Seen()
+    let input = TurnInput(ability: .log, text: "my coffee is 95 mg a cup", card: card())
+    let result = await outcome(
+        CoachClient(transport: transport).run(input, consent: ConsentRecord(areas: [.habits], at: now), tools: tools))
+    #expect(transport.requests.map(\.ability) == [.log, .ask])
+    #expect(tools.abilities == [.ask])
+    #expect(result?.ability == .ask)
+}
+
 @Test func aToolResultOutsideTheConsentIsRefused() async {
     let transport = ScriptedCoachTransport()
     let client = CoachClient(transport: transport)

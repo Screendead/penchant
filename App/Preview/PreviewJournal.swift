@@ -152,6 +152,10 @@ actor PreviewStore: Journal {
         docs[c]?[id].map { SealedRecord(c, document: StoredDocument(id: id, data: $0), sealer: sealer) }
     }
 
+    func photo(_ id: String) -> PhotoRead {
+        PhotoRead.open(docs[.coachPhotos]?[id].map { StoredDocument(id: id, data: $0) }, sealer: sealer)
+    }
+
     func records(_ c: StoreCollection, _ from: Date) -> [SealedRecord] {
         (docs[c] ?? [:]).map { SealedRecord(c, document: StoredDocument(id: $0.key, data: $0.value), sealer: sealer) }
             .filter { $0.createdAt.date >= from }
@@ -247,6 +251,7 @@ struct PreviewSource: JournalSource {
         store.recordStream(collection, from: from)
     }
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { store.dayNoteStream() }
+    func photo(_ doc: String) async throws -> PhotoRead { await store.photo(doc) }
     func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry> {
         let rows = await store.entries().filter { e in
             e.viceID == habitID

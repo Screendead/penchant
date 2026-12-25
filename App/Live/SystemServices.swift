@@ -7,8 +7,9 @@ extension Services {
     @MainActor static var live: Services {
         Services(
             notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
-            crash: CrashReports(), health: HealthSource(), watch: PhoneWatchLink.shared, coach: LiveCoachCalls.forThisBuild,
-            reach: NetworkReach(), workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
+            crash: CrashReports(), health: HealthSource(), healthWriter: HealthWriter(), watch: PhoneWatchLink.shared,
+            coach: LiveCoachCalls.forThisBuild,
+            reach: reaching, workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),
             screenTime: ScreenTimeSource(), deviceOwner: LiveDeviceOwnerAuth(), diagnostics: LiveDiagnostics(),
             appLockStore: DefaultsAppLockStore(defaults: .standard))
     }
@@ -93,6 +94,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         await cancel(ids: await pending().filter { $0.kind == kind }.map(\.id))
     }
 
+    /// Delete account: nothing waits, and nothing shown stays on the Lock Screen.
+    func cancelEverything() async {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
     func pending() async -> [PlannedNotification] {
         await center.pendingNotificationRequests().compactMap { request in
             guard let kind = (request.content.userInfo[Self.kindKey] as? String).flatMap(PlannedNotification.Kind.init),
@@ -174,4 +181,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
     ) {
         completionHandler([.banner, .list])
     }
+}
+
+private var reaching: any Reaching {
+    #if DEBUG
+        // Opens the coach with no signal, to see what a message does then.
+        if ProcessInfo.processInfo.environment["PENCHANT_NO_SIGNAL"] != nil { return FixedReach(online: false) }
+    #endif
+    return NetworkReach()
 }

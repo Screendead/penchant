@@ -8,7 +8,7 @@ private let now = Date(timeIntervalSince1970: 1_800_000_000)
 private func db() throws -> JournalQueryDB {
     try JournalQueryDB(
         QueryJournal(
-            habits: [QueryJournal.Habit(n: 1, name: "Coffee", unit: "cups", unitOne: "cup", archived: false, category: "drink")],
+            habits: [QueryJournal.Habit(n: 1, name: "Coffee", unit: "cups", unitOne: "cup", archived: false, category: "drink", price: 3.5, currency: "GBP")],
             entries: [
                 QueryJournal.Entry(habit: 1, at: now.addingTimeInterval(-86_400), amount: 2, note: "long day", tags: ["work"]),
                 QueryJournal.Entry(habit: 1, at: now, amount: 3),
@@ -40,6 +40,11 @@ private func db() throws -> JournalQueryDB {
         #expect(allowed.refused == nil, "\(sql)")
         #expect(allowed.areas == [area])
     }
+}
+
+@Test func whatWasSpentIsCounted() async throws {
+    let run = try await db().run("SELECT printf('£%.2f', sum(e.amount * h.price)) FROM entries e JOIN habits h ON h.n = e.habit", areas: [.habits])
+    #expect(run.table?.rows == [[.text("£17.50")]])
 }
 
 @Test func onlyOneReadOnlyStatementRuns() async throws {
