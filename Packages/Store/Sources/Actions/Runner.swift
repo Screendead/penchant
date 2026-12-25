@@ -52,7 +52,7 @@ public actor ActionRunner {
     static func line(_ id: ActionID) -> Line? {
         switch id.rawValue.prefix(while: { $0 != "." }) {
         case "child", "dinner", "dinners", "household", "kitchen", "mealPlan", "shopping", "spend": .shelves
-        case "areas", "callIt", "coach", "food", "intake", "plan", "session", "training": .state
+        case "areas", "callIt", "coach", "food", "intake", "photo", "plan", "session", "training": .state
         default: nil
         }
     }

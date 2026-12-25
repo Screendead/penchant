@@ -6,6 +6,8 @@ public enum StoreCollection: String, CaseIterable, Sendable {
     case urges, checkIns, moods, weighIns, trainingSessions
     case dayStates
     case meals, trainingProfiles, coachState, coachThread
+    /// The pictures sent to the coach: a JPEG each in the file envelope, never changed (`CoachPhotos.swift`).
+    case coachPhotos
     case screenDays, appState
     /// The food shelves of a person alone (`FoodShelves`, own home). Written only through `FirestoreFoodShelves`; never
     /// listened by the journal, whose shelves view reads them.
@@ -22,7 +24,7 @@ public enum StoreCollection: String, CaseIterable, Sendable {
         case .screenDays, .appState: true
         case .dateMarkers, .calls: true
         case .kitchenItems, .mealPlans, .dependents, .foodSpend, .shoppingLists, .mealExtras: true
-        case .vices, .activities, .dayNotes, .keys: false
+        case .vices, .activities, .dayNotes, .keys, .coachPhotos: false
         }
     }
 
@@ -38,6 +40,7 @@ public enum StoreCollection: String, CaseIterable, Sendable {
         case .kitchenItems, .foodSpend: 4096
         case .dependents: 16384
         case .mealPlans, .mealExtras, .shoppingLists: 262_144
+        case .coachPhotos: 524_288
         default: nil
         }
     }
@@ -151,6 +154,10 @@ public enum CollectionTable {
             CollectionRule(
                 createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
                 updateAllowed: ["sealed"], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
+        case .coachPhotos:
+            CollectionRule(
+                createRequired: ["sealed", "ownerID", "createdAt"], createAllowed: ["sealed", "ownerID", "createdAt"],
+                updateAllowed: [], legacyContent: [], stamped: false, fieldEnvelope: false, ownedByField: true)
         case .dayStates:
             // `data-sync-and-sealing.md` section 8: the born-sealed set plus plaintext `day`. Unstamped, unlike
             // day notes: the rules refuse `updatedAt`.

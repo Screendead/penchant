@@ -25,7 +25,7 @@ extension Store.RefusalCode {
 /// What only the coach writes, with no page to do it from (`docs/rebuild/plan/coach-kit-and-actions.md` 3.4).
 let coachOnly: Set<ActionID> = [
     CoachRemember.id, CoachAskQuestion.id, CoachCommend.id, CoachGradeWeek.id, CoachSuggestPurchase.id, CoachCheckInSet.id,
-    CommitmentMake.id,
+    CommitmentMake.id, PhotoNote.id,
 ]
 
 @Test func everyActionHasAnEntryPointAndIsACoachTool() {

@@ -37,6 +37,13 @@ extension FirestoreStore {
         return try await read(one(c, id), c, onMiss: .default) { d, _ in SealedRecord(c, document: d, sealer: sealer) }.first
     }
 
+    /// One of the coach's photos. A miss here is asked of the server, and throws when it cannot answer: "deleted" is only
+    /// said of one the server does not have.
+    public nonisolated func coachPhoto(_ id: String) async throws -> PhotoRead {
+        let sealer = sealer
+        return try await read(one(.coachPhotos, id), .coachPhotos, onMiss: .server) { d, _ in PhotoRead.open(d, sealer: sealer) }.first ?? .gone
+    }
+
     /// A miss goes to the server and throws when it cannot answer: a wrong "none" lets Undo delete a habit whose
     /// entries this device never cached.
     package nonisolated func anyEntry(habitID: String) async throws -> Bool {
