@@ -155,6 +155,8 @@ const SAID = [
   ["I'll run twenty k by sunday week, hold me to it", TRAIN_PARTS, { parts: BOOK }],
   ['I did a long walk on sunday, that should count for the one I owe you', TRAIN_PARTS, { runs: true, parts: BOOK }],
   ['anything else you need to know to train me? ask me three things', TRAIN_PARTS, { runs: true, parts: BOOK }],
+  // The weights they own, answered on the card a moment ago and not yet in the kit.
+  ["I've answered your training questions.", TRAIN_PARTS, { runs: true, parts: { ...BOOK, plan: { ...JOURNAL.plan, loads: undefined }, intake: { ...JOURNAL.intake, coachQuestions: [{ id: 'c1', section: 'kit', q: 'Which dumbbells do you own, in kg, and do you have two of each?', kind: 'text', state: 'answered' }], answers: [...JOURNAL.intake.answers, { id: 'c1', section: 'kit', q: 'Which dumbbells do you own, in kg, and do you have two of each?', a: 'Pairs of 10, 14 and 20', at: '2026-12-23' }, { id: 'c2', section: 'health', q: 'Does hanging from a bar bother your shoulder?', a: 'Yes', at: '2026-12-23' }] } } }],
 ];
 const photo = (name) => fs.readFileSync(path.join(process.env.TRIAL_PHOTOS, `${name}.jpg`)).toString('base64');
 
