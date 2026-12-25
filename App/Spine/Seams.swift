@@ -209,6 +209,7 @@ struct Services: Sendable {
     var labelReader: any LabelReading
     var crash: any CrashReporting
     var health: any HealthReading = PreviewHealth()
+    var healthWriter: any HealthWriting = PreviewHealthWriter()
     var watch: any WatchLinking = PreviewWatchLink()
     /// The coach's callables. The default plays a script: previews, renders and tests never reach Claude.
     var coach: any CoachTransport = ScriptedCoachTransport()

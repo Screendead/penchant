@@ -186,6 +186,13 @@ enum AppGuide {
             title: name, asks: [name.lowercased()] + called, body: "\(name) is in Settings › \(page).", target: .route(route))
     }
 
+    /// A habit's switch. Its route on the wire is a habit's page, which the coach fills with the habit asked about.
+    static let healthWrite = GuideEntry(
+        title: "Write a habit to Apple Health",
+        asks: ["apple health", "write to apple health", "write to health", "stop writing to health", "health writing"],
+        body: "Tap the habit on Today, then Edit: Write to Apple Health. For a habit with a strength: alcoholic drinks or caffeine, on this phone. Only you can turn it on or off.",
+        target: .route(.habit(id: "")))
+
     static func places() -> [GuideEntry] {
         [
             GuideEntry(
@@ -201,7 +208,7 @@ enum AppGuide {
 
     @MainActor static func entries(today: DayKey) -> [GuideEntry] {
         var out = places() + (routes + SwitchGuide.dayRoutes(today: today)).compactMap { entry($0) } + [ProgressGuide.record]
-            + flows(today: today).compactMap { entry($0) } + AccountGuide.rows
+            + flows(today: today).compactMap { entry($0) } + AccountGuide.rows + [healthWrite]
         let titles = Set(out.map(\.title))
         out += SettingKey.allCases.map(entry).filter { !titles.contains($0.title) }
         return out
@@ -242,14 +249,19 @@ enum AppGuide {
     /// ("what's my weight") are not in the guide.
     @MainActor static func answer(_ question: String) -> GuideEntry? {
         guard let lead = leads.first(where: question.hasPrefix) else { return nil }
+        // No habit is named, so the phone opens Today, where each habit is.
+        func linked(_ e: GuideEntry) -> GuideEntry {
+            guard e.target == healthWrite.target else { return e }
+            return GuideEntry(title: e.title, asks: e.asks, body: e.body, target: .place(.today))
+        }
         var rest = String(question.dropFirst(lead.count))
         let all = entries
         func named() -> GuideEntry? { all.first { $0.asks.contains(rest) || $0.title.lowercased() == rest } }
-        if let entry = named() { return entry }
+        if let entry = named() { return linked(entry) }
         for verb in ["turn off ", "turn on ", "change ", "find ", "see ", "open ", "use ", "set ", "the ", "my ", "a "]
         where rest.hasPrefix(verb) {
             rest = String(rest.dropFirst(verb.count))
-            if let entry = named() { return entry }
+            if let entry = named() { return linked(entry) }
         }
         return nil
     }

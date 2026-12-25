@@ -134,8 +134,13 @@ enum TrackArea: String, CaseIterable, Sendable {
         // Shut before the folder goes, so a write finishing during sign-out cannot make it again.
         let open = journal
         open?.shutDeviceFiles()
+        // The journal's list empties as its cache is cleared, which is no delete.
+        open?.habitHealth?.stop()
         let failure = await backend.signOut(source, discardUnsynced: discardUnsynced)
-        if failure != nil, journal === open { open?.reopenDeviceFiles() }
+        if failure != nil, journal === open {
+            open?.reopenDeviceFiles()
+            open?.habitHealth?.start()
+        }
         return failure
     }
 
@@ -167,6 +172,8 @@ enum TrackArea: String, CaseIterable, Sendable {
         patterns = PatternsModel(calendar: LiveCalendar())
         sessionHost.refusesSaves = true
         journal?.shutDeviceFiles()
+        // What is in Health stays there: the sweep must not be followed into it.
+        journal?.habitHealth?.stop()
         phase = .erasing
     }
 
@@ -192,6 +199,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         erasingUID = nil
         sessionHost.refusesSaves = false
         journal.reopenDeviceFiles()
+        journal.habitHealth?.start()
         patterns = PatternsModel(records: JournalLookBackRecords(journal: journal), calendar: LiveCalendar())
         if let settings, let source, let person {
             let conversation = talk(journal, source, settings, uid: person.uid)
@@ -351,6 +359,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         surfaces = nil
         midnights?.cancel()
         midnights = nil
+        journal?.habitHealth?.stop()
         journal?.close()
         journal = nil
         settings = nil
@@ -433,6 +442,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.picked = trackedAreas
         model.notifier = services.notifier
+        model.habitHealth = HabitHealth(journal: model, writer: services.healthWriter, defaults: defaults)
         services.diagnostics.attach(model.deviceFile(.diagEvents))
         MoodVocabulary.shared.install(on: model)
         self.source = source
@@ -458,6 +468,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             await model.firstLoad()
             guard journal === model else { return }
             feed.start()
+            model.habitHealth?.start()
             Task { await RecordKeeper.keep(model, conversation) }
             midnights = RecordKeeper.midnights(model, conversation)
             Task { await SurfaceHost.shared.drainHandoff() }

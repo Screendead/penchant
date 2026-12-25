@@ -6,7 +6,7 @@ import SwiftUI
 /// A new habit's name and unit, one after the other; or everything an existing habit is set up with on one page, each
 /// changed and saved on a page of its own.
 struct HabitEditFlow: View {
-    enum Step: Hashable { case all, name, unit, label, line, names }
+    enum Step: Hashable { case all, name, unit, label, line, names, takeOut }
 
     let habitID: String?
     @Environment(JournalModel.self) private var journal
@@ -22,11 +22,18 @@ struct HabitEditFlow: View {
     /// A new habit's strength, saved with it.
     @State private var strength: StrengthInput?
     @State private var saving = false
+    /// Health's sheet is up: the switch stays where it was put until it is answered.
+    @State private var asking = false
+    /// Health said no to the last try.
+    @State private var refused = false
 
-    /// `step` is for renders of the later pages.
-    init(habitID: String?, step: Step? = nil) {
+    static let allowWords = "Allow it in Health › Sharing › Apps › Penchant."
+
+    /// `step` and `refused` are for renders of the later pages and states.
+    init(habitID: String?, step: Step? = nil, refused: Bool = false) {
         self.habitID = habitID
         _step = State(initialValue: step ?? (habitID == nil ? .name : .all))
+        _refused = State(initialValue: refused)
     }
 
     private var habit: Habit? { habitID.flatMap { journal.habit($0) } }
@@ -53,6 +60,7 @@ struct HabitEditFlow: View {
                     })
             case .line: HabitLineFlow(habitID: habitID ?? "", back: { self.step = .all })
             case .names: namesPage
+            case .takeOut: takeOutPage
             }
         }
         .onAppear(perform: fill)
@@ -76,11 +84,69 @@ struct HabitEditFlow: View {
                     if let names = habit.aliases, !names.isEmpty {
                         LinkRow("Other names", value: names.joined(separator: ", ")) { step = .names }
                     }
+                    healthRow(habit)
                 }
             }
         } else {
             FlowPage("That habit isn't there any more.", leave: leave)
         }
+    }
+
+    // MARK: Apple Health
+
+    @ViewBuilder private func healthRow(_ habit: Habit) -> some View {
+        if let health = journal.habitHealth, health.available, !habit.locked, let kind = HealthWriteKind(habit.strength) {
+            SwitchRow("Write to Apple Health", on: healthSwitch(habit, health))
+                // A strength that became the other kind needs the other type, asked here beside its switch.
+                .task(id: kind) {
+                    guard health.chosen.contains(habit.id), health.permission(habit) == .notAsked else { return }
+                    refused = !(await health.turnOn(habit))
+                }
+            // Gone as soon as Health allows it, whatever was refused before.
+            if health.permission(habit) == .refused, refused || health.chosen.contains(habit.id) {
+                Text(Self.allowWords)
+                    .type(TypeScale.body, .muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Space.s)
+            }
+        }
+    }
+
+    private func healthSwitch(_ habit: Habit, _ health: HabitHealth) -> Binding<Bool> {
+        Binding(
+            get: { asking || health.isOn(habit) },
+            set: { on in
+                refused = false
+                if on {
+                    asking = true
+                    Task {
+                        refused = !(await health.turnOn(habit))
+                        asking = false
+                    }
+                } else {
+                    health.turnOff(habit.id)
+                    step = .takeOut
+                }
+            })
+    }
+
+    @ViewBuilder private var takeOutPage: some View {
+        if let habit {
+            FlowPage(
+                "Take \(habit.name)'s \(HealthWriteKind(habit.strength) == .alcohol ? "drinks" : "caffeine") out of Apple Health?",
+                back: { step = .all }, leave: leave,
+                primary: FlowAction("Take it out", enabled: !saving) { Task { await takeOut(habit) } },
+                secondary: FlowAction("Keep it there", enabled: !saving) { step = .all }
+            ) {
+                if refused { Text(Self.allowWords).type(TypeScale.bodyL, .muted) }
+            }
+        }
+    }
+
+    private func takeOut(_ habit: Habit) async {
+        saving = true
+        defer { saving = false }
+        if await journal.habitHealth?.takeOut(habit.id) == true { step = .all } else { refused = true }
     }
 
     private func lineWords(_ habit: Habit) -> String {

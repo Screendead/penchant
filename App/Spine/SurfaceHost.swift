@@ -122,6 +122,7 @@ import Wire
         }
         acknowledge(request)
         app?.surfaces?.write()
+        await journal.habitHealth?.caughtUp(request.kind == .log && outcome.result == .done ? request.requestId : nil)
         return outcome
     }
 

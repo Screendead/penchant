@@ -70,6 +70,10 @@ struct Flash: Equatable {
     @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
     /// Health's workouts since a time, for the record of training outside the plan; nil in previews.
     @ObservationIgnored var healthWorkouts: ((Date) async -> [HealthWorkout])?
+    /// What this phone writes to Apple Health from the journal; nil where nothing is written (renders, previews).
+    var habitHealth: HabitHealth?
+    /// Whether any habit on this phone writes to Health. What is there stays when an account is deleted.
+    var writesHabitsToHealth: Bool { habitHealth?.writesAny ?? false }
     /// Counts writes to the sealed `health-daily` file through any handle this journal gave out.
     private var healthWrites = 0
     /// What the last of those writes held.

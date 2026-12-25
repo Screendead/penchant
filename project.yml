@@ -80,7 +80,7 @@ targets:
         # The new app replaces the Flutter app in place, so it keeps its bundle id.
         PRODUCT_BUNDLE_IDENTIFIER: com.screendead.penchant
         INFOPLIST_KEY_NSHealthShareUsageDescription: Penchant reads the Health data you connect to find patterns in your days and plan your training.
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Penchant saves the workouts you do in it to Health, and the drinks and caffeine of the habits you choose.
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Penchant
