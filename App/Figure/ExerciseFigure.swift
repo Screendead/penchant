@@ -117,9 +117,9 @@ struct FigureScene {
 
     init(figure: String, def: Fig.FigureDef, t: Double, size: CGSize) {
         let world = Fig.bounds(figure, def)
-        let span = max(2.2, max(world.width, world.height) + 0.35)
         let side = min(size.width, size.height)
-        let scale = side / span
+        // The same size of person in every figure, unless its width or its height would not fit.
+        let scale = min(side / 2.2, size.width / (world.width + 0.35), size.height / (world.height + 0.35))
         let centre = world.center
         func map(_ p: Fig.Offset) -> CGPoint {
             CGPoint(x: size.width / 2 + (p.dx - centre.dx) * scale, y: size.height / 2 - (p.dy - centre.dy) * scale)
@@ -169,7 +169,8 @@ struct FigureScene {
             seg("fore\(s)", "elbow\(s)", "wrist\(s)", far: far)
         }
         func draw(_ list: [Seg]) {
-            for (name, a, b, far) in list {
+            // A limb hidden behind the body has no joints in the rig.
+            for (name, a, b, far) in list where rig.j[a] != nil && rig.j[b] != nil {
                 let hot = def.highlight.contains(name)
                 let alpha: Double =
                     switch (hot, far) {
@@ -245,8 +246,9 @@ private final class PropMarks: Fig.PropCanvas {
         out.append(.init(shape: .box(rect, radius * scale), ink: .prop, alpha: 1, width: stroke))
     }
 
-    func drawPath(_ points: [Fig.Offset], faint: Bool, close: Bool) {
-        out.append(.init(shape: .path(points.map(map), closed: close), ink: .prop, alpha: faint ? 0.45 : 1, width: stroke))
+    func drawPath(_ points: [Fig.Offset], faint: Bool, close: Bool, hot: Bool) {
+        out.append(
+            .init(shape: .path(points.map(map), closed: close), ink: hot ? .hot : .prop, alpha: faint ? 0.45 : 1, width: stroke))
     }
 }
 
@@ -274,10 +276,10 @@ extension FigureScene.Shape {
 private enum PaperFigure {
     static func draw(_ marks: [FigureScene.Mark], in ctx: inout GraphicsContext, look: Look) {
         let train = look.theme.trainPalette(look.brightness)
-        let body = look.palette.text.color
-        let hot = train.dusk.ink.color
-        let prop = look.palette.outline.color
-        func color(_ ink: FigureScene.Ink) -> Color {
+        let body = look.palette.text
+        let hot = train.dusk.ink
+        let prop = look.palette.outline
+        func color(_ ink: FigureScene.Ink) -> RGBA {
             switch ink {
             case .body: body
             case .hot, .trace, .glow: hot
@@ -289,9 +291,12 @@ private enum PaperFigure {
             var j = i + 1
             while j < marks.count, marks[j].ink == marks[i].ink, marks[j].alpha == marks[i].alpha { j += 1 }
             let run = marks[i..<j]
-            let ink = color(marks[i].ink)
-            ctx.drawLayer { layer in
-                layer.opacity = marks[i].alpha
+            let token = color(marks[i].ink)
+            let ink = token.solid
+            // The layer is faded, not each stroke in it.
+            var faded = ctx
+            faded.opacity = marks[i].alpha * token.alpha
+            faded.drawLayer { layer in
                 for m in run {
                     let path = m.shape.path
                     let style = StrokeStyle(lineWidth: m.width, lineCap: .round, lineJoin: .round)
@@ -309,6 +314,10 @@ private enum PaperFigure {
             i = j
         }
     }
+}
+
+extension RGBA {
+    fileprivate var solid: Color { RGBA(UInt32(r) << 24 | UInt32(g) << 16 | UInt32(b) << 8 | 0xFF).color }
 }
 
 /// Neon: the body a cyan tube, the working segments pink, the head an outlined ring, props in violet glass.

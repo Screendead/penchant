@@ -190,6 +190,7 @@ extension Fig {
         m["breathe"] = _keys(
             [(Pose(upper: 10, fore: 12), 0.6, 4), (Pose(upper: 166, fore: 170), 1.2, 5.5)], still: 1,
             highlight: ["torso"], trace: "wrist", frontView: true)
+        m["hammock"] = _hammock()
         m["stretch"] = _stretch()
         m["generic"] = _keys(
             [

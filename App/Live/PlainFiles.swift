@@ -13,9 +13,17 @@ enum PlainFiles {
         for name in ["Cache.db", "Cache.db-wal", "Cache.db-shm", "fsCachedData"] {
             if let bundle { try? fm.removeItem(at: home.appending(path: "Library/Caches/\(bundle)/\(name)")) }
         }
-        // An export, a report or a debug bundle whose share sheet never answered, as when the app was closed under it.
-        for left in (try? fm.contentsOfDirectory(at: home.appending(path: "tmp"), includingPropertiesForKeys: nil)) ?? [] {
-            try? fm.removeItem(at: left)
+        func holds(_ folder: String) -> [URL] {
+            (try? fm.contentsOfDirectory(at: home.appending(path: folder), includingPropertiesForKeys: nil)) ?? []
         }
+        // An export, a report or a debug bundle whose share sheet never answered, as when the app was closed under it.
+        for left in holds("tmp") { try? fm.removeItem(at: left) }
+        // The Flutter app's share sheet kept a copy of every export here, each in a folder named by a UUID, and never
+        // took one away. `health-sync.json` was its list of the days Health had changed.
+        for folder in holds("Library/Caches") where UUID(uuidString: folder.lastPathComponent) != nil {
+            let files = holds("Library/Caches/\(folder.lastPathComponent)")
+            if files.allSatisfy({ $0.lastPathComponent.hasPrefix("penchant-") }) { try? fm.removeItem(at: folder) }
+        }
+        try? fm.removeItem(at: home.appending(path: "Library/Caches/health-sync.json"))
     }
 }

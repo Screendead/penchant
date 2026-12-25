@@ -38,15 +38,19 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0 (4347), since 03:09 on 2026-12-25: "Put the new app on my phone." It had been on it for seven
-  hours on the 24th (4327), then the Flutter app overnight. His Mac keeps Flutter build 3155.
+- Jack's iPhone: the Swift app, 0.3.0 (4394), since 19:48 on 2026-12-25 ("Yes, update it"): it opens with nothing refused, and
+  iOS's web cache is gone from it. His Mac keeps Flutter build 3155.
+- **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
+  the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
+  (`App/Figure/FigureHammock.swift`). The next build also deletes the exports the Flutter app's share sheet left in
+  `Library/Caches` (`PlainFiles`): there are four on his phone, the whole journal unsealed. Ask him before it goes on.
 - **Three things the Swift app lacked are back** (Jack, 2026-12-25, of a list of seven): "I want to keep Habit entries written to
   Health, deleting your account from inside the app, and photos the coach can look back at." So two rows of the cut list are
   reversed and `delete-proof-1` ("hold it back") is answered. Night out, Ask from Siri, experiments and search by meaning stay out.
   Health: `App/Health/HabitHealth*.swift`, the older app's sync identifiers, so a rewrite replaces its samples. Photos: `App/Photos/`,
   `coachPhotos` as the older app writes them, `photos1` and `see_photos` in `functions/coach_turn/`. Delete account: `App/Erase/`,
   proven from the screens on the local servers (`tools/erase-proof.js`), never on the live one: that needs a throwaway account,
-  which only Jack can make. Ask him before a build with it goes on his phone.
+  which only Jack can make.
 - **Check the coach by saying things to the app.** Using the three together on 2026-12-25 showed that the app on Jack's phone lost part
   of ordinary sentences ("2 coffees and a croissant" kept the croissant): the phone and the server each passed their own
   checks, and nothing had said a sentence through both. `tests/Coach/CoachLiveTrial.swift` now does, five conversations at a time. About

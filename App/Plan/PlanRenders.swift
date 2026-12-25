@@ -12,7 +12,6 @@ enum PlanRenders {
             RenderCase("training-place-terminal", seed: .switchBuild, theme: .terminal, time: 0.6, prepare: sessionToday) { _ in
                 Placed(.training) { Shell() }
             },
-            RenderCase("training-place-rest", seed: .switchBuild) { _ in Placed(.training) { Shell() } },
             RenderCase("training-figures", seed: .switchBuild) { _ in FigureSheet() },
             RenderCase("training-figures-neon", seed: .switchBuild, theme: .neon) { _ in FigureSheet() },
             RenderCase("training-figures-terminal", seed: .switchBuild, theme: .terminal) { _ in FigureSheet() },
@@ -40,7 +39,8 @@ enum PlanRenders {
                     TodaysSessionPage(need: need, done: {})
                 }
             },
-        ] + First.cases("themed-training", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in Placed(.training) { Shell() } }
+        ] + First.cases("training-rest", seed: .switchBuild) { _ in Placed(.training) { Shell() } }
+            + First.cases("themed-training", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in Placed(.training) { Shell() } }
             + First.cases("first-plan", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in PlanScreen() }
     }
 }

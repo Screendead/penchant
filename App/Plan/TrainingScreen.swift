@@ -4,7 +4,7 @@ import Kit
 import Store
 import SwiftUI
 
-/// The Training place: today's session as a figure doing it with Start, else the rest day and what is next; then
+/// The Training place: today's session as a figure doing it with Start, else a figure at rest and what is next; then
 /// this week as a strip and the last weeks' minutes as bars.
 struct TrainingScreen: View {
     @Environment(JournalModel.self) private var journal
@@ -34,7 +34,8 @@ struct TrainingScreen: View {
     }
 }
 
-/// The top of Training: a figure doing the session's first exercise above its name, length and Start.
+/// The top of Training: a figure doing the session's first exercise above its name, length and Start. With no session
+/// left today it rests: another day's exercise under "Rest day" reads as today's.
 struct TrainingHero: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -46,16 +47,16 @@ struct TrainingHero: View {
         let onToday = next.map { journal.days.day(containing: $0.at) == today } ?? false
         VStack(alignment: .leading, spacing: 0) {
             if let run = host.run, !run.finished {
-                figure(run.current.map { Fig.id(for: $0.block) } ?? Fig.id(for: run.plan), moving: true)
+                figure(run.current.map { Fig.id(for: $0.block) } ?? Fig.id(for: run.plan))
                 Text("Now").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
                 title(run.plan.title)
                 PrimaryButton("Open") { navigator.start(.player) }.padding(.top, Space.xl)
             } else if journal.trainingProfile == nil {
-                figure("walk", moving: true)
+                figure("walk")
                 title("No plan yet").padding(.top, Space.l)
                 PrimaryButton("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xl)
             } else if let next, onToday {
-                figure(Fig.id(for: next.plan), moving: true)
+                figure(Fig.id(for: next.plan))
                 Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
                     .padding(.top, Space.l)
                 opening(next) { title("\(next.plan.title), \(next.plan.minutes) min") }
@@ -69,7 +70,7 @@ struct TrainingHero: View {
                 }
             } else {
                 let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
-                figure(next.map { Fig.id(for: $0.plan) } ?? "breathe", moving: false).opacity(0.55)
+                figure("hammock")
                 Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
                 if let next {
@@ -81,8 +82,8 @@ struct TrainingHero: View {
         .padding(.top, Space.s)
     }
 
-    private func figure(_ id: String, moving: Bool) -> some View {
-        ExerciseFigure(figure: id, animate: moving)
+    private func figure(_ id: String) -> some View {
+        ExerciseFigure(figure: id)
             .frame(maxWidth: .infinity)
             .frame(height: Self.stage)
             .id(id)

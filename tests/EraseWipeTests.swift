@@ -70,14 +70,22 @@ import XCTest
         let gone = [
             "tmp/penchant-export/penchant-export.json", "tmp/report-1/penchant-report.pdf", "Library/Caches/app/Cache.db",
             "Library/Caches/app/Cache.db-wal", "Library/Caches/app/fsCachedData/1",
+            // The Flutter app's.
+            "Library/Caches/00000000-0000-4000-8000-000000000001/penchant-export-2026-01-01.json",
+            "Library/Caches/health-sync.json",
         ]
-        for path in gone {
+        let kept = [
+            "Library/Caches/00000000-0000-4000-8000-000000000002/other.bin", "Library/Caches/sealed/insights",
+            "Library/Application Support/journal/outbox/1",
+        ]
+        for path in gone + kept {
             let url = home.appending(path: path)
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data("x".utf8).write(to: url)
         }
         PlainFiles.clear(home: home, bundle: "app")
         XCTAssertEqual(gone.filter { fm.fileExists(atPath: home.appending(path: $0).path) }, [])
+        XCTAssertEqual(kept.filter { !fm.fileExists(atPath: home.appending(path: $0).path) }, [])
         XCTAssertEqual(URLCache.shared.diskCapacity, 0)
     }
 }
