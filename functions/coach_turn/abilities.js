@@ -3,10 +3,10 @@
 const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 
-const { ACTS_CAP, BREACH_ACTIONS, DESKS, MOODS } = require('./desks.js');
+const { ACTS_CAP, BREACH_ACTIONS, DESKS, MOODS, PHOTO_TOOLS } = require('./desks.js');
 const { SHOW_BLOCK } = require('./blocks.js');
 const { OPEN_GUIDE, indexOf, read } = require('./guides.js');
-const { LOOK_UP_PARTS } = require('./wire.js');
+const { LOOK_UP_PARTS, PHOTOS_CAP } = require('./wire.js');
 
 const HAIKU = 'claude-haiku-5-5';
 const SONNET = 'claude-sonnet-5-5';
@@ -63,6 +63,23 @@ const LOOK_UP = {
     additionalProperties: false,
   },
   // Not strict: strict tool schemas refuse minimum and maximum.
+};
+
+// For a phone that keeps its photos.
+const LOOK_UP_ALBUM = {
+  ...LOOK_UP,
+  description: `${LOOK_UP.description} album: the photos they sent you, by id and day, with your words about each.`,
+  input_schema: {
+    ...LOOK_UP.input_schema,
+    properties: { ...LOOK_UP.input_schema.properties, part: { type: 'string', enum: [...LOOK_UP_PARTS, 'album'] } },
+  },
+};
+const SEE_PHOTOS = {
+  name: 'see_photos',
+  description:
+    'See up to 4 of the photos they sent before, by their ids, when your words about one do not settle it. A round trip, and ' +
+    'once a turn: ask for all of them, and for any look_up you need, in the same message.',
+  input_schema: { type: 'object', properties: { photos: { type: 'array', items: { type: 'string' } } }, required: ['photos'], additionalProperties: false },
 };
 
 // The other desks' tools are deferred: they join the model's tools only when this names them, so the cached prefix stays.
@@ -313,6 +330,17 @@ const DESK_SYSTEM = {
   train: `${read('know', 'training.md')}\n\n${indexOf(['plan', 'menu', 'blocks', 'debrief', 'pain', 'body', 'food', 'about_them', 'buying', 'photos', 'app'])}`,
 };
 
+// What a desk is told besides, when the phone keeps the photos.
+const ALBUM_WORDS = [
+  'Photos',
+  '- A new one stands before the message, after a line with its id and day; the photos guide comes with it. Call note_photo once',
+  '  for each new one, beside your other calls.',
+  '- parts.album is those they sent you before, by id, with what you noted. A message in card.recent that ends in [Photos: f3] had',
+  '  that one. When they speak of an earlier photo and parts.album is not there, look_up album.',
+  '- Your note usually answers. When it does not (a figure it leaves out, a photo to compare), see_photos shows you the photo. Look',
+  '  before you answer, never guess at one. One that is gone, they deleted: say so.',
+].join('\n');
+
 // The on-device query database as the model may read it; ask and look share it.
 const JOURNAL_TABLES = [
   'Tables:',
@@ -511,26 +539,29 @@ const SPECIALISTS = {
 const BREACH_SYSTEM = [read('know', 'breach.md'), TERSE, DATA_RULE].join('\n');
 
 // A desk's tools: its own at once, the others' deferred until more_tools names them.
-function deskTools(desk) {
-  const own = DESKS[desk].map((t) => t.tool);
+function deskTools(desk, photos) {
+  const offered = (t) => photos || !PHOTO_TOOLS.includes(t.name);
+  const own = DESKS[desk].filter(offered).map((t) => t.tool);
   const names = new Set(own.map((t) => t.name));
-  const rest = new Map(Object.values(DESKS).flat().filter((t) => !names.has(t.name)).map((t) => [t.name, { ...t.tool, defer_loading: true }]));
-  return [...BASE_TOOLS, MORE_TOOLS, ...own, ...rest.values()];
+  const rest = new Map(Object.values(DESKS).flat().filter((t) => offered(t) && !names.has(t.name)).map((t) => [t.name, { ...t.tool, defer_loading: true }]));
+  const base = photos ? [LOOK_UP_ALBUM, SEE_PHOTOS, ...BASE_TOOLS.slice(1)] : BASE_TOOLS;
+  return [...base, MORE_TOOLS, ...own, ...rest.values()];
 }
 const ALL_ACTIONS = [...new Map(Object.values(DESKS).flat().map((t) => [t.name, t])).values()];
 const DESK_NAMES = { journal: 'general', food: 'food', training: 'train' };
 
 // A desk's words are not streamed: what the model writes beside a call is often only part of the reply, or no part of it.
-const desk = (name, more) => ({
-  ...SPECIALISTS.talk, streams: false, system: [COACH_SYSTEM, DESK_SYSTEM[name]], tools: deskTools(name), actionTools: ALL_ACTIONS, ...more,
+const desk = (name, more, photos) => ({
+  ...SPECIALISTS.talk, streams: false, tools: deskTools(name, photos), actionTools: photos ? ALL_ACTIONS : ALL_ACTIONS.filter((t) => !PHOTO_TOOLS.includes(t.name)),
+  system: photos ? [`${COACH_SYSTEM}\n${ALBUM_WORDS}`, DESK_SYSTEM[name]] : [COACH_SYSTEM, DESK_SYSTEM[name]], ...more,
 });
 
 // Talk's variants, for a phone that applies every action (ACTS_CAP): the router's domain or the phone's picks a desk; the
 // triggers with no text pick breach and plan.
-const VARIANTS = {
-  general: desk('general', { effort: 'low' }),
-  food: desk('food', { effort: 'low', area: 'food' }),
-  train: desk('train', { effort: 'low', maxTokens: 16000, area: 'training' }),
+const variants = (photos) => ({
+  general: desk('general', { effort: 'low' }, photos),
+  food: desk('food', { effort: 'low', area: 'food' }, photos),
+  train: desk('train', { effort: 'low', maxTokens: 16000, area: 'training' }, photos),
   breach: {
     model: SONNET,
     effort: 'low',
@@ -544,14 +575,17 @@ const VARIANTS = {
     area: 'training',
     limitMs: 25000,
   },
-  plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
-  review: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }),
-};
+  plan: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }, photos),
+  review: desk('train', { model: OPUS, maxTokens: 16000, area: 'training' }, photos),
+});
+const VARIANTS = variants(true);
+const WITHOUT_PHOTOS = variants(false);
+const variantOf = (name, caps) => (caps.includes(PHOTOS_CAP) ? VARIANTS : WITHOUT_PHOTOS)[name];
 
 // The ability's consent areas, beyond whatever the parts carry.
 const NEEDS_AREAS = { names: ['habits'], notes: ['notes'], tags: ['notes'], log: ['habits'], label: ['food'] };
 
 module.exports = {
   ACTS_CAP, COUNTING, DATA_RULE, DESKS, DESK_NAMES, HAIKU, JOURNAL_TABLES, MOODS, MORE_TABLES, NEEDS_AREAS, OPUS, ROUTER, SETTINGS, SONNET,
-  SPECIALISTS, TERSE, VARIANTS, settingValue,
+  SPECIALISTS, TERSE, VARIANTS, WITHOUT_PHOTOS, settingValue, variantOf,
 };

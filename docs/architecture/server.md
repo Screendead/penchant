@@ -54,7 +54,8 @@ carries at most 120 caps. Refusals end in a `done` event with a reason from `wir
 words for each; `busy` is Claude's own rate limit or overload and nothing else. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
-- `coachTurn` (270 s, 512 MiB): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
+- `coachTurn` (270 s, 512 MiB; one turn with six of the largest photos peaks at 166 MiB, twelve at once at 307 and twenty at 405,
+  measured with `node functions/tools/coach-photo-memory.js <turns> coachTurn`): the router (Haiku), `talk`, `ask` and `label` (Sonnet), `log`, `notes`, `tags`, `names` (Haiku).
   - **The contract** is `fixtures/coach/`, written by the Swift build: every action's schema, the phone's capability list, the
     app guide, the exercise menu, the intake questions and the mood words. `functions/coach_turn/contract/` holds the copies
     a deploy uploads, and `contract.test.js` fails when they differ, when an action is on no desk, or when the coach's words
@@ -103,6 +104,15 @@ else).
     those searches returned. A search names the product and the country or currency, nothing about the person.
   - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. In talk, `labelPhoto` goes to the food
     desk and `kitPhoto` (Training) to training; the model sees a photo once and `carry` never holds one.
+  - **Photos that are kept** (`photos1`, `docs/fitness/coach-food-photos.md`, "In the Swift app"). `parts.foodPhotos` or
+    `parts.trainPhotos` is the message's new photos, 1 to 6 of `{id: "f<n>", day, data}`, each at most 200,000 characters of
+    base64 and outside `MAX_PAYLOAD_CHARS`; the part's name picks the desk. The model gets each after a line with its id and
+    day. The phone sends them again with every later round of the turn, and `photosBack` puts them where they stood, so the
+    coach can set one beside an old one and the cached prefix still matches. `parts.album` is the newest 60 as words, sent
+    when the message has a photo or speaks of one, else read with `look_up`. `see_photos` (1 to 4 ids, once a turn, beside
+    any `look_up`) is a phone tool answered `{photos, gone}`; after another round those are words again. `note_photo` is no
+    change to tell of: a turn that only noted still has to say something (`changesOf`). A phone without `photos1` is asked,
+    offered and told exactly what it was before (`WITHOUT_PHOTOS`). The log counts photos and nothing else about them.
   - `breach` (one `decide`, 25 s, needs Health and Training), `weekStart` and `intakeDone` (Opus, ends with `set_week`) are
     training's turns with no words; `planDay` is food's.
 - `coachLong` (360 s, 1 GiB; the turn ends itself at 330 s with reason `timeout`, inside the SDK's 340 s): `look`

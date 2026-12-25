@@ -50,6 +50,15 @@ own shows the state and never writes it, so an older build cannot drop them.
   (it is built in memory; `Account.leftOutOfBackup`) and says so, and a restore drops the album with them. The export
   gives each one as a JPEG file of its own and lists its id and date in the JSON.
 
+### In the Swift app
+
+The same documents, album and ids, through `coachTurn` (`docs/architecture/server.md`, "Photos that are kept"), with these
+differences. A photo is sent and kept at most 1400 px and 148,000 bytes; one the older app kept larger is made smaller before
+it is sent again. The person's message is in `coachThread`, whose envelope holds `photos`, the document ids. `note_photo` is
+the action `photo.note` and leaves no undo; `photo.delete` always asks. There is no second whole request to see an old photo:
+`see_photos` is a tool the phone answers inside the turn. A message kept for a connection keeps its photos' ids, and sends
+them once there is one.
+
 ## Nutrients
 
 `Nutrients` is a map from these keys to a number at least 0: `kcal`, `proteinG`, `carbG`, `sugarG`, `fatG`, `satFatG`,

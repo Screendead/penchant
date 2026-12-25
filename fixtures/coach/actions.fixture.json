@@ -2803,6 +2803,48 @@
       },
       "stateless": null,
       "expect": "gone"
+    },
+    {
+      "name": "say what a photo that isn't there shows",
+      "tool": "photo.note",
+      "input": {
+        "photo": "f1",
+        "kind": "label",
+        "note": "Granola, back label"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a photo's note over 120",
+      "tool": "photo.note",
+      "input": {
+        "photo": "f1",
+        "kind": "label",
+        "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "stateless": "long",
+      "expect": "long"
+    },
+    {
+      "name": "a kind of photo there isn't",
+      "tool": "photo.note",
+      "input": {
+        "photo": "f1",
+        "kind": "selfie",
+        "note": "Front"
+      },
+      "stateless": "shape",
+      "expect": "shape"
+    },
+    {
+      "name": "delete a photo that isn't there",
+      "tool": "photo.delete",
+      "input": {
+        "photo": "f1"
+      },
+      "stateless": null,
+      "expect": "gone"
     }
   ]
 }

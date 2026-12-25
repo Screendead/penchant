@@ -310,6 +310,67 @@ test('a photo goes to the model once and skips the router; a label\'s figures co
   assert.equal((await label({}, undefined, ['habits'])).done.reason, 'areaMissing');
 });
 
+const JPEG = (n) => `/9j/${String(n).repeat(100)}`;
+const added = (...ids) => ids.map((id) => ({ id, day: '2026-12-19', data: JPEG(id.slice(1)) }));
+const ALBUM = [{ id: 'f3', day: '2026-11-20', kind: 'body', note: 'Front, relaxed' }];
+const inOrder = (content) => content.map((b) => (b.type === 'image' ? b.source.data : b.text));
+
+test('several photos: each after its id and day, the guide with them, and back where they stood in the next round', async () => {
+  const parts = { ...PARTS, trainPhotos: added('f4', 'f5'), album: ALBUM };
+  const r = await run([uses(['s', 'see_photos', { photos: ['f3', 'f4', 'f3'] }], ['n', 'note_photo', { photo: 'f4', kind: 'body', note: 'Front' }])],
+    data({ domain: 'train', text: '', parts }));
+  const first = r.client.requests[0].messages[0].content;
+  assert.deepEqual(inOrder(first).slice(0, 4), ['f4, Saturday 2026-12-19:', JPEG(4), 'f5, Saturday 2026-12-19:', JPEG(5)]);
+  assert.deepEqual(JSON.parse(first[4].text).parts.trainPhotos, [{ weekday: 'Sat', id: 'f4', day: '2026-12-19' }, { weekday: 'Sat', id: 'f5', day: '2026-12-19' }]);
+  assert.match(first[5].text, /^# photos\n[^]*note_photo/);
+  assert.deepEqual(r.result.tools, [{ id: 's', tool: 'see_photos', input: { photos: ['f3'] } }]);
+  assert.doesNotMatch(Buffer.from(r.result.carry, 'base64').toString(), /9j/);
+
+  const seen = { id: 's', tool: 'see_photos', output: { photos: [{ id: 'f3', day: '2026-11-20', data: JPEG(3) }], gone: ['f2'] }, areas: ['training'], refused: null };
+  const later = { round: 1, domain: undefined, text: '', parts: { trainPhotos: parts.trainPhotos }, carry: r.result.carry, toolResults: [seen] };
+  const then = await run([uses(['a', 'look_up', { part: 'mood' }], ['b', 'see_photos', { photos: ['f3'] }])], data(later));
+  const [asked] = then.client.requests;
+  const unmarked = (blocks) => blocks.map(({ cache_control, ...b }) => b);
+  assert.deepEqual(unmarked(asked.messages[0].content), unmarked(first));
+  assert.deepEqual(inOrder(asked.messages.at(-1).content[0].content), ['f3, Friday 2026-11-20:', JPEG(3), 'No longer kept, they deleted it: f2']);
+  assert.deepEqual(then.result.tools.map((t) => t.tool), ['look_up']);
+  assert.doesNotMatch(Buffer.from(then.result.carry, 'base64').toString(), /9j/);
+  const end = await run([text('Shoulders are wider than in f3.')], data({ ...later, round: 2, carry: then.result.carry, toolResults: [{ id: 'a', tool: 'look_up', output: null, areas: [], refused: null }] }));
+  assert.equal(end.reply.text, 'Shoulders are wider than in that photo.');
+  assert.deepEqual(end.reply.actions, [{ tool: 'photo.note', input: { photo: 'f4', kind: 'body', note: 'Front' } }]);
+  assert.equal(end.client.requests[0].messages.at(-1).content.find((b) => b.tool_use_id === 'b').is_error, true);
+});
+
+test('a photo only noted is still answered, its words stand beside the note, and only a photo sent can be deleted', async () => {
+  const parts = { ...PARTS, foodPhotos: added('f4') };
+  const note = ['n', 'note_photo', { photo: 'f4', kind: 'other', note: 'A cat' }];
+  const r = await run([uses(note), text('A cat.')], data({ domain: 'train', text: 'look', parts }));
+  assert.equal(r.reply.text, 'A cat.');
+  assert.equal((await run([uses('A cat.', note)], data({ domain: 'train', text: 'look', parts }))).reply.text, 'A cat.');
+  const gone = await run([uses(['d', 'delete_photo', { photo: 'f9' }], ['e', 'delete_photo', { photo: 'f3' }]), text('')], data({ text: 'delete it', parts: { ...PARTS, album: ALBUM } }));
+  assert.match(answers(gone)[0].content, /^refused: no_photo/);
+  assert.deepEqual(gone.reply.actions, [{ tool: 'photo.delete', input: { photo: 'f3' } }]);
+});
+
+test('photos outside the shape are refused, and one app\'s limit is not the parts\'', async () => {
+  const big = `/9j/${'A'.repeat(199996)}`;
+  const six = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((id) => ({ id, day: '2026-12-19', data: big }));
+  assert.equal((await run([text('Six.')], data({ domain: 'food', parts: { ...PARTS, foodPhotos: six } }))).done.reason, 'ok');
+  const bad = [[], [...six, { ...six[0], id: 'f7' }], [six[0], six[0]], [{ ...six[0], id: 'g1' }], [{ ...six[0], data: `${big}A` }], [{ ...six[0], day: 'today' }]];
+  for (const foodPhotos of bad) assert.equal((await run([], data({ domain: 'food', parts: { foodPhotos } }))).done.reason, 'invalid');
+  assert.equal((await run([], data({ parts: { album: [{ id: 'f1', day: '2026-12-19', doc: 'x' }] } }))).done.reason, 'invalid');
+  assert.equal((await run([], data({ parts: { trainPhotos: added('f1') } }), ['habits', 'food'])).done.reason, 'areaMissing');
+});
+
+test('an app that keeps no photos is offered nothing of them', async () => {
+  const caps = CAPS.filter((c) => c !== 'photos1');
+  const r = await run([uses(['g', 'open_guide', { names: ['photos'] }], ['m', 'more_tools', { desk: 'training' }], ['s', 'see_photos', { photos: ['f1'] }]), text('Fine.')], data({ domain: 'food', caps }));
+  const [asked] = r.client.requests;
+  assert.doesNotMatch(JSON.stringify([asked.tools, asked.system]), /note_photo|see_photos|delete_photo|album/);
+  assert.doesNotMatch(JSON.stringify(answers(r).slice(0, 2)), /note_photo|album/);
+  assert.equal(answers(r)[2].content, 'unknown_tool');
+});
+
 test('log: meals and moods beside entries, each only under its tick; words that record nothing go to talk', async () => {
   const out = {
     entries: [{ habit: 1, amount: 2, date: '2026-12-18', time: '21:00', note: 'a couple of beers', tags: [] }],
