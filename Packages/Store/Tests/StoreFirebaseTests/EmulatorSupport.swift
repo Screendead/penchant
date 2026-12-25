@@ -44,6 +44,18 @@ enum Emulators {
         return result.user.uid
     }
 
+    /// How many verification links the Auth emulator has sent to `email`.
+    static func linksSent(to email: String) async throws -> Int {
+        struct Sent: Decodable {
+            struct Code: Decodable { let email: String, requestType: String }
+            let oobCodes: [Code]
+        }
+        let url = URL(string: "http://\(host):\(authPort)/emulator/v1/projects/\(projectID)/oobCodes")!
+        let (body, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode(Sent.self, from: body).oobCodes
+            .count { $0.email == email && $0.requestType == "VERIFY_EMAIL" }
+    }
+
     /// A sign-up, one accepted write and its read back, and one `rev` transaction, once per run, before any test's
     /// timed calls: on a cold CI runner the emulator's first write took over 10 s and its first transaction missed
     /// the store's 4 s caller wait, which the tests would report as failures. Every emulator suite awaits it.

@@ -41,7 +41,7 @@ enum WorkingRenders {
                     CoachShell()
                 }
             },
-            RenderCase("working-verify") { _ in
+            RenderCase("working-verify", prepare: { $0.account.emailVerified = false }) { _ in
                 Threaded([.person("why are my Thursdays so heavy?"), .coach(.gate(.verify))]) { CoachShell() }
             },
         ]

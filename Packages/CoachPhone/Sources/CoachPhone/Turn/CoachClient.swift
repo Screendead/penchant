@@ -187,6 +187,8 @@ public actor CoachClient {
                     case .block(let block): continuation.yield(.block(block))
                     case .need(let calls, let carry, let routed): next = (calls, carry, routed)
                     case .done(let done):
+                        // The server reads this in the sign-in token, which says what the account was when it was issued.
+                        if done.reason == .unverified, !retried { throw TransportError.permissionDenied }
                         if done.reason == .enough, done.left.level != .spent { band = AllowanceBand(.spent) }
                         return finish(done.reason, done)
                     }

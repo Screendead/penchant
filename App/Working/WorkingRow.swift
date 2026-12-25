@@ -98,7 +98,6 @@ struct FailureCard: View {
     let reason: Reason
     let messageID: String?
     @Environment(ConversationModel.self) private var conversation
-    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         CoachCard {
@@ -107,11 +106,60 @@ struct FailureCard: View {
             if WorkingWords.retries(reason), let messageID, let words = conversation.words(of: messageID), !words.hasSuffix("?") {
                 Text("Nothing was logged.").type(TypeScale.bodyL, .muted)
             }
-            if reason == .unverified || reason == .guest {
-                Pill("Verify", filled: true) { navigator.start(.needs) }
-            } else if let messageID, WorkingWords.retries(reason) {
+            if let messageID, WorkingWords.retries(reason) {
                 Pill("Try again", filled: false) { Task { await conversation.askClaude(messageID, trigger: .retry) } }
             }
         }
+    }
+}
+
+/// Claude answers only a verified email, and that happens in the mail: the card asks again each time the app comes
+/// back, and once it is verified the message goes by itself.
+struct VerifyCard: View {
+    let block: CoachBlock
+    @Environment(AppModel.self) private var app
+    @Environment(JournalModel.self) private var journal
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var sent: Bool?
+    @State private var busy = false
+
+    var body: some View {
+        CoachCard {
+            if journal.account.emailVerified {
+                Text("Your email is verified.").type(TypeScale.body, .muted)
+                if let held { Pill("Try again", filled: false) { Task { await conversation.askClaude(held, trigger: .retry) } } }
+            } else {
+                Text(WorkingWords.failure(.unverified)).type(TypeScale.rowTitle)
+                if let sent {
+                    Text(sent ? "Sent. Open the link in the email." : "That didn't send. Try again.")
+                        .type(TypeScale.bodyL, sent ? .text : .danger)
+                }
+                Pill(sent == nil ? "Verify your email" : "Send the link again", filled: true) {
+                    guard !busy else { return }
+                    busy = true
+                    Task {
+                        if await !verified() { sent = await app.sendVerificationEmail() }
+                        busy = false
+                    }
+                }
+            }
+        }
+        .task(id: scenePhase) { if scenePhase == .active { _ = await verified() } }
+    }
+
+    /// The message this card answers, while nothing has been said since: an older one may be out of date.
+    private var held: String? {
+        guard conversation.working == nil, let last = conversation.messages.last,
+            last.blocks.contains(where: { $0.id == block.id })
+        else { return nil }
+        return last.answers
+    }
+
+    private func verified() async -> Bool {
+        guard !journal.account.emailVerified else { return true }
+        guard await app.checkEmailVerified() else { return false }
+        if let held { Task { await conversation.askClaude(held, trigger: .retry) } }
+        return true
     }
 }

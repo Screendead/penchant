@@ -103,7 +103,7 @@ struct BlockView: View {
             ConsentCard()
         case .gate(let notice):
             switch notice {
-            case .verify: FailureCard(reason: .unverified, messageID: nil)
+            case .verify: VerifyCard(block: block)
             case .area(let areas, let messageID): AreaGateCard(areas: areas, messageID: messageID)
             case .spent(let returns, let messageID): AllowanceCard(returns: returns, messageID: messageID)
             case .failed(let reason, let messageID): FailureCard(reason: reason, messageID: messageID)
