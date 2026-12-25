@@ -109,7 +109,7 @@ else).
     base64 and outside `MAX_PAYLOAD_CHARS`; the part's name picks the desk. The model gets each after a line with its id and
     day. The phone sends them again with every later round of the turn, and `photosBack` puts them where they stood, so the
     coach can set one beside an old one and the cached prefix still matches. `parts.album` is the newest 60 as words, sent
-    when the message has a photo or speaks of one, else read with `look_up`. `see_photos` (1 to 4 ids, once a turn, beside
+    when the message has a photo or speaks of one, else read with `look_up`. `see_photos` (1 to 4 ids, once a turn unless every one was gone, beside
     any `look_up`) is a phone tool answered `{photos, gone}`; after another round those are words again. `note_photo` is no
     change to tell of: a turn that only noted still has to say something (`changesOf`). A phone without `photos1` is asked,
     offered and told exactly what it was before (`WITHOUT_PHOTOS`). The log counts photos and nothing else about them.

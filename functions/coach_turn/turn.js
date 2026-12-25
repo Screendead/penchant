@@ -120,7 +120,8 @@ function photosBack(messages, req) {
 
 // see_photos' answer as the model reads it: each photo, then what is gone.
 function seenResult({ photos, gone }) {
-  const lost = gone.length > 0 ? [{ type: 'text', text: `No longer kept, they deleted it: ${gone.join(', ')}` }] : [];
+  const instead = photos.length === 0 ? '. Say so, and look at the nearest one that is left if it can answer them.' : '';
+  const lost = gone.length > 0 ? [{ type: 'text', text: `No longer kept, they deleted it: ${gone.join(', ')}${instead}` }] : [];
   return [...shown(photos), ...lost, ...(photos.length + lost.length === 0 ? [{ type: 'text', text: 'None could be opened.' }] : [])];
 }
 // A sentence holding one of the journal's own ids, or a day as the wire writes it, was the model talking to itself.
@@ -789,13 +790,14 @@ async function runTools(ctx, req, ability, short) {
 const albumIds = (input, news) => [...new Set(Array.isArray(input?.photos) ? input.photos : [])]
   .filter((id) => typeof id === 'string' && PHOTO_ID.test(id) && !news.includes(id)).slice(0, MAX_SEEN_PHOTOS);
 
-// The see_photos calls answered here rather than by the phone, by id: a turn looks back once.
+// The see_photos calls answered here rather than by the phone, by id: a turn is shown old photos once.
 function lookAgain(messages, toolCalls, news, kept) {
-  const all = messages.flatMap((m) => (m.role === 'assistant' && Array.isArray(m.content) ? m.content : [])).filter((b) => b?.type === 'tool_use' && b.name === 'see_photos');
+  const shownOnce = messages.some((m) => m.role === 'user' && m.content.some((b) => b?.type === 'tool_result' && photoIds(b.content).length > 0));
+  const [first, ...rest] = toolCalls.filter((t) => t.name === 'see_photos');
   const out = new Map();
-  for (const c of toolCalls.filter((t) => t.name === 'see_photos')) {
+  for (const c of first ? [first, ...rest] : []) {
     if (!kept) out.set(c.id, { content: 'unknown_tool', error: true });
-    else if (all[0].id !== c.id) out.set(c.id, { content: 'once a turn: answer with what you have seen', error: true });
+    else if (shownOnce || c !== first) out.set(c.id, { content: 'once a turn: answer with what you have seen', error: true });
     else if (albumIds(c.input, news).length > 0) continue;
     else if ((c.input?.photos ?? []).some?.((id) => news.includes(id))) out.set(c.id, { content: 'it is in this message, above', reads: true });
     else out.set(c.id, { content: 'give 1 to 4 ids from parts.album', error: true });
