@@ -116,6 +116,9 @@ test('a question beside a change is answered, and a plain change still says noth
   const claims = 'That is 2.4 units. I\'ve logged it as one glass. I\'ve also set Booze to 13.5% in 175 ml glasses. Easy on the next one.';
   const honest = await said('scrap that last drink. how many units was it', [uses(claims, drop)]);
   assert.equal(honest.reply.text, 'That is 2.4 units. Easy on the next one.');
+  const advice = 'Set your hands on a bench. Done slowly, that spares the shoulder. Saved foods are under Food. I\'ve added those up: five.';
+  const kept = await said('scrap that last drink. what about push-ups', [uses(`Got it. ${advice} Logged both. I\u2019ve also logged the crisps.`, drop)]);
+  assert.equal(kept.reply.text, advice);
   const beside = await said('scrap that last drink. how is my week going', [uses('Two of three done.', drop)]);
   assert.deepEqual([beside.reply.text, beside.client.requests.length], ['Two of three done.', 1]);
   for (const t of ['scrap that last drink', 'can you scrap that last drink?', 'what a night, scrap that last drink']) {

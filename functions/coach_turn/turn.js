@@ -96,8 +96,12 @@ const CLAUSES = /(?<=[.?!;\n])\s+|[,;]?\s+(?:and|but|so|also|then)\s+(?=(?:what|
 const QUESTION = /\?\s*$|^(?:what(?! an? )|how|why|which|who|should|shall|can i|could i|do i|does|did i|is|am i|are)\b/i;
 const REQUEST = /^(?:please\s+)?(?:can|could|will|would) you (?!tell|explain|say|show|suggest|recommend|help|remind me what)/i;
 // "Logged the cider.", "I've also set Booze to 13.5%": the app shows it, often on a card still to be tapped, and it answers
-// nothing. Beside an answer such a sentence goes.
-const DONE = /^\s*(?:(?:i(?:'ve| have)?|also|and|both)\s+(?:(?:also|now|just|both|are|is)\s+)?)?(?:logged|noted|saved|added|recorded|set|changed|updated|deleted|removed|done|got it)\b/i;
+// nothing. Beside an answer such a sentence goes; "Set your hands on a bench." and "Saved foods are under Food." are answers.
+const DONE = new RegExp('^\\s*(?:' + [
+  '(?:(?:and|also)\\s+)?(?:i(?:[\'\u2019]ve| have)?|both(?: are)?)\\s+(?:(?:also|now|just|both)\\s+)*(?:logged|noted|saved|added(?! (?:\\w+ )?up\\b)|recorded|set|changed|updated|deleted|removed)\\b',
+  '(?:logged|noted|saved|added|recorded|updated|deleted|removed)(?=\\s+(?:the|your|both|it|that|those|them|as|an?|one|two|three|\\d+)\\b|\\s*[.,!:]|\\s*$)',
+  '(?:done|got it)(?=\\s*[.,!:]|\\s*$)',
+].join('|') + ')', 'i');
 const asksSomething = (text) => (text ?? '').split(CLAUSES).some((c) => QUESTION.test(c.trim()) && !REQUEST.test(c.trim()));
 
 const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } });
