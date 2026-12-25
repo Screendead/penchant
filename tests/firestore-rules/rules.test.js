@@ -3513,11 +3513,17 @@ describe('summaries', () => {
     await assertFails(getDocs(collection(asAlice(), 'summaries')));
   });
 
-  it('denies the owner creating, changing or deleting their summary', async () => {
+  it('lets the owner delete their summary, there or not, and nobody else', async () => {
+    await assertFails(deleteDoc(doc(asAlice(), `summaries/${BOB}`)));
+    await assertFails(deleteDoc(doc(asGuest(), `summaries/${ALICE}`)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), `summaries/${ALICE}`)));
+    await assertSucceeds(deleteDoc(doc(asAlice(), `summaries/${ALICE}`)));
+  });
+
+  it('denies the owner creating or changing their summary', async () => {
     const db = asAlice();
     await assertFails(updateDoc(doc(db, `summaries/${ALICE}`), { 'vices.aliceVice.typical': 9 }));
     await assertFails(setDoc(doc(db, `summaries/${ALICE}`), summary));
-    await assertFails(deleteDoc(doc(db, `summaries/${ALICE}`)));
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await deleteDoc(doc(context.firestore(), `summaries/${ALICE}`));
     });
