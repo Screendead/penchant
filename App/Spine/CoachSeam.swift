@@ -196,8 +196,6 @@ struct CoachAsk: Sendable {
     var hint: ParseHint?
     /// Which of talk's coaches the words are for, when they make it plain.
     var domain: TalkDomain?
-    /// Health is ticked: what comes from it may ride inside another area's part.
-    var readsHealth = false
     /// Set when the phone read every word and only the food is asked for.
     var whole: ReadWhole?
 }

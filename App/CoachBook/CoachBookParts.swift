@@ -26,13 +26,12 @@ import Store
     }
 
     /// What it has said and set: commitments as they stand, check-ins, suggestions, its last grades and praise, the week it
-    /// has still to grade, and training outside the plan. That comes from Health, so it is told, and counted towards a
-    /// commitment here, only with `health` ticked.
-    static func book(_ journal: JournalModel, health: Bool) -> AttachedPart? {
+    /// has still to grade. A commitment's count is the app's own, workouts outside the plan among it.
+    static func book(_ journal: JournalModel) -> AttachedPart? {
         let state = journal.coachState, days = journal.days, today = journal.today
         let now = journal.clock(), nowMs = Int64(now.timeIntervalSince1970 * 1000)
         let logs = journal.sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: days, today: today) }
-        let outside = health ? outsideWorkouts(state, logs) : []
+        let outside = outsideWorkouts(state, logs)
         let done = logs + creditFacts(state, days: days)
         var o: [String: WireValue] = [:]
         let lately = today.adding(days: -settledDays).text
@@ -60,7 +59,18 @@ import Store
         }
         o["grades"] = rows(state.verdicts.suffix(6)) { ["week": .string($0.week), "grade": .string($0.grade.rawValue)] }
         o["praise"] = rows(state.commendations.suffix(4)) { ["week": .string($0.week), "title": .string($0.title)] }
-        o["workouts"] = rows(outside.filter { days.day(containing: Date(timeIntervalSince1970: Double($0.startMs) / 1000)) >= today.adding(days: -workoutDays) }) { w in
+        o["weekToGrade"] = CoachOpens.weekToGrade(journal).map { .string($0.text) }
+        guard !o.isEmpty else { return nil }
+        return AttachedPart(.training, .object(o), count: "what your coach keeps")
+    }
+
+    /// Training outside the plan, which Health recorded, so under its tick.
+    static func outsideTraining(_ journal: JournalModel) -> AttachedPart? {
+        let logs = journal.sessionLogs.filter { !$0.isSnack }.map { logFact($0, days: journal.days, today: journal.today) }
+        let since = journal.today.adding(days: -workoutDays)
+        let recent = outsideWorkouts(journal.coachState, logs)
+            .filter { journal.days.day(containing: Date(timeIntervalSince1970: Double($0.startMs) / 1000)) >= since }
+        let value = rows(recent) { w in
             var row: [String: WireValue] = [
                 "id": .string(w.id), "day": day(w.startMs, journal), "activity": .string(w.activity), "minutes": .number(Double(w.minutes)),
             ]
@@ -68,9 +78,7 @@ import Store
             row["credit"] = w.credit.map { .string($0.rawValue) }
             return row
         }
-        o["weekToGrade"] = CoachOpens.weekToGrade(journal).map { .string($0.text) }
-        guard !o.isEmpty else { return nil }
-        return AttachedPart(.training, .object(o), count: "what your coach keeps")
+        return value.map { AttachedPart(.health, $0, count: TalkParts.counted(recent.count, "workout", "workouts")) }
     }
 
     private static func rows<T>(_ all: some Collection<T>, _ row: (T) -> [String: WireValue]) -> WireValue? {

@@ -11,8 +11,8 @@ struct TalkCoach: AbilityHandling {
         var names = Set(["habits", "foodToday", "trainingNow", "checkIns", "remembered", "coachBook"]).union(attach)
         if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
         if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food + ["intake"]) }
-        if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake"]) }
-        let named = await TalkParts.parts(names, journal: journal, health: ask.readsHealth)
+        if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake", "outsideTraining"]) }
+        let named = await TalkParts.parts(names, journal: journal)
         return named.merging(await PatternParts.all(journal)) { a, _ in a }
     }
 

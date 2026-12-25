@@ -120,10 +120,9 @@ import XCTest
         XCTAssertEqual(journal.coachState.workouts.map(\.activity), ["running"], "a session of the plan is not training outside it")
         XCTAssertEqual(journal.commitmentsSaid.map(\.stands).first?.hasPrefix("5 of 10 km"), true)
 
-        let told = CoachBookParts.book(journal, health: true)?.value, untold = CoachBookParts.book(journal, health: false)?.value
-        XCTAssertEqual(told?["workouts"]?.array?.first?["km"]?.number, 5.2)
-        XCTAssertEqual(told?["commitments"]?.array?.first?["have"]?.number, 5)
-        XCTAssertNil(untold?["workouts"])
-        XCTAssertEqual(untold?["commitments"]?.array?.first?["have"]?.number, 0)
+        let outside = try XCTUnwrap(CoachBookParts.outsideTraining(journal))
+        XCTAssertEqual(outside.value.array?.first?["km"]?.number, 5.2)
+        XCTAssertNil(outside.sendable(under: Set(CoachArea.allCases).subtracting([.health])))
+        XCTAssertEqual(CoachBookParts.book(journal)?.value["commitments"]?.array?.first?["have"]?.number, 5, "the app's own count, as the older app told it")
     }
 }

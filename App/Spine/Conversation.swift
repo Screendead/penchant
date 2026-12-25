@@ -436,7 +436,6 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         setWaiting(messageID, nil)
         working = WorkingTurn(messageID: messageID)
         await RecordKeeper.beforeTurn(context.journal, self)
-        ask.readsHealth = consent.areas.contains(.health)
         var parts = await handler.parts(ask, attach: plan.parts, context: context)
         if let sent = photo?.part(for: domain ?? .food) { parts[sent.name] = sent.part }
         let input = TurnInput(
@@ -709,6 +708,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .route(let route):
             context.navigator.show(.today)
             context.navigator.open(route)
+        // Once it has been said yes to, the switches themselves.
+        case .flow(.consent) where coach?.consent.given == true: open(.route(.settingsLeaves))
         case .flow(let flow): context.navigator.start(flow)
         case .day(let day):
             context.journal.day = day
