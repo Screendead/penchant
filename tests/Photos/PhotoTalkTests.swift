@@ -47,6 +47,22 @@ import XCTest
         XCTAssertEqual(script.requests.last?.parts["album"]?.array?.count, 2)
     }
 
+    /// One from iCloud can take seconds to be read.
+    func testSendTappedAgainWhileAPhotoIsReadIsOneMessage() async throws {
+        let (_, conversation) = await open(ScriptedCoachTransport())
+        let bytes = try XCTUnwrap(PhotoRenders.label("ONE", .systemOrange).pngData())
+        conversation.attach([
+            {
+                try? await Task.sleep(for: .milliseconds(200))
+                return bytes
+            }
+        ])
+        async let first: Void = conversation.send("lunch")
+        async let second: Void = conversation.send("lunch")
+        _ = await (first, second)
+        XCTAssertEqual(conversation.messages.filter { $0.from == .person }.map(\.photos.count), [1])
+    }
+
     func testTheCoachIsShownAnOldPhotoOnlyUnderItsAreaAndNotOneDeleted() async throws {
         let (journal, conversation) = await open(ScriptedCoachTransport())
         await PhotoRenders.album(journal)

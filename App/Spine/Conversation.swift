@@ -305,6 +305,8 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// More are being read from the camera or the library.
     var attaching = false
     @ObservationIgnored var attachTask: Task<Void, Never>?
+    /// The words waiting for their photos: Send tapped again meanwhile is the same message.
+    @ObservationIgnored private var sending: String?
 
     /// Advances when a receipt's Undo window closes, so `canUndo` is read again.
     private var undoTick = 0
@@ -344,13 +346,15 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// Sends the person's words and appends the phone's answer.
     func send(_ text: String, spoken: Bool = false) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard sending != words else { return }
+        sending = words
         if attaching { await attachTask?.value }
         let photos = attached
-        guard !words.isEmpty || !photos.isEmpty else { return }
         attached = []
-        if !photos.isEmpty {
-            guard await keepPhotos(photos) else { return attached = photos + attached }
-        }
+        let kept = photos.isEmpty ? true : await keepPhotos(photos)
+        sending = nil
+        guard kept else { return attached = photos + attached }
+        guard !words.isEmpty || !photos.isEmpty else { return }
         draft = ""
         let id = append(.person, words.isEmpty ? [] : [CoachBlock(.text(words))], spoken: spoken, photos: photos.map(\.id))
         if !photos.isEmpty { return await askClaude(id, ability: .talk) }
