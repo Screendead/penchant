@@ -212,7 +212,11 @@ struct EntryIndex {
         mealPlans = Derived(clock: clock) { now in (j.makeMealPlans(), endOfDay(now)) }
         children = Derived { j.makeChildren() }
         tonight = Derived(clock: clock) { now in
-            (Tonight.of(plans: j.mealPlans.map { ($0.id, $0.value) }, kitchen: j.kitchen, today: j.today), endOfDay(now))
+            (
+                Tonight.of(
+                    plans: j.mealPlans.map { ($0.id, $0.value) }, kitchen: j.kitchen, log: j.meals, uid: j.uid, today: j.today),
+                endOfDay(now)
+            )
         }
         shoppingList = Derived(clock: clock) { now in (j.makeShoppingList(), endOfDay(now)) }
 

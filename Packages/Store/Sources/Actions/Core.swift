@@ -176,6 +176,9 @@ public struct ActionContext: Sendable {
     public var recipeTakes:
         (@Sendable (_ meal: PlannedMeal, _ kitchen: [(id: String, item: KitchenItem, createdAtMs: Int64)], _ maxItems: Int?)
             -> [(id: String, amount: Double)])? = nil
+    /// Told by "I had this" whether the takes `recipeTakes` gave it were written: false when the shared kitchen could
+    /// not be reached. Not told for a leftover or a meal somebody marked cooked first.
+    public var kitchenAnswered: (@Sendable (Bool) -> Void)? = nil
     /// Set by the runner.
     var shelf: UndoShelf?
 
@@ -253,13 +256,15 @@ public struct Change: Sendable {
     public var refs: [RecordRef]
     /// Nil when the action keeps no undo.
     public var undo: [UndoStep]?
-    /// When Undo runs out, if sooner than the policy's window (a plan change: midnight).
+    /// When Undo runs out, if sooner than the policy's window (a plan change: midnight). A page's own action, whose
+    /// policy has no window, is taken back only when it says until when.
     public var undoUntil: Date?
 
-    public init(writes: [DocumentWrite], refs: [RecordRef], undo: [UndoStep]?) {
+    public init(writes: [DocumentWrite], refs: [RecordRef], undo: [UndoStep]?, undoUntil: Date? = nil) {
         self.writes = writes
         self.refs = refs
         self.undo = undo
+        self.undoUntil = undoUntil
     }
 }
 
