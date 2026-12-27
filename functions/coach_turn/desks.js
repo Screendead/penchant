@@ -270,7 +270,8 @@ function checkView(parts, card, actions) {
     if (input.kettlebells) loads.kb = input.kettlebells;
   }
   const specs = new Map();
-  for (const d of plan.days ?? []) for (const s of d?.sessions ?? []) if (s?.spec && typeof s.ref === 'string') specs.set(s.ref, s.spec);
+  // A session with the steps of one before it names that one (`sameAs`).
+  for (const d of plan.days ?? []) for (const s of d?.sessions ?? []) if (typeof s?.ref === 'string' && (s.spec ?? specs.get(s.sameAs))) specs.set(s.ref, s.spec ?? specs.get(s.sameAs));
   let live = plan.live ?? null;
   if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
   const at = { date: now.day, time: now.time };

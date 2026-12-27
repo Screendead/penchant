@@ -14,7 +14,7 @@ const TRAIN_TRIGGERS = ['breach', 'weekStart', 'intakeDone', 'afterSession', 'we
 const VARIANTS = ['general', 'food', 'train'];
 // The phone has words for these and no others.
 const REASONS = [
-  'ok', 'clarify', 'stopped', 'unverified', 'guest', 'noConsent', 'areaMissing', 'offline', 'timeout', 'busy',
+  'ok', 'stopped', 'unverified', 'guest', 'noConsent', 'areaMissing', 'offline', 'timeout', 'busy',
   'full', 'noKey', 'enough', 'refusal', 'notAboutJournalOrApp', 'unsafe', 'unclear', 'needsUpdate', 'invalid',
   'apiError', 'appCheck', 'other',
 ];
