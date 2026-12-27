@@ -224,11 +224,12 @@ public func creditFacts(_ state: CoachState, days: DayModel) -> [LogFact] {
 /// A session's length for the totals: as it went where that is known, else as planned; nothing for a skipped one.
 public func countedMinutes(_ log: SessionLog) -> Int {
     if log.outcome == .skipped { return 0 }
+    if let h = log.heart { return h.minutes }
     if let start = log.startedAtMs, let end = log.loggedAtMs, end > start {
         let m = Int((Double(end - start) / 60_000).rounded())
         if m <= 600 { return max(m, 1) }
     }
-    return log.heart?.minutes ?? log.served?.minutes ?? 0
+    return log.served?.minutes ?? 0
 }
 
 /// Kilograms lifted: load times reps over every set that has both, so 3 sets of 15 at 20 kg is 900.

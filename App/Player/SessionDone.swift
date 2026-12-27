@@ -93,7 +93,10 @@ struct SessionDone: View {
         return FlowPage(
             facts.headline, eyebrow: "\(journal.dayWords(journal.today)) \u{00B7} \(facts.title)",
             primary: FlowAction(asks, enabled: state == .saved, action: next),
-            secondary: FlowAction("Later", enabled: state == .saved) { navigator.endFlow() }
+            secondary: FlowAction("Later", enabled: state == .saved) {
+                SessionDebrief.passOver(log.id, journal)
+                navigator.endFlow()
+            }
         ) {
             VStack(alignment: .leading, spacing: Space.l) {
                 ZStack {

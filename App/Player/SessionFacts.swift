@@ -77,11 +77,13 @@ struct SessionFacts {
     }
 
     static func measured(_ log: SessionLog) -> Int? {
+        // The recorded length first, as `countedMinutes` has it: a session can be saved long after it ended.
+        if let heart = log.heart { return heart.minutes }
         if let from = log.startedAtMs, let to = log.loggedAtMs, to > from {
             let m = Int((Double(to - from) / 60_000).rounded())
             if (1...600).contains(m) { return m }
         }
-        return log.heart?.minutes
+        return nil
     }
 }
 
