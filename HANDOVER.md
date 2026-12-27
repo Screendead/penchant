@@ -53,7 +53,9 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
     he likes best in the new app: keep them.
 - **Under way**, on branch `like-the-old-app` and one branch an area cut from it (`parity-coach`, `parity-look`,
   `parity-training`, `parity-today`; food, looking back and the rest of Settings follow). The cloud lead leaves all of it alone.
-- Jack's iPhone has the Flutter app since 00:28 on 2026-12-27. The Swift app (last 0.3.0, 4397) goes back only when he says
+- Jack's iPhone has the Flutter app since 00:28 on 2026-12-27, 0.2.0 (3392) since 20:17: the Swift app's waiting notifications
+  had stopped it setting its own training, check-in and weigh-in reminders, so it now clears them at launch (#861 on `master`).
+  That holds for every phone that goes back. The Swift app (last 0.3.0, 4397) goes on it again only when he says
   so, and he is asked only once a whole day used in both apps side by side comes out the same. His Mac keeps Flutter build
   3155.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
