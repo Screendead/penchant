@@ -154,8 +154,10 @@ public enum MoodNew: Action {
         }
         c["about"] = .array((i.about ?? []).map(JSONValue.string))
         c["via"] = .string(i.via ?? MoodVia.wheel.rawValue)
-        c["prompted"] = .bool(i.prompt != nil)
-        if let p = i.prompt {
+        // The app's own asking alone: a mood told to the coach was not asked for at random.
+        let prompt = ctx.via == .coach || ctx.via == .spoken ? nil : i.prompt
+        c["prompted"] = .bool(prompt != nil)
+        if let p = prompt {
             c["promptKind"] = .string(p.kind)
             c["promptedAt"] = .int(RecordRules.ms(p.at))
             c["odds"] = .double(p.odds)

@@ -216,7 +216,10 @@ extension JournalModel {
     @discardableResult
     func logOne(_ habit: Habit, on day: DayKey) async -> ActionReceipt? {
         let id = ActionContext.firestoreID()
-        if day == today { arrives(id, from: nil) }
+        if day == today {
+            showToday()
+            arrives(id, from: nil)
+        }
         let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flashRow(habit.id) }
         return receipt

@@ -89,7 +89,8 @@ struct CoachRow: View {
                 }
             }
             .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-            LogButton { navigator.start(.log(day: journal.day)) }
+            // Now, whichever day is showing: a past day is filled in from its own +1 held, the time page or Earlier days.
+            LogButton { navigator.start(.log(day: journal.today)) }
                 .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {
                     journal.logButton = $0
                 }

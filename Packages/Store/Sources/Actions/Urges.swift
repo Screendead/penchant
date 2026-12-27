@@ -113,7 +113,7 @@ public enum UrgeEdit: Action {
 
     public static let id = ActionID("urge.edit")
     public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("urge.row")]
+    public static let entryPoints: [EntryPoint] = [.route("urge.row"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("urgeId", RecordRules.id), ("level", .integer(minimum: Limits.minUrge, maximum: Limits.maxUrge)),
@@ -153,7 +153,7 @@ public enum UrgeDelete: Action {
 
     public static let id = ActionID("urge.delete")
     public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("urge.row")]
+    public static let entryPoints: [EntryPoint] = [.route("urge.row"), .coach]
     public static let schema = Schema.object(properties: [("urgeId", RecordRules.id)], required: ["urgeId"])
     public static let codes: [RefusalCode] = [.shape, .gone]
 

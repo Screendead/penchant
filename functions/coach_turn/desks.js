@@ -40,6 +40,8 @@ const JOURNAL = [
   ['day.markClean', 'day_clean', 'Mark a day as one with none of the habits named, or of any when habitIds is left out.'],
   ['urge.log', 'urge_log', 'Log an urge for a habit they did not act on yet: level 1 to 5.'],
   ['urge.resolve', 'urge_resolve', 'Say how an urge in parts.urges went.'],
+  ['urge.edit', 'urge_edit', 'Correct an urge by its id in parts.urges: level 1 to 5, or outcome.'],
+  ['urge.delete', 'urge_delete', 'Delete an urge by its id in parts.urges.'],
   ['checkIn.answer', 'check_in_answer', 'Answer the open check-in in parts.checkIns with their urge now, copying its ids and times.'],
   ['mood.log', 'mood_log', `Log how they feel: family, then word when one fits, strength 1 to 5 when they say; at (${WHEN}).`],
   ['mood.edit', 'mood_edit', 'Correct a logged mood by its id in parts.mood.'],

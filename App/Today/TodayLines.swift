@@ -139,8 +139,8 @@ struct StillInYouLine: View {
         let lines = journal.day == journal.today ? journal.inYouLines(bedtime: settings.number(.bedtime)) : []
         if !lines.isEmpty {
             Button { navigator.open(.stillInYou) } label: {
-                VStack(alignment: .leading, spacing: Space.xxs) { ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyS) } }
-                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                VStack(spacing: Space.xxs) { ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyS).multilineTextAlignment(.center) } }
+                    .frame(maxWidth: .infinity, minHeight: 36)
                     .padding(.horizontal, Space.m)
                     .contentShape(Rectangle())
             }
@@ -155,7 +155,11 @@ extension JournalModel {
     func inYouLines(bedtime minute: Int) -> [String] {
         let now = clock(), bed = BodyLoad.nextBedtime(after: now, minute: minute, timeZone: timeZone)
         return bodyLoad(bedtime: bed).compactMap { band in
-            guard let here = band.points.last(where: { $0.at <= now })?.middle, here > 0.05 else { return nil }
+            // Between the two points either side of this minute.
+            guard let after = band.points.firstIndex(where: { $0.at > now }), after > 0 else { return nil }
+            let a = band.points[after - 1], b = band.points[after]
+            let here = a.middle + (b.middle - a.middle) * now.timeIntervalSince(a.at) / b.at.timeIntervalSince(a.at)
+            guard here > 0.05 else { return nil }
             let say: @MainActor (Double) -> String = { [self] x in
                 band.substance == .caffeine ? "\(number((x / 5).rounded() * 5)) mg" : "\(number((x * 10).rounded() / 10)) units"
             }
