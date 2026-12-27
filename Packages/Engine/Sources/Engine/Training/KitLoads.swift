@@ -38,3 +38,17 @@ private func rackLoads(_ rack: JSONObject, together: Int) -> [Double]? {
     default: return nil
     }
 }
+
+public let kgPerPound = 0.45359237
+
+/// The load in `loads` nearest `kg`, the lighter of two as near; nil when there are none.
+public func nearestLoad(_ loads: [Double], _ kg: Double) -> Double? { loads.min { abs($0 - kg) < abs($1 - kg) } }
+
+/// The loads a set's stepper walks, ascending, in kilograms: the kit's, else every 2.5 kg to 200 (every 5 lb to 440).
+/// `kg`, the set's load as it stands, is always among them, so one the kit no longer makes is kept until it is moved off.
+public func setLoads(_ kit: [Double], _ kg: Double?, pounds: Bool) -> [Double] {
+    var out = !kit.isEmpty ? kit : pounds ? stride(from: 5.0, through: 440, by: 5).map { $0 * kgPerPound } : (1...80).map { Double($0) * 2.5 }
+    let shown = { SessionWords.loadNumber($0, pounds: pounds) }
+    if let kg, !out.contains(where: { shown($0) == shown(kg) }) { out.append(kg) }
+    return out.sorted()
+}

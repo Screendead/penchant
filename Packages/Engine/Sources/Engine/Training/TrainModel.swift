@@ -72,7 +72,7 @@ extension TrainingProfile {
 extension SessionLog {
     /// Store reads and writes only real days, so `plannedFor` always parses.
     var plannedDay: DayKey { DayKey(parsing: plannedFor)! }
-    var loggedAt: Date? { loggedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
+    public var loggedAt: Date? { loggedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
 }
 
 public enum ReadinessLevel: String, CaseIterable, Sendable { case go, easy, rest }

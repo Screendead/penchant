@@ -60,35 +60,74 @@ import Testing
         #expect(run.step == 1)
     }
 
-    @Test func theCoachHoldsABrokenSetAndChangesWhatIsAhead() throws {
+    /// To the first set, and that set done with 30 reps where 8 to 10 were asked.
+    private func broken(_ reach: CoachReach) -> SessionRun {
         var run = SessionRun(id: "a", ref: nil, plan: plan(), startedAt: t0)
-        run.apply(.coach(reachable: true), at: t0)
-        run.tick(t0.addingTimeInterval(303))
+        run.apply(.coach(reach), at: t0)
+        run.pass(at: t0.addingTimeInterval(303))
         run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(340))
-        if run.breach == nil { run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(341)) }
-        #expect(run.breach?.askUntil != nil && run.paused)
+        return run
+    }
 
+    @Test func aNumberOutsideThePlanCanBeCorrectedBeforeAnyoneIsAsked() {
+        var run = broken(.open)
+        #expect(run.breach?.stage == .fixing && run.paused)
+        run.apply(.act, at: t0.addingTimeInterval(343))
+        #expect(run.breach == nil && run.fixing == 1 && !run.paused && run.breaches.isEmpty)
+        run.apply(.fill(at: 1, SetLog(step: 1, reps: 10)), at: t0.addingTimeInterval(350))
+        run.apply(.next, at: t0.addingTimeInterval(360))
+        #expect(run.breach == nil && run.fixing == nil && run.sets.map(\.reps) == [10])
+
+        // Left wrong, it is judged once more when the session moves on, with no second chance to correct it.
+        var wrong = broken(.closed)
+        wrong.apply(.act, at: t0.addingTimeInterval(343))
+        wrong.apply(.next, at: t0.addingTimeInterval(360))
+        #expect(wrong.breach?.stage == .verdict && wrong.breach?.noCoach == .unreachable)
+        wrong.apply(.resume, at: t0.addingTimeInterval(361))
+        #expect(wrong.paused)
+        wrong.apply(.act, at: t0.addingTimeInterval(362))
+        #expect(!wrong.paused && wrong.breaches.map(\.by) == [.device])
+    }
+
+    @Test func theCoachHoldsABrokenSetAndChangesWhatIsAhead() {
+        var run = broken(.withoutHeart)
+        run.pass(at: t0.addingTimeInterval(348))
+        #expect(run.breach?.asking == true)
         var next = plan()
         next.groups[0].blocks[0].sets = 4
-        run.apply(.revise(next), at: t0.addingTimeInterval(345))
+        run.apply(.revise(next), at: t0.addingTimeInterval(349))
         #expect(run.steps.filter { $0.kind == .set }.count == 4 && run.sets.count == 1)
-        // A plan that does not begin with what was done is no plan for this session.
-        var other = plan()
-        other.warmup = []
-        run.apply(.revise(other), at: t0.addingTimeInterval(346))
-        #expect(run.plan.groups[0].blocks[0].sets == 4)
-        run.apply(.decide(.push, restSeconds: nil), at: t0.addingTimeInterval(347))
-        #expect(run.breach == nil && run.breaches.last?.by == .coach)
+        run.apply(.decide(.push, why: "Good.", restSeconds: nil, edited: true), at: t0.addingTimeInterval(350))
+        #expect(run.breach?.stage == .verdict && run.paused && run.breaches.last?.by == .coach)
+        run.apply(.act, at: t0.addingTimeInterval(360))
+        #expect(run.breach == nil && !run.paused)
+        // An exercise swapped takes its sets with it: they would read as the new one's.
+        next.groups[0].blocks[0].variant = "push-up"
+        run.apply(.revise(next), at: t0.addingTimeInterval(361))
+        #expect(run.sets.isEmpty)
     }
 
     @Test func aCoachThatGoesAwayLeavesTheBreachToTheDevice() {
-        var run = SessionRun(id: "a", ref: nil, plan: plan(), startedAt: t0)
-        run.apply(.coach(reachable: true), at: t0)
-        run.tick(t0.addingTimeInterval(303))
-        for i in 0..<2 where run.breach == nil { run.apply(.setDone(SetLog(step: 1, reps: 30)), at: t0.addingTimeInterval(340 + Double(i))) }
-        #expect(run.breach?.askUntil != nil)
-        run.apply(.coach(reachable: false), at: t0.addingTimeInterval(345))
-        #expect(run.breach == nil && run.breaches.last?.by == .device)
+        var run = broken(.open)
+        run.apply(.keepNumber, at: t0.addingTimeInterval(341))
+        #expect(run.breach?.asking == true)
+        run.apply(.coach(.closed), at: t0.addingTimeInterval(345))
+        #expect(run.breach?.stage == .verdict && run.breaches.last?.by == .device)
+    }
+
+    @Test func aSetKeepsWhatWasDialledAndLeavesTheLogWhenStruck() {
+        var kitted = plan()
+        kitted.groups[0].blocks[0].load = .db
+        kitted.groups[0].blocks[0].kg = 11
+        var run = SessionRun(id: "a", ref: nil, plan: kitted, startedAt: t0, loads: [.db: [5, 10, 12.5]])
+        run.pass(at: t0.addingTimeInterval(303))
+        #expect(run.draft(1)?.kg == 10)
+        run.apply(.fill(at: 1, SetLog(step: 1, reps: 9, kg: 12.5)), at: t0.addingTimeInterval(310))
+        run.apply(.setDone(run.draft(1)!), at: t0.addingTimeInterval(320))
+        run.apply(.strike(at: 1), at: t0.addingTimeInterval(325))
+        #expect(run.sets.isEmpty && run.doneSets.first?.log.kg == 12.5)
+        run.apply(.fill(at: 1, SetLog(step: 1, reps: 8, kg: 10)), at: t0.addingTimeInterval(326))
+        #expect(run.sets == [SetLog(step: 1, reps: 8, kg: 10)])
     }
 
     @Test func defaultBoundsReps() {
