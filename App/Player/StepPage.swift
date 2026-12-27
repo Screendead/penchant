@@ -38,6 +38,7 @@ struct StepPage: View {
                             stage(now, pulse).frame(minHeight: 170, idealHeight: 170, maxHeight: 330).padding(.vertical, Space.s)
                             words(now, pulse)
                         }
+                        .frame(maxHeight: .infinity, alignment: .top)
                         ScrollView {
                             VStack(spacing: Space.s) {
                                 stage(now, pulse).frame(height: 180).padding(.top, Space.s)
