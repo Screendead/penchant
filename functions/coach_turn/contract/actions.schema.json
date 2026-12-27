@@ -4455,6 +4455,79 @@
         "additionalProperties": false
       }
     },
+    "training.saveRack": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "implement": {
+            "type": "string",
+            "enum": ["db","kb"]
+          },
+          "rack": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 40,
+                "x-refusal": "amount"
+              },
+              "range": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 3
+              },
+              "handle": {
+                "type": "number",
+                "maximum": 200.0,
+                "x-refusal": "amount"
+              },
+              "plates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kg": {
+                      "type": "number",
+                      "maximum": 200.0,
+                      "x-refusal": "amount"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 40
+                    }
+                  },
+                  "required": ["kg","count"],
+                  "additionalProperties": false
+                },
+                "maxItems": 24
+              }
+            },
+            "required": ["count"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["implement"],
+        "additionalProperties": false
+      }
+    },
     "training.setLoads": {
       "policy": "now",
       "refusals": ["amount","gone","locked","shape"],
