@@ -52,6 +52,9 @@ const OPENINGS = {
   checkInDue: read('know', 'check_in.md'),
 };
 
+// What goes with their words while a session runs on the phone.
+const LIVE = read('know', 'live.md');
+
 // Only a guide that searches opens the web: the coach looks up what it would have them buy, and nothing else.
 const SEARCH_TOOL = { type: 'web_search_20260209', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] };
 const opensSearch = (names) => Array.isArray(names) && names.some((n) => GUIDES[n]?.searches);
@@ -76,4 +79,4 @@ function openGuides(names, kept = false) {
   return known.length === 0 ? null : known.map((n) => `# ${n}\n${GUIDES[n].text}${kept && GUIDES[n].album ? `\n${GUIDES[n].album}` : ''}`).join('\n\n');
 }
 
-module.exports = { GUIDES, OPENINGS, OPEN_GUIDE, SEARCH_TOOL, indexOf, openGuides, opensSearch, read };
+module.exports = { GUIDES, LIVE, OPENINGS, OPEN_GUIDE, SEARCH_TOOL, indexOf, openGuides, opensSearch, read };

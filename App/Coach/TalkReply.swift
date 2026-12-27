@@ -87,6 +87,11 @@ import Store
                         target: .flow(.planDay(id: MealPlanning.hold(.day(day, inputs)))), button: true)))
         }
         if journal.offer?.id != theirs { journal.dismissOffer() }
+        // In a turn of the coach's own, what it tried and could not do is no news to anyone.
+        if heard.isEmpty {
+            let done = out.filter { if case .receipt(_, _, true) = $0.kind { false } else { true } }
+            if !done.isEmpty { out = done }
+        }
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
