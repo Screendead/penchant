@@ -206,13 +206,13 @@ struct NotePages: View {
     @ViewBuilder private var questionPage: some View {
         if let question = reader.question {
             FlowPage(
-                question.question, eyebrow: "One more, if you like", page: 2, of: pages, back: { step = .tags }, leave: close,
+                question.question, titleStyle: TypeScale.displayL, eyebrow: "One more, if you like", page: 2, of: pages, back: { step = .tags }, leave: close,
                 primary: typedAnswer.isEmpty && asksUrge ? FlowAction("Skip") { step = .urge } : next(asksUrge ? .urge : nil),
                 secondary: asksUrge ? saveNow : nil
             ) {
-                VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     NoteEcho(text: reader.note ?? words, lit: question.quote, sweeping: false, places: nil)
-                        .padding(Space.l)
+                        .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
                     WordsField(prompt: "Your answer", text: $answer, lines: 2)

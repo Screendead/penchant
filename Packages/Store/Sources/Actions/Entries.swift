@@ -115,8 +115,8 @@ public enum EntryLog: Action {
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         let h = try await journal.habit(id: i.habitId)
-        return "Logged \(Wording.logged(i.quantity, of: h, ctx: ctx))"
-            + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+        let at = i.at.flatMap { abs($0.timeIntervalSince(ctx.now)) < 60 ? nil : $0 }
+        return "Logged \(Wording.logged(i.quantity, of: h, ctx: ctx))" + (at.map { Wording.when($0, ctx: ctx) } ?? "") + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
