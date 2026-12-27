@@ -86,7 +86,7 @@ import XCTest
         _ = journal.entries(on: journal.day).count
         for habit in journal.activeHabits { _ = journal.count(of: habit.id, on: journal.day) }
         _ = journal.chosen
-        _ = TodaySession.find(journal)
+        _ = TodaySession.all(journal)
         _ = journal.foodDay(journal.today)
     }
 }

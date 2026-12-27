@@ -36,14 +36,6 @@ enum TodaySession {
         }
         return out
     }
-
-    @MainActor static func find(_ journal: JournalModel) -> TodaySession? {
-        guard journal.day == journal.today else { return nil }
-        if let next = journal.scheduled(count: 1).first, journal.days.day(containing: next.at) == journal.today {
-            return .planned(next)
-        }
-        return journal.sessionLogs.last { journal.doneOn($0) == journal.today && $0.outcome != .skipped }.map(TodaySession.logged)
-    }
 }
 
 extension JournalModel {
