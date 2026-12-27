@@ -102,7 +102,7 @@ enum AppGuide {
         case .planDay, .coachQuestions, .photo: nil
         case .report: HistoryGuide.entry(flow)
         case .kitchenItem, .planSlot, .dinners, .dinnerTime, .shop, .householdStart, .householdJoin, .householdLeave,
-            .childEdit, .ladderStep:
+            .childEdit, .ladderStep, .weighIn, .supermarket, .householdPair:
             MealPlanGuide.entry(flow)
         case .export, .deleteAccount, .changeEmail, .debugBundle: AccountGuide.entry(flow)
         // Your data's entry answers "recovery key".

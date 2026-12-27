@@ -152,7 +152,6 @@ struct HadThis: View {
         if Self.shows(meal, in: plan, day: ref.day, journal: journal) {
             if let had = meal.had(on: journal.today, in: journal.meals) {
                 Label(HadWords.had(had.meal, journal), systemImage: "checkmark").labelStyle(.titleAndIcon).type(TypeScale.label)
-                    .frame(minHeight: Sizes.hitTarget)
             } else if large {
                 PrimaryButton("I had this", action: log).disabled(busy)
             } else {

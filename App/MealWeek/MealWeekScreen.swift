@@ -30,9 +30,6 @@ struct MealWeekScreen: View {
             if weeks.count > 1 { WeekChoice(weeks: weeks, shown: monday) { picked = $0 }.padding(.top, Space.l) }
             if plan == nil, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
             ForEach(days(monday, plan?.value), id: \.self) { day in PlannedDay(day: day, plan: plan) }
-            if let plan, PlannedMealRef.all(in: plan.value).contains(where: { $0.meal.per != nil }) {
-                Text("~ marks your coach’s estimate, for one serving of each meal.").type(TypeScale.bodyS, .muted).padding(.top, Space.m)
-            }
             RowGroup {
                 if plan != nil, !open.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
                 LinkRow("Shopping", value: toBuy(monday)) { navigator.open(.shopping) }
@@ -154,6 +151,7 @@ private struct PlannedMealRow: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
+        let today = HadThis.shows(meal, in: plan.value, day: ref.day, journal: journal)
         VStack(alignment: .leading, spacing: 0) {
             Button { navigator.open(.recipe(planID: plan.id, mealID: ref.id)) } label: {
                 HStack(spacing: Space.s) {
@@ -171,12 +169,13 @@ private struct PlannedMealRow: View {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
-                .padding(.vertical, Space.m)
+                .padding(.top, Space.m)
+                .padding(.bottom, today ? Space.xs : Space.m)
             }
             .rowPress()
             .accessibilityElement(children: .combine)
             .accessibilityHint("Shows the recipe")
-            if HadThis.shows(meal, in: plan.value, day: ref.day, journal: journal) {
+            if today {
                 HadThis(plan: plan.value, planID: plan.id, ref: ref, meal: meal).padding(.bottom, Space.m)
             }
         }

@@ -11,7 +11,7 @@ struct FoodSettingsScreen: View {
     var body: some View {
         Page(navigator.settingsBack, back: { navigator.back() }) {
             Text("Food settings").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 0) {
+            RowCard {
                 LinkRow("About you") { navigator.start(.foodAnswers) }
                 LinkRow("Dinner time", value: DinnerWords.clock(journal.dinnerMinute ?? DinnerSettings.defaultMinute)) {
                     navigator.start(.dinnerTime)

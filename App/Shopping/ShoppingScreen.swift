@@ -29,6 +29,9 @@ struct ShoppingScreen: View {
         Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
             Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if hasNext { WeekChoice(weeks: [monday, next], shown: shown) { picked = $0 }.padding(.top, Space.l) }
+            if !list.isEmpty, let from = list.from, let to = list.to {
+                Text(covers(from, to, covered: list.covered)).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
+            }
             HStack(spacing: Space.s) {
                 KitField("Add an item", text: $newLine).keepsTyping(add)
                 if !newLine.isEmpty { QuietButton("Add", ink: .text) { _ = add() } }
@@ -65,9 +68,6 @@ struct ShoppingScreen: View {
                     }
                 }
                 .padding(.top, Space.s)
-            }
-            if !list.isEmpty, let from = list.from, let to = list.to {
-                Text(covers(from, to, covered: list.covered)).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
             }
             VStack(alignment: .leading, spacing: 0) {
                 if journal.trainingProfile != nil {

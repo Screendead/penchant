@@ -444,29 +444,33 @@ struct RecipeLines: View {
     let steps: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                ForEach(ingredients.indices, id: \.self) { i in
-                    AdaptiveRow(spacing: Space.s) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(ingredients[i].name.capitalizedFirst).type(TypeScale.bodyL)
-                            if held.contains(sameName(ingredients[i].name)) {
-                                Label("In your kitchen", systemImage: "checkmark").type(TypeScale.bodyS, .muted)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Pane {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(ingredients.indices, id: \.self) { i in
+                        AdaptiveRow(spacing: Space.s) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(ingredients[i].name.capitalizedFirst).type(TypeScale.bodyL)
+                                if held.contains(sameName(ingredients[i].name)) {
+                                    Label("In your kitchen", systemImage: "checkmark").type(TypeScale.bodyS, .muted)
+                                }
                             }
+                            Spacer(minLength: 0)
+                            Text(ingredients[i].amount).type(TypeScale.bodyL, .muted)
                         }
-                        Spacer(minLength: 0)
-                        Text(ingredients[i].amount).type(TypeScale.bodyL, .muted)
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
-            VStack(alignment: .leading, spacing: Space.s) {
-                ForEach(steps.indices, id: \.self) { n in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text("\(n + 1)").type(TypeScale.monoM, .muted)
-                        Text(steps[n]).type(TypeScale.bodyL)
+            Pane {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(steps.indices, id: \.self) { n in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            Text("\(n + 1)").type(TypeScale.monoM, .muted)
+                            Text(steps[n]).type(TypeScale.bodyL)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
         }
