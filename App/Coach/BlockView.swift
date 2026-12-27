@@ -128,6 +128,11 @@ struct BlockView: View {
             let input = FoodCoach.decode(PlanSetBlock.Input.self, p.action.input)
         {
             BlockPlanCard(input: input, busy: busy, use: run)
+        } else if case .action(let p) = proposal, p.button == ActionProposal.another {
+            AdaptiveRow(spacing: Space.m) {
+                Text(p.line).type(TypeScale.bodyS, .muted)
+                QuietButton(p.button, action: run).disabled(busy)
+            }
         } else {
             asked(proposal, busy: busy)
         }

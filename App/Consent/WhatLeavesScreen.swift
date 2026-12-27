@@ -55,7 +55,7 @@ struct WhatLeavesScreen: View {
                     ForEach(coach.readLines) { entry in
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(entry.line.words).type(TypeScale.body)
-                            ForEach(entry.line.counts, id: \.words) { Text($0.words).type(TypeScale.bodyS, .muted) }
+                            if !entry.line.counts.isEmpty { Text(entry.line.counts.map(\.words).joined(separator: ", ")).type(TypeScale.bodyS, .muted) }
                             Text(entry.at.formatted(date: .abbreviated, time: .shortened)).type(TypeScale.bodyS, .muted)
                         }
                         .padding(.vertical, Space.s)

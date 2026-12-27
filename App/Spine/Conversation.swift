@@ -79,6 +79,9 @@ struct ActionProposal: Equatable, Sendable {
     let button: String
     /// The Undo of a change this one stands in for, taken back first.
     var instead: String? = nil
+
+    /// The button under something counted once: a line under the change, never a card that waits for an answer.
+    static let another = "It was another"
 }
 
 /// What a confirm card's tap does.

@@ -127,7 +127,7 @@ import XCTest
         await until { journal.meals.contains { $0.meal.text == "Zorba Quill Mango" } }
         XCTAssertEqual(count(), 1, "counted once")
         guard case .confirm(.action(let apart))? = told.last?.kind else { return XCTFail("\(told)") }
-        XCTAssertEqual(apart.button, "Log as another")
+        XCTAssertEqual(apart.button, ActionProposal.another)
         conversation.append(.coach, told)
         await conversation.confirm(told.last!)
         await until { count() == 2 }

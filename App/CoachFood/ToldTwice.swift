@@ -71,7 +71,7 @@ extension JournalModel {
         guard let action, let first = at.min() else { return [] }
         return [
             CoachBlock(.confirm(.action(ActionProposal(
-                action: action, line: "Counted once. You logged it at \(timeWords(first)).", button: "Log as another", instead: of))))
+                action: action, line: "Counted once. You logged it at \(timeWords(first)).", button: ActionProposal.another, instead: of))))
         ]
     }
 }
