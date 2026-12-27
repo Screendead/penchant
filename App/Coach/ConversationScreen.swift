@@ -32,7 +32,7 @@ struct ConversationScreen: View {
             VStack(spacing: 0) {
                 if !conversation.attached.isEmpty || conversation.attaching { AttachedPhotos { send(conversation.draft, spoken: false) } }
                 HStack(spacing: Space.xs) {
-                    AttachButton()
+                    AttachButton(asks: entry == .photo)
                     InputBar(text: $conversation.draft, opens: entry) { words, spoken in send(words, spoken: spoken) }
                 }
                 .padding(.horizontal, Space.gutter)

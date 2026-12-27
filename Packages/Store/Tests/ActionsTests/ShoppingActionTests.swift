@@ -212,3 +212,9 @@ private func applied<A: Action>(_ r: ActionRunner, _ a: A.Type, _ i: A.Input) as
     let future = try await r.run(SpendLog.self, .init(total: 1, at: at.addingTimeInterval(3600)), ctx: World.ctx())
     #expect(future.outcome == .refused([.future]))
 }
+
+@Test func aShopSearchEscapesWhatWouldEndTheQueryAndEveryShopHasOne() {
+    #expect(Supermarket.tesco.search(" Salt & vinegar crisps/rings ")?.absoluteString == "https://www.tesco.com/shop/en-GB/search?query=Salt%20%26%20vinegar%20crisps%2Frings")
+    #expect(Supermarket.asda.search("crème fraîche")?.absoluteString == "https://www.asda.com/groceries/search/cr%C3%A8me%20fra%C3%AEche")
+    #expect(Supermarket.allCases.allSatisfy { $0.search("milk")?.host() != nil })
+}

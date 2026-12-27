@@ -3,7 +3,7 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Food settings: the answers the goals use, the dinner time, the household and children.
+/// Food › Food settings: the answers the goals use, the dinner time, the supermarket, the household and children.
 struct FoodSettingsScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -15,6 +15,9 @@ struct FoodSettingsScreen: View {
                 LinkRow("About you") { navigator.start(.foodAnswers) }
                 LinkRow("Dinner time", value: DinnerWords.clock(journal.dinnerMinute ?? DinnerSettings.defaultMinute)) {
                     navigator.start(.dinnerTime)
+                }
+                if let profile = journal.trainingProfile {
+                    LinkRow("Your supermarket", value: profile.supermarket?.label ?? "None") { navigator.start(.supermarket) }
                 }
                 LinkRow("Household", value: householdWords) { navigator.open(.household) }
                 LinkRow("Children", value: journal.children.isEmpty ? nil : "\(journal.children.count)") { navigator.open(.children) }

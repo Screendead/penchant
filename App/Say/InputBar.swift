@@ -50,7 +50,7 @@ struct InputBar: View {
         .onChange(of: text) { if words.isEmpty && !listening { spoken = false } }
         .onAppear {
             switch opens {
-            case .reading: break
+            case .reading, .photo: break
             case .typing: typing = true
             case .listening: if dictation.available(for: .current) { startListening() } else { typing = true }
             }

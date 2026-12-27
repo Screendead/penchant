@@ -62,7 +62,7 @@ struct LogChooser: View {
                 if !eats { ChoiceRow("A meal") { navigator.start(.meal(day: day)) } }
                 if !feels { ChoiceRow("A mood") { navigator.start(.mood(entryID: nil)) } }
                 // A household's shelves keep no shops yet; the spine routes them to the person's own.
-                if !journal.shelfHome.shared { ChoiceRow("A shop") { navigator.start(.shop(id: nil)) } }
+                ChoiceRow("A shop") { navigator.start(.shop(id: nil)) }
                 if !habits.isEmpty { ChoiceRow("Earlier days") { navigator.start(.earlierDays) } }
                 ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
                 ChoiceRow("A note") { navigator.start(.dayNote(day: day)) }

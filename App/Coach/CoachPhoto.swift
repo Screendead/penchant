@@ -56,22 +56,26 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
 
 /// The composer's camera: take a photo or choose some for the next message.
 struct AttachButton: View {
+    /// The conversation was opened for a photo.
+    var asks = false
     @Environment(ConversationModel.self) private var conversation
     @Environment(\.look) private var look
+    @State private var asking = false
     @State private var choosing = false
     @State private var taking = false
     @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         let room = CoachPhoto.most - conversation.attached.count
-        Menu {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo") { taking = true } }
-            Button("Choose photos") { choosing = true }
+        Button {
+            ask()
         } label: {
             AppIcon(.camera).foregroundStyle(look.palette.text.color).opacity(room > 0 ? 1 : 0.4)
                 .frame(width: Sizes.hitTarget, height: Sizes.pillHeight).contentShape(Rectangle())
         }
+        .buttonStyle(SkinPress(.glyph))
         .disabled(room <= 0)
+        .asks("Add photos", isPresented: $asking, AskAnswer("Take a photo") { taking = true }, AskAnswer("Choose photos") { choosing = true })
         .accessibilityLabel("Add photos")
         .accessibilityIdentifier("coach.photo")
         .photosPicker(isPresented: $choosing, selection: $picked, maxSelectionCount: max(room, 1), selectionBehavior: .ordered, matching: .images)
@@ -80,6 +84,7 @@ struct AttachButton: View {
             picked = []
             conversation.attach(items.map { item in { try? await item.loadTransferable(type: Data.self) } })
         }
+        .task { if asks, room > 0 { ask() } }
         .fullScreenCover(isPresented: $taking) {
             Camera { data in
                 if let data { conversation.attach([{ data }]) }
@@ -87,6 +92,10 @@ struct AttachButton: View {
             }
             .ignoresSafeArea()
         }
+    }
+
+    private func ask() {
+        if UIImagePickerController.isSourceTypeAvailable(.camera) { asking = true } else { choosing = true }
     }
 
     private struct Camera: UIViewControllerRepresentable {
