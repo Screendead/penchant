@@ -74,6 +74,8 @@ protocol HealthReading: Sendable {
     func access(_ topic: HealthTopic, in files: HealthFiles) async -> HealthAccess
     /// Shows the system's sheet for `topic`'s types. True once it was answered.
     func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool
+    /// The same for several topics, on one sheet.
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool
     /// The newest body mass Health holds, for the Weight page; nil unless body was connected.
     func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
     /// Workouts begun since `since`, oldest first; none unless workouts was connected.
@@ -86,6 +88,10 @@ protocol HealthReading: Sendable {
 }
 
 extension HealthReading {
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool {
+        for topic in topics where await !connect(topic, in: files) { return false }
+        return true
+    }
     func observe(_ files: HealthFiles) async {}
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] { [] }
 }

@@ -55,15 +55,17 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         return status == .shouldRequest ? .notAsked : .connected
     }
 
-    func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool {
+    func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool { await connect([topic], in: files) }
+
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         do {
-            try await store.requestAuthorization(toShare: [], read: Self.types(topic))
+            try await store.requestAuthorization(toShare: [], read: topics.reduce(into: []) { $0.formUnion(Self.types($1)) })
         } catch {
             return false
         }
         if let file = files.asked {
-            file.write(Self.asked(files).union([topic]).map(\.rawValue).sorted())
+            file.write(Self.asked(files).union(topics).map(\.rawValue).sorted())
         }
         if observing.withLock({ observedUid == files.uid }) { await observe(files) }
         return true

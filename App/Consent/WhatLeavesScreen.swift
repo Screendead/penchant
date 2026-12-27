@@ -1,5 +1,7 @@
+import Actions
 import CoachPhone
 import Kit
+import Store
 import SwiftUI
 
 // Owner 1. Settings › Privacy › What leaves the device: the same switches as the consent, then the last twenty
@@ -8,6 +10,21 @@ import SwiftUI
 struct WhatLeavesScreen: View {
     @Environment(CoachCenter.self) private var coach
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.health) private var health
+
+    /// The habits a food counts as, or was once kept back for.
+    private var tapped: [Habit] {
+        let state = journal.coachState
+        let ids = Set(state.usuals.map(\.habit) + state.unshared + state.foods.flatMap { $0.counts?.habits.map(\.habit) ?? [] })
+        return journal.activeHabits.filter { ids.contains($0.id) }
+    }
+
+    private func taps(_ habit: Habit) -> Binding<Bool> {
+        Binding(
+            get: { !journal.coachState.unshared.contains(habit.id) },
+            set: { on in Task { await journal.run(CoachShareTaps.self, .init(habitId: habit.id, on: on), confirmed: true) } })
+    }
 
     var body: some View {
         SettingsPage(title: "What leaves the device") {
@@ -21,6 +38,11 @@ struct WhatLeavesScreen: View {
             } else {
                 RowGroup {
                     LinkRow("Let your coach read your journal") { navigator.start(.consent) }
+                }
+            }
+            if coach.consent.ticked(.food), !tapped.isEmpty {
+                RowGroup("Each tap your coach sees") {
+                    ForEach(tapped, id: \.id) { habit in SwitchRow(habit.name, on: taps(habit)) }
                 }
             }
             if !coach.consent.frozenKept.isEmpty {
@@ -56,6 +78,7 @@ struct WhatLeavesScreen: View {
             set: { on in
                 let rest = (coach.consent.record?.areas ?? []).subtracting([area])
                 if !on && rest.isEmpty { coach.consent.withdraw() } else { coach.consent.set(area, on) }
+                if on { Task { await SharedReads.ask([area], journal, health) } }
             })
     }
 }

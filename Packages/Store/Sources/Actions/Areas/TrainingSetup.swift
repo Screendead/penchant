@@ -7,12 +7,12 @@ extension ActionArea {
     static var training: ActionArea {
         ActionArea(
             actions: [
-                TrainingSetProfile.self, TrainingSetLoads.self, CoachSetRunsPlan.self, IntakeAnswerSave.self,
+                TrainingSetProfile.self, TrainingSetLoads.self, CoachSetRunsPlan.self, CoachShareTaps.self, IntakeAnswerSave.self,
                 IntakeMarkStale.self, IntakeCopyOnce.self,
             ],
             what: [
                 (TrainingSetProfile.id, "A change to your training"), (TrainingSetLoads.id, "A change to your weights"),
-                (CoachSetRunsPlan.id, "A change to who runs your plan"), (IntakeAnswerSave.id, "An answer"),
+                (CoachSetRunsPlan.id, "A change to who runs your plan"), (CoachShareTaps.id, "What your coach sees"), (IntakeAnswerSave.id, "An answer"),
                 (IntakeMarkStale.id, "A question to ask again"), (IntakeCopyOnce.id, "Your answers"),
             ])
     }
@@ -335,6 +335,42 @@ public enum CoachSetRunsPlan: Action {
         default: TrainingWords.common(code)
         }
     }
+}
+
+/// `coach.shareTaps`: whether the coach sees each tap of a habit's food and drink (`shareTaps` on `master`). The day's total then
+/// only says it leaves something out.
+public enum CoachShareTaps: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var habitId: String
+        public var on: Bool
+        public init(habitId: String, on: Bool) {
+            self.habitId = habitId
+            self.on = on
+        }
+    }
+
+    public static let id = ActionID("coach.shareTaps")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("settings.leaves")]
+    public static let schema = Schema.object(properties: [("habitId", HabitRules.idSchema), ("on", .boolean)], required: ["habitId", "on"])
+    public static let codes: [RefusalCode] = [.shape]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] { [] }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
+        try await CoachStateEdit.write({ doc in
+            var kept = Set((doc["unshared"]?.array ?? []).compactMap(\.string))
+            if i.on { kept.remove(i.habitId) } else { kept.insert(i.habitId) }
+            doc["unshared"] = kept.isEmpty ? nil : .array(kept.sorted().map(JSONValue.string))
+        }, action: id, in: journal, ctx: ctx, sealer: sealer)
+        return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        i.on ? "Your coach sees each one." : "Your coach sees the day's total alone."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { TrainingWords.common(code) }
 }
 
 /// `intake.answer`: one answer under a question id, in `appState.intake.answers`. A changed answer keeps the one

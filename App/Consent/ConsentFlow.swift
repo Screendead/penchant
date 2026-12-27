@@ -8,6 +8,8 @@ struct ConsentFlow: View {
     @Environment(CoachCenter.self) private var coach
     @Environment(ConversationModel.self) private var conversation
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.health) private var health
     @State private var choosing: Bool
     @State private var areas: Set<CoachArea>?
     @State private var open: CoachArea?
@@ -65,8 +67,25 @@ struct ConsentFlow: View {
         let asked = coach.consent.given ? nil : conversation.askedForConsent
         coach.consent.save(areas)
         navigator.endFlow()
-        guard let asked else { return }
-        Task { await conversation.askClaude(asked, trigger: .retry) }
+        Task {
+            await SharedReads.ask(areas, journal, health)
+            if let asked { await conversation.askClaude(asked, trigger: .retry) }
+        }
+    }
+}
+
+/// Health and the calendar are Apple's to open: ticked for the coach, each is asked for once, or there is nothing to share.
+@MainActor enum SharedReads {
+    static let topics: [HealthTopic] = [.sleep, .heart, .activity, .workouts, .body]
+
+    static func ask(_ areas: Set<CoachArea>, _ journal: JournalModel, _ health: any HealthReading) async {
+        if areas.contains(.health) {
+            let files = journal.healthFiles
+            var wanted: [HealthTopic] = []
+            for topic in topics where await health.access(topic, in: files) == .notAsked { wanted.append(topic) }
+            if !wanted.isEmpty, await health.connect(wanted, in: files) { await health.refresh(files) }
+        }
+        if areas.contains(.calendar), let patterns = journal.patterns, patterns.calendar.access() == .notAsked { await patterns.askForCalendar(journal) }
     }
 }
 
