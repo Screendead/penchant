@@ -215,7 +215,7 @@ private struct EventRow: View {
         }
         .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowRule()
         .accessibilityElement(children: .combine)
     }
 }

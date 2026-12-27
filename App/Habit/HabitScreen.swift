@@ -102,7 +102,7 @@ struct HabitScreen: View {
 
         HabitPatterns(habitID: habit.id)
 
-        recent(habit).padding(.top, RowGroup<EmptyView>.gap)
+        recent(habit)
 
         if habit.strength != nil {
             RowGroup { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
@@ -112,7 +112,7 @@ struct HabitScreen: View {
     /// The last few entries of the live window, newest first, then all of them.
     private func recent(_ habit: Habit) -> some View {
         let last = journal.entries.reversed().lazy.filter { $0.viceID == habit.id }.prefix(Self.recentEntries)
-        return VStack(alignment: .leading, spacing: 0) {
+        return RowGroup {
             ForEach(Array(last), id: \.id) { entry in
                 let day = journal.days.day(containing: entry.createdAt.date)
                 let amount = journal.amountWords(journal.amount(of: entry), of: habit)
@@ -121,7 +121,7 @@ struct HabitScreen: View {
                     value: day == journal.today ? "Today" : journal.dayWords(day)
                 ) { navigator.start(.entryEdit(id: entry.id)) }
             }
-            QuietButton("Every entry") { navigator.open(.habitEntries(id: habit.id)) }.padding(.top, Space.xs)
+            LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
         }
     }
 
@@ -136,7 +136,7 @@ struct HabitScreen: View {
             } label: {
                 VStack(alignment: .leading, spacing: Space.m) {
                     HStack(spacing: Space.s) {
-                        Text("The last 30 days").type(TypeScale.rowTitle)
+                        Text("The last 30 days").type(TypeScale.cardRow)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
@@ -149,9 +149,11 @@ struct HabitScreen: View {
                         .allowsHitTesting(false)
                         .vouched(coverage)
                 }
-                .contentShape(Rectangle())
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+                .card(.pane)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("The last 30 days")
             .accessibilityValue(coverage.isComplete ? figures.summary : "")

@@ -107,8 +107,8 @@ struct PrivacySettingsScreen: View {
                 LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
                 ClaudeTodayRow()
                     .padding(.vertical, Space.m)
-                    .frame(minHeight: ChoiceRow.height)
-                    .overlay(alignment: .bottom) { LineRule() }
+                    .frame(minHeight: Sizes.cardRow)
+                    .rowRule()
             }
         }
     }
@@ -192,12 +192,11 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A setting that is on or off: its title, an optional state, the switch, a hairline under it.
+/// A setting that is on or off: its title, an optional state, the switch.
 struct SwitchRow: View {
     let title: String
     let value: String?
     @Binding var on: Bool
-    @Environment(\.look) private var look
 
     init(_ title: String, value: String? = nil, on: Binding<Bool>) {
         self.title = title
@@ -208,14 +207,14 @@ struct SwitchRow: View {
     var body: some View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
+                Text(title).type(TypeScale.cardRow).multilineTextAlignment(.leading)
                 if let value { Text(value).type(TypeScale.body, .muted) }
             }
         }
         .toggleStyle(.theme)
         .padding(.vertical, Space.m)
-        .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
+        .rowRule()
     }
 }
 

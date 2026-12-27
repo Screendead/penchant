@@ -18,7 +18,7 @@ struct HouseholdScreen: View {
             case .none:
                 VStack(spacing: Space.s) {
                     PrimaryButton("Start a household") { navigator.start(.householdStart) }
-                    QuietButton("Join one") { navigator.start(.householdJoin) }
+                    SecondButton("Join one") { navigator.start(.householdJoin) }
                 }
                 .padding(.top, RowGroup<EmptyView>.gap)
             case .locked:

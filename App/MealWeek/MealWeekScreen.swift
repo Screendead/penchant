@@ -26,20 +26,15 @@ struct MealWeekScreen: View {
             Text("Dinners").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if unplanned, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
             ForEach(weeks, id: \.self) { monday in
-                if weeks.count > 1 {
-                    Text(monday == weeks[0] ? "This week" : "Next week").type(TrainType.eyebrow, .muted).textCase(.uppercase)
-                        .accessibilityAddTraits(.isHeader).padding(.top, Space.xl)
-                }
-                days(monday).padding(.top, weeks.count > 1 ? Space.xs : Space.xl)
+                days(monday, titled: weeks.count > 1 ? monday == weeks[0] ? "This week" : "Next week" : nil)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            RowGroup {
                 if !unplanned, !open.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
                 LinkRow("Shopping") { navigator.open(.shopping) }
                 if journal.mealPlan(weekOf: weeks[0]) != nil {
                     LinkRow("Who cooks and when") { navigator.start(.dinners(week: weeks[0])) }
                 }
             }
-            .padding(.top, Space.xxl)
         }
     }
 
@@ -50,10 +45,10 @@ struct MealWeekScreen: View {
         return journal.today.weekdayIndex >= 4 || journal.mealPlan(weekOf: next) != nil ? [monday, next] : [monday]
     }
 
-    private func days(_ monday: DayKey) -> some View {
+    private func days(_ monday: DayKey, titled title: String?) -> some View {
         let today = journal.today
         let plan = journal.mealPlan(weekOf: monday)
-        return VStack(alignment: .leading, spacing: 0) {
+        return RowGroup(title) {
             ForEach(0..<7, id: \.self) { offset in
                 let day = monday.adding(days: offset)
                 let dinner = plan.flatMap { MealWeekWords.dinner(on: day, in: $0.value) }
@@ -200,12 +195,12 @@ struct PlanSlotFlow: View {
                 if dishes.isEmpty {
                     Text(all.isEmpty ? "No dishes yet" : "Nothing \(eaters(replacing)) can have yet").type(TypeScale.body, .muted)
                 } else {
-                    Text("Dishes you've had").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.bottom, Space.xs)
+                    SectionHeading("Dishes you've had").padding(.bottom, Space.xs)
                     ForEach(dishes) { dish in
                         ChoiceRow(dish.meal.name) { pick(dish, replacing: replacing) }.disabled(saving)
                     }
                 }
-                Text("Type a name").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l).padding(.bottom, Space.xs)
+                SectionHeading("Type a name").padding(.top, Space.l).padding(.bottom, Space.xs)
                 KitField("Chilli", text: $typed).startsTyping(dishes.isEmpty)
                     .submitLabel(.done)
                     .onSubmit { if !name.isEmpty { add(name, replacing: replacing) } }
@@ -378,7 +373,7 @@ struct TonightRows: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        RowCard {
             if let partner = journal.partnerID {
                 LinkRow("Cooking", value: cookWords, chevron: false) {
                     let next = tonight.cooks == [journal.uid] ? [partner] : [journal.uid]

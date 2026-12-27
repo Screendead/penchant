@@ -30,14 +30,14 @@ struct MoodHistoryScreen: View {
                 empty
             } else if !records.isEmpty {
                 if let summary = MoodSummary.make(points, today: journal.today, dayModel: journal.days) {
-                    Text(summary.sentence).type(TypeScale.bodyL).padding(.top, Space.xl)
+                    CardGroup { Text(summary.sentence).type(TypeScale.bodyL) }
                 }
                 let mapped = points.filter { $0.day > journal.today.adding(days: -Self.mapDays) }
                 if !mapped.isEmpty {
-                    MoodMap(points: mapped, today: journal.today, named: $named).padding(.top, RowGroup<EmptyView>.gap)
+                    CardGroup { MoodMap(points: mapped, today: journal.today, named: $named) }
                 }
-                calendar(points, records: records).padding(.top, RowGroup<EmptyView>.gap)
-                logs(records, points: points).padding(.top, RowGroup<EmptyView>.gap)
+                CardGroup { calendar(points, records: records) }
+                logs(records, points: points)
             }
         }
         .task(id: journal.wholeRevision) {
@@ -109,7 +109,7 @@ struct MoodHistoryScreen: View {
                     } label: {
                         cell(day, today: today)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.glyph))
                     .accessibilityLabel(cellWords(day))
                 }
             }
@@ -189,10 +189,9 @@ struct MoodHistoryScreen: View {
         }
         .filter { $0.day.year == month.year && $0.day.month == month.month }
         let days = Dictionary(grouping: rows, by: \.day).sorted { $0.key > $1.key }
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.key) { day, rows in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(journal.dayWords(day)).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
+                RowGroup(journal.dayWords(day)) {
                     ForEach(rows.sorted { $0.at > $1.at }) { row in
                         LinkRow(row.title, lead: row.overall ? "Overall" : journal.timeWords(row.at)) {
                             navigator.start(.moodEdit(id: row.id))
