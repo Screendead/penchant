@@ -544,7 +544,6 @@ struct SecondaryPill: View {
     let title: String
     let says: String
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, says: String, action: @escaping () -> Void) {
         self.title = title
@@ -552,21 +551,7 @@ struct SecondaryPill: View {
         self.action = action
     }
 
-    var body: some View {
-        Button(action: action) {
-            Text(title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
-                .background(look.palette.surface.color, in: shape)
-                .overlay { if !look.skin.drawsEdge(.choiceRow) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
-        }
-        .buttonStyle(SkinPress(.choiceRow))
-        .accessibilityLabel(says)
-    }
-
-    /// A skin that draws the edge draws a choice row's, so the ground under it takes that corner.
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: look.corner(look.skin.drawsEdge(.choiceRow) ? Radius.tile : Radius.pill))
-    }
+    var body: some View { SecondButton(title, action: action).accessibilityLabel(says) }
 }
 
 /// Holds the screen on while a session runs and the player is up.

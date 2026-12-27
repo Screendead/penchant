@@ -128,12 +128,13 @@ struct FoodDayScreen: View {
         Page("Food", back: { navigator.back() }) {
             Text(today ? "Today" : journal.dayWords(day)).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             Button { navigator.open(.nutritionGoals) } label: {
-                FoodToday(food: food, guide: journal.mealGuide, day: day).contentShape(Rectangle())
+                FoodToday(food: food, guide: journal.mealGuide, day: day).padding(Space.l).frame(maxWidth: .infinity, alignment: .leading).card(.pane)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityHint("Goals")
             .padding(.top, Space.m)
-            FoodDayStrip(meals: food.meals, now: today ? journal.days.clockMinutes(of: journal.clock()) : nil).padding(.top, Space.l)
+            FoodDayStrip(meals: food.meals, now: today ? journal.days.clockMinutes(of: journal.clock()) : nil)
+                .padding(.horizontal, Space.l).padding(.vertical, Space.s).card(.pane).padding(.top, Space.s)
             VStack(spacing: Space.xs) {
                 ForEach(food.meals, id: \.atMs) { meal in MealRow(meal: meal, id: ids[meal.atMs], most: most(food)) }
             }
@@ -192,7 +193,7 @@ private struct MealRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(.tile)
         }
-        .buttonStyle(SkinPress(.linkRow))
+        .buttonStyle(SkinPress(.card))
         .disabled(id == nil)
         .accessibilityElement(children: .combine)
     }

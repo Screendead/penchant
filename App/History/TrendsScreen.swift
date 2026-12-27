@@ -73,33 +73,37 @@ struct TrendsBody: View {
         let figures = drawing.figures
         let loaded = data.drawn != nil
         VStack(alignment: .leading, spacing: 0) {
-            HabitSwitch(selection: data.chosen).padding(.top, Space.xs)
-            AdaptiveRow(spacing: Space.s) {
-                Text(loaded ? figures.figure : "0").type(TypeScale.countXL)
-                    .contentTransition(.numericText())
+            HabitSwitch(selection: data.chosen)
+            Pane {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(loaded ? figures.basis : " ").type(TypeScale.bodyL)
-                    // The usual reads the four weeks before the range, which a partial read does not hold.
-                    if loaded, let usual = figures.usual, data.coverage.isComplete { Text(usual).type(TypeScale.body, .muted) }
+                    AdaptiveRow(spacing: Space.s) {
+                        Text(loaded ? figures.figure : "0").type(TypeScale.countXL)
+                            .contentTransition(.numericText())
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(loaded ? figures.basis : " ").type(TypeScale.bodyL)
+                            // The usual reads the four weeks before the range, which a partial read does not hold.
+                            if loaded, let usual = figures.usual, data.coverage.isComplete { Text(usual).type(TypeScale.body, .muted) }
+                        }
+                    }
+                    .opacity(loaded ? 1 : 0)
+                    .vouched(data.coverage)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHidden(!loaded)
+                    CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
+                    TrendsChart(
+                        figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
+                        readout: { loaded ? drawing.readout($0) : nil },
+                        open: { day in
+                            navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
+                        },
+                        heldFrom: loaded ? data.coverage.heldFrom : data.windowFrom
+                    )
+                    .vouched(data.coverage)
+                    .allowsHitTesting(loaded)
+                    .padding(.top, Space.xs)
                 }
             }
-            .opacity(loaded ? 1 : 0)
-            .vouched(data.coverage)
-            .accessibilityElement(children: .combine)
-            .accessibilityHidden(!loaded)
-            .padding(.top, Space.xs)
-            CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
-            TrendsChart(
-                figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
-                readout: { loaded ? drawing.readout($0) : nil },
-                open: { day in
-                    navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
-                },
-                heldFrom: loaded ? data.coverage.heldFrom : data.windowFrom
-            )
-            .vouched(data.coverage)
-            .allowsHitTesting(loaded)
-            .padding(.top, Space.xs)
+            .padding(.top, Space.m)
             TrendsControls(selection: data.chosen).padding(.top, Space.m)
             CompareChips(selection: data.chosen).padding(.top, Space.xxs)
             if loaded, let note = figures.unitNote {
