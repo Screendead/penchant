@@ -574,10 +574,22 @@ test('what stays the same between two messages stands first, under a cache mark 
   assert.deepEqual(Object.keys(partsTold(first)).sort(), Object.keys(FED).sort());
 });
 
-test('an entry with its meal in the log says so, and a bare tap does not', async () => {
-  const meals = [{ id: 'm1', day: '2026-12-19', items: [{ name: 'Latte', counts: [{ habitId: 'h1', quantity: 1, entryId: 'e1' }] }] }];
-  const entries = [{ id: 'e1', habit: 1, amount: 1, at: '2026-12-19T09:00' }, { id: 'e2', habit: 1, amount: 1, at: '2026-12-19T11:00' }];
-  const asked = await run([text('Hm.')], data({ text: 'hi', parts: { ...PARTS, meals, entries } }));
-  const sent = JSON.parse(moving(asked)[0].text).parts.entries;
-  assert.deepEqual(sent.map((e) => [e.id, e.food]), [['e1', true], ['e2', undefined]]);
+test('a tap whose food is not known is told apart, and a drink told of it later is not one more', async () => {
+  const latte = { id: 'm1', day: '2026-12-19', items: [{ name: 'Latte', counts: [{ habitId: 'h-booze', quantity: 1, entryId: 'e1' }] }] };
+  const parts = { ...PARTS, meals: { meals: [latte] }, entries: [{ id: 'e1', habit: 1, amount: 1, at: '2026-12-19T09:00' }, { id: 'e2', habit: 1, amount: 1, at: '2026-12-19T11:00' }] };
+  const asked = await run([text('Hm.')], data({ text: 'hi', parts }));
+  assert.deepEqual(JSON.parse(moving(asked)[0].text).parts.entries.map((e) => [e.id, e.food]), [['e1', true], ['e2', undefined]]);
+  const flat = { day: '2026-12-19', time: '11:30', text: 'Flat white', items: [{ name: 'Flat white', amount: 1, unit: 'serving', est: true, nutrients: { kcal: 110 }, counts: [{ habitId: 'h-booze', quantity: 1 }] }] };
+  const result = async (words, time) => {
+    const r = await run([uses(['a', 'log_meal', { ...flat, time }]), text('110 kcal.')], data({ text: words, parts }));
+    return JSON.stringify(answers(r));
+  };
+  assert.match(await result('had a flat white', '11:30'), /tapped it themselves at 11:00/);
+  assert.doesNotMatch(await result('make that 3', '11:30'), /tapped/);
+  assert.doesNotMatch(await result('had a flat white', '09:10'), /tapped it themselves at 09:00/);
+});
+
+test('days named for a meal plan are no answer by themselves', async () => {
+  const r = await run([uses(['a', 'show_block', { kind: 'mealDays', days: ['2026-12-19'] }]), text('Salmon is planned already.')], data({ text: 'plan dinner for tonight' }));
+  assert.equal(r.done.reply.text, 'Salmon is planned already.');
 });
