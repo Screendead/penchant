@@ -135,7 +135,8 @@ import Store
     private static func speak(_ due: Due, _ conversation: ConversationModel, _ coach: CoachCenter) async -> [CoachBlock]? {
         let context = conversation.context, journal = context.journal
         await RecordKeeper.beforeTurn(journal, conversation)
-        let parts = await TalkParts.parts(TalkCoach.always, journal: journal)
+        var parts = await TalkParts.parts(TalkCoach.always, journal: journal)
+        if case .session(let logID) = due { parts = TrainingParts.debriefing(logID, parts) }
         guard let outcome = await coach.own(due.trigger, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
         return await TalkReply.blocks(reply, heard: "", messageID: due.id, context: context)
