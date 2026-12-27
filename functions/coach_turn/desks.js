@@ -143,6 +143,8 @@ const NOT_TALKED = {
   'areas.firstChoice': 'the phone\'s own, on first run',
   'household.eveningSpans': 'the phone\'s own, from the calendar',
   'intake.copyOnce': 'the phone\'s own, moving old answers',
+  'callIt.takeOver': 'the phone\'s own, bringing over the older app\'s guesses',
+  'mood.missed': 'the phone\'s own, for a mood asked and not given',
   'intake.markStale': 'the phone\'s own, when an answer ages',
   'screenTime.keepDay': 'the phone\'s own, from Screen Time',
   'thread.add': 'this conversation, as it is kept',
