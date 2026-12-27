@@ -25,6 +25,8 @@ struct TerminalSkin: Skin, TranscriptMarks {
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { still.transcript(role) }
 
+    var session: Bool { true }
+
     func spinner(look: Look) -> (frames: [String], ms: Int) { still.spinner(look: look) }
 
     func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)? {

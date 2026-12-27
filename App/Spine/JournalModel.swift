@@ -830,8 +830,12 @@ struct Flash: Equatable {
         }
     }
 
+    /// When the offer's time began.
+    @ObservationIgnored private(set) var offerSince: Date?
+
     private func countDown() {
         offerTask?.cancel()
+        offerSince = Date()
         guard let shown = offer else { return }
         // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
         let stays = shown.undoable || shown.refused ? Durations.undoWindow : Durations.noticeWindow

@@ -241,7 +241,6 @@ struct Pill: View {
     let filled: Bool
     let wide: Bool
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, filled: Bool, wide: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -251,18 +250,6 @@ struct Pill: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            Text(title)
-                .type(TypeScale.rowTitle, filled ? .onAccent : .text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Space.xl)
-                .padding(.vertical, Space.s)
-                .frame(maxWidth: wide ? .infinity : nil, minHeight: Sizes.hitTarget)
-                .background(filled ? look.palette.accent.color : .clear, in: shape)
-                .overlay(shape.strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5))
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
+        if filled { PrimaryButton(title, action: action).fixedSize(horizontal: !wide, vertical: false) } else { SecondButton(title, wide: wide, action: action) }
     }
 }

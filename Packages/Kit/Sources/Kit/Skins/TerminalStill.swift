@@ -26,6 +26,8 @@ public struct TerminalStill: Skin, TranscriptMarks {
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { TerminalArt.transcript(role) }
 
+    public var session: Bool { true }
+
     public func spinner(look: Look) -> (frames: [String], ms: Int) { TerminalArt.spinner(look: look) }
 
     public func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)? {
@@ -52,7 +54,7 @@ public enum TerminalArt {
 
     public static func transcript(_ role: TranscriptRole) -> TranscriptStyle {
         switch role {
-        case .person: TranscriptStyle(shape: .line, type: TypeScale.monoM, prefix: "> ")
+        case .person: TranscriptStyle(shape: .line, type: TypeScale.monoM, prefix: "$ ")
         case .coach: TranscriptStyle(shape: .line, type: TypeScale.monoM, typedMs: 6)
         case .working: TranscriptStyle(shape: .line, type: TypeScale.monoM, ink: .muted)
         case .action: TranscriptStyle(shape: .outline, type: TypeScale.monoM)

@@ -378,7 +378,7 @@ struct NeonTransitionLayer: View {
                 strip.draw(page, at: CGPoint(x: x, y: 0), anchor: .topLeading)
             }
             let edge = way < 0 ? size.width + x : x
-            let split = 3 + 9 * calm
+            let split = (3 + 9 * calm) * min(1, k * 8)
             lit.fill(Path(CGRect(x: edge - split, y: band.y, width: split, height: band.h)), with: .color(Self.red.opacity(0.75 * calm)))
             lit.fill(Path(CGRect(x: edge, y: band.y, width: split, height: band.h)), with: .color(NeonInk.cyan.color.opacity(0.75 * calm)))
         }

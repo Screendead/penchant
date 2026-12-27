@@ -21,14 +21,17 @@ public struct TranscriptLine: View {
     let words: String
     let role: TranscriptRole
     let status: TranscriptStatus?
+    let time: String?
     @Environment(\.look) private var look
     @Environment(\.ambientTime) private var fixed
     @State private var typedFrom: Date?
 
-    public init(_ words: String, role: TranscriptRole, status: TranscriptStatus? = nil) {
+    /// `time` stands before the line where the thread is a session.
+    public init(_ words: String, role: TranscriptRole, status: TranscriptStatus? = nil, time: String? = nil) {
         self.words = words
         self.role = role
         self.status = status
+        self.time = time
     }
 
     public var body: some View {
@@ -114,8 +117,103 @@ public struct TranscriptLine: View {
         let prompt = Text(verbatim: style.prefix).foregroundStyle(look.palette.accent.color)
         let spin = Text(verbatim: lead.map { $0 + " " } ?? "").foregroundStyle(look.palette.accent.color)
         let mark = Text(verbatim: tag.map { $0.text + " " } ?? "").foregroundStyle(tag?.color ?? .clear)
+        let session = look.skin.session
         let said = Text(verbatim: String(words.prefix(count)))
-        return Text("\(prompt)\(spin)\(mark)\(said)").type(style.type, style.ink)
+            .foregroundStyle(session && role == .person ? TermAnsi.brightWhite.color : look.color(style.ink))
+        let stamp = Text(verbatim: session ? time.map { $0 + " " } ?? "" : "").foregroundStyle(look.palette.muted.color)
+        return Text("\(stamp)\(prompt)\(spin)\(mark)\(said)").type(style.type, style.ink)
+    }
+}
+
+/// Who a reply is from and when, where the thread is a session; nothing elsewhere.
+public struct TranscriptHeader: View {
+    let who: String
+    let time: String
+    @Environment(\.look) private var look
+
+    public init(who: String, time: String) {
+        self.who = who
+        self.time = time
+    }
+
+    public var body: some View {
+        if look.skin.session {
+            Text("\(Text(verbatim: time + " ").foregroundStyle(look.palette.muted.color))\(Text(verbatim: who).foregroundStyle(TermAnsi.magenta.color))")
+                .type(TypeScale.monoM)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A day's mark across a session: `-- Today ------`.
+public struct TranscriptRule: View {
+    let words: String
+    @Environment(\.look) private var look
+
+    public init(_ words: String) { self.words = words }
+
+    public var body: some View {
+        if look.skin.session {
+            HStack(spacing: Space.xs) {
+                look.palette.muted.color.opacity(0.5).frame(width: 14, height: 1)
+                Text(words).type(TypeScale.monoM, .muted).fixedSize()
+                look.palette.muted.color.opacity(0.5).frame(height: 1)
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Set over the coach's thread, where a session writes its buttons as words in brackets.
+    @Entry public var inTranscript = false
+}
+
+/// `[undo]`: a word that acts, in a session.
+struct BracketWord: View {
+    let title: String
+    let ink: Color?
+    @Environment(\.look) private var look
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Text(verbatim: "[\(title.lowercased())]").font(look.font(TypeScale.monoM.weighing(700)))
+            .foregroundStyle(enabled ? ink ?? TermAnsi.cyan.color : look.palette.muted.color)
+            .multilineTextAlignment(.leading)
+            .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+}
+
+struct TranscriptCard: ViewModifier {
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        if look.skin.session { content } else { content.padding(.horizontal, Space.l).padding(.vertical, Space.xs).card() }
+    }
+}
+
+extension View {
+    /// The card a reply's changes stand on; a session prints them as lines.
+    public func transcriptCard() -> some View { modifier(TranscriptCard()) }
+}
+
+/// The mark before a done change: the session's tag, or `mark`.
+public struct StatusMark<Mark: View>: View {
+    let status: TranscriptStatus
+    let mark: Mark
+    @Environment(\.look) private var look
+
+    public init(_ status: TranscriptStatus, @ViewBuilder mark: () -> Mark) {
+        self.status = status
+        self.mark = mark()
+    }
+
+    public var body: some View {
+        if look.skin.session, let tag = (look.skin as? any TranscriptMarks)?.statusTag(status, look: look) {
+            Text(verbatim: tag.text).font(look.font(TypeScale.monoM.weighing(700))).foregroundStyle(tag.color).fixedSize()
+        } else {
+            mark
+        }
     }
 }
 

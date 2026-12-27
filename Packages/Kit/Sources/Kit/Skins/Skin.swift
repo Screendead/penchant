@@ -117,6 +117,9 @@ public struct SkinBead: Sendable, Hashable {
     /// `leaving` is the window as the theme before drew it, for `themeChosen`.
     func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors, leaving: Image?) -> AnyView?
     func transcript(_ role: TranscriptRole) -> TranscriptStyle
+    /// Whether the coach's thread is a terminal session: a time and a prompt before what is typed, plain lines for what
+    /// comes back, and what acts in brackets.
+    var session: Bool { get }
     /// The edge of a line of the thread that has one, in its bounds; nil: a plain hairline.
     func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView?
     /// A section's heading in the theme's own words and inks; nil: small muted words. `closes` is false where the text
@@ -185,6 +188,7 @@ extension Skin {
         case .action: TranscriptStyle(shape: .outline, type: TypeScale.label)
         }
     }
+    public var session: Bool { false }
     public func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView? { nil }
     public func heading(_ words: String, closes: Bool) -> Text? { nil }
     public func placeWords(_ name: String, index: Int, on: Bool) -> String? { nil }

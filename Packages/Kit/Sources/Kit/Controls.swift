@@ -39,6 +39,7 @@ public struct SecondButton: View {
     let action: () -> Void
     @Environment(\.look) private var look
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.inTranscript) private var inTranscript
 
     public init(_ title: String, ink: Ink = .text, wide: Bool = true, action: @escaping () -> Void) {
         self.title = title
@@ -48,8 +49,16 @@ public struct SecondButton: View {
     }
 
     public var body: some View {
+        if inTranscript, look.skin.session {
+            Button(action: action) { BracketWord(title: title, ink: nil) }.buttonStyle(SkinPress(.glyph))
+        } else {
+            pill
+        }
+    }
+
+    private var pill: some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
+        return Button(action: action) {
             Text(title)
                 .buttonWords(ink)
                 .multilineTextAlignment(.center)
@@ -76,6 +85,10 @@ public struct QuietButton: View {
     let title: String
     let ink: Ink
     let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.inTranscript) private var inTranscript
+
+    private var bracketed: Bool { inTranscript && look.skin.session }
 
     public init(_ title: String, ink: Ink = .text, action: @escaping () -> Void) {
         self.title = title
@@ -84,10 +97,15 @@ public struct QuietButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
-            Text(title).buttonWords(ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+        if bracketed {
+            Button(action: action) { BracketWord(title: title, ink: ink == .danger ? look.palette.danger.color : nil) }
+                .buttonStyle(SkinPress(.glyph))
+        } else {
+            Button(action: action) {
+                Text(title).buttonWords(ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            }
+            .buttonStyle(SkinPress(.quietButton))
         }
-        .buttonStyle(SkinPress(.quietButton))
     }
 }
 
@@ -394,7 +412,11 @@ public struct ChoiceChip: View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
         Button(action: action) {
             HStack(spacing: Space.xs) {
-                if let slot { HabitDot(slot: slot, diameter: 10) }
+                if let slot {
+                    HabitDot(slot: slot, diameter: 10)
+                        // A bead's hue is lost on the accent: it keeps the theme's dark or light round it.
+                        .background { if on { look.dot.fill(look.palette.onAccent.color).padding(-2) } }
+                }
                 Text(title).buttonWords(on ? .onAccent : .text)
             }
                 .padding(.horizontal, tight ? Space.s : Space.m)
@@ -491,12 +513,20 @@ public struct AdaptiveRow<Content: View>: View {
 /// theme's own way: ink in Paper, a lit block in Terminal, a cyan tube in Neon.
 public struct UndoBar: View {
     let message: String
+    let undoTitle: String
     let ask: (title: String, action: () -> Void)?
     let undo: (() -> Void)?
+    let since: Date?
     @Environment(\.look) private var look
 
     /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
-    public init(_ message: String, ask: (title: String, action: () -> Void)? = nil, undo: (() -> Void)?) {
+    /// `since` is when the time to undo began, for a bar that has moved.
+    public init(
+        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, since: Date? = nil,
+        undo: (() -> Void)?
+    ) {
+        self.undoTitle = undoTitle
+        self.since = since
         self.message = message
         self.ask = ask
         self.undo = undo
@@ -519,7 +549,7 @@ public struct UndoBar: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let undo { UndoButton(ink: ink, action: undo) }
+            if let undo { UndoButton(title: undoTitle, ink: ink, since: since, action: undo) }
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
@@ -533,7 +563,9 @@ public struct UndoBar: View {
 
 /// Undo in a pill, with a ring that empties over the time it can still be pressed.
 private struct UndoButton: View {
+    let title: String
     let ink: Color
+    let since: Date?
     let action: () -> Void
     @Environment(\.look) private var look
     @Environment(\.ambientTime) private var fixed
@@ -547,7 +579,7 @@ private struct UndoButton: View {
                     .overlay { Circle().trim(from: 0, to: left).stroke(ink, lineWidth: 2.2).rotationEffect(.degrees(-90)) }
                     .frame(width: 18, height: 18)
                     .accessibilityHidden(true)
-                Text("Undo").font(look.font(TypeScale.label)).foregroundStyle(ink)
+                Text(title).font(look.font(TypeScale.label)).foregroundStyle(ink)
                     .textCase(look.faces.upperCaseLabels ? .uppercase : nil).fixedSize()
             }
             .padding(.leading, Space.s)
@@ -559,7 +591,10 @@ private struct UndoButton: View {
         .buttonStyle(SkinPress(.glyph))
         .onAppear {
             guard fixed == nil else { return }
-            withAnimation(.linear(duration: Double(Durations.undoWindow) / 1000)) { left = 0 }
+            let whole = Double(Durations.undoWindow) / 1000
+            let remains = max(0, whole - (since.map { Date().timeIntervalSince($0) } ?? 0))
+            left = remains / whole
+            withAnimation(.linear(duration: remains)) { left = 0 }
         }
     }
 }

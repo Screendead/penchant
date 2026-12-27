@@ -106,6 +106,11 @@ extension TypeStyle {
             face: face, weight: weight, size: size * factor, line: line * factor, tracking: tracking * factor,
             relativeTo: relativeTo, grows: grows)
     }
+
+    /// The same step in another weight.
+    public func weighing(_ weight: Int) -> TypeStyle {
+        TypeStyle(face: face, weight: weight, size: size, line: line, tracking: tracking, relativeTo: relativeTo, grows: grows)
+    }
 }
 
 /// The faces a theme sets text in. Terminal sets every role in one monospace face.
