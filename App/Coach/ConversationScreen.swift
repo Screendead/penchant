@@ -303,12 +303,13 @@ private struct QuickReplies: View {
             .padding(.horizontal, Space.gutter)
         }
         .scrollIndicators(.hidden)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
         .accessibilityIdentifier("coach.quick")
     }
 
     private func chip(_ label: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(SkinPress(.chip))
     }
 }
 

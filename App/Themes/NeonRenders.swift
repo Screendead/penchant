@@ -74,7 +74,7 @@ enum NeonRenders {
             },
         ]
         let borrowed: [(String, String)] = [
-            ("neon-today-logged", "today-logged"), ("neon-coach-thread", "coach-saved"), ("neon-needs", "needs"),
+            ("neon-today-logged", "today-logged"), ("neon-coach-thread", "coach-saved"), ("neon-coach-counted", "coach-counted-once"), ("neon-needs", "needs"),
             ("neon-log", "log"), ("neon-log-habit", "log-habit-wine"), ("neon-habit", "habit-wine"),
             ("neon-settings", "settings"), ("neon-appearance", "settings-appearance"), ("neon-sign-in", "sign-in"),
             ("neon-review", "words-claude-review"),

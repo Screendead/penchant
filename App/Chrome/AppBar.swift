@@ -157,7 +157,8 @@ extension UndoBar {
     /// What just changed: its words with Undo, and under them, where an entry was logged, "What was going on?".
     init(offer: UndoOffer, _ navigator: Navigator, _ journal: JournalModel) {
         self.init(
-            offer.words, ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) },
+            offer.coachHas.map { "\(offer.words) Your coach has one at \(journal.timeWords($0))." } ?? offer.words,
+            undoTitle: offer.coachHas == nil ? "Undo" : "Same one", ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) },
             since: journal.offerSince, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
     }
 }

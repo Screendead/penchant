@@ -16,6 +16,17 @@ enum CoachRenders {
                         loggedReceipt("Coffee · 2 cups · \(clock(journal))\nToday: 2 → 4 cups")),
                 ]) { CoachShell() }
             },
+            RenderCase("coach-counted-once", seed: .switchBuild, prepare: logCoffee) { journal in
+                Seeded([
+                    .person("the coffee was a flat white with oat milk"),
+                    .coach(
+                        CoachBlock(.text("About 120 kcal and 130 mg of caffeine.")),
+                        loggedReceipt("Coffee · 1 cup · \(clock(journal))"),
+                        CoachBlock(.confirm(.action(ActionProposal(
+                            action: ProposedAction(tool: "meal.log", input: .object([:])),
+                            line: "Counted once. You logged it at \(clock(journal)).", button: ActionProposal.another))))),
+                ]) { CoachShell() }
+            },
             RenderCase("coach-mood-number", prepare: logCoffee) { journal in
                 Seeded([
                     .person("two coffees and a 7 for mood", spoken: true),
