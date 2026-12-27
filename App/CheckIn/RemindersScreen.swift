@@ -38,6 +38,10 @@ struct RemindersScreen: View {
                 if permission == .denied && !allOff {
                     LinkRow("Notifications are off for Penchant", value: "iPhone Settings") { openSystemSettings() }
                 }
+                // Settings come back with a phone's backup and iOS's permission does not.
+                if permission == .notAsked && settings.checkInPace != .off {
+                    LinkRow("Notifications are off for Penchant", value: "Turn on") { askPermission() }
+                }
             }
             RowGroup {
                 LinkRow("Check-ins on this iPhone", value: paceWords) { editing = .pace }
@@ -192,9 +196,8 @@ struct RemindersScreen: View {
     }
 
     private func setPace(_ pace: CheckInPace) {
-        let wasOff = settings.checkInPace == .off
         change([.checkInPace: .name(pace.rawValue)], pace == .off ? "Check-ins off." : "Check-ins \(paceWords(pace).lowercased()).")
-        if wasOff && pace != .off { askPermission() }
+        if pace != .off { askPermission() }
     }
 
     /// At the first yes, never at launch.

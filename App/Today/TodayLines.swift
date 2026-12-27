@@ -46,11 +46,11 @@ struct MoodDayLine: View {
                 if recent.isEmpty {
                     Text("How you\u{2019}ve felt").type(TypeScale.bodyS, .muted)
                 } else {
-                    WordFlow(spacing: Space.xs) {
-                        ForEach(recent, id: \.mood.id) { item($0.mood, $0.log) }
-                        if logs.count > recent.count { Text("+\(logs.count - recent.count)").type(TypeScale.bodyS, .muted) }
+                    // On one line, centred, while it fits; wrapped when it does not.
+                    ViewThatFits(in: .horizontal) {
+                        flow(recent, of: logs.count).fixedSize()
+                        flow(recent, of: logs.count)
                     }
-                    .fixedSize()
                 }
                 Image(systemName: "chevron.right").type(TypeScale.bodyS, .muted).accessibilityHidden(true)
             }
@@ -63,6 +63,13 @@ struct MoodDayLine: View {
         .accessibilityLabel(logs.isEmpty ? "How you\u{2019}ve felt" : logs.map { says($0.mood, $0.log) }.joined(separator: ", "))
         .accessibilityHint("Opens your mood history")
         .accessibilityAddTraits(.isButton)
+    }
+
+    private func flow(_ recent: ArraySlice<(mood: Mood, log: MoodLog)>, of count: Int) -> some View {
+        WordFlow(spacing: Space.xs) {
+            ForEach(recent, id: \.mood.id) { item($0.mood, $0.log) }
+            if count > recent.count { Text("+\(count - recent.count)").type(TypeScale.bodyS, .muted) }
+        }
     }
 
     private func when(_ mood: Mood, _ log: MoodLog) -> String { log.span == .today ? "Overall" : journal.timeWords(mood.createdAt.date) }
