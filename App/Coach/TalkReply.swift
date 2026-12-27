@@ -18,6 +18,8 @@ import Store
         let journal = context.journal
         guard let reply else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         var out: [CoachBlock] = []
+        // The bar of something they did themselves stays up; the changes made here have their Undo in the reply.
+        let theirs = journal.offer?.id
         let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !prose.isEmpty { out.append(CoachBlock(.text(prose))) }
         for wire in reply.blocks {
@@ -84,7 +86,7 @@ import Store
                         label: MealPlanning.label(day, slots: inputs.map(\.slot), journal: journal),
                         target: .flow(.planDay(id: MealPlanning.hold(.day(day, inputs)))), button: true)))
         }
-        journal.dismissOffer()
+        if journal.offer?.id != theirs { journal.dismissOffer() }
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
