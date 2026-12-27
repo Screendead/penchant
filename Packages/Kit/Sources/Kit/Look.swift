@@ -31,6 +31,12 @@ public struct Look: Sendable {
 
     public func corner(_ radius: CGFloat) -> CGFloat { theme.corner(radius) }
 
+    /// A ground that stands off the page where the theme raises its cards: light Paper's soft shadow under it.
+    @MainActor public func raised(_ ground: RGBA) -> AnyShapeStyle {
+        guard skin.raises(self) else { return AnyShapeStyle(ground.color) }
+        return AnyShapeStyle(ground.color.shadow(.drop(color: palette.text.color.opacity(0.07), radius: 4, y: 2)))
+    }
+
     public func color(_ ink: Ink) -> Color {
         switch ink {
         case .text: palette.text.color
@@ -109,6 +115,15 @@ struct Typed: ViewModifier {
     static let headings: Set<TypeStyle> = [TypeScale.displayXL, TypeScale.displayL, TypeScale.displayM]
 }
 
+struct ButtonWords: ViewModifier {
+    let ink: Ink
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.type(TypeScale.label, ink).textCase(look.faces.upperCaseLabels ? .uppercase : nil)
+    }
+}
+
 struct Changes<V: Equatable>: ViewModifier {
     let value: V
     let curve: MotionCurve
@@ -148,6 +163,9 @@ extension View {
 
     /// Sets text in a step of the type scale, in one of the ink roles.
     public func type(_ style: TypeStyle, _ ink: Ink = .text) -> some View { modifier(Typed(style: style, ink: ink)) }
+
+    /// Words on a button or a chip: `label`, in capitals where the theme writes them so.
+    public func buttonWords(_ ink: Ink = .text) -> some View { modifier(ButtonWords(ink: ink)) }
 
     /// Animates a change of `value` with the theme's motion, or the 150 ms fade under Reduce Motion.
     public func changes<V: Equatable>(

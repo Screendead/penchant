@@ -23,7 +23,7 @@ struct BottomChrome: View {
                     }
                     AppBar()
                 }
-                .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
+                .background(look.palette.surface.color.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { LineRule() }
                 .skinned(.bar)
             }
@@ -135,8 +135,9 @@ private struct CoachField: View {
             }
         }
         .padding(.trailing, Space.xxs)
-        .background(look.palette.surface.color, in: shape)
-        .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5))
+        .background(look.palette.bg.color, in: shape)
+        .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5) } }
+        .skinned(.field)
     }
 
     private func glyph(_ glyph: AppGlyph, says: String, id: String, action: @escaping () -> Void) -> some View {
@@ -195,42 +196,99 @@ private struct OfferField: View {
     }
 }
 
-/// The bar: Today, History, and Training and Food for people who chose them, as icons shared evenly across the
-/// window.
+/// The bar: Today, History, and Training and Food for people who chose them, shared evenly across the window. Each is
+/// its icon over its name, or the theme's own writing of it, and the one shown stands in what the theme lights it with.
 struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
+    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 0) {
-            place(.today, .today) { app.home() }
-            place(.history, .history) { navigator.show(.history) }
-            if journal.chosen.contains(.training) { place(.training, .training) { navigator.show(.training) } }
-            if journal.chosen.contains(.food) { place(.food, .food) { navigator.show(.food) } }
+            ForEach(Array(places.enumerated()), id: \.element) { index, place in
+                let on = navigator.place == place
+                Button { open(place) } label: {
+                    PlaceFace(place: place, index: index, on: on, pill: pill)
+                }
+                .buttonStyle(SkinPress(on ? .placeOn : .place))
+                .environment(\.skinSeed, index)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(place.name)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("bar.\(place.rawValue)")
+                .accessibilityShowsLargeContentViewer {
+                    AppIcon(place.glyph, on: on, size: Sizes.hitTarget)
+                    Text(place.name)
+                }
+            }
         }
-        .frame(height: Sizes.tabBar)
-        .padding(.horizontal, Space.xs)
+        .padding(.horizontal, Space.xxs + 2)
+        .padding(.top, Space.xxs)
+        .animation(look.change(milliseconds: Durations.placeSwitch), value: navigator.place)
     }
 
-    private func place(_ place: Place, _ glyph: AppGlyph, action: @escaping () -> Void) -> some View {
-        let here = navigator.place == place
-        return Button(action: action) {
-            AppIcon(glyph, on: here)
-                .foregroundStyle(here ? look.palette.text.color : look.palette.muted.color)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(place.name)
-        .accessibilityAddTraits(here ? .isSelected : [])
-        .accessibilityIdentifier("bar.\(place.rawValue)")
-        .accessibilityShowsLargeContentViewer {
-            AppIcon(glyph, on: here, size: Sizes.hitTarget)
-            Text(place.name)
+    private var places: [Place] {
+        [.today, .history] + (journal.chosen.contains(.training) ? [.training] : []) + (journal.chosen.contains(.food) ? [.food] : [])
+    }
+
+    private func open(_ place: Place) {
+        if place == .today { app.home() } else { navigator.show(place) }
+    }
+}
+
+extension Place {
+    fileprivate var glyph: AppGlyph {
+        switch self {
+        case .today: .today
+        case .history: .history
+        case .training: .training
+        case .food: .food
         }
     }
+}
+
+private struct PlaceFace: View {
+    let place: Place
+    let index: Int
+    let on: Bool
+    let pill: Namespace.ID
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Group {
+            if let words = look.skin.placeWords(place.name, index: index, on: on) {
+                Text(words).type(Self.name, on ? .onAccent : .text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, Space.xs)
+                    .frame(minHeight: Space.xl)
+                    .background { if on { look.palette.accent.color.matchedGeometryEffect(id: "place", in: pill) } }
+                    .frame(maxWidth: .infinity)
+                    .background(look.palette.accent.color.opacity(0.13))
+            } else {
+                VStack(spacing: 3) {
+                    AppIcon(place.glyph, on: on, size: 22)
+                        .frame(width: 52, height: Space.xxl)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: look.corner(Radius.pill)).fill(look.palette.surface2.color)
+                                    .matchedGeometryEffect(id: "place", in: pill)
+                            }
+                        }
+                    Text(place.name).type(Self.name, on ? .text : .muted).fontWeight(on ? .bold : nil).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(look.color(on ? .text : .muted))
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.vertical, Space.xxs + 2)
+        .frame(maxWidth: .infinity, minHeight: Sizes.tabBar)
+        .contentShape(Rectangle())
+    }
+
+    static let name = TypeScale.label.scaled(0.8)
 }
 
 struct LineRule: View {

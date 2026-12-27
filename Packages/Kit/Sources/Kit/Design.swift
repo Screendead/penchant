@@ -115,7 +115,6 @@ public struct FaceSet: Sendable, Hashable {
     public let mono: String
     /// Size multiplier, so a line holds the same characters whichever face is present.
     public let scale: CGFloat
-    public let heaviest: Int
     public let upperCaseLabels: Bool
 
     public func name(_ role: FaceRole) -> String {
@@ -127,13 +126,13 @@ public struct FaceSet: Sendable, Hashable {
     }
 
     public static let redHat = FaceSet(
-        display: Faces.display, text: Faces.text, mono: Faces.mono, scale: 1, heaviest: 900, upperCaseLabels: false)
+        display: Faces.display, text: Faces.text, mono: Faces.mono, scale: 1, upperCaseLabels: false)
 
-    /// Terminal's faces: one face in every role, sized so a line holds what a `terminalScaleCell` cell would. It has
-    /// one weight, so Terminal's hierarchy is size, ink and glow.
+    /// Terminal's faces: one face in every role, sized so a line holds what a `terminalScaleCell` cell would. Its
+    /// weights are drawn by `tools/embolden-3270.py`.
     public static let terminal = FaceSet(
         display: Faces.terminal, text: Faces.terminal, mono: Faces.terminal,
-        scale: Faces.terminalScaleCell / Faces.terminalCell, heaviest: Faces.terminalHeaviest, upperCaseLabels: true)
+        scale: Faces.terminalScaleCell / Faces.terminalCell, upperCaseLabels: true)
 }
 
 public enum FontProbe {
@@ -155,12 +154,32 @@ extension MotionCurve {
 extension Font {
     /// `style` in `faces`, growing with Dynamic Type from its text style unless it sits in fixed geometry.
     public static func kit(_ style: TypeStyle, faces: FaceSet = .redHat) -> Font {
-        let name = faces.name(style.face)
+        let family = faces.name(style.face)
         let size = style.size * faces.scale
-        let base: Font =
+        func font(_ name: String) -> Font {
             style.grows ? .custom(name, size: size, relativeTo: style.relativeTo) : .custom(name, fixedSize: size)
-        return base.weight(Font.Weight(css: min(style.weight, faces.heaviest))).monospacedDigit()
+        }
+        if let cut = Cuts.named[family]?[style.weight] { return font(cut).monospacedDigit() }
+        return font(family).weight(Font.Weight(css: style.weight)).monospacedDigit()
     }
+}
+
+/// Each bundled family's cuts by the name CoreText knows them under. Asked for by weight, a family gives the nearest cut
+/// by the system's own scale, which takes black for Red Hat's extra bold.
+private enum Cuts {
+    /// Made at the first use, after `Fonts.register`; empty for a family that is not registered.
+    static let named: [String: [Int: String]] = {
+        let words = [300: "_Light", 400: "", 500: "_Medium", 600: "_SemiBold", 700: "_Bold", 800: "_ExtraBold", 900: "_Black"]
+        // On a dark ground 3270's own regular is too faint for reading.
+        var all = [Faces.terminal: words.mapValues { _ in "3270-Medium" }]
+        all[Faces.terminal]?.merge([500: "SemiBold", 600: "Bold", 700: "Bold", 800: "Black", 900: "Black"].mapValues { "3270-" + $0 }) { $1 }
+        for family in [Faces.display, Faces.text, Faces.mono] {
+            all[family] = words.mapValues { family.filter { $0 != " " } + "-Regular" + $0 }
+        }
+        return all.mapValues { cuts in
+            cuts.filter { CTFontCopyPostScriptName(CTFontCreateWithName($0.value as CFString, 12, nil)) as String == $0.value }
+        }
+    }()
 }
 
 extension Font.Weight {

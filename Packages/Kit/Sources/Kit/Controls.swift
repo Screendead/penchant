@@ -16,8 +16,7 @@ public struct PrimaryButton: View {
     public var body: some View {
         Button(action: action) {
             Text(title)
-                .type(TypeScale.label, .onAccent)
-                .textCase(look.faces.upperCaseLabels ? .uppercase : nil)
+                .buttonWords(.onAccent)
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
                 .padding(.horizontal, Space.l)
                 .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
@@ -28,13 +27,53 @@ public struct PrimaryButton: View {
     }
 }
 
-/// An underlined text button: a page's one secondary, a way out, Undo.
+/// The outlined button beside or under a page's filled one: Skip, Move a session. `wide` fills the width it is given.
+public struct SecondButton: View {
+    let title: String
+    let ink: Ink
+    let wide: Bool
+    let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.isEnabled) private var enabled
+
+    public init(_ title: String, ink: Ink = .text, wide: Bool = true, action: @escaping () -> Void) {
+        self.title = title
+        self.ink = ink
+        self.wide = wide
+        self.action = action
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        Button(action: action) {
+            Text(title)
+                .buttonWords(ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: Sizes.pillHeight)
+                .padding(.horizontal, Space.xl)
+                .background {
+                    // A skin's backdrop is a picture: the page's dark stands behind the words.
+                    if look.skin.drawsEdge(.secondButton) { shape.fill(look.palette.bg.color.opacity(0.85)) }
+                }
+                .overlay {
+                    if !look.skin.drawsEdge(.secondButton) {
+                        shape.strokeBorder(ink == .danger ? look.palette.danger.color : look.palette.outline.color, lineWidth: 1.5)
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(SkinPress(.secondButton))
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+/// Words that act, with no edge of their own: a way out, Cancel, Undo.
 public struct QuietButton: View {
     let title: String
     let ink: Ink
     let action: () -> Void
 
-    public init(_ title: String, ink: Ink = .muted, action: @escaping () -> Void) {
+    public init(_ title: String, ink: Ink = .text, action: @escaping () -> Void) {
         self.title = title
         self.ink = ink
         self.action = action
@@ -42,7 +81,7 @@ public struct QuietButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Text(title).underline().type(TypeScale.body, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            Text(title).buttonWords(ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(SkinPress(.quietButton))
     }
@@ -68,9 +107,9 @@ public struct RoundButton: View {
     public var body: some View {
         Button(action: action) {
             CircleFit(diameter: diameter) {
-                Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
+                Text(label).buttonWords().lineLimit(1).fixedSize().padding(Space.xs)
             }
-            .background(look.palette.surface.color, in: ring)
+            .background(look.raised(look.palette.surface), in: ring)
             .overlay { if !look.skin.drawsEdge(.roundButton) { ring.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
@@ -99,25 +138,17 @@ extension Look {
     public var dot: RoundOrSquare { RoundOrSquare(square: theme.square) }
 }
 
-/// Back at a page's top left: a bare chevron, the theme's where the app supplies one.
+/// Back at a page's top left, the theme's chevron where the app supplies one.
 public struct BackButton: View {
     let action: () -> Void
-    @Environment(\.look) private var look
     @Environment(\.kitGlyph) private var glyph
 
     public init(action: @escaping () -> Void) { self.action = action }
 
     public var body: some View {
-        Button(action: action) {
-            Group {
-                if let glyph { glyph(.back, Sizes.tabIcon) } else { Text("\u{2039}").type(TypeScale.monoL, .muted) }
-            }
-            .foregroundStyle(look.palette.muted.color)
-            .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading)
-            .contentShape(Rectangle())
+        GlyphButton(says: "Back", action: action) {
+            if let glyph { glyph(.back, Sizes.tabIcon - Space.xxs) } else { Text("\u{2039}").type(TypeScale.monoL) }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back")
     }
 }
 
@@ -312,14 +343,52 @@ public struct Chip: View {
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
             .overlay {
                 if !look.skin.drawsEdge(.chip) {
-                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.line.color, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1.5)
                 }
             }
             .skinned(.chip)
     }
 }
 
-/// One row leading on: a bold title, an optional value, a chevron, a hairline under it. `lead` sits before the
+/// One of a few choices on its own chip: filled when on, outlined when not.
+public struct ChoiceChip: View {
+    let title: String
+    let on: Bool
+    let slot: Int?
+    let tight: Bool
+    let action: () -> Void
+    @Environment(\.look) private var look
+
+    /// `slot` leads with that habit's bead. `tight` is for four to a line.
+    public init(_ title: String, on: Bool, slot: Int? = nil, tight: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.on = on
+        self.slot = slot
+        self.tight = tight
+        self.action = action
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                if let slot { HabitDot(slot: slot, diameter: 10) }
+                Text(title).buttonWords(on ? .onAccent : .text)
+            }
+                .padding(.horizontal, tight ? Space.s : Space.m)
+                .frame(minHeight: Sizes.hitTarget)
+                .background(on ? look.palette.accent.color : look.palette.surface.color, in: shape)
+                .overlay {
+                    if !on, !look.skin.drawsEdge(.chip) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5) }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(SkinPress(on ? .chipOn : .chip))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// One row leading on: a title, an optional value, a chevron. `lead` sits before the
 /// title in the mono face, as an entry's time.
 public struct LinkRow: View {
     let title: String
@@ -347,7 +416,7 @@ public struct LinkRow: View {
             HStack(spacing: Space.s) {
                 AdaptiveRow(spacing: Space.s) {
                     if let lead { Text(lead).type(TypeScale.monoM, .muted) }
-                    Text(title).type(TypeScale.rowTitle, ink).multilineTextAlignment(.leading)
+                    Text(title).type(TypeScale.cardRow, ink).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if let value {
                         Text(Self.breakable(value)).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
@@ -362,11 +431,10 @@ public struct LinkRow: View {
                 }
             }
             .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
         }
-        .buttonStyle(SkinPress(.linkRow))
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowPress()
+        .rowRule()
     }
 
     /// An email has no spaces, so at large text it broke mid-word; zero-width spaces let it break after the "@"

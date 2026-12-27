@@ -6,11 +6,35 @@ import SwiftUI
 
 /// The parts of the kit a skin may draw chrome for.
 public enum SkinPart: String, Sendable, Hashable, CaseIterable {
-    case primaryButton, quietButton, roundButton, logButton, choiceRow, field, chip, linkRow, undoBar, bar
+    case primaryButton, secondButton, quietButton, roundButton, glyph, logButton
+    case choiceRow, field, linkRow, undoBar
+    /// A card that is itself a button.
+    case card
+    /// A choice among a few, and the one chosen: a chip on its own, or a stretch of `Segments`' track.
+    case chip, chipOn, segment, segmentOn
+    /// The bar under every place, and in it a place and the one shown.
+    case bar, place, placeOn
 }
 
 /// One-off overlays a skin may play.
 public enum SkinMoment: String, Sendable, Hashable, CaseIterable { case launch, themeChosen, entrySaved }
+
+/// A bar's figures, each a share of its width.
+public struct SkinMeter: Sendable, Hashable {
+    public var share: Double
+    /// A stretch to aim for, as a goal's range.
+    public var window: ClosedRange<Double>?
+    /// A second share, as a tick.
+    public var mark: Double?
+    public var ink: Color
+
+    public init(share: Double, window: ClosedRange<Double>? = nil, mark: Double? = nil, ink: Color) {
+        self.share = share
+        self.window = window
+        self.mark = mark
+        self.ink = ink
+    }
+}
 
 public enum TranscriptRole: String, Sendable, Hashable, CaseIterable { case person, coach, working, action }
 
@@ -92,6 +116,15 @@ public struct SkinBead: Sendable, Hashable {
     /// `anchors` are the places on screen a moment may draw between, as Neon's laser from the Log button to the ring.
     func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
     func transcript(_ role: TranscriptRole) -> TranscriptStyle
+    /// A section's heading in the theme's own words and inks; nil: small muted words. `closes` is false where the text
+    /// is too large for a rule after the words.
+    func heading(_ words: String, closes: Bool) -> Text?
+    /// A place in the bar written out instead of drawn as an icon over its name.
+    func placeWords(_ name: String, index: Int, on: Bool) -> String?
+    /// A bar filled to a share of its width, in the theme's own drawing; nil: a plain rounded bar.
+    func meter(_ meter: SkinMeter, look: Look) -> AnyView?
+    /// Whether cards and round buttons stand off the page on a soft shadow.
+    func raises(_ look: Look) -> Bool
 
     /// Seconds a press effect plays after the release (it plays while held too); 0 has none. Under Reduce Motion no
     /// press effect plays.
@@ -138,6 +171,10 @@ extension Skin {
         case .action: TranscriptStyle(shape: .outline, type: TypeScale.label)
         }
     }
+    public func heading(_ words: String, closes: Bool) -> Text? { nil }
+    public func placeWords(_ name: String, index: Int, on: Bool) -> String? { nil }
+    public func meter(_ meter: SkinMeter, look: Look) -> AnyView? { nil }
+    public func raises(_ look: Look) -> Bool { false }
     public var ambientRates: AmbientRates { .still }
     public func momentSpan(_ moment: SkinMoment) -> TimeInterval { 0 }
     public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? { nil }
@@ -157,6 +194,8 @@ extension Skin {
 /// Paper: tokens only.
 public struct PaperSkin: Skin {
     public init() {}
+
+    public func raises(_ look: Look) -> Bool { look.brightness == .light }
 }
 
 /// The skin for each theme id. Terminal's and Neon's are registered by whichever target can draw them: the app
@@ -268,6 +307,8 @@ extension Look {
 extension EnvironmentValues {
     /// A fixed time for every moving layer: renders and contact sheets set it, so a frame can be drawn alone.
     @Entry public var ambientTime: TimeInterval? = nil
+    /// Tells apart parts of one kind that move by chance: each place in the bar.
+    @Entry public var skinSeed = 0
 }
 
 /// Draws `content` at the ambient time: once under Reduce Motion or a fixed `ambientTime`, else at `rate` frames a

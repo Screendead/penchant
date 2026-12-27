@@ -31,6 +31,12 @@ struct TerminalSkin: Skin, TranscriptMarks {
         still.statusTag(status, look: look)
     }
 
+    func heading(_ words: String, closes: Bool) -> Text? { still.heading(words, closes: closes) }
+
+    func placeWords(_ name: String, index: Int, on: Bool) -> String? { still.placeWords(name, index: index, on: on) }
+
+    func meter(_ meter: SkinMeter, look: Look) -> AnyView? { still.meter(meter, look: look) }
+
     func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { still.headingGlow(style, look: look) }
 
     func chartLook(look: Look) -> ChartLook { still.chartLook(look: look) }
@@ -123,9 +129,9 @@ enum TermPress {
 
     static func kind(_ part: SkinPart) -> Kind {
         switch part {
-        case .primaryButton, .quietButton, .logButton: .control
-        case .roundButton, .chip: .small
-        case .choiceRow, .linkRow, .undoBar: .pane
+        case .primaryButton, .secondButton, .quietButton, .logButton: .control
+        case .roundButton, .glyph, .chip, .chipOn, .segment, .segmentOn, .place, .placeOn: .small
+        case .choiceRow, .linkRow, .card, .undoBar: .pane
         case .field, .bar: .none
         }
     }

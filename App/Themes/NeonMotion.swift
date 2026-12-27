@@ -40,7 +40,7 @@ enum NeonPress {
     /// Sparks fly from these, never from rows, chips or the bar.
     static func sparks(_ part: SkinPart) -> Bool {
         switch part {
-        case .primaryButton, .roundButton, .logButton, .quietButton, .undoBar: true
+        case .primaryButton, .secondButton, .roundButton, .glyph, .logButton, .quietButton, .undoBar: true
         default: false
         }
     }
@@ -192,6 +192,32 @@ enum NeonSparks {
             let r = 2.25 * (1 - 0.5 * k)
             context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(ink))
         }
+    }
+}
+
+/// An unlit sign's stutter: in two of every five 7 s windows, six 80 ms beats of dark and pink over the place.
+struct NeonStutter: View {
+    let t: TimeInterval
+    @Environment(\.skinSeed) private var seed
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let sign = Self.power(t, seed: Double(seed))
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
+        ZStack {
+            if sign < 0.4 { shape.fill(look.palette.surface.color.opacity(0.7 * (0.4 - sign) / 0.4)) }
+            if sign > 0.4 { shape.fill(NeonInk.pink.color.opacity(0.12 * (sign - 0.4) / 0.6)).blendMode(.plusLighter) }
+        }
+    }
+
+    /// 0.4 at rest, as the old sign's.
+    static func power(_ t: TimeInterval, seed: Double) -> Double {
+        let window = (t / 7).rounded(.down)
+        let key = window + seed * 13
+        guard NeonHash.unit(key, 41) <= 0.42 else { return 0.4 }
+        let k = t - window * 7 - (0.5 + NeonHash.unit(key, 43) * 5.5)
+        guard k >= 0, k < 0.48 else { return 0.4 }
+        return [0.06, 0.7, 0, 0.55, 0.1, 0.85][Int(k / 0.08)]
     }
 }
 

@@ -261,7 +261,7 @@ struct SkinPressBody<Label: View>: View {
     /// Buttons give under the finger; rows as wide as the page do not.
     private var gives: Bool {
         switch part {
-        case .primaryButton, .roundButton, .logButton: true
+        case .primaryButton, .secondButton, .roundButton, .logButton: true
         default: false
         }
     }
@@ -425,7 +425,7 @@ struct CardGround: ViewModifier {
         content
             .background {
                 // A skin's backdrop is a picture: a wash over it alone would let it through the words.
-                if slot == nil || look.skin.drawsCardEdge { shape.fill(look.palette.surface.color) }
+                if slot == nil || look.skin.drawsCardEdge { shape.fill(look.raised(look.palette.surface)) }
                 if let slot { shape.fill(look.habitFill(slot: slot).opacity(0.14)) }
             }
             .overlay {

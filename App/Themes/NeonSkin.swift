@@ -10,10 +10,12 @@ struct NeonSkin: Skin {
         NeonParts.chrome(part, pressed: pressed, look: look, glow: .blurred)
     }
 
-    func chromeRate(_ part: SkinPart) -> Double { part == .logButton ? 15 : 0 }
+    func chromeRate(_ part: SkinPart) -> Double { part == .logButton || part == .place ? 15 : 0 }
 
     func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? {
-        look.reduceMotion ? nil : AnyView(NeonGlint(t: t))
+        guard !look.reduceMotion else { return nil }
+        if part == .logButton { return AnyView(NeonGlint(t: t)) }
+        return look.dimFlashingLights ? nil : AnyView(NeonStutter(t: t))
     }
 
     func drawsEdge(_ part: SkinPart) -> Bool { NeonParts.drawsEdge(part) }
@@ -68,7 +70,7 @@ struct NeonSkin: Skin {
 
     func pressHaptic(_ part: SkinPart) -> Haptic? {
         switch part {
-        case .choiceRow, .linkRow, .chip: .neonRowPress
+        case .choiceRow, .linkRow, .card, .chip, .chipOn, .segment, .segmentOn, .place, .placeOn, .glyph: .neonRowPress
         case .field, .bar: nil
         default: .neonPress
         }

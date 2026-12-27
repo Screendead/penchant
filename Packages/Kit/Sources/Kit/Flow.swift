@@ -8,7 +8,7 @@ public struct FlowAction {
     public let action: () -> Void
 
     /// `ink` colours a quiet secondary or way out: `.danger` for one that deletes.
-    public init(_ title: String, enabled: Bool = true, ink: Ink = .muted, action: @escaping () -> Void) {
+    public init(_ title: String, enabled: Bool = true, ink: Ink = .text, action: @escaping () -> Void) {
         self.title = title
         self.enabled = enabled
         self.ink = ink
@@ -154,10 +154,10 @@ public struct FlowPage<Content: View>: View {
     }
 
     private var buttons: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Space.s) {
             if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
             if let secondary {
-                QuietButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
+                SecondButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
             }
         }
     }
