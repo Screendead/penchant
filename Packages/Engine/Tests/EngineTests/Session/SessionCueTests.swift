@@ -47,13 +47,15 @@ import Wire
         var heavy = plan()
         heavy.groups[0].blocks[0].kg = 20
         var run = SessionRun(id: "a", ref: nil, plan: heavy, startedAt: t0, hrMax: 180)
-        run.apply(.coach(reachable: true), at: t0)
+        run.apply(.coach(.open), at: t0)
         run.pass(at: t0 + 200)
         run.apply(.setDone(SetLog(step: 1, reps: 4, kg: 20)), at: t0 + 230)
-        #expect(run.breach?.askUntil != nil)
+        run.apply(.keepNumber, at: t0 + 231)
+        #expect(run.breach?.asking == true)
         heavy.groups[0].blocks[0].kg = 14
         run.apply(.revise(heavy), at: t0 + 233)
-        run.apply(.decide(.ease, restSeconds: nil), at: t0 + 233)
+        run.apply(.decide(.ease, why: "Lighter.", restSeconds: nil, edited: true), at: t0 + 233)
+        run.apply(.act, at: t0 + 233)
         run.apply(.next, at: t0 + 240)
         #expect(run.draft(run.step) == SetLog(step: 1, reps: 8, kg: 14))
         run.apply(.setDone(SetLog(step: 1, reps: 10, kg: 14)), at: t0 + 270)
@@ -147,18 +149,16 @@ import Wire
         #expect(breach(nil, bpm: 135) == .hrHigh)
     }
 
-    /// The stop ceiling goes to a wrist that judges beats, not the percentage a session stores.
-    @Test func aPersonsAnswerStandsOverTheCeiling() {
-        var hot = run()
-        hot.pass(at: t0 + 30)
-        hot.apply(.watchStop(bpm: 178), at: t0 + 40)
-        #expect(hot.breach == nil || hot.breach?.askUntil == nil)
-        var asked = run()
-        asked.coachReachable = true
-        asked.pass(at: t0 + 30)
-        asked.apply(.watchStop(bpm: 178), at: t0 + 40)
-        #expect(asked.breach?.askUntil != nil)
-        asked.apply(.answer(.carryOn), at: t0 + 45)
-        #expect(asked.breach == nil && !asked.finished && !asked.paused && asked.step == 0)
+    /// Over the stop ceiling nobody carries straight on, whatever the coach says.
+    @Test func aStopIsNeverWavedThrough() {
+        var run = run()
+        run.apply(.coach(.open), at: t0)
+        run.pass(at: t0 + 30)
+        run.apply(.watchStop(bpm: 178), at: t0 + 40)
+        #expect(run.breach?.asking == true)
+        run.apply(.decide(.carryOn, why: "Fine.", restSeconds: nil, edited: false), at: t0 + 45)
+        #expect(run.breach?.verdict == .cooldown && run.breaches.first?.verdict == .cooldown)
+        run.apply(.act, at: t0 + 50)
+        #expect(run.breach == nil && (run.finished || run.current?.place == .cooldown))
     }
 }

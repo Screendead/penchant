@@ -64,6 +64,30 @@ extension JournalModel {
         }
         return (s, snapshot.spec)
     }
+
+    /// A session of a closed day, as it was served, and how it stands.
+    func closedSession(_ ref: String) -> (plan: SessionPlan, day: DayKey, status: EntryStatus)? {
+        guard let entry = coachState.ledger.first(where: { $0.ref.description == ref }), let snapshot = entry.snapshot,
+            let day = DayKey(parsing: entry.ref.day), let status = ledgerStatus[entry.ref]
+        else { return nil }
+        return (planFromSnapshot(snapshot), day, status)
+    }
+
+    /// The session owed the longest that can still be done as it was served.
+    var owedFirst: String? {
+        let status = ledgerStatus
+        return coachState.ledger.filter { status[$0.ref] == .owed && $0.snapshot != nil }.min { ($0.ref.day, $0.ref.ordinal) < ($1.ref.day, $1.ref.ordinal) }?
+            .ref.description
+    }
+
+    /// Logs a session done away from the player; its id, or nil when it would not save.
+    func logDone(_ plan: SessionPlan, day: DayKey, ref: String?, makesUp: String? = nil, _ outcome: SessionOutcome) async -> String? {
+        let log = SessionLog(
+            id: UUID().uuidString, sessionKey: plan.key, plannedFor: day.text, outcome: outcome,
+            loggedAtMs: Int64(clock().timeIntervalSince1970 * 1000), zone: timeZone.identifier, served: snapshotOf(plan),
+            ref: makesUp == nil ? ref : nil, makesUp: makesUp)
+        return await run(SessionEnd.self, .init(log))?.outcome == .applied ? log.id : nil
+    }
 }
 
 /// A planned session's page: what it is and when, then Start, or a short flow to move it, skip it, do it today,
@@ -75,10 +99,17 @@ struct PlannedSessionFlow: View {
     @Environment(SessionHost.self) private var host
 
     enum Step: Hashable {
-        case session, move, skip, swapWhich, swapFor(step: Int), changeWhich, change(step: Int)
+        case session, done, move, skip, swapWhich, swapFor(step: Int), changeWhich, change(step: Int)
     }
 
-    @State private var step = Step.session
+    @State private var step: Step
+
+    /// `at` opens on a later page: how much of it was done.
+    init(ref: String, at step: Step = .session) {
+        self.ref = ref
+        _step = State(initialValue: step)
+    }
+
     @State private var amount: Double = 0
     @State private var busy = false
     /// As the page opened: skipping or moving takes the session out of the plan a moment before the page closes.
@@ -87,6 +118,14 @@ struct PlannedSessionFlow: View {
     var body: some View {
         if let (s, spec) = journal.plannedSession(ref) ?? opened {
             FlowSteps(step) { page($0, s, spec) }.onAppear { opened = journal.plannedSession(ref) }
+        } else if let closed = journal.closedSession(ref) {
+            FlowSteps(step) { page in
+                if page == .done {
+                    outcomes(closed.plan, day: closed.day, makesUp: ref)
+                } else {
+                    closedPage(closed.plan, closed.day, closed.status)
+                }
+            }
         } else {
             FlowPage("This session isn't in your plan any more", leave: FlowAction("Close") { navigator.endFlow() })
         }
@@ -103,33 +142,23 @@ struct PlannedSessionFlow: View {
             FlowPage(
                 "\(spec.title), \(s.plan.minutes) min", eyebrow: "\(when(day)), \(journal.timeWords(s.at))", lead: journal.eased(s),
                 leave: close,
-                primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil
+                primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil,
+                secondary: host.run != nil ? nil
+                    : today ? FlowAction("Log it without the player", ink: .text) { self.step = .done }
+                    : FlowAction("Do it today", ink: .text) { run(SessionDoToday.self, .init(session: ref)) }
             ) {
-                let figures = spec.steps.map { Fig.id(forMove: $0.variant) }
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(spec.steps.enumerated()), id: \.offset) { i, x in
-                        HStack(alignment: .center, spacing: Space.s) {
-                            if Set(figures).count > 1 {
-                                ExerciseFigure(figure: figures[i], animate: false)
-                                    .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
-                            }
-                            Text(name(x)).type(TypeScale.rowTitle)
-                            Spacer(minLength: Space.s)
-                            Text(dose(x)).type(TypeScale.body, .muted)
-                        }
-                        .padding(.vertical, Set(figures).count > 1 ? Space.xxs : Space.s)
-                        .accessibilityElement(children: .combine)
-                    }
+                    whole(s.plan, stop: true)
                     VStack(spacing: 0) {
                         LinkRow("Move it") { self.step = .move }
                         LinkRow("Skip it") { self.step = .skip }
-                        if !today && host.run == nil { LinkRow("Do it today") { run(SessionDoToday.self, .init(session: ref)) } }
                         if spec.steps.contains(where: { !swaps($0).isEmpty }) { LinkRow("Swap an exercise") { self.step = .swapWhich } }
                         LinkRow("Change a step") { self.step = .changeWhich }
                     }
                     .padding(.top, Space.xl)
                 }
             }
+        case .done: outcomes(s.plan, day: day, makesUp: nil)
         case .move:
             FlowPage("Move it to which day?", back: back(to: .session), leave: close) {
                 VStack(spacing: ChoiceRow.gap) {
@@ -205,17 +234,57 @@ struct PlannedSessionFlow: View {
         }
     }
 
+    /// Its strip, why, every part, and the heart rate it stops at.
+    private func whole(_ plan: SessionPlan, stop: Bool) -> some View {
+        let person = journal.sessionPerson
+        let limit = person.hrMax.flatMap { Bounds.stopBpm(plan, hrMax: $0, pregnant: person.pregnant, hrMeds: person.hrMeds) }
+        return VStack(alignment: .leading, spacing: Space.l) {
+            SessionStrip(plan: plan)
+            if let why = plan.why { Text(why).type(TypeScale.bodyL) }
+            SessionGlance(plan: plan, person: person, whole: true)
+            if stop, let limit { Text("Above \(limit) bpm the session pauses and your coach checks in.").type(TypeScale.body, .muted) }
+        }
+    }
+
+    private func closedPage(_ plan: SessionPlan, _ day: DayKey, _ status: EntryStatus) -> some View {
+        let owed = status == .owed
+        return FlowPage(
+            "\(plan.title), \(plan.minutes) min", eyebrow: "\(owed ? "Owed from " : "")\(journal.dayWords(day))", leave: close,
+            primary: owed && host.run == nil
+                ? FlowAction("Make it up") {
+                    host.prepare(plan, ref: nil, makesUp: ref)
+                    navigator.start(.player)
+                } : nil,
+            secondary: owed ? FlowAction("Log it without the player", ink: .text) { step = .done } : nil
+        ) { whole(plan, stop: owed) }
+    }
+
+    /// A session done away from the player: how much of it, then how it went.
+    private func outcomes(_ plan: SessionPlan, day: DayKey, makesUp: String?) -> some View {
+        FlowPage("How much of \(plan.title) did you do?", back: back(to: .session), leave: close) {
+            VStack(spacing: ChoiceRow.gap) {
+                ChoiceRow("All of it") { log(plan, day, makesUp, .done) }
+                ChoiceRow("Part of it") { log(plan, day, makesUp, .partial) }
+                if makesUp == nil { ChoiceRow("Skipped it") { step = .skip } }
+            }
+        }
+    }
+
+    private func log(_ plan: SessionPlan, _ day: DayKey, _ makesUp: String?, _ outcome: SessionOutcome) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            if let id = await journal.logDone(plan, day: day, ref: ref, makesUp: makesUp, outcome) { navigator.start(.sessionFeedback(logID: id)) }
+            busy = false
+        }
+    }
+
     private func swaps(_ x: StepSpec) -> [MenuExercise] {
         menuAlternatives(x.variant, kit: Set(journal.trainingProfile?.equipment ?? []))
     }
 
     private func name(_ x: StepSpec) -> String {
         x.name ?? menuExercise(x.variant, kit: Set(Equipment.allCases))?.name ?? "A step"
-    }
-
-    private func dose(_ x: StepSpec) -> String {
-        if let s = x.seconds { return "\(max(1, s / 60)) min" }
-        return [x.sets.map { "\($0) ×" }, x.reps].compactMap { $0 }.joined(separator: " ")
     }
 
     private func when(_ day: DayKey) -> String {
@@ -226,7 +295,7 @@ struct PlannedSessionFlow: View {
     }
 
     private func start(_ s: ScheduledSession) {
-        try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
+        host.prepare(s)
         navigator.start(.player)
     }
 

@@ -69,7 +69,14 @@ private final class PhoneStandIn: WorkoutRunning, @unchecked Sendable {
     var running: Bool { lock.withLock { sink != nil } }
     var ended: [Bool] { lock.withLock { ends } }
 
-    func willAsk() async -> Bool { lock.withLock { question } }
+    /// Health never says whether it has to ask.
+    private var mute = false
+    func silence() { lock.withLock { mute = true } }
+
+    func willAsk() async -> Bool {
+        while lock.withLock({ mute }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+        return lock.withLock { question }
+    }
     func connect() async -> Bool {
         while await willAsk() { try? await Task.sleep(for: .milliseconds(10)) }
         return true
@@ -122,8 +129,8 @@ private final class HandClock: @unchecked Sendable {
     override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
 
     /// A real strength session: a warm-up of several moves, then sets with dumbbells.
-    private func plan() -> SessionPlan {
-        var plan = weekSessions(6, equipment: [.dumbbells], cardio: .running).first { $0.kind == .strength }!
+    private func plan(_ kind: SessionKind = .strength) -> SessionPlan {
+        var plan = (6...16).lazy.flatMap { weekSessions($0, equipment: [.dumbbells], cardio: .running) }.first { $0.kind == kind }!
         plan.hrStop = 90
         return plan
     }
@@ -167,7 +174,7 @@ private final class HandClock: @unchecked Sendable {
     }
 
     private func attach(_ host: SessionHost, _ journal: JournalModel, _ wrist: WristStandIn, present: Bool = true) {
-        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchPresent: { present })
+        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchStatus: { WatchStatus(paired: true, appInstalled: present) })
     }
 
     /// Time for a word already sent to have been acted on.
@@ -289,7 +296,7 @@ private final class HandClock: @unchecked Sendable {
         let (host, _) = await host(wrist)
         host.watchPatience = .milliseconds(200)
         try host.start(plan(), ref: nil, from: .phone)
-        try await until("the phone records") { self.phone.running && host.notice != nil }
+        try await until("the phone records") { self.phone.running && host.quiet != nil && host.recorder == .phone }
         XCTAssertEqual(phone.started, 1)
         await host.end(save: false)
     }
@@ -495,6 +502,16 @@ private final class HandClock: @unchecked Sendable {
         await host.end(save: false)
     }
 
+    func testASystemServiceThatNeverAnswersDoesNotStopTheRecording() async throws {
+        let wrist = WristStandIn()
+        let (host, _) = await host(wrist)
+        host.answerWait = .milliseconds(50)
+        phone.silence()
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the Watch records all the same") { host.recorder == .watch }
+        await host.end(save: false)
+    }
+
     func testEndingBeforeTheWatchHasJoinedEndsItWhenItDoes() async throws {
         let wrist = WristStandIn(.silent)
         let (host, journal) = await host(wrist)
@@ -547,11 +564,16 @@ private final class HandClock: @unchecked Sendable {
     func testTheStopScreenGoesOnceTheStopIsDealtWith() async throws {
         let wrist = WristStandIn()
         let (host, _) = await host(wrist)
-        try host.start(plan(), ref: nil, from: .phone)
+        // Intervals have a cool-down to go on to; a strength session ends there instead.
+        try host.start(plan(.intervals), ref: nil, from: .phone)
         try await until("the Watch records") { host.recorder == .watch }
         clock.pass(60)
         wrist.say(.stop, at: clock.now) { $0.bpm = 188 }
+        try await until("the device has decided") { host.run?.breach?.stage == .verdict }
+        XCTAssertTrue(wrist.told(.clear).isEmpty, "it stays until someone answers it")
+        wrist.say(.command, at: clock.now) { $0.c = LiveMessage.Command.resume.rawValue }
         try await until("the wrist's Stop screen is taken down") { !wrist.told(.clear).isEmpty }
+        XCTAssertNil(host.run?.breach)
         await host.end(save: false)
     }
 

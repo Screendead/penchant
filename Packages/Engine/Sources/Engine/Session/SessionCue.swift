@@ -58,11 +58,21 @@ public enum SessionWords {
         return reps.hasSuffix(" each side") ? reps.dropLast(10) + " reps each side" : "\(reps) reps"
     }
 
+    /// "16", "27.5": kilograms as stored, pounds to the half.
+    public static func loadNumber(_ kg: Double, pounds: Bool) -> String {
+        let value = pounds ? (kg / kgPerPound * 2).rounded() / 2 : (kg * 100).rounded() / 100
+        return value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
+    }
+
     /// "16 kg", "35 lb".
-    public static func load(_ kg: Double, pounds: Bool) -> String {
-        let value = pounds ? kg / 0.45359237 : kg
-        let whole = (value * 100).rounded() / 100
-        return "\(whole.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))) \(pounds ? "lb" : "kg")"
+    public static func load(_ kg: Double, pounds: Bool) -> String { "\(loadNumber(kg, pounds: pounds)) \(pounds ? "lb" : "kg")" }
+
+    /// "10 reps at 12.5 kg", "1 rep", "30 s".
+    public static func set(_ set: SetLog, pounds: Bool) -> String {
+        if let s = set.seconds { return "\(s) s" }
+        let reps = set.reps ?? 0
+        let count = "\(reps) \(reps == 1 ? "rep" : "reps")"
+        return set.kg.map { "\(count) at \(load($0, pounds: pounds))" } ?? count
     }
 
     /// What each set came to, and with what: "3 × 12 at 14 kg", "12, 12, 10 at 14 kg", "4 at 20 kg, then 2 × 8 at 14 kg".
@@ -118,8 +128,18 @@ extension SessionRun {
         let set = steps[i].set ?? 1
         let before = last.flatMap { l in l.reps.indices.contains(set - 1) ? l.reps[set - 1] : l.reps.last }
         let reps = before.map { b in range.map { Swift.min(Swift.max(b, $0.lowerBound), $0.upperBound) } ?? b } ?? range?.lowerBound ?? 10
-        return SetLog(step: index, reps: reps, kg: block.kg ?? (block.load == nil ? nil : last?.kg))
+        let kg = weighted(block) || block.kg != nil ? block.kg ?? last?.kg : nil
+        // Moved to what the kit makes: a step may have been planned before the kit changed.
+        return SetLog(step: index, reps: reps, kg: kg.map { nearestLoad(loadsOf(block), $0) ?? $0 })
     }
+
+    public func weighted(_ block: Block) -> Bool { block.load != nil || !block.needs.isDisjoint(with: [.dumbbells, .kettlebell, .gym]) }
+
+    /// What the person's kit makes for `block`, ascending; empty when it does not say.
+    func loadsOf(_ block: Block) -> [Double] { block.load.flatMap { loads[$0] } ?? [] }
+
+    /// The loads a set of `block` steps through (`setLoads`).
+    public func steppable(_ block: Block, kg: Double?) -> [Double] { setLoads(loadsOf(block), kg, pounds: inPounds) }
 
     /// Last time's sets of the current exercise: "12, 12, 10 at 14 kg".
     public var lastTime: String? {
@@ -275,10 +295,14 @@ extension SessionRun {
         guard !finished, let s = current else { return nil }
         let n = ms(now)
         if let held = breach {
+            let title = held.breach.kind.headline
             if let until = held.restUntil {
-                return TrainCue.make(n: n, title: "Rest", label: Self.breachTitle(held.breach.kind), endsAtMs: ms(until), step: "breach")
+                return TrainCue.make(
+                    n: n, title: "Rest", label: title, endsAtMs: ms(until), totalSeconds: held.seconds.map { Int32($0) },
+                    next: s.kind == .rest ? "Rest" : Self.stepName(s.block), step: "breach")
             }
-            return TrainCue.make(n: n, title: Self.breachTitle(held.breach.kind), paused: true, step: "breach")
+            let label = held.stage == .asking ? "Asking your coach" : held.verdict.map { $0.words(coolNext) } ?? "Look at your iPhone"
+            return TrainCue.make(n: n, title: title, label: label, paused: true, step: "breach")
         }
         let hr = watch.bounds?.hr
         let (low, high) = (hr?.low.map { Int32($0) }, hr?.high.map { Int32($0) })
@@ -310,18 +334,38 @@ extension SessionRun {
             sayNow: spoken(step, name: move?.name).now, ahead: ahead.steps, more: ahead.more,
             hold: holds ? Int32(Bounds.restExtensionSec) : nil)
     }
+}
 
-    public static func words(_ kind: BreachKind) -> String { breachTitle(kind) }
-
-    static func breachTitle(_ kind: BreachKind) -> String {
-        switch kind {
-        case .hrStop: "Over your limit"
-        case .hrHigh: "Heart rate high"
-        case .hrLow: "Heart rate low"
+extension BreachKind {
+    public var headline: String {
+        switch self {
+        case .hrHigh: "Heart rate above your range"
+        case .hrLow: "Heart rate below your range"
+        case .hrStop: "Heart rate over your limit"
         case .kgHigh: "Heavier than planned"
         case .kgLow: "Lighter than planned"
         case .repsHigh: "More reps than planned"
         case .repsLow: "Fewer reps than planned"
+        }
+    }
+    public var isHeart: Bool { [.hrHigh, .hrLow, .hrStop].contains(self) }
+}
+
+extension BreachVerdict {
+    public func words(_ cool: CoolNext) -> String {
+        switch self {
+        case .carryOn: "Carry on"
+        case .rest: "Rest"
+        case .ease: "Ease off"
+        case .push: "Pick it up"
+        case .skip: "Skip this exercise"
+        case .cooldown:
+            switch cool {
+            case .cooldown: "Go to the cool-down"
+            case .carryOn: "Finish the cool-down"
+            case .end: "End the session"
+            }
+        case .end: "End the session"
         }
     }
 }
@@ -341,6 +385,14 @@ extension String {
     fileprivate var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
+/// One point of a session's heart-rate line.
+public struct HeartPoint: Codable, Equatable, Sendable {
+    /// Seconds since the session began.
+    public var sec: Int
+    public var bpm: Int
+    public init(sec: Int, bpm: Int) { (self.sec, self.bpm) = (sec, bpm) }
+}
+
 /// A session's heart rate as it is read: the latest, the peak, and each minute against the range asked of it.
 public struct HeartTally: Codable, Equatable, Sendable {
     public private(set) var now: Int?
@@ -354,6 +406,9 @@ public struct HeartTally: Codable, Equatable, Sendable {
         var mean: Int { Int((Double(sum) / Double(Swift.max(n, 1))).rounded()) }
     }
     private var minutes: [Int: Minute] = [:]
+    /// The session so far for its line: the latest reading of every `every` seconds, by seconds since the start.
+    public private(set) var line: [HeartPoint] = []
+    static let every = 5
     /// The Watch's own figures at the end, which cover readings the link dropped.
     private var watchAvg: Int?
     private var watchPeak: Int?
@@ -370,6 +425,12 @@ public struct HeartTally: Codable, Equatable, Sendable {
             takenAt = at
         }
         peak = Swift.max(peak, bpm)
+        let sec = Int(at.timeIntervalSince(startedAt)), point = HeartPoint(sec: sec, bpm: bpm)
+        if let last = line.last, last.sec / Self.every >= sec / Self.every {
+            if last.sec / Self.every == sec / Self.every { line[line.count - 1] = point }
+        } else {
+            line.append(point)
+        }
         var m = minutes[Int(at.timeIntervalSince(startedAt) / 60)] ?? Minute()
         m.sum += bpm
         m.n += 1

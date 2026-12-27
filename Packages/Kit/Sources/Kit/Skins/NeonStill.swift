@@ -123,11 +123,14 @@ public struct NeonTube<S: Shape>: View {
 /// The tube colours (`keep-themes.md` 5.3): pink, cyan, dusk (pink to cyan on the diagonal) and the dial ring's sweep.
 public enum NeonTubeInk: Sendable {
     case pink, cyan, dusk, ring
+    /// A tube in one of training's hues.
+    case hue(RGBA)
 
     public var style: AnyShapeStyle {
         switch self {
         case .pink: AnyShapeStyle(NeonInk.pink.color)
         case .cyan: AnyShapeStyle(NeonInk.cyan.color)
+        case .hue(let ink): AnyShapeStyle(ink.color)
         case .dusk:
             AnyShapeStyle(
                 LinearGradient(colors: [NeonInk.pink.color, NeonInk.cyan.color], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -146,6 +149,7 @@ public enum NeonTubeInk: Sendable {
         switch self {
         case .pink: .color(NeonInk.pink.whitened(whitened))
         case .cyan: .color(NeonInk.cyan.whitened(whitened))
+        case .hue(let ink): .color(ink.whitened(whitened))
         case .dusk:
             .linearGradient(
                 Gradient(colors: [NeonInk.pink.color, NeonInk.cyan.color]), startPoint: rect.origin,

@@ -20,6 +20,9 @@ enum PlanRenders {
             RenderCase("training-session-page", seed: .switchBuild) { journal in
                 if let ref = journal.scheduled(count: 7).compactMap(\.ref).first { PlannedSessionFlow(ref: ref) }
             },
+            RenderCase("training-owed", seed: .switchBuild, prepare: ProgressRenders.seed) { journal in
+                PlannedSessionFlow(ref: journal.owedFirst ?? "")
+            },
             RenderCase("training-add-session", seed: .switchBuild) { _ in AddSessionFlow() },
             RenderCase("training-add-session-strength", seed: .switchBuild) { _ in
                 AddSessionFlow().defaultScrollAnchor(.bottom)

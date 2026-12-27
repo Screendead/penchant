@@ -60,6 +60,7 @@ struct TrainingHero: View {
                 SectionHeading("Today, \(journal.timeWords(next.at))")
                     .padding(.top, Space.l)
                 opening(next) { title("\(next.plan.title), \(next.plan.minutes) min") }
+                StepStrip(plan: next.plan).padding(.top, Space.xs)
                 if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
                 ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
@@ -69,10 +70,14 @@ struct TrainingHero: View {
                     .padding(.top, Space.xs)
                 }
             } else {
-                let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
+                let done = journal.sessionLogs.last { journal.doneOn($0) == today && $0.outcome != .skipped }
                 figure("hammock")
                 SectionHeading("Today").padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
+                if let ref = journal.owedFirst, let owed = journal.closedSession(ref) {
+                    QuietRow("Make up \(owed.plan.title), owed from \(journal.dayWords(owed.day))") { navigator.start(.plannedSession(ref: ref)) }
+                        .padding(.top, Space.s)
+                }
                 if let next {
                     opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
                         .padding(.top, Space.xs)
@@ -117,7 +122,7 @@ struct TrainingHero: View {
     }
 
     private func start(_ s: ScheduledSession) {
-        try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
+        host.prepare(s)
         navigator.start(.player)
     }
 }
@@ -156,7 +161,7 @@ extension JournalModel {
         let status = ledgerStatus
         return (0..<7).map { i in
             let day = monday.adding(days: i)
-            let logs = sessionLogs.filter { $0.plannedFor == day.text && $0.outcome != .skipped }
+            let logs = sessionLogs.filter { doneOn($0) == day && $0.outcome != .skipped }
             let planned = scheduled.filter { days.day(containing: $0.at) == day }
             let missed = status.filter { $0.key.day == day.text && [.owed, .missed, .writtenOff].contains($0.value) }
             let mark: StripDay.Mark
@@ -210,11 +215,11 @@ struct WeekStrip: View {
             let shape = look.dot
             ZStack {
                 switch d.mark {
-                case .done: shape.fill(look.palette.accent.color)
+                case .done: shape.fill(look.train.leaf.fill.color)
                 case .planned:
-                    shape.stroke(isToday ? look.palette.accent.color : look.palette.outline.color, lineWidth: isToday ? 2.5 : 1.5)
+                    shape.stroke(isToday ? look.train.flare.fill.color : look.palette.outline.color, lineWidth: isToday ? 2.5 : 1.5)
                 case .missed:
-                    shape.stroke(look.palette.outline.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    shape.stroke(look.train.sun.fill.color, style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
                 case .none: shape.fill(look.palette.line.color).frame(width: 6, height: 6)
                 }
             }
@@ -402,7 +407,7 @@ struct TodaysSessionPage: View {
     }
 
     private func start(_ s: ScheduledSession) {
-        try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
+        host.prepare(s)
         done()
         navigator.start(.player)
     }

@@ -284,6 +284,16 @@ private let streakSteps = [4, 12, 26, 52]
 private let madeGood = 5, blockDays = 28
 private let blockShare = 0.75
 
+/// How far along a medal still to earn is.
+public struct MedalProgress: Equatable, Sendable {
+    public var id: String
+    public var have: Double
+    public var need: Double
+    /// "sessions", "hours", "km", "weeks", "made up".
+    public var unit: String
+    public var share: Double { need <= 0 ? 0 : min(1, have / need) }
+}
+
 /// The record at one open: every entry's status, what is owed, the weeks kept and the medals earned.
 public struct RecordReport: Equatable, Sendable {
     public var statuses: [(entry: LedgerEntry, status: EntryStatus)]
@@ -299,6 +309,8 @@ public struct RecordReport: Equatable, Sendable {
     public var newMedals: [EarnedMedal]
     public var doneSessions: Int
     public var hours: Double
+    /// The nearest of each kind still to earn, the closest first.
+    public var nextMedals: [MedalProgress] = []
 
     public static func == (a: RecordReport, b: RecordReport) -> Bool {
         a.statuses.map(\.entry) == b.statuses.map(\.entry) && a.statuses.map(\.status) == b.statuses.map(\.status)
@@ -425,6 +437,16 @@ public func recordReport(
             n += 1
         }
     }
+    var next: [MedalProgress] = []
+    func nextOf(_ steps: [Int], _ prefix: String, _ have: Double, _ unit: String) {
+        guard let n = steps.first(where: { !held.contains("\(prefix)\($0)") }) else { return }
+        next.append(MedalProgress(id: "\(prefix)\(n)", have: have, need: Double(n), unit: unit))
+    }
+    nextOf(sessionSteps, "sessions-", Double(doneLogs), "sessions")
+    nextOf(hourSteps, "hours-", hours, "hours")
+    if let workoutKm { nextOf(kmSteps, "km-", workoutKm, "km") }
+    nextOf(streakSteps, "streak-", Double(run), "weeks")
+    if !held.contains("made-good"), madeUp > 0 { next.append(MedalProgress(id: "made-good", have: Double(madeUp), need: Double(madeGood), unit: "made up")) }
     for pb in personalBests(logs) {
         let id = "pb-\(pb.variant)"
         guard Medals.known(id) else { continue }
@@ -433,7 +455,8 @@ public func recordReport(
 
     return RecordReport(
         statuses: statuses, owed: owed, streak: run, longestStreak: max(Int(state.longestStreak), longest),
-        keptWeeks: keptWeeks, newMedals: fresh, doneSessions: doneLogs, hours: hours)
+        keptWeeks: keptWeeks, newMedals: fresh, doneSessions: doneLogs, hours: hours,
+        nextMedals: next.sorted { $0.share > $1.share })
 }
 
 /// Each variant's first personal best: the first session whose best set beats every earlier one, after at least

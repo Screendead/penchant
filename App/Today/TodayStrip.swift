@@ -100,7 +100,7 @@ extension JournalModel {
         let logged = derived.eveningDays.value
         let week = (0..<7).map { monday.adding(days: $0) }
         return week.contains { day in logged.habitIDs.contains { logged.total($0, on: day) > 0 } }
-            || sessionLogs.contains { log in week.contains { $0.text == log.plannedFor } }
+            || sessionLogs.contains { week.contains(doneOn($0)) }
     }
 }
 

@@ -12,6 +12,8 @@ struct StartWeekFlow: View {
 
     @State private var picked: Int64?
     @State private var saving = false
+    /// Any week of the programme, dialled.
+    @State private var week: Double?
 
     static let levels: [(week: Int64, title: String)] = [
         (1, "Starting from little"),
@@ -22,6 +24,25 @@ struct StartWeekFlow: View {
 
     var body: some View {
         let current = picked ?? journal.trainingProfile?.startWeek
+        FlowSteps(week != nil, id: week != nil) { _ in
+            if let week { weeks(week) } else { levels(current) }
+        }
+    }
+
+    private func weeks(_ week: Double) -> some View {
+        FlowPage(
+            "Which week?", back: { self.week = nil }, leave: FlowAction("Close") { navigator.endFlow() },
+            primary: FlowAction("Start from week \(Int(week))", enabled: !saving) { Task { await save(Int64(week)) } }
+        ) {
+            AmountStepper(
+                value: Binding { week } set: { self.week = $0 }, unit: "of \(TrainingProfile.programmeWeeks)",
+                in: 1...Double(TrainingProfile.programmeWeeks), whole: true
+            )
+            .padding(.top, Space.xxl)
+        }
+    }
+
+    private func levels(_ current: Int64?) -> some View {
         FlowPage("Where are you starting from?", leave: FlowAction("Close") { navigator.endFlow() }) {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(Self.levels, id: \.week) { level in
@@ -30,6 +51,7 @@ struct StartWeekFlow: View {
                         Task { await save(level.week) }
                     }
                 }
+                ChoiceRow("Another week", quiet: true) { week = Double(journal.programmeWeek ?? 1) }
             }
         }
     }

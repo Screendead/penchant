@@ -22,12 +22,14 @@ struct PlanScreen: View {
             if let headline = journal.trainingHeadline {
                 Text(headline.title).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
                 PlanWeeks(headline: headline).padding(.top, Space.s)
+                MoveUp()
             } else {
                 Text("No plan yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             }
             PlanStrip(days: days, sessions: sessions, picked: $picked).padding(.top, Space.xl)
             list(sessions)
             YouSaid()
+            MovementSnacks()
             TimelineView(.everyMinute) { t in ChangedToday(minute: t.date) }
             AddButton("Add a session") { navigator.start(.addSession) }.padding(.top, Space.s)
         }
@@ -65,6 +67,8 @@ struct PlanSession: Identifiable {
     let mark: DayMarks.Mark
     let figure: String
     let opens: Opens?
+    /// The session as served, for its strip.
+    var plan: SessionPlan? = nil
 
     enum Opens { case log(String), planned(String) }
 }
@@ -77,14 +81,16 @@ extension JournalModel {
         let shown = Set(days.filter { $0 >= began }.map(\.text))
         let when = { (day: DayKey) in day == self.today ? "Today" : self.dayWords(day) }
         var out: [PlanSession] = []
-        for log in sessionLogs where shown.contains(log.plannedFor) && log.outcome != .skipped {
+        for log in sessionLogs where log.outcome != .skipped {
+            let day = doneOn(log)
+            guard shown.contains(day.text) else { continue }
             out.append(
                 PlanSession(
-                    id: "log-\(log.id)", day: DayKey(parsing: log.plannedFor)!, title: sessionTitle(log),
-                    when: when(DayKey(parsing: log.plannedFor)!),
+                    id: "log-\(log.id)", day: day, title: sessionTitle(log),
+                    when: when(day),
                     detail: [log.outcome == .done ? "done" : "part done", minutesWords(countedMinutes(log))].joined(separator: ", "),
                     mark: .done, figure: log.served?.spec.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic",
-                    opens: .log(log.id)))
+                    opens: .log(log.id), plan: log.served.map(planFromSnapshot)))
         }
         for (ref, status) in ledgerStatus where shown.contains(ref.day) && ![.kept, .partial].contains(status) {
             let spec = coachState.ledger.first { $0.ref == ref }?.snapshot?.spec
@@ -93,7 +99,8 @@ extension JournalModel {
                     id: "ledger-\(ref)", day: DayKey(parsing: ref.day)!, title: spec?.title ?? "Session",
                     when: when(DayKey(parsing: ref.day)!), detail: Self.words(status),
                     mark: status == .madeUp ? .done : .missed,
-                    figure: spec?.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic", opens: nil))
+                    figure: spec?.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic",
+                    opens: spec == nil ? nil : .planned("\(ref)"), plan: coachState.ledger.first { $0.ref == ref }?.snapshot.map(planFromSnapshot)))
         }
         for s in scheduled(count: today.days(to: last) + 1) {
             let day = self.days.day(containing: s.at)
@@ -102,7 +109,8 @@ extension JournalModel {
                 PlanSession(
                     id: "plan-\(s.ref ?? s.plan.key)", day: day, title: s.plan.title,
                     when: "\(when(day)) \(timeWords(s.at))", detail: "\(s.plan.minutes) min",
-                    mark: day == today ? .now : .ahead, figure: Fig.id(for: s.plan), opens: s.ref.map(PlanSession.Opens.planned)))
+                    mark: day == today ? .now : .ahead, figure: Fig.id(for: s.plan), opens: s.ref.map(PlanSession.Opens.planned),
+                    plan: s.plan))
         }
         return out.sorted { $0.day < $1.day }
     }
@@ -186,7 +194,7 @@ private struct PlanStrip: View {
         return Button { picked = picked == day ? nil : day } label: {
             ZStack {
                 if let mark {
-                    DayMark(mark: mark, size: 36)
+                    DayMark(mark: mark, size: 36, training: true)
                     Text("\(day.day)").type(TypeScale.label, mark == .done ? .onAccent : .text)
                 } else {
                     Text("\(day.day)").type(TypeScale.body, today ? .text : .muted)
@@ -208,6 +216,62 @@ private struct PlanStrip: View {
     }
 }
 
+/// One week on in the programme, for a plan that is too easy.
+private struct MoveUp: View {
+    @Environment(JournalModel.self) private var journal
+    @State private var moved: Int?
+    @State private var busy = false
+
+    var body: some View {
+        if let moved {
+            Text("Moved to week \(moved).").type(TypeScale.label).padding(.top, Space.xs)
+        } else if journal.coachState.block == nil, let week = journal.programmeWeek, week < TrainingProfile.programmeWeeks {
+            QuietButton("Too easy? Move up a week", ink: .text) {
+                busy = true
+                Task {
+                    if await journal.run(TrainingSetStartWeek.self, .init(week: Int64(week + 1)), confirmed: true)?.outcome == .applied { moved = week + 1 }
+                    busy = false
+                }
+            }
+            .disabled(busy)
+        }
+    }
+}
+
+/// The two-minute walks to spread through the day, and the week's stair climbs.
+private struct MovementSnacks: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(SessionHost.self) private var host
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        if let week = journal.programmeWeek {
+            let walks = snacksPerDay(week)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                GroupLabel("Movement snacks, every day")
+                HStack(spacing: Space.m) {
+                    ExerciseFigure(figure: "walk", animate: false).frame(width: 64, height: 56)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(walks) two-minute \(walks == 1 ? "walk" : "walks") through the day, at any easy pace.").type(TypeScale.bodyL)
+                        if let stairs = stairSnacks(week) {
+                            Text("And \(stairs.perDay) brisk stair \(stairs.perDay == 1 ? "climb" : "climbs") a day, on \(stairs.days) days this week: three flights each.")
+                                .type(TypeScale.body, .muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if host.run == nil {
+                    SecondaryPill("Walk now", says: "Start a two-minute walk") {
+                        host.prepare(snackSession(), ref: nil)
+                        navigator.start(.player)
+                    }
+                }
+            }
+            .padding(.top, Space.xl)
+        }
+    }
+}
+
 private struct PlanSessionRow: View {
     let session: PlanSession
     @Environment(Navigator.self) private var navigator
@@ -226,6 +290,7 @@ private struct PlanSessionRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
                     Text("\(session.when), \(session.detail)").type(TypeScale.body, .muted).multilineTextAlignment(.leading)
+                    if let plan = session.plan { StepStrip(plan: plan, height: 6).padding(.top, Space.xxs).opacity(session.mark == .missed ? 0.4 : 1) }
                 }
                 Spacer(minLength: 0)
                 if session.opens != nil { Chevron() }

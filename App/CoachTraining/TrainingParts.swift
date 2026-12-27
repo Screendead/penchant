@@ -95,7 +95,7 @@ import Store
             ]),
             "days": .array(days),
         ]
-        if let live { o["live"] = live }
+        if let live = live ?? journal.live?() { o["live"] = live }
         o["kit"] = .array(profile.equipment.map { .string($0.rawValue) })
         let loads = coachLoads(profile.kit)
         if !loads.isEmpty { o["loads"] = .object(loads) }

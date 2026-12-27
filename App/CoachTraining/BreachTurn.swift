@@ -97,13 +97,13 @@ struct BreachDecision: Sendable, Equatable {
         self.coach = coach
     }
 
-    func reachable() -> AsyncStream<Bool> {
+    func reachable() -> AsyncStream<CoachReach> {
         AsyncStream { sink in
             let task = Task { [weak coach] in
                 guard let changes = coach?.reach.changes() else { return sink.finish() }
                 for await _ in changes {
-                    guard let gate = await coach?.gate(needs: Self.needs) else { break }
-                    sink.yield(gate == .open)
+                    guard let gate = await coach?.gate(needs: [.training]) else { break }
+                    sink.yield(gate != .open ? .closed : coach?.consent.ticked(.health) == true ? .open : .withoutHeart)
                 }
                 sink.finish()
             }
