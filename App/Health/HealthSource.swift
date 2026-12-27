@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 @preconcurrency import HealthKit
 import Store
@@ -99,8 +100,23 @@ final class HealthSource: HealthReading, @unchecked Sendable {
                 .compactMap { w.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) }.reduce(0, +)
             return HealthWorkout(
                 start: w.startDate, end: w.endDate, activity: Self.word(w.workoutActivityType), km: metres > 0 ? metres / 1000 : nil,
-                own: w.metadata?[Self.sessionKey] != nil)
+                own: w.metadata?[Self.sessionKey] != nil, session: w.metadata?[Self.sessionKey] as? String)
         }
+    }
+
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] {
+        guard to > from, await access(.heart, in: files) == .connected else { return [] }
+        let beats = HKUnit.count().unitDivided(by: .minute())
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: from, end: to)),
+            options: .discreteAverage, anchorDate: from, intervalComponents: DateComponents(second: seconds))
+        guard let found = try? await query.result(for: store) else { return [] }
+        var out: [HeartPoint] = []
+        found.enumerateStatistics(from: from, to: to) { bucket, _ in
+            guard let bpm = bucket.averageQuantity()?.doubleValue(for: beats) else { return }
+            out.append(HeartPoint(sec: Int(bucket.startDate.timeIntervalSince(from)) + seconds / 2, bpm: Int(bpm.rounded())))
+        }
+        return out
     }
 
     private static func word(_ type: HKWorkoutActivityType) -> String {

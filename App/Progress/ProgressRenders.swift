@@ -12,11 +12,13 @@ enum ProgressRenders {
                 SessionLogScreen(logID: "seed-session-14")
             },
             RenderCase("training-set-fix", seed: .switchBuild, prepare: seed) { _ in
-                SetFixSheet(
-                    fix: SetFix(
-                        logID: "seed-session-14", step: 0, set: 1, name: "Goblet squat",
-                        current: SetLog(step: 0, reps: 12, kg: 20)),
-                    save: { _ in })
+                SetFixPage(
+                    name: "Goblet squat", number: 2, set: SetLog(step: 0, reps: 12, kg: 20), loads: [12, 16, 20, 24], pounds: false,
+                    back: {}, save: { _ in })
+            },
+            RenderCase("training-lifts", seed: .switchBuild, prepare: seed) { _ in LiftsScreen() },
+            RenderCase("training-lift", seed: .switchBuild, prepare: seed) { _ in LiftScreen(variant: "goblet-squat-db") },
+            RenderCase("training-record", seed: .switchBuild, prepare: seed) { _ in RecordScreen()
             },
             RenderCase("training-progress-card", seed: .switchBuild, prepare: seed) { _ in
                 VStack { ProgressCard() }.padding(Space.gutter).frame(maxHeight: .infinity).ground()

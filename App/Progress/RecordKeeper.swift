@@ -89,9 +89,10 @@ import Store
         }
         let facts = logs.map { logFact($0, days: days, today: today) }
         let names = journal.variantNames(in: logs)
+        let km = await journal.workoutKm()
         let added = (try? await journal.runner.keepRecord(ctx: journal.context(via: .sheet)) { state in
             let report = recordReport(
-                state: state, logs: facts + creditFacts(state, days: days), now: now, days: days,
+                state: state, logs: facts + creditFacts(state, days: days), now: now, days: days, workoutKm: km,
                 nameOf: { variantWords($0, names) })
             return RecordKeeping.Found(
                 earned: report.newMedals.map { .init(id: $0.id, atMs: $0.atMs, detail: $0.detail) },

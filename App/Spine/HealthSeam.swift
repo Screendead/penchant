@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 import Store
 import SwiftUI
@@ -79,6 +80,8 @@ protocol HealthReading: Sendable {
     /// Workouts begun since `since`, oldest first; none unless workouts was connected.
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout]
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
+    /// The heart rate between two moments, a mean every so many seconds; a stretch without a reading is left out.
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint]
     func refresh(_ files: HealthFiles) async
     /// Registers background delivery for the connected topics, calling `refresh` when Health has new samples.
     /// Called once each time a journal opens.
@@ -88,6 +91,7 @@ protocol HealthReading: Sendable {
 extension HealthReading {
     func observe(_ files: HealthFiles) async {}
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] { [] }
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] { [] }
 }
 
 /// Answers as if every topic in `connected` had been asked.
