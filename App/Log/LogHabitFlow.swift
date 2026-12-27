@@ -46,6 +46,8 @@ struct EntryPages: View {
     @State private var context = NoteDraft()
     @State private var answer: NoteFollowUp.Input?
     @State private var felt: MoodDraft?
+    /// The mood its feelings page opened on; nil when it had none, though it has one as soon as a feeling is touched.
+    @State private var opensMood: String?
     @State private var saving = false
     @State private var confirming = false
     @Environment(JournalModel.self) private var journal
@@ -148,7 +150,10 @@ struct EntryPages: View {
                     }
                     LinkRow("What was going on", value: entry.map(contextLine) ?? contextLine(context.tags, context.note, context.urge)) { step = .context }
                     if journal.tracksMood {
-                        LinkRow("How did you feel?", value: feltLine(entry)) { step = .feelings }
+                        LinkRow("How did you feel?", value: feltLine(entry)) {
+                            opensMood = mood(entry)?.id
+                            step = .feelings
+                        }
                     }
                 }
                 if let asked = entry?.content.followUp {
@@ -180,7 +185,7 @@ struct EntryPages: View {
     @ViewBuilder private func feelingsPage(_ habit: Habit) -> some View {
         let purpose: MoodPages.Purpose =
             if let editing {
-                mood(editing).map { .edit($0.id) } ?? .log(via: .entrySheet, entryID: editing.id, at: editing.createdAt.date)
+                opensMood.map { .edit($0) } ?? .log(via: .entrySheet, entryID: editing.id, at: editing.createdAt.date)
             } else {
                 .draft(felt, keep: { felt = $0 })
             }

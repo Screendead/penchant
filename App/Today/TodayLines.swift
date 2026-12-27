@@ -50,10 +50,11 @@ struct MoodDayLine: View {
                         ForEach(recent, id: \.mood.id) { item($0.mood, $0.log) }
                         if logs.count > recent.count { Text("+\(logs.count - recent.count)").type(TypeScale.bodyS, .muted) }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize()
                 }
                 Image(systemName: "chevron.right").type(TypeScale.bodyS, .muted).accessibilityHidden(true)
             }
+            .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Rectangle())
         }

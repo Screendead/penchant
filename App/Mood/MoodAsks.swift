@@ -42,6 +42,14 @@ struct MoodAsk: Codable, Equatable {
 
     static func add(_ ask: MoodAsk, _ journal: JournalModel) { change(journal) { $0.append(ask) } }
 
+    /// A check-in this phone did not draw, answered here: its mood is asked too, while its day lasts.
+    static func enter(_ checkInID: String, _ at: Date, _ odds: Double, _ journal: JournalModel) {
+        guard journal.tracksMood, waiting(journal, { $0.checkInID == checkInID }) == nil else { return }
+        add(
+            MoodAsk(id: ActionContext.firestoreID(), kind: .checkIn, promptedAt: at, until: until(at, journal), odds: odds, checkInID: checkInID),
+            journal)
+    }
+
     /// A check-in's mood can be given until its day ends, as late answers count.
     static func until(_ at: Date, _ journal: JournalModel) -> Date { journal.days.start(of: journal.days.day(containing: at).adding(days: 1)) }
 

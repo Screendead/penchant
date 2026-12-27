@@ -8,6 +8,16 @@ import SwiftUI
 /// Food is on; and in a household, tonight's dinner.
 struct TodayTiles: View {
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(ConversationModel.self) private var conversation: ConversationModel?
+
+    /// What the coach last said today: its line on the session, or the debrief after one.
+    private var coachLine: String? {
+        guard let conversation, let last = conversation.messages.last(where: { $0.from == .coach }),
+            journal.days.day(containing: last.at) == journal.today
+        else { return nil }
+        return conversation.lastWords
+    }
 
     var body: some View {
         let sessions = journal.chosen.contains(.training) ? TodaySession.all(journal) : []
@@ -21,6 +31,22 @@ struct TodayTiles: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(sessions.dropFirst().enumerated()), id: \.offset) { _, session in TodaySessionCard(session: session) }
+            if journal.chosen.contains(.training), journal.day == journal.today, let line = coachLine {
+                Button { navigator.openCoach() } label: {
+                    HStack(alignment: .top, spacing: Space.s) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text("Your coach").type(TypeScale.bodyS, .muted)
+                            Text(line).type(TypeScale.body).lineLimit(2).multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                    .todayTile()
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens your coach")
+            }
             if journal.day == journal.today, journal.partnerID != nil, let tonight = journal.tonight, !tonight.eaten { TonightTile(tonight: tonight) }
         }
     }

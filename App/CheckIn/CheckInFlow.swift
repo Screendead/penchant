@@ -74,6 +74,8 @@ struct CheckInFlow: View {
         chosen = n
         Task {
             guard await Self.save(n, promptID: promptID, at: asked, journal: journal, notifier: notifier) else { return chosen = nil }
+            // One the older app drew has no ask of its own here.
+            if tap?.askedAt != nil, !promptID.hasPrefix(CheckInSchedule.idPrefix) { MoodAsks.enter(promptID, asked, CheckInSchedule.odds(.init(settings)), journal) }
             if Self.asksMood(promptID, journal) { answered = true } else { finish() }
         }
     }
@@ -87,7 +89,7 @@ struct CheckInFlow: View {
     /// Saves the urge and drops the prompt's notification. False when nothing was saved.
     static func save(_ n: Int, promptID: String, at moment: Date, journal: JournalModel, notifier: any Notifying) async -> Bool {
         let receipt = await journal.run(
-            CheckInAnswer.self, .init(promptId: promptID, promptedAt: moment, closesAt: max(journal.clock(), moment), urge: Int64(n)))
+            CheckInAnswer.self, .init(promptId: promptID, promptedAt: moment, closesAt: CheckInSchedule.open(journal), urge: Int64(n)))
         guard receipt?.outcome == .applied else { return false }
         await notifier.cancel(ids: [promptID])
         return true

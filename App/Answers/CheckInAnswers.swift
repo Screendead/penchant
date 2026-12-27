@@ -32,7 +32,7 @@ import Wire
         else { return closed }
         let receipt = await journal.run(
             CheckInAnswer.self,
-            .init(promptId: promptID, promptedAt: moment.at, closesAt: max(journal.clock(), at), urge: Int64(answer)), via: .widget)
+            .init(promptId: promptID, promptedAt: moment.at, closesAt: CheckInSchedule.open(journal), urge: Int64(answer)), via: .widget)
         guard let receipt else { return SurfaceOutcome(result: .refused, words: "That wasn't saved.", request: nil) }
         guard receipt.outcome == .applied else {
             return SurfaceOutcome(result: .refused, words: receipt.words, request: nil)

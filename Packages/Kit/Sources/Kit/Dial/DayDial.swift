@@ -45,6 +45,7 @@ public struct DayDial: View {
     public var body: some View {
         let busy = DialLayout.busyHours(beads), joined = Set(busy.flatMap { $0.beads.map(\.id) })
         let positions = DialLayout.positions(beads.filter { !joined.contains($0.id) })
+        let angles = RimPetal.angles(marks)
         let byID = Dictionary(beads.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         ZStack {
             Face(scale: scale, ring: look.palette.outline.color, tick: look.palette.line.color, spokes: hours)
@@ -72,7 +73,7 @@ public struct DayDial: View {
                 RimMarks(marks: marks, scale: scale, ink: look.palette.text.color, ground: look.palette.bg.color)
                     .accessibilityHidden(true)
                 ForEach(marks.filter { $0.label != nil }) { mark in
-                    let p = mark.centre
+                    let p = mark.centre(angles)
                     Color.clear
                         .frame(width: 12 * scale, height: 12 * scale)
                         .accessibilityElement()
@@ -157,7 +158,8 @@ public struct DayDial: View {
         let p = CGPoint(x: (at.x - diameter / 2) / scale, y: (at.y - diameter / 2) / scale)
         func far(_ c: CGPoint) -> CGFloat { hypot(c.x - p.x, c.y - p.y) }
         var near: [(CGFloat, DialHit)] = positions.map { (far($0.center), .bead($0.id)) }
-        near += marks.map { (far($0.centre), .mark($0.id)) }
+        let angles = RimPetal.angles(marks)
+        near += marks.map { (far($0.centre(angles)), .mark($0.id)) }
         let r = hypot(p.x, p.y), minute = (atan2(p.x, -p.y) / (2 * .pi) * 1440 + 1440).truncatingRemainder(dividingBy: 1440)
         if let hour = busy.first(where: { $0.hour == Int(minute) / 60 }) {
             near.append((abs(r - DialGeometry.beadTrack), .hour(hour.hour, hour.beads.map(\.id))))
@@ -472,9 +474,10 @@ private struct RimMarks: View {
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             let r = DialGeometry.rim * scale
             let w = RimMark.arcWidth * scale
+            let angles = RimPetal.angles(marks)
             for mark in marks {
                 if let petals = mark.petals {
-                    let middle = DialLayout.angle(minute: Double(min(max(mark.minute, 0), 1439)))
+                    let middle = angles[mark.id] ?? 0
                     for (i, petal) in petals.enumerated() {
                         let a = middle + (Double(i) - Double(petals.count - 1) / 2) * RimPetal.step
                         let long = petal.length(at: a) * scale, half = RimPetal.halfWidth * scale, base = RimPetal.base * scale

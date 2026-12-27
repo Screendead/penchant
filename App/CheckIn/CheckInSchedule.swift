@@ -17,6 +17,12 @@ import SwiftUI
     /// How long the question stands on Today, the widget and the Watch. Its notification can be answered whenever it is
     /// read.
     static let counts: TimeInterval = 60 * 60
+    /// This app's prompts; the older app's ids are random letters.
+    static let idPrefix = "ci-"
+    /// An answer is taken however late, so a write never finds its check-in closed.
+    static func open(_ journal: JournalModel) -> Date { journal.clock().addingTimeInterval(counts) }
+    /// The chance a prompt came in the minute it did: each block of the window holds one, drawn evenly.
+    static func odds(_ plan: Plan) -> Double { min(1, max(Double(plan.perDay), 1) / Double(max(plan.end - plan.start, 1))) }
     /// The shortest window Settings allows, in minutes.
     static let shortestWindow = 180
 
@@ -50,7 +56,7 @@ import SwiftUI
         }
         if journal.tracksMood {
             let coming = file.moments.filter { !$0.withdrawn && $0.at > now }
-            MoodAsks.match(coming, odds: min(1, Double(plan.perDay) / Double(max(plan.end - plan.start, 1))), journal)
+            MoodAsks.match(coming, odds: Self.odds(plan), journal)
         }
         file.drawn = file.drawn.filter { (DayKey(parsing: $0) ?? today) >= today }
         save(file)
@@ -122,7 +128,7 @@ import SwiftUI
                     bySettingHour: second / 3600, minute: second / 60 % 60, second: second % 60, of: midnight)
             else { return nil }
             let tag = String(UInt32.random(in: .min ... .max, using: &random), radix: 36)
-            return Moment(id: "ci-\(day.text.replacingOccurrences(of: "-", with: ""))-\(i)-\(tag)", at: at)
+            return Moment(id: "\(idPrefix)\(day.text.replacingOccurrences(of: "-", with: ""))-\(i)-\(tag)", at: at)
         }
     }
 

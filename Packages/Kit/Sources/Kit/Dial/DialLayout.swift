@@ -133,6 +133,30 @@ public struct RimPetal: Hashable, Sendable {
 
     /// The turn between two petals side by side, their bases touching.
     static let step = Double((2 * halfWidth + gap) / base)
+
+    /// Each mood's angle: its minute's, or as near as leaves every petal whole, neighbours moved apart evenly.
+    static func angles(_ marks: [RimMark]) -> [String: Double] {
+        var groups: [(marks: [(id: String, petals: Int)], middle: Double, count: Int)] = []
+        for mark in marks.filter(\.mood).sorted(by: { ($0.minute, $0.id) < ($1.minute, $1.id) }) {
+            groups.append(([(mark.id, mark.petals?.count ?? 1)], DialLayout.angle(minute: Double(mark.minute)), mark.petals?.count ?? 1))
+            while groups.count > 1 {
+                let b = groups[groups.count - 1], a = groups[groups.count - 2]
+                guard b.middle - a.middle < Double(a.count + b.count) / 2 * step else { break }
+                let count = a.count + b.count
+                groups.removeLast(2)
+                groups.append((a.marks + b.marks, (a.middle * Double(a.count) + b.middle * Double(b.count)) / Double(count), count))
+            }
+        }
+        var out: [String: Double] = [:]
+        for group in groups {
+            var from = group.middle - Double(group.count) / 2 * step
+            for mark in group.marks {
+                out[mark.id] = from + Double(mark.petals) / 2 * step
+                from += Double(mark.petals) * step
+            }
+        }
+        return out
+    }
 }
 
 /// A meal or a session on the dial's rim, drawn in ink, or a mood outside it in its feelings' own colours.
@@ -178,7 +202,8 @@ public struct RimMark: Identifiable, Hashable, Sendable {
     public static let dotRadius: CGFloat = 3.5
     public static let arcWidth: CGFloat = 5
     /// The middle of the mark, for a finger or a screen reader.
-    var centre: CGPoint {
-        DialLayout.point(minute: arc.map { ($0.from + $0.to) / 2 } ?? Double(minute), radius: mood ? RimPetal.centre : DialGeometry.rim)
+    func centre(_ angles: [String: Double]) -> CGPoint {
+        if let a = angles[id] { return CGPoint(x: RimPetal.centre * cos(a), y: RimPetal.centre * sin(a)) }
+        return DialLayout.point(minute: arc.map { ($0.from + $0.to) / 2 } ?? Double(minute), radius: DialGeometry.rim)
     }
 }
