@@ -43,6 +43,7 @@ public struct QuietButton: View {
     public var body: some View {
         Button(action: action) {
             Text(title).underline().type(TypeScale.body, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(SkinPress(.quietButton))
     }
@@ -445,6 +446,9 @@ public struct UndoBar: View {
             }
         }
         .skinned(.undoBar)
+        // It lies over a page: a touch beside Undo must not open the row underneath.
+        .contentShape(Rectangle())
+        .onTapGesture {}
         .accessibilityElement(children: .contain)
     }
 }
