@@ -55,7 +55,11 @@ struct MoodDayLine: View {
                 Image(systemName: "chevron.right").type(TypeScale.bodyS, .muted).accessibilityHidden(true)
             }
             .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 36)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xxs)
+            .frame(minHeight: 36)
+            .pillGround()
+            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(SkinPress(.quietButton))
@@ -147,8 +151,11 @@ struct StillInYouLine: View {
         if !lines.isEmpty {
             Button { navigator.open(.stillInYou) } label: {
                 VStack(spacing: Space.xxs) { ForEach(lines, id: \.self) { Text($0).type(TypeScale.bodyS).multilineTextAlignment(.center) } }
-                    .frame(maxWidth: .infinity, minHeight: 36)
                     .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.xxs)
+                    .frame(minHeight: 36)
+                    .pillGround()
+                    .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(SkinPress(.quietButton))

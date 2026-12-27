@@ -214,7 +214,8 @@ struct MoodHistoryScreen: View {
         let rows = logged(records).map { (day: day(of: $0.mood, $0.log), mood: $0.mood, log: $0.log) }
             .filter { picked == nil ? $0.day.year == month.year && $0.day.month == month.month : $0.day == picked }
         let days = Dictionary(grouping: rows, by: \.day).sorted { $0.key > $1.key }
-        return LazyVStack(alignment: .leading, spacing: 0) {
+        // Not lazy: what stands under it would sit at a guessed height.
+        return VStack(alignment: .leading, spacing: 0) {
             if let picked {
                 HStack {
                     if rows.isEmpty { Text("\(journal.dayWords(picked)): no moods.").type(TypeScale.body, .muted) }

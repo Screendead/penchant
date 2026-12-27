@@ -27,6 +27,8 @@ struct SwipeToDelete<Content: View>: View {
                     Text("Delete").type(TypeScale.label, .danger).padding(.trailing, Space.m).opacity(far ? 1 : 0.6)
                 }
             }
+            // Inside its card while it slides; at rest a press shows past the row's own edges.
+            .mask { Rectangle().padding(x == 0 ? -Space.xxl : 0) }
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .gesture(LeftwardPan(moved: { x = min($0, 0) }, ended: { finished in
                 let gone = finished && far
