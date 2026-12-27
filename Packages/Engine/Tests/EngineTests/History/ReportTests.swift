@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import Engine
+@testable import Engine
 import Store
 
 // A report's period rolls back from today in whole weeks: "1 month" once read 1 to 17 December and showed 1 dram,
