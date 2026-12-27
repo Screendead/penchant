@@ -49,6 +49,7 @@ private struct TileFace: View, Equatable {
     let flash: Flash?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(SettingsModel.self) private var settings: SettingsModel?
     @Environment(\.look) private var look
     @State private var lit = false
 
@@ -89,7 +90,7 @@ private struct TileFace: View, Equatable {
             .accessibilityIdentifier("today.row.\(habit.name)")
             if !habit.locked {
                 TapOrHold {
-                    Task { await journal.logOne(habit) }
+                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
                 } hold: {
                     navigator.start(.logHabit(id: habit.id, day: journal.day))
                 } label: { act in

@@ -167,6 +167,7 @@ struct Shell: View {
         .onChange(of: navigator.flow) { _, flow in
             AmbientClock.shared.covered = flow != nil
             AmbientClock.shared.touch()
+            if case .mood(_?) = flow { journal.holdOffer(true) } else { journal.holdOffer(false) }
         }
         // However the switch goes off (Reminders, all off, by talk), every pending "Still there?" goes with it.
         .onChange(of: settings.isOn(.stillThereReminders)) { _, on in
@@ -212,12 +213,15 @@ struct UndoSlot: View {
     /// An offer shown elsewhere.
     var except: String?
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
     var body: some View {
         ZStack {
             if let offer = journal.offer, offer.id != except {
-                UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
+                UndoBar(
+                    offer.words, ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) },
+                    undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, gap)
                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))

@@ -152,7 +152,8 @@ private struct CoachField: View {
     }
 }
 
-/// What just changed, in the coach field's place: its words, a note where an entry was logged, and Undo.
+/// What just changed, in the coach field's place: its words with Undo, and under them, where an entry was logged,
+/// "What was going on?".
 private struct OfferField: View {
     let offer: UndoOffer
     @Environment(Navigator.self) private var navigator
@@ -161,21 +162,21 @@ private struct OfferField: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(offer.words).type(TypeScale.bodyS)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let id = offer.entryID {
-                button("Note", says: "Add a note") {
-                    journal.dismissOffer()
-                    navigator.start(.entryNote(id: id))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(offer.words).type(TypeScale.bodyS)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, offer.entryID == nil ? 0 : Space.xs)
+                if let id = offer.entryID {
+                    button(WhatWasGoingOn.title, ink: .accent) { navigator.askAbout(id, journal) }.padding(.leading, -Space.xs)
                 }
             }
-            if offer.undoable { button("Undo", says: "Undo") { Task { await journal.takeBack() } } }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if offer.undoable { button("Undo") { Task { await journal.takeBack() } } }
         }
         .padding(.leading, Space.m)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xxs)
+        .padding(.vertical, offer.entryID == nil ? Space.xxs : 0)
         .frame(minHeight: Sizes.pillHeight)
         .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
         .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
@@ -183,15 +184,14 @@ private struct OfferField: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func button(_ title: String, says: String, action: @escaping () -> Void) -> some View {
+    private func button(_ title: String, ink: Ink = .text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).type(TypeScale.label).fixedSize()
+            Text(title).type(TypeScale.label, ink).fixedSize()
                 .padding(.horizontal, Space.xs)
                 .frame(minHeight: Sizes.hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SkinPress(.quietButton))
-        .accessibilityLabel(says)
     }
 }
 

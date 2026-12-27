@@ -36,10 +36,6 @@ enum NoteTagsRenders {
                         ], read: ReadLine(areas: [.notes], counts: [ReadCount(.notes, "1 note")])),
                 ]) { CoachShell() }
             },
-            // The whole path: the gates, the scripted transport's `notes` reply, the phone's checks.
-            RenderCase("notetags-read") { journal in
-                ReadNote(target: NoteTarget(entryID: nil, day: journal.today, text: "A long day, then drinks with the team."))
-            },
             RenderCase("notetags-older") { _ in SettingsPage(title: "Privacy") { OlderNotesRow() } },
             RenderCase("notetags-tidy", prepare: seedLabels) { _ in TagTidyFlow() },
             RenderCase("notetags-tidy-merge", prepare: seedLabels) { _ in
@@ -68,26 +64,6 @@ enum NoteTagsRenders {
             _ = try? await journal.runner.run(
                 EntryLog.self, .init(habitId: habit.id, quantity: 1, at: at, tags: set), ctx: journal.context(via: .sheet),
                 confirmed: true)
-        }
-    }
-}
-
-/// Reads one note through the real path once the conversation is on screen.
-private struct ReadNote: View {
-    let target: NoteTarget
-    @Environment(ConversationModel.self) private var conversation
-    @Environment(CoachCenter.self) private var coach
-    @Environment(JournalModel.self) private var journal
-    @Environment(SettingsModel.self) private var settings
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        CoachShell().task {
-            guard conversation.messages.isEmpty else { return }
-            coach.consent.enable()
-            await NoteReading.read(
-                target, coach: coach, conversation: conversation,
-                context: PhoneTierContext(journal: journal, settings: settings, navigator: navigator))
         }
     }
 }

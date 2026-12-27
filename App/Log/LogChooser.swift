@@ -10,6 +10,7 @@ struct LogChooser: View {
     @State private var more: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(SettingsModel.self) private var settings: SettingsModel?
     @State private var logging = false
 
     /// `more` opens on the second page, for renders.
@@ -21,7 +22,7 @@ struct LogChooser: View {
     /// A locked habit takes no entries, so it is not offered.
     private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
     private var eats: Bool { journal.chosen.contains(.food) }
-    private var feels: Bool { journal.picked?.contains(.mood) != false || !journal.moods.isEmpty }
+    private var feels: Bool { journal.tracksMood }
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
@@ -74,8 +75,9 @@ struct LogChooser: View {
         LogRow(habit: habit) {
             logging = true
             Task {
-                switch await journal.logOne(habit, on: day)?.outcome {
-                case .applied: navigator.endFlow()
+                guard let receipt = await journal.logOne(habit, on: day) else { return logging = false }
+                switch receipt.outcome {
+                case .applied: navigator.askMood(after: receipt, in: journal, settings: settings)
                 case .needsConfirm: navigator.start(.logHabit(id: habit.id, day: day))
                 default: logging = false
                 }

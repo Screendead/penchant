@@ -197,7 +197,7 @@ struct EntryPages: View {
     }
 
     private func contextLine(_ entry: Entry) -> String? {
-        let words = entry.content.triggers + [entry.content.note].compactMap { $0 }
+        let words = entry.content.triggers.map(TriggerTree.short) + [entry.content.note].compactMap { $0 }
         return words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
@@ -251,7 +251,7 @@ struct EntryPages: View {
         switch receipt.outcome {
         case .applied:
             journal.flashRow(habitID)
-            navigator.askMood(after: receipt, settings: app.settings)
+            navigator.askMood(after: receipt, in: journal, settings: app.settings)
         case .needsConfirm: confirming = true
         case .refused: break
         }
@@ -293,20 +293,37 @@ struct EntryPages: View {
 }
 
 extension Navigator {
-    /// The end of a log made on a page of its own: the mood question, as often as Settings asks for it. A log in one
-    /// tap never asks.
-    func askMood(after receipt: ActionReceipt, settings: SettingsModel?) {
-        if let id = receipt.refs.first(where: { $0.collection == .activities })?.id, (settings?.moodPrompts ?? .never).asks {
-            start(.mood(entryID: id))
-        } else {
-            endFlow()
-        }
+    /// The end of a log made in a flow: the mood question, as often as Settings asks for it, else the way out.
+    func askMood(after receipt: ActionReceipt, in journal: JournalModel, settings: SettingsModel?) {
+        if let question = moodQuestion(after: receipt, journal, settings) { start(question) } else { endFlow() }
+    }
+
+    /// The same after a log in one tap on a page, unless the person has already opened something else.
+    func askMoodInPassing(after receipt: ActionReceipt?, in journal: JournalModel, settings: SettingsModel?) {
+        if flow == nil, coach == nil, let question = moodQuestion(after: receipt, journal, settings) { start(question) }
+    }
+
+    private func moodQuestion(
+        after receipt: ActionReceipt?, _ journal: JournalModel, _ settings: SettingsModel?
+    ) -> FlowRoute? {
+        guard let receipt, receipt.outcome == .applied, journal.tracksMood, let id = receipt.refs.first(where: { $0.collection == .activities })?.id,
+            (settings?.moodPrompts ?? .never).asks
+        else { return nil }
+        return .mood(entryID: id)
+    }
+}
+
+extension Navigator {
+    /// "What was going on?" for an entry the bar has just named.
+    func askAbout(_ entryID: String, _ journal: JournalModel) {
+        journal.dismissOffer()
+        start(.entryNote(id: entryID))
     }
 }
 
 extension MoodPromptPace {
-    /// Rolled once per log made on a page in the app; logs from widgets, Siri, the Watch and the Lock Screen never
-    /// reach one, so they never ask.
+    /// Rolled once per log made in the app; logs from widgets, Siri, the Watch and the Lock Screen open no page, and
+    /// the coach has its own way of asking.
     var asks: Bool {
         switch self {
         case .never: false

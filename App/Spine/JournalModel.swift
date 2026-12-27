@@ -15,8 +15,10 @@ struct UndoOffer: Identifiable, Equatable {
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
-    /// The entry just logged, which "Add a note" opens.
+    /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// The change `token`'s was made on top of, taken back after it: a note, then the answer about it.
+    var before: UndoToken? = nil
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -144,6 +146,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
+    @ObservationIgnored private var heldOffer: String?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
     /// Every device file this journal hands out writes through it.
@@ -696,9 +699,11 @@ struct Flash: Equatable {
         guard let token = current.token else { return }
         offer = nil
         undone += 1
-        guard let receipt = await undo(token, via: .sheet) else { return }
-        if case .refused = receipt.outcome {
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+        for token in [token, current.before].compactMap({ $0 }) {
+            guard let receipt = await undo(token, via: .sheet) else { return }
+            if case .refused = receipt.outcome {
+                return show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+            }
         }
     }
 
@@ -804,14 +809,31 @@ struct Flash: Equatable {
     // MARK: Listening
 
     func show(_ next: UndoOffer) {
-        offerTask?.cancel()
         offer = next
         if next.refused { refusals += 1 }
+        countDown()
+    }
+
+    /// Stops the bar's time while a question the app asks by itself lies over it, and gives it back once that has
+    /// gone, so asking never costs the person their Undo or "What was going on?".
+    func holdOffer(_ hold: Bool) {
+        if hold {
+            offerTask?.cancel()
+            heldOffer = offer?.id
+        } else if let held = heldOffer {
+            heldOffer = nil
+            if offer?.id == held { countDown() }
+        }
+    }
+
+    private func countDown() {
+        offerTask?.cancel()
+        guard let shown = offer else { return }
         // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
-        let stays = next.undoable || next.refused ? Durations.undoWindow : Durations.noticeWindow
+        let stays = shown.undoable || shown.refused ? Durations.undoWindow : Durations.noticeWindow
         offerTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(stays))
-            guard !Task.isCancelled, let self, self.offer?.id == next.id else { return }
+            guard !Task.isCancelled, let self, self.offer?.id == shown.id else { return }
             self.offer = nil
         }
     }

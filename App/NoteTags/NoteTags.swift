@@ -112,14 +112,23 @@ struct NoteTarget: Equatable, Sendable {
     }
 }
 
-/// Reading notes for tags: one just saved (with the one question), and older ones in a batch.
+/// Reading notes for tags: one being written (with the one question), and older ones in a batch.
 @MainActor enum NoteReading {
-    /// A note just saved. Its suggestions and question land in the conversation; a gate that is not open sends
-    /// nothing and says nothing, since the person asked for nothing.
-    static func read(
-        _ target: NoteTarget, coach: CoachCenter, conversation: ConversationModel, context: PhoneTierContext
-    ) async {
-        await post(target, trigger: .note, coach: coach, conversation: conversation, context: context)
+    enum Findings: Sendable {
+        /// Nothing was sent: a gate is shut, and the person asked for nothing, so nothing is said.
+        case closed
+        case failed
+        case found([CheckedTag], CheckedQuestion?)
+    }
+
+    /// What a note still being written gives, for the pages that show it there and then.
+    static func findings(_ target: NoteTarget, coach: CoachCenter, context: PhoneTierContext) async -> Findings {
+        let (gate, outcome) = await BackgroundTurn.run(
+            NoteTags(target: target), ability: .notes, trigger: .note, coach: coach, context: context)
+        guard gate == .open else { return .closed }
+        guard let outcome, outcome.reason == .ok, let reply = outcome.reply else { return .failed }
+        return .found(
+            NoteChecks.tags(reply.actions, note: target.text, has: target.tags), NoteChecks.question(reply, note: target.text))
     }
 
     /// Up to `OlderNotes.batch` unread entry notes, newest first, one call each. Returns how many were read.
