@@ -48,7 +48,7 @@ import SwiftUI
         defer { conversation.opening = false }
         let context = conversation.context, journal = context.journal
         await RecordKeeper.beforeTurn(journal, conversation)
-        let parts = await TalkParts.parts(TalkCoach.always, journal: journal)
+        let parts = TrainingParts.debriefing(log.id, await TalkParts.parts(TalkCoach.always, journal: journal))
         guard let outcome = await coach.own(.afterSession, parts: parts, thread: conversation.messages, context: context) else {
             failures[log.id] = .offline
             return
