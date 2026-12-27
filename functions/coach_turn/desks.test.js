@@ -593,3 +593,12 @@ test('days named for a meal plan are no answer by themselves', async () => {
   const r = await run([uses(['a', 'show_block', { kind: 'mealDays', days: ['2026-12-19'] }]), text('Salmon is planned already.')], data({ text: 'plan dinner for tonight' }));
   assert.equal(r.done.reply.text, 'Salmon is planned already.');
 });
+
+test('mid-session it is told so, and changes that session though the plan has others', async () => {
+  const live = { ref: '2026-12-19/2', step: 1, on: 'Goblet squat, 1 x 8-15', spec: SQUATS };
+  const asked = data({ text: 'make it two sets', parts: { ...PARTS, plan: { ...PARTS.plan, live } } });
+  const r = await run([uses(['a', 'adjust_dose', { session: live.ref, step: 0, sets: 2 }]), text('Two sets of eight now. Rest two minutes between them.')], asked);
+  assert.match(moving(r)[1].text, /talking to you from the player/);
+  assert.equal(r.reply.actions[0].input.session, live.ref);
+  assert.equal(moving(await run([text('Hm.')], data({ text: 'hi' }))).length, 1);
+});
