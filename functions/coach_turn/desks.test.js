@@ -524,7 +524,7 @@ test('after a session it speaks first, in words, whatever else it does', async (
   assert.match(r.reply.text, /^Twelve reps/);
   const mute = await run([uses(note), { stop_reason: 'end_turn', content: [] }, text('Twelve reps on every set.')], opening('checkInDue'));
   assert.equal(mute.reply.text, 'Twelve reps on every set.');
-  const log = { id: 'l1', day: '2026-12-19', title: 'Strength A', outcome: 'done', feedback: { load: 'hard', painIn: ['knee'], gotInTheWay: ['sleep'] } };
+  const log = { id: 'l1', debrief: true, day: '2026-12-12', title: 'Strength A', outcome: 'done', feedback: { load: 'hard', painIn: ['knee'], gotInTheWay: ['sleep'] } };
   const asked = await run([text('Knee first.')], data({ trigger: 'afterSession', text: null, parts: { ...PARTS, logs: [{ id: 'l0', day: '2026-12-15', title: 'Old', note: 'long ago' }, log] } }));
   const told = moving(asked)[1].text;
   for (const line of ['pain in the knee', 'sleep got in the way', 'the load was too hard']) assert.ok(told.includes(line), line);
