@@ -239,7 +239,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 // After a session: what they reported that the debrief has to take up, line by line (coach/brief.js `owedAnswers`).
 function owedAnswers(req) {
-  const log = req.trigger === 'afterSession' ? [...(req.parts.logs ?? [])].sort((a, b) => (a.day < b.day ? 1 : -1))[0] : null;
+  const log = req.trigger === 'afterSession' ? (req.parts.logs ?? []).find((l) => l.debrief === true) : null;
   if (log == null) return '';
   const f = log.feedback ?? {};
   const lines = [
@@ -252,7 +252,8 @@ function owedAnswers(req) {
     ...(log.breaches ?? []).map((b) => `a bound broke: ${b.kind} on step ${b.step}${b.value != null ? `, at ${b.value}` : ''}`),
     ...(typeof log.note === 'string' ? [`their words: "${log.note}"`] : []),
   ];
-  return lines.length === 0 ? '' : `\nJust logged: ${log.title}, ${log.day}. They reported this, and your message answers every line of it by name:\n${lines.map((l) => `- ${l}`).join('\n')}`;
+  const which = `\nThe session to speak of: ${log.title}, ${log.day}.`;
+  return lines.length === 0 ? which : `${which} They reported this, and your message answers every line of it by name:\n${lines.map((l) => `- ${l}`).join('\n')}`;
 }
 
 // An entry a meal counts says so: one without is a bare tap, whose food the coach may still be told.

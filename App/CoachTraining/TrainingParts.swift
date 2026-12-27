@@ -192,6 +192,17 @@ import Store
 
     /// The last four weeks' sessions, newest sixty, without movement snacks. A heart-rate breach keeps its value
     /// only with the Health tick, which a turn carrying this part may not hold; the value is left out here.
+    /// The parts of a turn about one session, which its log says: it need not be the newest.
+    static func debriefing(_ logID: String, _ parts: [String: AttachedPart]) -> [String: AttachedPart] {
+        guard var logs = parts["logs"], case .array(let rows) = logs.value else { return parts }
+        logs.value = .array(rows.map { row in
+            guard case .object(var o) = row, o["id"]?.string == logID else { return row }
+            o["debrief"] = .bool(true)
+            return .object(o)
+        })
+        return parts.merging(["logs": logs]) { $1 }
+    }
+
     static func logs(_ journal: JournalModel) -> AttachedPart? {
         let from = journal.today.adding(days: -logDays).text
         let shown = journal.sessionLogs.filter { $0.plannedFor >= from && $0.sessionKey != "snack" }
