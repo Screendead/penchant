@@ -237,18 +237,26 @@ function daysNamed(value, today) {
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+// The parts that stay as they were from one message to the next stand first, under a cache mark of their own: only what moved
+// is written again.
+const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan', 'logs', 'ledger', 'standing', 'sessionHearts', 'outsideTraining', 'household',
+  'health', 'body', 'moodDays', 'calendar', 'descriptions', 'letters', 'moments', 'markers', 'findings']);
+
 function firstMessage(req) {
   const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
+  const told = dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, localNow(req.card.now, req.card.timeZone).day) } : parts);
+  const [steady, moving] = [true, false].map((s) => Object.fromEntries(Object.entries(told).filter(([k]) => STEADY.has(k) === s)));
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.
   const { day, time } = localNow(req.card.now, req.card.timeZone);
   const named = (d) => `${weekday(d, 'long')} ${d}`;
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
-  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, day) } : parts) }) });
+  content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: moving }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
   if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
+  if (Object.keys(steady).length > 0) content.unshift({ type: 'text', text: JSON.stringify({ parts: steady }), cache_control: { type: 'ephemeral' } });
   return [{ role: 'user', content }];
 }
 
@@ -287,11 +295,14 @@ function queriesRan(messages) {
 
 // Every part the phone sent in this turn: round 0's, which the first message holds, and each look_up's result since.
 function partsSent(messages) {
-  let parts = {};
-  try {
-    parts = JSON.parse(messages[0].content.find((b) => b.type === 'text' && b.text.startsWith('{')).text).parts ?? {};
-  } catch {
-    parts = {};
+  const parts = {};
+  for (const b of messages[0].content) {
+    if (b.type !== 'text' || !b.text.startsWith('{')) continue;
+    try {
+      Object.assign(parts, JSON.parse(b.text).parts);
+    } catch {
+      // Not the journal's.
+    }
   }
   const asked = new Map();
   for (const m of messages) {

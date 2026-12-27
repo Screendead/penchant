@@ -74,6 +74,9 @@ async function run(replies, asked = data(), areas = AREAS) {
   );
   return { result, done: result.done, reply: result.done?.reply, client, chunks };
 }
+// What a turn's first message tells of the journal, and the rest of it without the part that stays the same.
+const partsTold = (r) => Object.assign({}, ...r.client.requests[0].messages[0].content.filter((b) => b.text?.startsWith('{')).map((b) => JSON.parse(b.text).parts));
+const moving = (r) => r.client.requests[0].messages[0].content.filter((b) => !b.text?.startsWith('{"parts"'));
 const answers = (r, i = 1) => r.client.requests[i].messages.at(-1).content;
 
 test('a question beside a change is answered, and a plain change still says nothing', async () => {
@@ -124,7 +127,7 @@ test('a habit\'s totals are told by the name of the day', async () => {
   const habits = (from) => ({ from, days: 3, habits: [{ n: 1, id: 'h-booze', totals: [0, 2, 1] }] });
   const sent = async (from) => {
     const r = await run([text('Fine.')], data({ parts: { ...PARTS, habits: habits(from) } }));
-    return JSON.parse(r.client.requests[0].messages[0].content.find((b) => b.text?.startsWith('{')).text).parts.habits.habits[0];
+    return partsTold(r).habits.habits[0];
   };
   assert.deepEqual((await sent('2026-12-17')).totals, { 'Fri 18 Dec, yesterday': 2, 'today so far': 1, 'every other day': 0 });
   assert.deepEqual((await sent('2026-12-10')).totals, { 'Fri 11 Dec': 2, 'Sat 12 Dec': 1, 'every other day': 0 });
@@ -137,7 +140,7 @@ test('a habit\'s totals are told by the name of the day', async () => {
 
 test('a record about a day says its weekday, and keeps its id', async () => {
   const r = await run([text('Fine.')], data({ parts: { ...PARTS, logs: [{ id: 'l-1', day: '2026-12-15' }, { ref: '2026-12-17/1' }] } }));
-  const { parts } = JSON.parse(r.client.requests[0].messages[0].content[0].text);
+  const parts = partsTold(r);
   assert.deepEqual(parts.logs, [{ weekday: 'Tue', id: 'l-1', day: '2026-12-15' }, { weekday: 'Thu', ref: '2026-12-17/1' }]);
   assert.equal(parts.plan.days[0].weekday, 'Sun');
   assert.equal('weekday' in parts.entries[0], false);
@@ -327,7 +330,7 @@ test('a week turn runs on opus and ends with a week; a breach is one decide, ins
 test('a photo goes to the model once; a label\'s figures come back alone', async () => {
   const photo = `/9j/${'A'.repeat(100)}`;
   const r = await run([uses(['l', 'look_up', { part: 'foods' }])], data({ ability: null, parts: { ...PARTS, labelPhoto: photo } }));
-  assert.equal(r.client.requests[0].messages[0].content[0].source.data, photo);
+  assert.equal(moving(r)[0].source.data, photo);
   assert.equal(JSON.stringify(decodeCarry(r.result.carry)).includes(photo), false);
 
   const figures = [{ of: 'per100', what: 'kcal', value: 443 }, { of: 'whole', what: 'abv', value: 5 }, { of: 'per100', what: 'fatG', value: 400 }, { of: 'per100', what: 'abv', value: 5 }];
@@ -349,9 +352,9 @@ test('several photos: each after its id and day, the guide with them, and back w
   const r = await run([uses(['s', 'see_photos', { photos: ['f3', 'f4', 'f3'] }], ['n', 'note_photo', { photo: 'f4', kind: 'body', note: 'Front' }])],
     data({ text: '', parts }));
   const first = r.client.requests[0].messages[0].content;
-  assert.deepEqual(inOrder(first).slice(0, 4), ['f4, Saturday 2026-12-19:', JPEG(4), 'f5, Saturday 2026-12-19:', JPEG(5)]);
-  assert.deepEqual(JSON.parse(first[4].text).parts.trainPhotos, [{ weekday: 'Sat', id: 'f4', day: '2026-12-19' }, { weekday: 'Sat', id: 'f5', day: '2026-12-19' }]);
-  assert.match(first[5].text, /^# photos\n[^]*note_photo/);
+  assert.deepEqual(inOrder(moving(r)).slice(0, 4), ['f4, Saturday 2026-12-19:', JPEG(4), 'f5, Saturday 2026-12-19:', JPEG(5)]);
+  assert.deepEqual(JSON.parse(moving(r)[4].text).parts.trainPhotos, [{ weekday: 'Sat', id: 'f4', day: '2026-12-19' }, { weekday: 'Sat', id: 'f5', day: '2026-12-19' }]);
+  assert.match(moving(r)[5].text, /^# photos\n[^]*note_photo/);
   assert.deepEqual(r.result.tools, [{ id: 's', tool: 'see_photos', input: { photos: ['f3'] } }]);
   assert.doesNotMatch(Buffer.from(r.result.carry, 'base64').toString(), /9j/);
 
@@ -507,7 +510,7 @@ test('what is so already is not proposed again', async () => {
 test('the week\'s verdict is asked for until it is given, once a week, and is the whole message', async () => {
   const grade = (week) => ['a', 'weekly_verdict', { week, grade: 'B', text: 'B. Two of three, and the long one in the rain.' }];
   const r = await run([text('Not bad.'), uses(grade('2026-11-30')), uses(grade('2026-12-14')), uses('There you go.', grade('2026-12-07'))], opening('weekReview'));
-  assert.match(r.client.requests[0].messages[0].content[1].text, /verdict on a week that is over/);
+  assert.match(moving(r)[1].text, /verdict on a week that is over/);
   assert.equal(r.client.requests[0].model, VARIANTS.review.model);
   assert.match(r.client.requests[1].messages.at(-1).content[0].text, /weekly_verdict/);
   assert.deepEqual([refusals(r, 2), refusals(r, 3)], [['graded'], ['not_over']]);
@@ -518,7 +521,7 @@ test('the week\'s verdict is asked for until it is given, once a week, and is th
 test('after a session it speaks first, in words, whatever else it does', async () => {
   const note = ['a', 'remember', { note: 'Left knee sore on lunges', topic: 'injury' }];
   const r = await run([uses('Twelve reps on every set, two more than Monday. Lunges are out until the knee settles.', note)], opening('afterSession'));
-  assert.match(r.client.requests[0].messages[0].content[1].text, /Debrief it now/);
+  assert.match(moving(r)[1].text, /debrief it now/);
   assert.match(r.reply.text, /^Twelve reps/);
   const mute = await run([uses(note), { stop_reason: 'end_turn', content: [] }, text('Twelve reps on every set.')], opening('checkInDue'));
   assert.equal(mute.reply.text, 'Twelve reps on every set.');
@@ -556,4 +559,13 @@ test('a saved food is logged at its own serving and figures, and what it comes t
   assert.equal(r.reply.text, '110 kcal and 185 mg of caffeine. Today is at 40 g of protein.');
   const said = await run([uses(['a', 'log_meal', can({ amount: 330, unit: 'ml' })]), text('122 mg of caffeine.')], data({ text: '330 ml of the zorba', parts: FED }));
   assert.match(answers(said)[0].content, /122 mg caffeine/);
+});
+
+test('what stays the same between two messages stands first, under a cache mark of its own', async () => {
+  const first = await run([text('Hm.')], data({ parts: FED }));
+  const next = await run([text('Hm.')], data({ parts: { ...FED, meals: { ...FED.meals, days: [{ date: '2026-12-18', totals: { kcal: 1 } }] } }, text: 'and now?' }));
+  const [a, b] = [first, next].map((r) => r.client.requests[0].messages[0].content);
+  assert.deepEqual(a[0], b[0]);
+  assert.ok(a[0].cache_control && JSON.parse(a[0].text).parts.foods);
+  assert.deepEqual(Object.keys(partsTold(first)).sort(), Object.keys(FED).sort());
 });
