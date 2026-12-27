@@ -573,3 +573,11 @@ test('what stays the same between two messages stands first, under a cache mark 
   assert.ok(a[0].cache_control && JSON.parse(a[0].text).parts.foods);
   assert.deepEqual(Object.keys(partsTold(first)).sort(), Object.keys(FED).sort());
 });
+
+test('an entry with its meal in the log says so, and a bare tap does not', async () => {
+  const meals = [{ id: 'm1', day: '2026-12-19', items: [{ name: 'Latte', counts: [{ habitId: 'h1', quantity: 1, entryId: 'e1' }] }] }];
+  const entries = [{ id: 'e1', habit: 1, amount: 1, at: '2026-12-19T09:00' }, { id: 'e2', habit: 1, amount: 1, at: '2026-12-19T11:00' }];
+  const asked = await run([text('Hm.')], data({ text: 'hi', parts: { ...PARTS, meals, entries } }));
+  const sent = JSON.parse(moving(asked)[0].text).parts.entries;
+  assert.deepEqual(sent.map((e) => [e.id, e.food]), [['e1', true], ['e2', undefined]]);
+});

@@ -255,6 +255,12 @@ function owedAnswers(req) {
   return lines.length === 0 ? '' : `\nJust logged: ${log.title}, ${log.day}. They reported this, and your message answers every line of it by name:\n${lines.map((l) => `- ${l}`).join('\n')}`;
 }
 
+// An entry a meal counts says so: one without is a bare tap, whose food the coach may still be told.
+function withTheirFood(entries, meals) {
+  const fed = new Set(meals.flatMap((m) => m.items ?? []).flatMap((i) => i.counts ?? []).map((c) => c.entryId));
+  return entries.map((e) => (fed.has(e.id) ? { ...e, food: true } : e));
+}
+
 // The parts that stay as they were from one message to the next stand first, under a cache mark of their own: only what moved
 // is written again.
 const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan', 'logs', 'ledger', 'standing', 'sessionHearts', 'outsideTraining', 'household',
@@ -263,6 +269,7 @@ const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan',
 function firstMessage(req) {
   const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
+  if (Array.isArray(parts.entries) && Array.isArray(parts.meals)) parts.entries = withTheirFood(parts.entries, parts.meals);
   const told = dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, localNow(req.card.now, req.card.timeZone).day) } : parts);
   const [steady, moving] = [true, false].map((s) => Object.fromEntries(Object.entries(told).filter(([k]) => STEADY.has(k) === s)));
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
