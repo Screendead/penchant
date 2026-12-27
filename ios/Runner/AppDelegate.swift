@@ -36,6 +36,7 @@ import UserNotifications
     }
     PlayerCues.cancelAlerts()
     PlayerCues.cancelStillGoing()
+    SwiftAppScene.clearNotifications()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -150,6 +151,27 @@ enum SwiftAppScene {
       data.range(of: Data("SwiftUI.AppSceneDelegate".utf8)) != nil
     else { return }
     try? FileManager.default.removeItem(at: saved)
+  }
+
+  /// The Swift app's notifications stay with iOS when this app is installed over it. None opens anything here, and while
+  /// one waits, asking flutter_local_notifications what is scheduled throws (it reads an id only its own requests
+  /// carry), so no session, check-in or weigh-in reminder could be set. Waits for iOS's answer, a few milliseconds,
+  /// since Dart asks first thing.
+  static func clearNotifications() {
+    let center = UNUserNotificationCenter.current()
+    let cleared = DispatchSemaphore(value: 0)
+    center.getPendingNotificationRequests { waiting in
+      center.removePendingNotificationRequests(withIdentifiers: waiting.filter(isSwiftApps).map(\.identifier))
+      cleared.signal()
+    }
+    _ = cleared.wait(timeout: .now() + 1)
+    center.getDeliveredNotifications { shown in
+      center.removeDeliveredNotifications(withIdentifiers: shown.map(\.request).filter(isSwiftApps).map(\.identifier))
+    }
+  }
+
+  private static func isSwiftApps(_ request: UNNotificationRequest) -> Bool {
+    request.content.userInfo["kind"] is String && request.content.userInfo["NotificationId"] == nil
   }
 }
 
