@@ -7,12 +7,15 @@ struct SessionRing: View {
     enum Face: Equatable {
         /// The share of the time left, 1 to 0.
         case clock(Double)
-        /// Sets done of all; the one under way is lit half.
-        case sets(done: Int, of: Int)
+        /// Sets done of all; the one under way is lit half, or as far as a hold has got.
+        case sets(done: Int, of: Int, held: Double = 0)
+        /// A warm-up's moves by their lengths, the one under way filling.
+        case moves([Int], at: Int, gone: Double)
         case plain
     }
 
     let face: Face
+    let hue: TrainHue
     var held = false
     @Environment(\.look) private var look
 
@@ -32,13 +35,26 @@ struct SessionRing: View {
         case .clock(let left):
             let left = min(max(left, 0), 1)
             return [Part(id: 0, from: 0, to: 1, light: .track), Part(id: 1, from: 1 - left, to: 1, light: held ? .half : .full)]
-        case .sets(let done, let count):
+        case .moves(let lengths, let at, let gone):
+            let total = Double(max(lengths.reduce(0, +), 1)), gap = lengths.count == 1 ? 0 : 0.022
+            var from = 0.0, out: [Part] = []
+            for (i, length) in lengths.enumerated() {
+                let to = from + Double(length) / total, a = from + gap / 2, b = max(from + gap / 2, to - gap / 2)
+                out.append(Part(id: i, from: a, to: b, light: i < at ? .full : .track))
+                if i == at { out.append(Part(id: 100, from: a, to: a + (b - a) * min(max(gone, 0), 1), light: .full)) }
+                from = to
+            }
+            return out
+        case .sets(let done, let count, let held):
             let n = max(count, 1), gap = n == 1 ? 0 : 0.022
-            return (0..<n).map { i in
+            let parts = (0..<n).map { i in
                 Part(
                     id: i, from: Double(i) / Double(n) + gap / 2, to: Double(i + 1) / Double(n) - gap / 2,
                     light: i < done ? .full : i == done ? .half : .track)
             }
+            guard held > 0, parts.indices.contains(done) else { return parts }
+            let here = parts[done]
+            return parts + [Part(id: 100, from: here.from, to: here.from + (here.to - here.from) * min(held, 1), light: .full)]
         }
     }
 
@@ -60,16 +76,16 @@ struct SessionRing: View {
     private func paper(_ part: Part) -> some View {
         RingArc(from: part.from, to: part.to)
             .stroke(
-                part.light == .track ? look.palette.line.color : look.palette.accent.color.opacity(part.light == .half ? 0.35 : 1),
-                style: StrokeStyle(lineWidth: Self.width, lineCap: part.light == .track && face != .plain ? .round : .round))
+                part.light == .track ? look.palette.line.color : hue.fill.color.opacity(part.light == .half ? 0.35 : 1),
+                style: StrokeStyle(lineWidth: Self.width, lineCap: .round))
     }
 
     @ViewBuilder private func neon(_ part: Part) -> some View {
         let arc = RingArc(from: part.from, to: part.to)
         switch part.light {
         case .track: arc.stroke(look.palette.line.color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        case .half: NeonTube(arc, ink: .cyan, width: 2.6, power: 0.55, spread: 0.5, glow: .blurred, rounded: true)
-        case .full: NeonTube(arc, ink: .pink, width: 3.4, power: 1, spread: 0.8, glow: .blurred, rounded: true)
+        case .half: NeonTube(arc, ink: .hue(hue.fill), width: 2.6, power: 0.55, spread: 0.5, glow: .blurred, rounded: true)
+        case .full: NeonTube(arc, ink: .hue(hue.fill), width: 3.4, power: 1, spread: 0.8, glow: .blurred, rounded: true)
         }
     }
 
@@ -78,7 +94,7 @@ struct SessionRing: View {
         Canvas { context, size in
             let blocks = 72
             let radius = min(size.width, size.height) / 2 - 4
-            let ink = part.light == .track ? look.palette.line.color : look.palette.accent.color.opacity(part.light == .half ? 0.45 : 1)
+            let ink = part.light == .track ? look.palette.line.color : hue.fill.color.opacity(part.light == .half ? 0.45 : 1)
             for i in 0..<blocks {
                 let at = (Double(i) + 0.5) / Double(blocks)
                 guard at >= part.from, at < part.to else { continue }
@@ -111,120 +127,56 @@ struct RingArc: Shape {
     }
 }
 
-/// The whole session along the top: an exercise a segment, as wide as it takes, filled as far as it has gone.
-struct SessionBar: View {
-    let run: SessionRun
-    let now: Date
+/// A measured value on a line, with the range asked of it and the stop: the heart rate of a step, or the number that broke a
+/// limit.
+struct RangeBar: View {
+    let value: Double?
+    let low: Double?
+    let high: Double?
+    let least: Double
+    let most: Double
+    var stop: Double?
+    let hue: TrainHue
+    var words: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...2))) }
     @Environment(\.look) private var look
-
-    private struct Segment: Identifiable {
-        let id: Int
-        var weight = 0.0
-        var done = 0.0
-        var here = false
-    }
-
-    private var segments: [Segment] {
-        var out: [Segment] = []
-        var last: String?
-        for (i, s) in run.steps.enumerated() {
-            let key = "\(s.part).\(s.round).\(s.slot)"
-            if key != last { out.append(Segment(id: out.count)) }
-            last = key
-            let takes = Double(s.seconds ?? 40)
-            out[out.count - 1].weight += takes
-            if run.finished || i < run.step { out[out.count - 1].done += takes }
-            if i == run.step, !run.finished {
-                out[out.count - 1].here = true
-                if let left = run.remaining(at: now), s.seconds != nil, run.phase == .running {
-                    out[out.count - 1].done += max(0, takes - left)
-                }
-            }
-        }
-        return out
-    }
-
-    var body: some View {
-        let segments = segments
-        let total = max(segments.reduce(0) { $0 + $1.weight }, 1)
-        GeometryReader { space in
-            let gap: CGFloat = segments.count > 24 ? 1.5 : 3
-            let room = space.size.width - gap * CGFloat(segments.count - 1)
-            HStack(spacing: gap) {
-                ForEach(segments) { s in
-                    let width = max(2, room * s.weight / total)
-                    ZStack(alignment: .leading) {
-                        shape.fill(look.palette.line.color)
-                        shape.fill(s.here ? look.palette.accent.color : look.palette.text.color)
-                            .frame(width: width * min(1, s.done / max(s.weight, 1)))
-                    }
-                    .frame(width: width)
-                }
-            }
-        }
-        .frame(height: 6)
-        .accessibilityHidden(true)
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: look.corner(3)) }
-}
-
-/// The heart rate on a line, the range asked of this step marked on it.
-struct HeartBand: View {
-    let bpm: Int?
-    let low: Int?
-    let high: Int?
-    let most: Int
-    @Environment(\.look) private var look
-
-    private var least: Int { most * 45 / 100 }
 
     var body: some View {
         GeometryReader { space in
             let knob = 18.0
-            let at = { (value: Int) in
-                knob / 2 + (space.size.width - knob) * Double(min(max(value, least), most) - least) / Double(max(most - least, 1))
-            }
+            let at = { (v: Double) in knob / 2 + (space.size.width - knob) * (min(max(v, least), most) - least) / max(most - least, 0.01) }
             let (from, to) = (at(low ?? least), at(high ?? most))
             ZStack(alignment: .topLeading) {
                 bar(3).fill(look.palette.line.color).frame(height: 6).offset(y: 23)
                 if low != nil || high != nil {
-                    bar(7).fill(look.palette.accent.color.opacity(0.4)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
+                    bar(7).fill(hue.fill.color.opacity(0.45)).frame(width: max(6, to - from), height: 14).offset(x: from, y: 19)
                 }
-                if let bpm {
+                if let stop {
+                    Rectangle().fill(look.palette.danger.color).frame(width: 2, height: 26).offset(x: at(stop) - 1, y: 13)
+                    figure(stop, .danger).fixedSize().offset(x: min(at(stop) - 10, space.size.width - 26), y: -4)
+                }
+                if let value {
                     bar(9).fill(outside ? look.palette.danger.color : look.palette.text.color)
-                        .frame(width: knob, height: knob).offset(x: at(bpm) - knob / 2, y: 17)
+                        .frame(width: knob, height: knob).offset(x: at(value) - knob / 2, y: 17)
                 }
                 HStack(spacing: 0) {
-                    if let low { figure(low) }
+                    if let low { figure(low, .muted) }
                     Spacer(minLength: Space.xs).frame(maxWidth: max(0, to - from))
-                    if let high { figure(high) }
+                    if let high { figure(high, .muted) }
                 }
                 .offset(x: from, y: 38)
                 .fixedSize()
             }
         }
         .frame(height: 56)
-        .animation(look.change(), value: bpm)
-        .accessibilityElement()
-        .accessibilityLabel(words)
+        .animation(look.change(), value: value)
+        .accessibilityHidden(true)
     }
 
     private func bar(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: look.corner(radius)) }
-    private func figure(_ n: Int) -> some View { Text("\(n)").type(TypeScale.monoS, .muted) }
+    private func figure(_ n: Double, _ ink: Ink) -> some View { Text(words(n)).type(TypeScale.monoS, ink) }
 
     private var outside: Bool {
-        guard let bpm else { return false }
-        return (low.map { bpm < $0 } ?? false) || (high.map { bpm > $0 } ?? false)
-    }
-
-    private var words: String {
-        let now = bpm.map { "Heart rate \($0)" } ?? "No heart rate"
-        switch (low, high) {
-        case (let low?, let high?): return "\(now), aim \(low) to \(high)"
-        case (nil, let high?): return "\(now), under \(high)"
-        case (let low?, nil): return "\(now), over \(low)"
-        default: return now
-        }
+        guard let value else { return false }
+        return (low.map { value < $0 } ?? false) || (high.map { value > $0 } ?? false) || (stop.map { value > $0 } ?? false)
     }
 }

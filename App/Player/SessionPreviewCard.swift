@@ -26,7 +26,7 @@ struct SessionPreviewCard: View {
                 HStack(spacing: Space.s) {
                     if today, host.run == nil {
                         PrimaryButton("Start") {
-                            try? host.start(planned.plan, ref: SessionRef.parse(planned.ref.map(JSONValue.string)), from: .coach)
+                            host.prepare(planned)
                             navigator.start(.player)
                         }
                     }

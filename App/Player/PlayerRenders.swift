@@ -8,7 +8,11 @@ enum PlayerRenders {
             state("player-move", .strength) { run, t in pass(&run, t + 40) },
             state("player-set", .strength) { run, t in toSet(&run, t) },
             state("player-second-set", .strength) { run, t in secondSet(&run, t) },
-            state("player-figures", .strength, page: .figures) { run, t in toSet(&run, t) },
+            state("player-sets", .strength, page: .sets) { run, t in
+                let at = toSet(&run, t)
+                run.apply(.setDone(run.draft(run.step)!), at: at + 30)
+                return at + 48
+            },
             state("player-how", .strength, page: .how) { run, t in toSet(&run, t) },
             state("player-rest", .strength) { run, t in
                 let at = toSet(&run, t)
@@ -22,7 +26,7 @@ enum PlayerRenders {
             },
             state("player-heart", .intervals) { run, t in beat(&run, from: t, to: t + 520, bpm: 152) },
             state("player-breach", .intervals) { run, t in
-                run.coachReachable = true
+                run.coach = .open
                 var at = beat(&run, from: t, to: t + 420, bpm: 122)
                 while run.breach == nil, !run.finished { at = beat(&run, from: at, to: at + 5, bpm: 184) }
                 return at + 4

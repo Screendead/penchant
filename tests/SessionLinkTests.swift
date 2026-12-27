@@ -167,7 +167,7 @@ private final class HandClock: @unchecked Sendable {
     }
 
     private func attach(_ host: SessionHost, _ journal: JournalModel, _ wrist: WristStandIn, present: Bool = true) {
-        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchPresent: { present })
+        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchStatus: { WatchStatus(paired: true, appInstalled: present) })
     }
 
     /// Time for a word already sent to have been acted on.
@@ -289,7 +289,7 @@ private final class HandClock: @unchecked Sendable {
         let (host, _) = await host(wrist)
         host.watchPatience = .milliseconds(200)
         try host.start(plan(), ref: nil, from: .phone)
-        try await until("the phone records") { self.phone.running && host.notice != nil }
+        try await until("the phone records") { self.phone.running && host.quiet != nil && host.recorder == .phone }
         XCTAssertEqual(phone.started, 1)
         await host.end(save: false)
     }

@@ -78,13 +78,16 @@ final class BreachDecisionTests: XCTestCase {
         host.coach = coach.session
         host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
         try host.start(planned.plan, ref: SessionRef.parse(.string(ref)), from: .phone)
-        for _ in 0..<40 where host.run?.coachReachable != true { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<40 where host.run?.coach == .closed { try await Task.sleep(for: .milliseconds(50)) }
         for _ in 0..<6 where host.run?.phase != .waiting { host.apply(.next) }
         for _ in 0..<3 where host.run?.breach == nil { host.apply(.setDone(SetLog(step: 1, reps: 40, kg: 16))) }
-        XCTAssertNotNil(host.run?.breach?.askUntil)
-        for _ in 0..<60 where host.coachSays == nil { try await Task.sleep(for: .milliseconds(50)) }
+        host.apply(.keepNumber)
+        XCTAssertEqual(host.run?.breach?.asking, true)
+        for _ in 0..<60 where host.run?.breach?.asking == true { try await Task.sleep(for: .milliseconds(50)) }
 
-        XCTAssertEqual(host.coachSays, "Too light. 24 kg next.")
+        XCTAssertEqual(host.run?.breach?.why, "Too light. 24 kg next.")
+        XCTAssertEqual(host.run?.breach?.stage, .verdict)
+        host.apply(.act)
         XCTAssertNil(host.run?.breach)
         XCTAssertEqual(host.run?.plan.groups.first?.blocks.first?.kg, 24)
         XCTAssertEqual(host.run?.sets.count, 1)

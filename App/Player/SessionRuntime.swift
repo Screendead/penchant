@@ -29,6 +29,8 @@ import Wire
     /// When the run was last seen to move: a longer gap than the ticker's is the app catching up after sleep.
     private var seenAt: Date?
     private var alerts: SessionAlerts?
+    /// The last countdown second sounded.
+    private var ticked: String?
 
     /// The run its device file holds, replayed by the wall clock; nil when there is none or it will not read.
     func resume(_ journal: JournalModel) -> (run: SessionRun, by: SessionRecorder)? {
@@ -74,8 +76,10 @@ import Wire
         if run.breach != nil, before.breach == nil {
             sounds.alarm()
             buzz(.heavy, at: now)
-        } else if run.step != before.step {
+        } else if run.step != before.step || run.phase != before.phase {
             buzz(.heavy, at: now)
+            // A new step has its own sound; the end of a get-ready has this.
+            if run.step == before.step, awake(now) { sounds.tick(twice: true) }
         }
         if run.finished, !before.finished { sounds.play("end", .now, "Session done") }
         tell(run, at: now)
@@ -85,15 +89,20 @@ import Wire
     func moved(_ run: SessionRun, at now: Date) {
         defer { seenAt = now }
         guard let shown = run.cue(at: now)?.s, shown != told else { return }
-        if run.breach == nil { buzz(.light, at: now) }
+        if run.breach == nil { buzz(.medium, at: now) }
         tell(run, at: now)
     }
 
-    /// Felt only with the app in front, as iOS allows; a Watch that records taps the wrist instead.
+    /// False as the app catches up with what passed while it slept, which is not announced again.
+    private func awake(_ now: Date) -> Bool { seenAt.map { now.timeIntervalSince($0) < 3 } ?? false }
+
+    /// Felt only with the app in front, as iOS allows.
     private func buzz(_ style: UIImpactFeedbackGenerator.FeedbackStyle, at now: Date) {
-        guard let seenAt, now.timeIntervalSince(seenAt) < 3, tape?.by != SessionRecorder.watch.rawValue else { return }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        if awake(now) { UIImpactFeedbackGenerator(style: style).impactOccurred() }
     }
+
+    /// The heart rate came into the step's range.
+    func reached() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 
     private func tell(_ run: SessionRun, at now: Date) {
         told = run.cue(at: now)?.s
@@ -117,6 +126,12 @@ import Wire
 
     /// The step under way is sounded as it begins and a few seconds before it ends.
     func sound(_ run: SessionRun, at now: Date) {
+        let tick = run.ticking(at: now).map { "\(run.step).\(run.phase.rawValue).\($0)" }
+        if tick != ticked, tick != nil {
+            sounds.tick()
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+        ticked = tick
         guard !run.paused, !run.finished, run.breach == nil, let cue = run.cue(at: now) else { return }
         sounds.play(cue.s, .now, cue.now)
         guard let end = cue.ends, let total = cue.total, Int(total) >= Self.warnMinimum, run.phase == .running else { return }
@@ -149,7 +164,9 @@ import Wire
 
     /// The cue for where the run is, or nil when the Watch already shows it.
     func newCue(_ run: SessionRun?, at now: Date) -> TrainCue? {
-        guard let cue = run?.cue(at: now), !cue.shows(sameAs: sentCue) else { return nil }
+        guard var cue = run?.cue(at: now) else { return nil }
+        cue.taps = StepSounds.tapsOn ? nil : false
+        guard !cue.shows(sameAs: sentCue) else { return nil }
         sentCue = cue
         return cue
     }
@@ -326,6 +343,8 @@ struct RunTape: Codable, Equatable {
     var hrMeds: Bool?
     var inPounds: Bool?
     var last: [String: LastDone]?
+    var loads: [String: [Double]]?
+    var makesUp: String?
     var ops: [TapeOp] = []
     /// The `SessionRecorder` the session had last.
     var by: String?
@@ -341,6 +360,8 @@ struct RunTape: Codable, Equatable {
         hrMeds = run.hrMeds
         inPounds = run.inPounds
         last = run.lastDone
+        loads = Dictionary(uniqueKeysWithValues: run.loads.map { ($0.key.rawValue, $0.value) })
+        makesUp = run.makesUp
     }
 
     func replay() -> SessionRun? {
@@ -350,7 +371,9 @@ struct RunTape: Codable, Equatable {
         var run = SessionRun(
             id: id, ref: SessionRef.parse(ref.map(JSONValue.string)), plan: planFromSnapshot(snap),
             startedAt: Date(timeIntervalSince1970: Double(startedAtMs) / 1000), hrMax: hrMax, pregnant: pregnant ?? false,
-            hrMeds: hrMeds ?? false, lastDone: last ?? [:], inPounds: inPounds ?? false)
+            hrMeds: hrMeds ?? false, lastDone: last ?? [:], inPounds: inPounds ?? false,
+            loads: Dictionary(uniqueKeysWithValues: (loads ?? [:]).compactMap { k, v in LoadKind(rawValue: k).map { ($0, v) } }))
+        run.makesUp = makesUp
         for op in ops { if let o = op.op { run.apply(o, at: op.at) } }
         return run
     }
@@ -367,6 +390,10 @@ struct TapeOp: Codable, Equatable {
     var verdict: String?
     /// A revised plan's snapshot.
     var plan: String?
+    /// The player step a fill or a strike is about.
+    var slot: Int?
+    var why: String?
+    var edited: Bool?
 
     var at: Date { Date(timeIntervalSince1970: Double(atMs) / 1000) }
 
@@ -385,13 +412,24 @@ struct TapeOp: Codable, Equatable {
             reps = s.reps
             kg = s.kg
             secs = s.seconds
-        case .decide(let v, let rest):
+        case .fill(let i, let s):
+            k = "fill"
+            slot = i
+            step = s.step
+            reps = s.reps
+            kg = s.kg
+        case .strike(let i):
+            k = "strike"
+            slot = i
+        case .decide(let v, let words, let rest, let changed):
             k = "decide"
             verdict = v.rawValue
+            why = words
             secs = rest
-        case .answer(let v):
-            k = "answer"
-            verdict = v.rawValue
+            edited = changed
+        case .noAnswer: k = "noAnswer"
+        case .act: k = "act"
+        case .keepNumber: k = "keep"
         case .heart(let b):
             k = "heart"
             bpm = b
@@ -402,8 +440,9 @@ struct TapeOp: Codable, Equatable {
             k = "heartEnded"
             bpm = avg
             reps = peak
-        case .coach(let reachable):
-            k = reachable ? "coach" : "noCoach"
+        case .coach(let reach):
+            k = "coach"
+            why = reach.rawValue
         case .revise(let next):
             k = "revise"
             plan = snapshotOf(next).map { String(decoding: JSON.encode($0.json), as: UTF8.self) }
@@ -419,13 +458,17 @@ struct TapeOp: Codable, Equatable {
         case "addRest": .addRest
         case "end": .end
         case "set": step.map { .setDone(SetLog(step: $0, reps: reps, kg: kg, seconds: secs)) }
-        case "decide": verdict.flatMap(BreachVerdict.init(rawValue:)).map { .decide($0, restSeconds: secs) }
-        case "answer": verdict.flatMap(BreachVerdict.init(rawValue:)).map { .answer($0) }
+        case "fill": if let slot, let step { .fill(at: slot, SetLog(step: step, reps: reps, kg: kg)) } else { nil }
+        case "strike": slot.map { .strike(at: $0) }
+        case "decide":
+            verdict.flatMap(BreachVerdict.init(rawValue:)).map { .decide($0, why: why ?? "", restSeconds: secs, edited: edited ?? false) }
+        case "noAnswer": .noAnswer
+        case "act": .act
+        case "keep": .keepNumber
         case "heart": bpm.map { .heart(bpm: $0) }
         case "watchStop": bpm.map { .watchStop(bpm: $0) }
         case "heartEnded": .heartEnded(avg: bpm, peak: reps)
-        case "coach": .coach(reachable: true)
-        case "noCoach": .coach(reachable: false)
+        case "coach": .coach(why.flatMap(CoachReach.init) ?? .closed)
         case "revise":
             plan.flatMap { try? JSON.decode(Data($0.utf8)) }.flatMap(SessionSnapshot.read).map { .revise(planFromSnapshot($0)) }
         default: nil

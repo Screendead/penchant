@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Engine
 import Foundation
 import Observation
@@ -19,6 +20,14 @@ enum SessionRecorder: String, Equatable, Sendable {
     case watch, phone
     /// Health is not allowed here and no Watch records. The session still runs and is logged.
     case none
+}
+
+/// A session opened and not yet begun: its page is up, and nothing runs until its own Start.
+struct ReadySession: Equatable {
+    var plan: SessionPlan
+    var ref: SessionRef?
+    /// The owed session this one stands in for, a `SessionRef`'s text.
+    var makesUp: String?
 }
 
 /// How the last session closed, for the player to go on from.
@@ -44,10 +53,17 @@ enum SessionClose: Equatable, Sendable {
     private(set) var closed: SessionClose?
     /// The session is over and its log would not save: the person saves it again or discards it.
     private(set) var unsaved = false
-    /// That the Watch did not take the workout, for the player to say.
-    private(set) var notice: String?
-    /// What the coach said about the last bound that broke, for the player to show; nil once the session has moved on.
-    private(set) var coachSays: String?
+    /// A session begun on the wrist, which the player opens for; `shownWrist` once it has.
+    private(set) var fromWrist = false
+    func shownWrist() { fromWrist = false }
+    /// Why the Watch gives no heart rate, for the player to say while none is read.
+    private var link: String?
+    /// The run's place in the last reading's range, and the step whose range was reached: felt once a step, and only from
+    /// outside it.
+    @ObservationIgnored private var outside: Int?
+    @ObservationIgnored private var inRange: Int?
+    /// The session whose page the player shows while none runs.
+    private(set) var ready: ReadySession?
     /// Who is asked when a bound breaks; nil with no conversation open.
     @ObservationIgnored weak var coach: (any SessionCoaching)?
     /// Set while delete account runs: a session ended from the Watch or the Live Activity must not write a log
@@ -58,7 +74,7 @@ enum SessionClose: Equatable, Sendable {
     @ObservationIgnored private weak var journal: JournalModel?
     @ObservationIgnored private var workouts: any WorkoutRunning = PreviewWorkouts()
     @ObservationIgnored private var watch: any WatchWorkoutLinking = PreviewWatchWorkouts()
-    @ObservationIgnored private var watchPresent: @Sendable () async -> Bool = { false }
+    @ObservationIgnored private var watchStatus: @Sendable () async -> WatchStatus = { .none }
     @ObservationIgnored private let runtime = SessionRuntime()
     @ObservationIgnored private let defaults: UserDefaults
     /// The account the run belongs to.
@@ -67,13 +83,14 @@ enum SessionClose: Equatable, Sendable {
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var publishing: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var planned: Task<Void, Never>?
     @ObservationIgnored private var recording: Task<Void, Never>?
     /// The log being written and the session closing after it; nothing changes the run meanwhile.
     @ObservationIgnored private var saving: Task<Void, Never>?
     /// The last session's workout closing, which the next one's waits for.
     @ObservationIgnored private(set) var closing: Task<Void, Never>?
     /// The journal's plan and logs have loaded, so a word about a workout can be placed.
-    @ObservationIgnored private var ready = false
+    @ObservationIgnored private var placeable = false
     /// Words that could not be placed yet: heard before the journal opened, or naming a session it does not know yet.
     @ObservationIgnored private var held: [LiveMessage] = []
     /// The workout on the Watch that records this session, until it has taken the run's own id.
@@ -89,15 +106,15 @@ enum SessionClose: Equatable, Sendable {
     /// Called each time a journal opens; a run found in the sealed device file `session-run` with no end resumes.
     func attach(
         _ journal: JournalModel, workouts: any WorkoutRunning, watch: any WatchWorkoutLinking, notifier: any Notifying,
-        watchPresent: @escaping @Sendable () async -> Bool = { false }
+        watchStatus: @escaping @Sendable () async -> WatchStatus = { .none }
     ) {
         self.journal = journal
         journal.inSession = run != nil
         refusesSaves = false
-        ready = false
+        placeable = false
         self.workouts = workouts
         self.watch = watch
-        self.watchPresent = watchPresent
+        self.watchStatus = watchStatus
         runtime.notifier = notifier
         if run != nil, owner != journal.uid { leave() }
         if run == nil, let resumed = runtime.resume(journal) {
@@ -114,6 +131,8 @@ enum SessionClose: Equatable, Sendable {
             }
         }
         keepPublished(journal)
+        journal.live = { [weak self] in self?.live }
+        followPlan(journal)
     }
 
     private func resume(_ resumed: SessionRun, recordedBy by: SessionRecorder, _ journal: JournalModel) {
@@ -143,11 +162,27 @@ enum SessionClose: Equatable, Sendable {
         }
     }
 
-    func start(_ plan: SessionPlan, ref: SessionRef?, from source: SessionStartSource) throws(SessionStartRefusal) {
+    /// Opens `plan`'s page in the player; nothing while a session runs, which the player then shows.
+    func prepare(_ plan: SessionPlan, ref: SessionRef?, makesUp: String? = nil) {
+        guard run == nil else { return }
+        closed = nil
+        ready = ReadySession(plan: plan, ref: ref, makesUp: makesUp)
+    }
+
+    func prepare(_ s: ScheduledSession) { prepare(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string))) }
+
+    func start(_ session: ReadySession, from source: SessionStartSource) throws(SessionStartRefusal) {
         guard let journal else { throw .running }
-        try begin(plan, ref: ref, at: journal.clock())
+        try begin(session.plan, ref: session.ref, at: journal.clock(), makesUp: session.makesUp)
         if let run { ask(run) }
     }
+
+    func start(_ plan: SessionPlan, ref: SessionRef?, from source: SessionStartSource) throws(SessionStartRefusal) {
+        try start(ReadySession(plan: plan, ref: ref), from: source)
+    }
+
+    /// The page was left without starting.
+    func unready() { ready = nil }
 
     /// The Watch first, and this phone when it does not take the workout.
     private func ask(_ run: SessionRun) {
@@ -155,16 +190,25 @@ enum SessionClose: Equatable, Sendable {
         asking = Task {
             await askFirst(run)
             guard let journal, stillAsking(run) else { return }
-            guard await watchPresent() else { return stillAsking(run) ? record(run, from: run.startedAt) : () }
+            let status = await watchStatus()
+            guard status.present else {
+                guard stillAsking(run) else { return }
+                link = status.paired ? "Penchant isn’t on your Watch, so heart rate isn’t live" : "No Apple Watch paired, so heart rate isn’t live"
+                return record(run, from: run.startedAt)
+            }
             onWatch = true
             Diag.event(.watchStartAsked)
             let opened = await watch.open(runtime.beginning(run, journal))
             if opened, stillAsking(run) { try? await Task.sleep(for: watchPatience) }
             guard stillAsking(run) else { return }
             Diag.event(opened ? .watchStartTimeout : .watchStartRefused)
-            recordInstead(run)
+            recordInstead(run, why: opened ? "Your Watch didn’t answer. Unlock it, open Penchant on it, and try again."
+                : "Penchant didn’t open on your Watch. Unlock it, keep it near, and try again.")
         }
     }
+
+    /// Why no rate shows, in one line; nil where only the readings can say.
+    var quiet: String? { recorder == .asking ? "Starting on your Watch…" : recorder == .watch ? nil : link }
 
     private func stillAsking(_ run: SessionRun) -> Bool { !Task.isCancelled && self.run?.id == run.id && recorder == .asking }
 
@@ -192,7 +236,6 @@ enum SessionClose: Equatable, Sendable {
         lastAt = now
         current.apply(op, at: now)
         moved(from: before, to: current, by: op, at: now, source: source, journal)
-        if current.step != before.step { coachSays = nil }
     }
 
     private func moved(
@@ -203,10 +246,56 @@ enum SessionClose: Equatable, Sendable {
         runtime.changed(from: before, to: current, by: op, at: now, journal: journal)
         follow(from: before, to: current, source)
         consult(from: before, to: current)
+        markReached(current, at: now)
         if current.finished, !before.finished, op != .end { finished() }
     }
 
+    private func markReached(_ run: SessionRun, at now: Date) {
+        let pulse = Pulse(run: run, now: now, link: nil)
+        guard run.phase == .running, run.breach == nil, let side = pulse.side else { return }
+        if side != 0 {
+            outside = run.step
+        } else if outside == run.step, inRange != run.step {
+            inRange = run.step
+            runtime.reached()
+        }
+    }
+
     // MARK: The coach
+
+    /// The session under way, or the one about to start, as a coach's turn carries it.
+    private var live: WireValue? {
+        if let run, !run.finished, let ref = run.ref {
+            let now = run.steps.dropFirst(run.step).first { $0.kind != .rest }
+            let set = run.draft(run.step), after = run.steps.dropFirst(run.step + 1).first { $0.kind != .rest }
+            return TrainingParts.live(
+                ref: ref.description, step: run.current?.specStep ?? 0, spec: snapshotOf(run.plan)?.spec,
+                on: BreachAsk.words(now, kg: set?.kg), next: BreachAsk.words(after))
+        }
+        guard let ready, let ref = ready.ref else { return nil }
+        return TrainingParts.live(ref: ref.description, step: 0, spec: snapshotOf(ready.plan)?.spec)
+    }
+
+    /// A change to the plan while its session runs, by the coach or by hand, lands in the steps still ahead.
+    private func followPlan(_ journal: JournalModel) {
+        planned?.cancel()
+        planned = Task { [weak self, weak journal] in
+            var last: SessionSnapshot?
+            var ref: String?
+            for await seen in Observations({ [weak self, weak journal] () -> (ref: String?, saved: SessionSnapshot?) in
+                let ref = (self?.run?.ref ?? self?.ready?.ref)?.description
+                return (ref, journal?.coachState.weeks.lazy.flatMap(\.sessions).first { $0.ref.description == ref }?.snapshot)
+            }) {
+                guard let self, let journal, !Task.isCancelled else { return }
+                defer { (ref, last) = (seen.ref, seen.saved) }
+                // Another session, or the plan as it stood when this one opened.
+                guard let key = seen.ref, key == ref, let saved = seen.saved, saved != last,
+                    let plan = journal.scheduled(count: 14).first(where: { $0.ref == key })?.plan
+                else { continue }
+                if let run, !run.finished { if run.plan != plan { apply(.revise(plan)) } } else if ready != nil { ready?.plan = plan }
+            }
+        }
+    }
 
     /// Whether a coach can be asked, learnt before a bound breaks: a breach holds the session only for one that can.
     private func findCoach() {
@@ -214,32 +303,27 @@ enum SessionClose: Equatable, Sendable {
         Task {
             for await open in coach.reachable() {
                 guard run?.id == id else { return }
-                if run?.coachReachable != open { apply(.coach(reachable: open)) }
+                if run?.coach != open { apply(.coach(open)) }
             }
         }
     }
 
-    /// A bound has just broken and the session is held for the coach: asks, and carries the answer out unless the
-    /// person's came first.
+    /// The coach is being asked from now: asks it, and gives the run its answer unless that wait is over.
     private func consult(from before: SessionRun, to now: SessionRun) {
-        guard before.breach == nil, let held = now.breach, held.askUntil != nil, held.restUntil == nil, now.coachReachable,
-            let coach, let ref = now.ref
-        else { return }
+        guard let held = now.breach, held.asking, before.breach?.asking != true else { return }
+        guard let coach, let ref = now.ref else { return apply(.noAnswer) }
         let ask = BreachAsk(
             kind: held.breach.kind, step: held.breach.step, value: held.breach.value, bpm: now.heart.now, ref: "\(ref)",
             spec: snapshotOf(now.plan)?.spec, on: BreachAsk.words(before.current, kg: now.sets.last { $0.step == before.current?.stepIndex }?.kg),
             next: BreachAsk.words(before.steps.dropFirst(before.step + 1).first { $0.kind != .rest }))
         Task {
             let answer = await coach.answer(ask)
-            guard let current = run, current.id == now.id, current.breach?.breach == held.breach, current.breach?.restUntil == nil else { return }
-            guard let answer else {
-                apply(.coach(reachable: false))
-                return apply(.coach(reachable: true))
-            }
+            guard let current = run, current.id == now.id, current.breach?.asking == true, current.breach?.breach == held.breach else { return }
+            guard let answer else { return apply(.noAnswer) }
             if let plan = answer.plan { apply(.revise(plan)) }
-            apply(.decide(answer.decision.verdict, restSeconds: answer.decision.restSec))
-            coachSays = answer.decision.why
-            runtime.speak(answer.decision.why)
+            let why = answer.decision.why
+            apply(.decide(answer.decision.verdict, why: why, restSeconds: answer.decision.restSec, edited: answer.plan != nil))
+            runtime.speak(why)
         }
     }
 
@@ -247,7 +331,7 @@ enum SessionClose: Equatable, Sendable {
     private func beat() -> Date? {
         guard saving == nil, let journal, let now = pass(to: journal.clock()), let run else { return nil }
         runtime.sound(run, at: now)
-        return run.nextChange(after: now)
+        return [run.nextChange(after: now), run.nextTick(after: now)].compactMap(\.self).min()
     }
 
     /// The time the run has reached; nil with no run.
@@ -336,7 +420,7 @@ enum SessionClose: Equatable, Sendable {
         recorder = .none
         owner = nil
         unsaved = false
-        notice = nil
+        link = nil
         wrist = nil
         onWatch = false
         pausedByWatch = false
@@ -379,15 +463,17 @@ enum SessionClose: Equatable, Sendable {
 
     // MARK: Inside
 
-    private func begin(_ plan: SessionPlan, ref: SessionRef?, at: Date, id: String = UUID().uuidString) throws(SessionStartRefusal) {
+    private func begin(_ plan: SessionPlan, ref: SessionRef?, at: Date, id: String = UUID().uuidString, makesUp: String? = nil) throws(SessionStartRefusal) {
         guard run == nil, let journal else { throw .running }
-        let started = journal.sessionRun(id: id, ref: ref, plan: plan, startedAt: at)
+        var started = journal.sessionRun(id: id, ref: ref, plan: plan, startedAt: at)
+        started.makesUp = makesUp
         owner = journal.uid
         run = started
         lastAt = at
         closed = nil
-        notice = nil
-        coachSays = nil
+        link = nil
+        ready = nil
+        fromWrist = false
         runtime.started(started, journal: journal)
         runtime.tick { [weak self] in self?.beat() }
         findCoach()
@@ -396,7 +482,7 @@ enum SessionClose: Equatable, Sendable {
     /// The Watch and the phone's own workout pause and go on with the run, and the Watch shows each new step.
     private func follow(from before: SessionRun, to now: SessionRun, _ source: Source) {
         if before.paused != now.paused, source != .workout { hold(now.paused) }
-        if recorder == .watch, before.breach?.breach.kind == .hrStop, before.breach?.askUntil != nil, now.breach?.askUntil == nil {
+        if recorder == .watch, before.breach?.breach.kind == .hrStop, now.breach == nil, !now.finished {
             clearStop()
         }
         sendCue()
@@ -426,8 +512,8 @@ enum SessionClose: Equatable, Sendable {
         Task { await watch.send(.cue(cue)) }
     }
 
-    private func recordInstead(_ run: SessionRun) {
-        notice = "Your Watch didn't start. Recording on the phone."
+    private func recordInstead(_ run: SessionRun, why: String) {
+        link = why
         record(run, from: run.startedAt)
     }
 
@@ -449,9 +535,7 @@ enum SessionClose: Equatable, Sendable {
                 case .heart(let bpm): apply(.heart(bpm: bpm))
                 case .paused: if self.run?.paused == false { apply(.pause, at: journal.clock(), by: .workout) }
                 case .resumed: if self.run?.paused == true { apply(.resume, at: journal.clock(), by: .workout) }
-                case .ended:
-                    recorder = .none
-                    if notice != nil { notice = "Your Watch didn't start." }
+                case .ended: recorder = .none
                 }
             }
         }
@@ -464,7 +548,7 @@ enum SessionClose: Equatable, Sendable {
         asking?.cancel()
         recording?.cancel()
         recording = nil
-        notice = nil
+        link = nil
         onWatch = true
         recorder = .watch
         runtime.forgetCue()
@@ -479,7 +563,7 @@ enum SessionClose: Equatable, Sendable {
     private func hear(_ message: LiveMessage) async {
         await saving?.value
         guard !refusesSaves else { return }
-        guard let journal, ready || (run != nil && message.kindRead != .ended) else { return keep(message) }
+        guard let journal, placeable || (run != nil && message.kindRead != .ended) else { return keep(message) }
         // Another account's, which the Watch says again once that account is open.
         guard message.uid == nil || message.uid == journal.uid else { return }
         // Sent when it happened: a word the link held back still lands at its own time.
@@ -519,7 +603,10 @@ enum SessionClose: Equatable, Sendable {
     private func failed(_ run: SessionRun, why: String?) {
         Diag.event(.watchFailed, ["reason": .reason(checking: why ?? "ended")])
         asking?.cancel()
-        recordInstead(run)
+        recordInstead(
+            run,
+            why: why == "health" ? "Allow Health on your Watch: open Penchant on it, then try again."
+                : "Your Watch couldn’t begin the workout. Try again; if it keeps failing, restart your Watch and iPhone.")
     }
 
     /// The Watch has one workout, so while a session runs here a live one is this session's, whatever it was started
@@ -539,6 +626,7 @@ enum SessionClose: Equatable, Sendable {
         await saving?.value
         guard let run, !run.finished else { return }
         switch command {
+        case .done where run.breach != nil: actFromWrist(at: at)
         case .done:
             guard reach(shown, at: at), let run = self.run else { return }
             if run.phase == .waiting, let set = run.draft(run.step) {
@@ -550,10 +638,16 @@ enum SessionClose: Equatable, Sendable {
             guard reach(shown, at: at) else { return }
             apply(.next, at: at, by: .wrist)
         case .pause: if !run.paused { apply(.pause, at: at, by: .wrist) }
-        case .resume: apply(run.breach == nil ? .resume : .answer(.carryOn), at: at, by: .wrist)
+        case .resume: run.breach == nil ? apply(.resume, at: at, by: .wrist) : actFromWrist(at: at)
         case .end: await endFromWrist(at: at)
         case nil: break
         }
+    }
+
+    /// The wrist has no breach panel: its Done and its Carry on are the panel's one button, once there is a verdict to act on.
+    private func actFromWrist(at: Date) {
+        guard let stage = run?.breach?.stage, stage == .verdict || stage == .resting else { return }
+        apply(.act, at: at, by: .wrist)
     }
 
     /// Brings the run to the step the wrist showed at the tap, whose clock may run a moment ahead of this one's. False
@@ -697,6 +791,7 @@ enum SessionClose: Equatable, Sendable {
         }
         let ref = SessionRef.parse(planned.ref.map(JSONValue.string))
         guard (try? begin(planned.plan, ref: ref, at: at, id: name ?? UUID().uuidString)) != nil, let run else { return }
+        fromWrist = true
         wrist = name
         watchRecords()
         // The wrist knows the title; it needs the ceiling, the zones and the first step.
@@ -734,7 +829,7 @@ enum SessionClose: Equatable, Sendable {
         publishing = Task { [weak self, weak journal] in
             await journal?.recordsLoaded()
             guard let self, !Task.isCancelled else { return }
-            ready = true
+            placeable = true
             // The app died between a session's log and its file.
             if let run, saving == nil, journal?.sessionLogs.contains(where: { $0.id == run.id }) == true { finished() }
             var last: TrainToday?
@@ -776,8 +871,8 @@ extension LiveMessage {
 
 /// The coach as a session under way reaches it.
 @MainActor protocol SessionCoaching: AnyObject {
-    /// Whether it can be asked, now and as that changes.
-    func reachable() -> AsyncStream<Bool>
+    /// What it can be asked, now and as that changes.
+    func reachable() -> AsyncStream<CoachReach>
     /// Its answer to a broken bound, with the session's plan when it changed what is ahead; nil when it gave none in time.
     func answer(_ ask: BreachAsk) async -> (decision: BreachDecision, plan: SessionPlan?)?
 }
@@ -790,6 +885,8 @@ struct SessionPerson: Equatable, Sendable {
     var hrMeds = false
     var cardio = "walking"
     var inPounds = false
+    /// The loads their kit makes.
+    var loads: [LoadKind: [Double]] = [:]
 }
 
 extension SessionRun {
@@ -819,7 +916,7 @@ extension JournalModel {
         let person = sessionPerson
         return SessionRun(
             id: id, ref: ref, plan: plan, startedAt: startedAt, hrMax: person.hrMax, pregnant: person.pregnant,
-            hrMeds: person.hrMeds, lastDone: sessionLogs.lastDone, inPounds: person.inPounds)
+            hrMeds: person.hrMeds, lastDone: sessionLogs.lastDone, inPounds: person.inPounds, loads: person.loads)
     }
 
     /// The session the wrist had under `id` when it started: one still ahead, or that day's.
@@ -852,7 +949,8 @@ extension JournalModel {
         return SessionPerson(
             hrMax: HeartRate.max(birthYear: Int(profile.birthYear), year: today.year),
             pregnant: given("body.pregnancy")?.choices?.first?.hasPrefix("Pregnant:") ?? false,
-            hrMeds: given("health.hrMeds")?.yes ?? false, cardio: profile.cardio.rawValue, inPounds: profile.liftsInPounds)
+            hrMeds: given("health.hrMeds")?.yes ?? false, cardio: profile.cardio.rawValue, inPounds: profile.liftsInPounds,
+            loads: kitLoads(profile.kit))
     }
 
     /// Today's sessions as the wrist lists them.
