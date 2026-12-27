@@ -56,9 +56,9 @@ extension JournalModel {
         return min(days.instant(day, minute: minutes), clock())
     }
 
-    /// When the coach logged one of this habit within two hours of a tap at `at`, that no other tap has answered since.
-    func coachHas(_ habitID: String, at: Date) -> Date? {
-        let near = entries.filter { $0.viceID == habitID && abs($0.createdAt.date.timeIntervalSince(at)) <= 2 * Self.matchWithin }
+    /// When the coach logged one of this habit within two hours of the tap `id` at `at`, that no other tap has answered since.
+    func coachHas(_ habitID: String, at: Date, tap id: String?) -> Date? {
+        let near = entries.filter { $0.id != id && $0.viceID == habitID && abs($0.createdAt.date.timeIntervalSince(at)) <= 2 * Self.matchWithin }
         func written(_ e: Entry) -> Date { e.content.writtenAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? e.createdAt.date }
         return near.filter { c in
             c.content.loggedVia == .coach && abs(c.createdAt.date.timeIntervalSince(at)) <= Self.matchWithin
