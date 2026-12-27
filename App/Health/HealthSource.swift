@@ -59,7 +59,10 @@ final class HealthSource: HealthReading, @unchecked Sendable {
     func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         do {
-            try await store.requestAuthorization(toShare: [], read: Self.types(topic))
+            // A session's heart rate is asked for with its workouts, but not counted in `types`: that would ask again
+            // everyone who has connected workouts already.
+            let also: Set<HKObjectType> = topic == .workouts ? [HKQuantityType(.heartRate)] : []
+            try await store.requestAuthorization(toShare: [], read: Self.types(topic).union(also))
         } catch {
             return false
         }
@@ -105,7 +108,7 @@ final class HealthSource: HealthReading, @unchecked Sendable {
     }
 
     func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] {
-        guard to > from, await access(.heart, in: files) == .connected else { return [] }
+        guard to > from, HKHealthStore.isHealthDataAvailable(), !Self.asked(files).isDisjoint(with: [.heart, .workouts]) else { return [] }
         let beats = HKUnit.count().unitDivided(by: .minute())
         let query = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: from, end: to)),

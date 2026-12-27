@@ -551,7 +551,11 @@ private final class HandClock: @unchecked Sendable {
         try await until("the Watch records") { host.recorder == .watch }
         clock.pass(60)
         wrist.say(.stop, at: clock.now) { $0.bpm = 188 }
+        try await until("the device has decided") { host.run?.breach?.stage == .verdict }
+        XCTAssertTrue(wrist.told(.clear).isEmpty, "it stays until someone answers it")
+        wrist.say(.command, at: clock.now) { $0.c = LiveMessage.Command.resume.rawValue }
         try await until("the wrist's Stop screen is taken down") { !wrist.told(.clear).isEmpty }
+        XCTAssertNil(host.run?.breach)
         await host.end(save: false)
     }
 

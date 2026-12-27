@@ -88,9 +88,9 @@ struct LoadsFlow: View {
                             let count = draft.plates[size] ?? 0
                             HStack {
                                 Text("\(words(size)) \(unit)").type(TypeScale.rowTitle).frame(maxWidth: .infinity, alignment: .leading)
-                                GlyphButton(says: "Fewer") { draft.plates[size] = max(0, count - 2) } mark: { Text("−").type(TypeScale.displayM) }.disabled(count == 0)
+                                GlyphButton(says: "Fewer \(words(size)) \(unit) plates") { draft.plates[size] = max(0, (draft.plates[size] ?? 0) - 2) } mark: { Text("−").type(TypeScale.displayM) }.disabled(count == 0)
                                 Text("\(count)").type(TypeScale.monoL).frame(width: 44)
-                                GlyphButton(says: "More") { draft.plates[size] = min(40, count + 2) } mark: { Text("+").type(TypeScale.displayM) }
+                                GlyphButton(says: "More \(words(size)) \(unit) plates") { draft.plates[size] = min(40, (draft.plates[size] ?? 0) + 2) } mark: { Text("+").type(TypeScale.displayM) }
                             }
                             .accessibilityElement(children: .contain)
                         }
