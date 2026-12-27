@@ -308,8 +308,9 @@ struct ChartMarks: View {
                     series: i, x: x, value: fit(s.values[x], from: i),
                     // The trailing average would count the days the phone does not hold as zeros.
                     average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i),
-                    // Its first few average fewer days than its window, and swing with each.
-                    settled: x + 1 >= min(figures.window, s.values.count))
+                    // Its first few average fewer days than its window, and swing with each; a chart no longer than the window has
+                    // no others.
+                    settled: s.values.count <= figures.window || x + 1 >= figures.window)
             }
         }
     }

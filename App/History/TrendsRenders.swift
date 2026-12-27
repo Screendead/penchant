@@ -19,6 +19,11 @@ enum TrendsRenders {
             RenderCase("history-trends-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
                 Choosing(wine(journal)) { Placed(.history) { Shell() } }
             },
+            RenderCase("history-trends-week", seed: .longHistory) { journal in
+                var selection = wine(journal)
+                selection.range = .days7
+                return Choosing(selection) { Placed(.history) { Shell() } }
+            },
             RenderCase("history-trends-empty", seed: .firstRun) { _ in Placed(.history) { Shell() } },
             RenderCase("history-trends-year", seed: .longHistory) { journal in
                 Choosing(year(journal)) { Placed(.history) { Shell() } }
