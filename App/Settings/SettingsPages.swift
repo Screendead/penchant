@@ -132,7 +132,7 @@ struct DataSettingsScreen: View {
         SettingsPage(title: "Your data") {
             RowGroup {
                 if let saved = journal.account.recoveryKeySavedAt {
-                    ValueRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))")
+                    LinkRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))") { navigator.start(.recoveryKey) }
                 } else {
                     LinkRow("Recovery key", value: "Not saved") { navigator.start(.recoveryKey) }
                 }

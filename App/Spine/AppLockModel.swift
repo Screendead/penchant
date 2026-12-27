@@ -119,6 +119,12 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
         return .done
     }
 
+    /// Asked before the recovery key shows. True with the lock off: nothing on this phone asks for more than its own.
+    func prove() async -> Bool {
+        guard on else { return true }
+        return await auth.ask(reason: AppLockWords.keyReason)
+    }
+
     /// The line on Today was read.
     func dismissTurnedOffLine() {
         turnedItselfOff = false
