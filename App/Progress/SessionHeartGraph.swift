@@ -17,7 +17,8 @@ struct SessionHeartGraph: View {
 
     var body: some View {
         let end = log.loggedAt.flatMap { to in log.startedAtMs.map { to.timeIntervalSince1970 - Double($0) / 1000 } } ?? 0
-        Group {
+        // A stack, not a Group: a task on a Group with nothing in it never runs.
+        VStack(spacing: 0) {
             if line.count > 1, let most = journal.sessionPerson.hrMax {
                 VStack(alignment: .leading, spacing: Space.s) {
                     GroupLabel("Heart rate")
