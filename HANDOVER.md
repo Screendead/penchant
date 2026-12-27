@@ -38,9 +38,10 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Swift app, 0.3.0 (4397), since 21:43 on 2026-12-25 ("Yes, install it"): it opens with nothing refused, and
-  the plain-text files found there are gone: iOS's web cache, and the exports the Flutter app's share sheet kept in
-  `Library/Caches` (`PlainFiles`, at every launch). His Mac keeps Flutter build 3155.
+- Jack's iPhone: the Flutter app, 0.2.0 (3365), since 00:28 on 2026-12-27 ("Put the old version back on my phone, please."). The
+  Swift app was on it from 03:09 on 2026-12-25, last as 0.3.0 (4397), and goes back only when he says so. Why he went back is
+  not known yet: the phone holds no crash report from it, the server logged no errors, and no write was left unsent. Ask him
+  before building on. His Mac keeps Flutter build 3155.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
   the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
   (`App/Figure/FigureHammock.swift`).
@@ -232,7 +233,7 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 0m. **The rework (Jack, 2026-12-23)** [local, in flight]. A fresh check of the whole rebuild found the store, the
    engines and the sweep worth keeping and much of the rest unfinished; Jack: "Rework, yes, with the aim of fixing
    every issue you've identified." Work goes in the order he uses the app, each area ending in a build he can try.
-   - **Where it stands (2026-12-25).** The Swift app is on Jack's phone since 03:09. What had sent it back on the 24th was the coach: it
+   - **Where it stands (2026-12-27).** Jack has the Flutter app back (Now, above). What had sent the Swift app back on the 24th was the coach: it
      had never worked live, then it left part of a sentence out, then logged a drink without its food. All three are fixed
      (#842 to #844 on `master`, #841 here), and the coach now does what the older one did (next item). Open: his ten minutes
      with the Watch on.
