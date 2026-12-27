@@ -22,6 +22,8 @@ struct NeonSkin: Skin {
 
     func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .blurred) }
 
+    func tallCard(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.tallCard(card, look: look) }
+
     var drawsCardEdge: Bool { true }
 
     func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView? {

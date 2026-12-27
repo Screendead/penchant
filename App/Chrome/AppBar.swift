@@ -125,7 +125,7 @@ private struct CoachField: View {
                 .padding(.leading, Space.l)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityLabel(Self.prompt)
             .accessibilityValue(conversation.unseenReply ? conversation.unseenWords ?? "New reply" : "")
             .accessibilityIdentifier("coach.open")

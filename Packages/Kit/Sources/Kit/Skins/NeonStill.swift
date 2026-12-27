@@ -17,6 +17,8 @@ public struct NeonStill: Skin {
 
     public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.surface, look.palette.text) }
 
+    public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.tallCard(card, look: look) }
+
     public var drawsCardEdge: Bool { true }
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
@@ -189,6 +191,17 @@ public enum NeonParts {
                         stops: [.init(color: .white.opacity(0.055), location: 0), .init(color: .clear, location: 0.35)],
                         startPoint: .top, endPoint: .bottom))
                 NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 0.9 : 0.68, spread: 1.6, glow: glow)
+            })
+    }
+
+    @MainActor public static func tallCard(_ card: SkinCard, look: Look) -> AnyView {
+        let shape = RoundedRectangle(cornerRadius: look.corner(card.radius))
+        let ink = NeonTubeInk.dusk.style
+        return AnyView(
+            ZStack {
+                shape.stroke(ink, lineWidth: 9).opacity(0.1)
+                shape.stroke(ink, lineWidth: 5).opacity(0.18)
+                shape.stroke(ink, lineWidth: 1.5).opacity(0.8)
             })
     }
 

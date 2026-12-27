@@ -275,13 +275,21 @@ private struct PressFelt: ViewModifier {
 
 struct SkinCardChrome: ViewModifier {
     let card: SkinCard
+    /// Points: two windows or so. A Metal texture stops at 16,384 pixels, and one that long is 60 MB.
+    private static let tall: CGFloat = 1800
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
         let skin = look.skin
         content.overlay {
-            Arrival(span: skin.cardArrivalSpan) { k in
-                if k < 1 { skin.cardArriving(card, look: look, progress: k) } else { skin.card(card, look: look) }
+            GeometryReader { box in
+                if box.size.height > Self.tall {
+                    skin.tallCard(card, look: look)
+                } else {
+                    Arrival(span: skin.cardArrivalSpan) { k in
+                        if k < 1 { skin.cardArriving(card, look: look, progress: k) } else { skin.card(card, look: look) }
+                    }
+                }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

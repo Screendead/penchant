@@ -29,7 +29,7 @@ struct MealCard: View {
                 .card()
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityHint("Opens the meal")
         }
     }

@@ -16,6 +16,8 @@ public struct TerminalStill: Skin, TranscriptMarks {
 
     public func card(_ card: SkinCard, look: Look) -> AnyView? { TerminalArt.card(card, look: look) }
 
+    public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { TerminalArt.tallCard() }
+
     public var drawsCardEdge: Bool { true }
 
     public func dialRest(look: Look, diameter: CGFloat) -> AnyView? { AnyView(TerminalRange(diameter: diameter)) }
@@ -114,6 +116,18 @@ public enum TerminalArt {
 
     @MainActor public static func card(_ card: SkinCard, look: Look) -> AnyView? {
         AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.monoS)))
+    }
+
+    @MainActor public static func tallCard() -> AnyView {
+        AnyView(
+            ZStack {
+                Rectangle().strokeBorder(TermInk.phosphor.color.opacity(0.42), lineWidth: 1)
+                ForEach(0..<4, id: \.self) { i in
+                    let corner = [Alignment.topLeading, .topTrailing, .bottomLeading, .bottomTrailing][i]
+                    TermInk.phosphor.color.frame(width: 7, height: 2).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+                    TermInk.phosphor.color.frame(width: 2, height: 7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+                }
+            })
     }
 
     @MainActor public static func chrome(_ part: SkinPart, pressed: Bool) -> AnyView? {

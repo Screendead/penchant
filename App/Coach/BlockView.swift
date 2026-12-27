@@ -83,7 +83,7 @@ struct BlockView: View {
                     DayDial(beads: journal.beads(on: day), diameter: 180).frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityLabel("Open \(journal.dayWords(day))")
         case .needs:
             if journal.walkThrough.isEmpty {

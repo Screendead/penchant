@@ -144,7 +144,7 @@ private struct ChangeRowView: View {
             AdaptiveRow(spacing: Space.s) {
                 if let opens {
                     Button { conversation.open(opens) } label: { said(words).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SkinPress(.linkRow))
                         .accessibilityHint("Opens it to change")
                 } else {
                     said(words)

@@ -12,6 +12,9 @@ enum BenchRenders {
                     BenchPlace(.food)
                 },
                 RenderCase("bench-history-\(theme.id)", theme: theme, time: 2.3) { _ in BenchPlace(.history) },
+                RenderCase("bench-long-\(theme.id)", theme: theme, time: 2.3) { _ in
+                    Page("Bench", back: {}) { RowGroup("A long card") { ForEach(0..<300, id: \.self) { i in LinkRow("Row \(i)") {} } } }
+                },
                 RenderCase("bench-question-\(theme.id)", theme: theme, time: 2.3) { _ in
                     FlowPage(
                         "How strong is it?", page: 1, of: 3, back: {}, leave: FlowAction("Close") {},
@@ -32,7 +35,7 @@ extension BenchRenders {
     /// The pages of lists, in every theme.
     static let names = [
         "settings", "settings-privacy", "settings-tracking-food", "settings-appearance", "kitchen", "kitchen-item", "kitchen-empty",
-        "household", "children", "child", "foods", "weight-page", "when-you-eat", "habit-coffee", "habit-entries", "journal",
+        "household", "children", "child", "foods", "foods-empty", "weight-page", "when-you-eat", "habit-coffee", "habit-entries", "journal",
         "journal-empty", "mood-history", "meal-week", "patterns", "look-back", "habit-edit", "coach-coffees", "coach-undone", "coach-blocks-a", "reply-try",
     ]
 

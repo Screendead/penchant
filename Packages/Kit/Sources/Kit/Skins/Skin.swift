@@ -151,6 +151,8 @@ public struct SkinBead: Sendable, Hashable {
     func chartLook(look: Look) -> ChartLook
     /// Over a card, in its bounds. Still: a dozen are on screen at once.
     func card(_ card: SkinCard, look: Look) -> AnyView?
+    /// `card` for one so tall that a picture its size would be more than the phone can hold: plain strokes.
+    func tallCard(_ card: SkinCard, look: Look) -> AnyView?
     /// Whether `card` draws the card's edge, so Kit leaves its own line off.
     var drawsCardEdge: Bool { get }
     /// Seconds a transition plays; 0 has none.
@@ -205,6 +207,7 @@ extension Skin {
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { [] }
     public func chartLook(look: Look) -> ChartLook { .standard(look) }
     public func card(_ card: SkinCard, look: Look) -> AnyView? { nil }
+    public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { self.card(card, look: look) }
     public var drawsCardEdge: Bool { false }
     public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
     public func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView? { nil }

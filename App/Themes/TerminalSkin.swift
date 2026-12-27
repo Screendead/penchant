@@ -21,6 +21,8 @@ struct TerminalSkin: Skin, TranscriptMarks {
 
     func card(_ card: SkinCard, look: Look) -> AnyView? { still.card(card, look: look) }
 
+    func tallCard(_ card: SkinCard, look: Look) -> AnyView? { still.tallCard(card, look: look) }
+
     var drawsCardEdge: Bool { true }
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { still.transcript(role) }
