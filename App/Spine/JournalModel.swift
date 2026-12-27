@@ -17,6 +17,8 @@ struct UndoOffer: Identifiable, Equatable {
     var setting: SettingChange? = nil
     /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// The planned meal just logged, which "Change" opens.
+    var mealID: String? = nil
     /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
     var before: [UndoToken] = []
 
@@ -1113,6 +1115,7 @@ struct Flash: Equatable {
             }
         }
         if patched { wholeRevision += 1 }
+        if refs.contains(where: { $0.collection == .weighIns }) { readWeighIns() }
     }
 
     private var floor: Date {

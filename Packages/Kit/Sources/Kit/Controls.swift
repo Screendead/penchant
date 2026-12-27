@@ -317,10 +317,10 @@ public struct ChoiceRow: View {
     }
 }
 
-/// A text field in the theme. `.password` and `.newPassword` hide what is typed; `.code` is the mono face, wrapping
+/// A text field in the theme. `.long` grows with what is typed; `.password` and `.newPassword` hide it; `.code` is the mono face, wrapping
 /// to three lines so a recovery key's eight groups stay in view.
 public struct KitField: View {
-    public enum Kind: Sendable { case text, password, newPassword, code }
+    public enum Kind: Sendable { case text, long, password, newPassword, code }
 
     let prompt: String
     let kind: Kind
@@ -334,10 +334,10 @@ public struct KitField: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code ? Radius.card : Radius.input))
+        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code || kind == .long ? Radius.card : Radius.input))
         field
             .padding(.horizontal, Space.l)
-            .padding(.vertical, kind == .code ? Space.s : 0)
+            .padding(.vertical, kind == .code || kind == .long ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
@@ -350,6 +350,8 @@ public struct KitField: View {
         switch kind {
         case .text:
             TextField(prompt, text: $text, prompt: asked).font(look.font(TypeScale.bodyL))
+        case .long:
+            TextField(prompt, text: $text, prompt: asked, axis: .vertical).font(look.font(TypeScale.bodyL)).lineLimit(3...8)
         case .password, .newPassword:
             SecureField(prompt, text: $text, prompt: asked)
                 .font(look.font(TypeScale.bodyL))

@@ -3,8 +3,10 @@ import Kit
 import Store
 import SwiftUI
 
-/// Start or invite: what you share, then the code as a QR and as text, until the other person joins.
+/// Start or invite: what you share, then the code as a QR and as text, until the other person joins. `again` shows a code
+/// at once for the phone of someone already in the household that can no longer open it.
 struct HouseholdStartFlow: View {
+    var again = false
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.householdDoor) private var door
@@ -14,12 +16,23 @@ struct HouseholdStartFlow: View {
     @State private var sent = false
     @State private var busy = false
     @State private var problem: String?
+    /// When the shown code runs out, a new one is offered in its place.
+    @State private var expired = false
 
     /// `shown` opens on the code, for renders.
-    init(shown: ShownInvite? = nil) { _shown = State(initialValue: shown) }
+    init(again: Bool = false, shown: ShownInvite? = nil) {
+        self.again = again
+        _shown = State(initialValue: shown)
+    }
 
     var body: some View {
         FlowSteps(shown, id: shown == nil ? 0 : joined == nil ? 1 : 2, content: page)
+            .task { if again, shown == nil { show() } }
+            .task(id: shown?.expiresAt) {
+                expired = false
+                guard let until = shown?.expiresAt, (try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))) != nil else { return }
+                expired = true
+            }
     }
 
     @ViewBuilder private func page(_ shown: ShownInvite?) -> some View {
@@ -29,6 +42,10 @@ struct HouseholdStartFlow: View {
             } else {
                 code(shown)
             }
+        } else if again {
+            FlowPage(
+                "Pair a device again", lead: problem, leave: FlowAction("Close") { navigator.endFlow() },
+                primary: problem == nil ? nil : FlowAction("Try again", enabled: !busy) { show() })
         } else {
             FlowPage(
                 "What you share", page: 0, of: 2, leave: FlowAction("Close") { navigator.endFlow() },
@@ -41,29 +58,33 @@ struct HouseholdStartFlow: View {
     }
 
     private var joined: String? {
-        guard case .open(let members) = HouseholdWords.standing(journal), members.count > 1 else { return nil }
+        guard !again, case .open(let members) = HouseholdWords.standing(journal), members.count > 1 else { return nil }
         return members.first { $0 != journal.uid }
     }
 
     private func code(_ shown: ShownInvite) -> some View {
         FlowPage(
-            sent ? "Send them the code" : "Show them this code", page: 1, of: 2,
+            expired ? "This code has run out" : sent ? "Send them the code" : again ? "Scan this on the other phone" : "Show them this code",
+            lead: again && !expired ? "Settings, What you track, Food settings, Household, Pair again with a code." : nil, page: again ? 0 : 1, of: again ? 1 : 2,
             leave: FlowAction("Close") {
                 if !sent, let door, let opened = made ?? journal.household?.opened { Task { await door.cancel(shown, in: opened) } }
                 navigator.endFlow()
             },
-            secondary: sent ? nil : FlowAction("Send it instead", enabled: !busy) { send() }
+            primary: expired ? FlowAction("Show a new code", enabled: !busy) { show() } : nil,
+            secondary: sent || expired ? nil : FlowAction("Send it instead", enabled: !busy) { send() }
         ) {
-            VStack(alignment: .leading, spacing: Space.l) {
-                if !sent { HouseholdQR(payload: shown.invite.qrPayload) }
-                Text(Self.twoLines(shown.invite.text)).type(TypeScale.displayM).textSelection(.enabled)
-                Text("Works until \(shown.expiresAt.formatted(date: sent ? .abbreviated : .omitted, time: .shortened))")
-                    .type(TypeScale.body, .muted)
-                if sent {
-                    ShareLink(item: shown.invite.text) { Text("Send the code").type(TypeScale.rowTitle, .accent) }
-                        .frame(minHeight: Sizes.hitTarget)
+            if !expired {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if !sent { HouseholdQR(payload: shown.invite.qrPayload) }
+                    Text(Self.twoLines(shown.invite.text)).type(TypeScale.displayM).textSelection(.enabled)
+                    Text("Works until \(shown.expiresAt.formatted(date: sent ? .abbreviated : .omitted, time: .shortened))")
+                        .type(TypeScale.body, .muted)
+                    if sent {
+                        ShareLink(item: shown.invite.text) { Text("Send the code").type(TypeScale.rowTitle, .accent) }
+                            .frame(minHeight: Sizes.hitTarget)
+                    }
+                    if let problem { Text(problem).type(TypeScale.body, .danger) }
                 }
-                if let problem { Text(problem).type(TypeScale.body, .danger) }
             }
         }
     }
@@ -96,6 +117,24 @@ struct HouseholdStartFlow: View {
         }
     }
 
+    /// A fresh code for the household as it is, in place of any shown.
+    private func show() {
+        guard let door, let opened = made ?? journal.household?.opened else { return }
+        busy = true
+        problem = nil
+        let old = shown
+        Task {
+            defer { busy = false }
+            do {
+                shown = try await door.invite(to: opened, sent: false)
+                sent = false
+                if let old { await door.cancel(old, in: opened) }
+            } catch {
+                problem = HouseholdWords.refusal(error)
+            }
+        }
+    }
+
     private func send() {
         guard let door, let opened = made ?? journal.household?.opened, let old = shown else { return }
         busy = true
@@ -113,21 +152,38 @@ struct HouseholdStartFlow: View {
     }
 }
 
-/// Join: scan the other phone's code, or type it.
+/// Join: scan the other phone's code, or type it, then what you share. A phone pairing again goes back in as it was.
 struct HouseholdJoinFlow: View {
+    @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.householdDoor) private var door
     @State private var code = ""
     @State private var typing: Bool
     @State private var busy = false
     @State private var problem: String?
+    /// Joined: what is shared, as it is being chosen.
+    @State private var chosen: HouseholdWords.Chosen?
 
     init(typing: Bool = !HouseholdScanner.available) { _typing = State(initialValue: typing) }
 
-    var body: some View { FlowSteps(typing, content: page) }
+    var body: some View { FlowSteps(chosen == nil ? typing ? 1 : 0 : 2) { page($0) } }
 
-    @ViewBuilder private func page(_ typing: Bool) -> some View {
-        if typing {
+    @ViewBuilder private func page(_ step: Int) -> some View {
+        if step == 2 {
+            FlowPage(
+                "What you share",
+                primary: FlowAction("Done", enabled: !busy) {
+                    guard let chosen else { return }
+                    busy = true
+                    Task {
+                        _ = await journal.run(HouseholdSetShares.self, chosen.input)
+                        navigator.endFlow()
+                    }
+                }
+            ) {
+                HouseholdShareRows(chosen: Binding(get: { chosen ?? HouseholdWords.chosen(journal) }, set: { chosen = $0 }))
+            }
+        } else if step == 1 {
             FlowPage(
                 "Type the code", leave: FlowAction("Close") { navigator.endFlow() },
                 primary: FlowAction("Join", enabled: door != nil && !busy && HouseholdInvite.parse(code) != nil) {
@@ -156,11 +212,12 @@ struct HouseholdJoinFlow: View {
         guard let door else { return }
         busy = true
         problem = nil
+        let again = if case .locked = HouseholdWords.standing(journal) { true } else { false }
         Task {
             defer { busy = false }
             do {
                 _ = try await door.join(with: invite)
-                navigator.endFlow()
+                if again { navigator.endFlow() } else { chosen = HouseholdWords.chosen(journal) }
             } catch {
                 problem = HouseholdWords.refusal(error)
             }

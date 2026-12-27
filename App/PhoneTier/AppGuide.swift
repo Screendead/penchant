@@ -380,12 +380,12 @@ enum AppGuide {
         case .markDate: "history.markDate"
         case .connectCalendar: nil
         case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
-        case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
+        case .kitchenItem, .planSlot, .dinnerTime, .supermarket, .householdPair, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planDay, .coachQuestions, .photo:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
-            .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays, .dayNote, .weight, .workout, .label, .backup, .restore:
+            .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays, .dayNote, .weight, .weighIn, .workout, .label, .backup, .restore:
             nil
         }
     }

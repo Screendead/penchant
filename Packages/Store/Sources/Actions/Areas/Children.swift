@@ -26,7 +26,18 @@ enum ChildRules {
         properties: [
             ("name", .string(minUTF16: 1, maxUTF16: DependentBounds.allergyName, refusal: .name)),
             ("kind", .string(values: ["ige", "non_ige", "unknown"])),
+            (
+                "aliases",
+                .array(items: .string(minUTF16: 1, maxUTF16: DependentBounds.allergyName, refusal: .long), maxItems: DependentBounds.aliases)
+            ),
         ], required: ["name", "kind"])
+    static let mainMilk = Schema.object(
+        properties: [
+            ("kind", .string(values: ["breast", "formula", "plant", "cows", "none", "unset"])),
+            ("formula", .string(maxUTF16: DependentBounds.formula, refusal: .long)),
+            ("plant", .string(values: ["oat", "soya", "pea", "coconut", "almond", "hemp", "other"])),
+            ("ml", .integer(minimum: 0, maximum: DependentBounds.maxMl, refusal: .amount)),
+        ], required: ["kind"])
 
     static func words(_ code: RefusalCode) -> String? {
         switch code {
@@ -198,14 +209,33 @@ public enum ChildDraft: Action {
 }
 
 /// What only the parent sets, on the child's page: allergies, may-contain labels, soya, baked milk, the labels they
-/// checked (the one way past `child_unverified`) and whether the coach hears the child's name.
+/// checked (the one way past `child_unverified`), their main milk, supplements and whether the coach hears the child's
+/// name.
 public struct ChildClinical: Codable, Sendable, Equatable {
     public struct Allergy: Codable, Sendable, Equatable {
         public var name: String
         public var kind: String
-        public init(name: String, kind: String) {
+        /// Other words for it to watch for; nil keeps those stored.
+        public var aliases: [String]?
+        public init(name: String, kind: String, aliases: [String]? = nil) {
             self.name = name
             self.kind = kind
+            self.aliases = aliases
+        }
+    }
+
+    public struct Milk: Codable, Sendable, Equatable {
+        /// A `MilkKind`, or "unset".
+        public var kind: String
+        public var formula: String?
+        public var plant: String?
+        /// About how much a day.
+        public var ml: Int64?
+        public init(kind: String, formula: String? = nil, plant: String? = nil, ml: Int64? = nil) {
+            self.kind = kind
+            self.formula = formula
+            self.plant = plant
+            self.ml = ml
         }
     }
 
@@ -216,11 +246,15 @@ public struct ChildClinical: Codable, Sendable, Equatable {
     public var bakedMilk: String?
     public var checked: [String]?
     public var nameToCoach: Bool?
+    public var mainMilk: Milk?
+    public var supplements: [String]?
 
     public init(
         allergies: [Allergy]? = nil, mayContain: String? = nil, soya: String? = nil, bakedMilk: String? = nil,
-        checked: [String]? = nil, nameToCoach: Bool? = nil
+        checked: [String]? = nil, nameToCoach: Bool? = nil, mainMilk: Milk? = nil, supplements: [String]? = nil
     ) {
+        self.mainMilk = mainMilk
+        self.supplements = supplements
         self.allergies = allergies
         self.mayContain = mayContain
         self.soya = soya
@@ -237,27 +271,43 @@ public struct ChildClinical: Codable, Sendable, Equatable {
             "checked",
             .array(items: .string(minUTF16: 1, maxUTF16: DependentBounds.checkedName, refusal: .long), maxItems: DependentBounds.checked)
         ),
-        ("nameToCoach", .boolean),
+        ("nameToCoach", .boolean), ("mainMilk", ChildRules.mainMilk),
+        (
+            "supplements",
+            .array(items: .string(minUTF16: 1, maxUTF16: DependentBounds.supplement, refusal: .long), maxItems: DependentBounds.supplements)
+        ),
     ]
 
+    private static func texts(_ list: [String]) -> JSONValue? {
+        let kept = list.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }
+        return kept.isEmpty ? nil : .array(kept.map(JSONValue.string))
+    }
+
     func patch(_ o: inout JSONObject) {
+        if let supplements { o["supplements"] = Self.texts(supplements) }
+        if let mainMilk {
+            var m = o["mainMilk"]?.object ?? JSONObject()
+            m["kind"] = .string(mainMilk.kind)
+            m["formula"] = mainMilk.formula.flatMap { Self.texts([$0])?.array?.first }
+            m["plant"] = mainMilk.plant.map(JSONValue.string)
+            m["ml"] = mainMilk.ml.map(JSONValue.int)
+            o["mainMilk"] = mainMilk.kind == "unset" ? nil : .object(m)
+        }
         if let allergies {
             // An allergy the parent kept keeps its aliases and any key this build does not know.
             let old = o["allergies"]?.array ?? []
             let list: [JSONValue] = allergies.map { a in
                 let name = a.name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                var entry = old.compactMap(\.object).first { $0["name"]?.string == name } ?? JSONObject()
+                var entry = old.compactMap(\.object).first { $0["name"]?.string?.lowercased() == name.lowercased() } ?? JSONObject()
                 entry["name"] = .string(name)
                 entry["kind"] = .string(a.kind)
+                if let aliases = a.aliases { entry["aliases"] = Self.texts(aliases) }
                 return .object(entry)
             }
             o["allergies"] = list.isEmpty ? nil : .array(list)
         }
         if let mayContain { o["mayContain"] = .string(mayContain) }
-        if let checked {
-            let list = checked.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }
-            o["checked"] = list.isEmpty ? nil : .array(list.map(JSONValue.string))
-        }
+        if let checked { o["checked"] = Self.texts(checked) }
         if let nameToCoach { o["nameToCoach"] = .bool(nameToCoach) }
         func tri(_ key: String, _ v: String?) {
             switch v {
@@ -301,7 +351,7 @@ public enum ChildSave: Action {
             ("childId", RecordRules.id), ("details", .object(properties: ChildDetails.properties, required: [])),
             ("clinical", .object(properties: ChildClinical.properties, required: [])),
         ], required: ["details"])
-    public static let codes: [RefusalCode] = [.shape, .name, .day, .long, .gone, .bounds]
+    public static let codes: [RefusalCode] = [.shape, .name, .day, .long, .gone, .bounds, .amount]
 
     static func checkDetails(childId: String?, _ d: ChildDetails, in journal: Journal, ctx: ActionContext) async throws
         -> [RefusalCode]
