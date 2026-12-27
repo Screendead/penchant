@@ -150,6 +150,7 @@ struct Shell: View {
             }
         }
         .animation(look.change(), value: navigator.coach != nil)
+        .modifier(OpensForTheWrist())
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }
@@ -268,6 +269,9 @@ extension Route {
         case .settingsScreenTime: ScreenTimeSettingsScreen()
         case .trainingPlan: PlanScreen()
         case .trainingProgress: ProgressScreen()
+        case .lifts: LiftsScreen()
+        case .lift(let variant): LiftScreen(variant: variant)
+        case .medals: RecordScreen()
         case .trainingSettings: TrainingSettingsScreen()
         case .trainingAbout: AboutYouScreen()
         case .sessionLog(let id): SessionLogScreen(logID: id)

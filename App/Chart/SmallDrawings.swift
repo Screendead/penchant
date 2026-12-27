@@ -163,6 +163,7 @@ struct DayMarks: View {
     let marks: [Mark]
     var letters = MiniBars.weekdays
     var today: Int?
+    var training = false
     @Environment(\.look) private var look
 
     static let size: CGFloat = 26
@@ -172,7 +173,7 @@ struct DayMarks: View {
             ForEach(marks.indices, id: \.self) { i in
                 VStack(spacing: Space.xs) {
                     if i < letters.count { Text(letters[i]).type(TypeScale.bodyS, i == today ? .text : .muted) }
-                    DayMark(mark: marks[i])
+                    DayMark(mark: marks[i], training: training)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -185,16 +186,18 @@ struct DayMarks: View {
 struct DayMark: View {
     let mark: DayMarks.Mark
     var size = DayMarks.size
+    /// In training's colours: done, today's and missed each their own.
+    var training = false
     @Environment(\.look) private var look
 
     var body: some View {
         let shape = look.dot
         ZStack {
             switch mark {
-            case .done: shape.fill(look.palette.accent.color)
-            case .now: shape.stroke(look.palette.accent.color, lineWidth: 2.5)
+            case .done: shape.fill(training ? look.train.leaf.fill.color : look.palette.accent.color)
+            case .now: shape.stroke(training ? look.train.flare.fill.color : look.palette.accent.color, lineWidth: 2.5)
             case .ahead: shape.stroke(look.palette.outline.color, lineWidth: 1.5)
-            case .missed: shape.stroke(look.palette.outline.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            case .missed: shape.stroke(training ? look.train.sun.fill.color : look.palette.outline.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
             case .none: shape.fill(look.palette.line.color).frame(width: 6, height: 6)
             }
         }

@@ -46,6 +46,11 @@ enum Route: Hashable {
     /// This week, next week and what the plan builds to.
     case trainingPlan
     case trainingProgress
+    /// Every exercise ever logged, and one's own page by its menu id.
+    case lifts
+    case lift(String)
+    /// Every medal, earned and to earn, with grades and re-tests.
+    case medals
     case trainingSettings
     /// "About you": what the person has told the coach, by section.
     case trainingAbout
