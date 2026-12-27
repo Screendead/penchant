@@ -81,14 +81,19 @@ struct CoachRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            ZStack {
-                if let offer = journal.offer {
-                    UndoBar(offer: offer, navigator, journal).id(offer.id).transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
-                } else {
-                    CoachField().transition(.opacity)
+            // What was just logged lies over the field, and where it needs two lines over the page above it: a bar that grew
+            // would shrink the dial on every log.
+            CoachField()
+                .opacity(journal.offer == nil ? 1 : 0)
+                .allowsHitTesting(journal.offer == nil)
+                .accessibilityHidden(journal.offer != nil)
+                .overlay(alignment: .bottom) {
+                    if let offer = journal.offer {
+                        UndoBar(offer: offer, navigator, journal).fixedSize(horizontal: false, vertical: true).id(offer.id)
+                            .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                    }
                 }
-            }
-            .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+                .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
             // Now, whichever day is showing: a past day is filled in from its own +1 held, the time page or Earlier days.
             LogButton { navigator.start(.log(day: journal.today)) }
                 .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {
