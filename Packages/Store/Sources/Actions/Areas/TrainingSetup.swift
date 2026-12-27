@@ -292,7 +292,7 @@ public enum TrainingSaveRack: Action {
 
     public static let id = ActionID("training.saveRack")
     public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
-    public static let entryPoints: [EntryPoint] = [.route("training.settings")]
+    public static let entryPoints: [EntryPoint] = [.route("training.settings"), .coach]
     private static let kg = Schema.number(maximum: TrainingSetLoads.maxKg, refusal: .amount)
     public static let schema = Schema.object(
         properties: [
