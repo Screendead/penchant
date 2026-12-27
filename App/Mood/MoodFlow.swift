@@ -631,12 +631,10 @@ struct MoodTouchWheel: View {
 
 // MARK: The wheel of words
 
-/// The three steps on one page: the seven families on a ring; a family opens its feelings around it and lists its
-/// words under the wheel; a feeling narrows the list to its own. Typing lists every word whose label or synonym
-/// matches, over all three.
+/// The seven families on a wheel; the one tapped lists its words under it, whole. Typing lists every word whose label or
+/// synonym matches, over all of them.
 struct MoodPicker: View {
     @Binding var family: String?
-    @Binding var feeling: String?
     @Binding var find: String
     let chosen: Set<String>
     /// The side the wheel starts near, marked until a family is picked.
@@ -650,12 +648,12 @@ struct MoodPicker: View {
 
     private var shown: [MoodVocabulary.Word] {
         if !find.trimmingCharacters(in: .whitespaces).isEmpty { return vocabulary.find(find) }
-        return feeling.map(vocabulary.words(under:)) ?? family.map(vocabulary.words(in:)) ?? []
+        return family.map(vocabulary.words(in:)) ?? []
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            MoodWheel(family: $family, feeling: $feeling, near: near)
+            MoodWheel(family: $family, near: near)
                 .frame(maxWidth: .infinity)
             if !shown.isEmpty {
                 WordFlow(spacing: Space.xs) {
@@ -680,11 +678,9 @@ struct MoodPicker: View {
     }
 }
 
-/// Seven families on one ring; the one tapped moves inward and its feelings fill an outer ring. `near` marks the
-/// families on one side while none is open.
+/// The seven families on one ring. `near` marks those on one side while none is picked.
 struct MoodWheel: View {
     @Binding var family: String?
-    @Binding var feeling: String?
     var near: MoodVocabulary.Side? = nil
     @Environment(\.look) private var look
 
@@ -692,34 +688,14 @@ struct MoodWheel: View {
     /// The prototype draws the wheel in a 300-unit box at 262 points.
     private static let box: CGFloat = 300
     static let side: CGFloat = 262
+    private static let hub: CGFloat = 62
+    private static let rim: CGFloat = 148
 
     var body: some View {
         let families = vocabulary.families
-        let open = family.flatMap { f in families.firstIndex { $0.id == f } }
-        let k = CGFloat(max(families.count, 1))
         ZStack {
-            if let open, let fam = family {
-                let feelings = vocabulary.feelings(in: fam)
-                ForEach(Array(feelings.enumerated()), id: \.element.id) { j, w in
-                    let n = CGFloat(feelings.count)
-                    segment(
-                        inner: 104, outer: 148, hue: look.palette.mood.family(fam), mid: CGFloat(open) * 360 / k + CGFloat(j) * 360 / n, span: 360 / n,
-                        label: w.label, mark: feeling == w.id ? .on : .plain, rotated: true, size: .small
-                    ) {
-                        feeling = feeling == w.id ? nil : w.id
-                    }
-                }
-                .transition(look.transition(.scale(scale: 0.86).combined(with: .opacity)))
-            }
             ForEach(Array(families.enumerated()), id: \.element.id) { i, f in
-                segment(
-                    inner: open == nil ? 62 : 46, outer: open == nil ? 148 : 100, hue: look.palette.mood.family(f.id), mid: CGFloat(i) * 360 / k,
-                    span: 360 / k, label: f.label, mark: mark(f), rotated: false,
-                    size: open == nil ? .large : .medium
-                ) {
-                    feeling = nil
-                    family = family == f.id ? nil : f.id
-                }
+                segment(f, mid: CGFloat(i) * 360 / CGFloat(families.count), span: 360 / CGFloat(families.count))
             }
         }
         .frame(width: Self.box, height: Self.box)
@@ -727,12 +703,9 @@ struct MoodWheel: View {
         .frame(width: Self.side, height: Self.side)
         .dynamicTypeSize(.large)
         .animation(look.change(), value: family)
-        .animation(look.change(), value: feeling)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Feelings")
     }
-
-    private enum LabelSize { case large, medium, small }
 
     private enum Mark { case on, near, far, plain }
 
@@ -742,45 +715,33 @@ struct MoodWheel: View {
         return f.side == near ? .near : .far
     }
 
-    private func segment(
-        inner: CGFloat, outer: CGFloat, hue: MoodHue, mid: CGFloat, span: CGFloat, label: String, mark: Mark,
-        rotated: Bool, size: LabelSize, action: @escaping () -> Void
-    ) -> some View {
-        let on = mark == .on
-        let p = look.palette
+    private func segment(_ f: MoodVocabulary.Family, mid: CGFloat, span: CGFloat) -> some View {
+        let mark = mark(f), on = mark == .on
+        let p = look.palette, hue = p.mood.family(f.id)
         // The ink clears 4.5:1 on the ground, so the ground reads on it.
         let fill = on ? hue.ink : mark == .far ? p.surface : hue.wash
         let edge = mark == .far ? p.line : on ? hue.ink : hue.fill
         let ink = on ? p.bg : mark == .far ? p.muted : p.text
-        let shape = RingSegment(inner: inner, outer: outer, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
-        let r = (inner + outer) / 2
-        let a = mid * .pi / 180
+        let shape = RingSegment(inner: Self.hub, outer: Self.rim, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
+        let r = (Self.hub + Self.rim) / 2, a = mid * .pi / 180
         let at = CGPoint(x: Self.box / 2 + r * sin(a), y: Self.box / 2 - r * cos(a))
-        var turn = mid.truncatingRemainder(dividingBy: 360)
-        if turn > 90 && turn < 270 { turn += 180 }
-        let font: Font =
-            switch size {
-            case .large: look.font(TypeScale.rowTitle)
-            case .medium: look.font(TypeScale.bodyS).weight(.semibold)
-            case .small: look.font(TypeScale.bodyS).weight(.semibold)
-            }
-        return Button(action: action) {
+        return Button { family = on ? nil : f.id } label: {
             ZStack {
                 shape.fill(fill.color)
                 shape.stroke(edge.color, lineWidth: mark == .near ? 2 : 1)
-                Text(label)
-                    .font(font)
+                Text(f.label)
+                    .font(look.font(TypeScale.rowTitle))
                     .foregroundStyle(ink.color)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: rotated ? outer - inner - 4 : (outer - inner) * 1.3)
-                    .rotationEffect(.degrees(rotated ? turn : 0))
+                    // A wide face shrinks to the wedge.
+                    .minimumScaleFactor(0.5)
+                    .frame(width: (Self.rim - Self.hub) * 1.1)
                     .position(at)
             }
             .contentShape(shape)
         }
         .buttonStyle(SkinPress(.glyph))
-        .accessibilityLabel(label)
+        .accessibilityLabel(f.label)
         .accessibilityAddTraits(on ? .isSelected : [])
         // Every segment's frame is the whole wheel, whose centre is the empty hub.
         .accessibilityActivationPoint(UnitPoint(x: at.x / Self.box, y: at.y / Self.box))
