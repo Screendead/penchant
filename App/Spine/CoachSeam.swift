@@ -194,25 +194,21 @@ struct CoachAsk: Sendable {
     var text: String
     var trigger: Trigger = .message
     var hint: ParseHint?
-    /// Which of talk's coaches the words are for, when they make it plain.
-    var domain: TalkDomain?
     /// Set when the phone read every word and only the food is asked for.
     var whole: ReadWhole?
     /// How many photos go with it.
     var photos = 0
 }
 
-/// What the router decided on the phone. `ability` nil: the server's router chooses.
+/// Who answers, and what that takes.
 struct RoutePlan: Sendable {
-    var ability: Ability?
+    var ability: Ability
     /// Areas the request cannot be answered without; the area gate asks for any unticked.
     var needs: Set<CoachArea> = []
     /// Part names to attach up front.
     var parts: [String] = []
-    var domain: TalkDomain?
 }
 
-/// The phone's side of routing (`coach-brain.md` 5.1): skip the server's router when the entry names the ability.
 @MainActor protocol CoachRouting {
     func plan(_ ask: CoachAsk, ability: Ability?, context: PhoneTierContext) -> RoutePlan
 }
@@ -321,12 +317,11 @@ struct KeptMessage: Codable, Equatable, Sendable {
     /// server names the routed ability; tools and the reply then go to that ability's handler.
     func handler(for ability: Ability?) -> any AbilityHandling {
         switch ability {
-        case .log: WordsToEntries()
         case .ask: QuickQuestions()
         case .notes: NoteTags()
         case .tags: TagTidy()
         case .names: HabitNames()
-        case .talk, .look, .letter, .week, .label, .some(.none), nil: TalkCoach()
+        case .talk, .log, .look, .letter, .week, .label, .some(.none), nil: TalkCoach()
         }
     }
 
@@ -335,29 +330,23 @@ struct KeptMessage: Codable, Equatable, Sendable {
             verified: journal.account.emailVerified, consent: consent.record, needs: needs, online: reach.online)
     }
 
-    /// The small context sent on every call. The client strips whatever the consent does not cover.
-    func card(hint: ParseHint?, thread: [CoachMessage], context: PhoneTierContext) -> ContextCard {
-        let recent = thread.suffix(12).compactMap { message -> CardTurn? in
-            // A phone-tier turn is never sent: nothing leaves for what the phone answered.
-            let claude: Ability?
-            switch message.from {
-            case .coach:
-                guard case .claude(let ability) = message.answeredBy else { return nil }
-                claude = ability
-            case .person:
-                let answered = thread.contains { reply in
-                    guard reply.answers == message.id, case .claude = reply.answeredBy else { return false }
-                    return true
-                }
-                guard answered else { return nil }
-                claude = nil
-            }
-            let text = (message.blocks.compactMap { if case .text(let words) = $0.kind { words } else { nil } } + [PhotoParts.line(message.photos, journal)])
-                .filter { !$0.isEmpty }.joined(separator: " ")
-            guard !text.isEmpty else { return nil }
-            let areas = thread.first { $0.answers == message.id && $0.read != nil }?.read?.areas ?? message.read?.areas ?? []
-            return CardTurn(who: message.from == .person ? .person : .coach, ability: claude, text: text, areas: areas)
-        }
+    /// The messages the older app read back to its coach (`chatTurns`), and the most of each.
+    static let recentTurns = 20, recentText = 1000, recentDid = 12
+
+    /// The small context sent on every call. The client strips whatever the consent does not cover. `asked`: the message being
+    /// answered, which goes on its own.
+    func card(hint: ParseHint?, thread: [CoachMessage], asked: String? = nil, context: PhoneTierContext) -> ContextCard {
+        let recent = thread.filter { $0.id != asked }.compactMap { message -> CardTurn? in
+            let text = (message.blocks.compactMap(\.said) + [PhotoParts.line(message.photos, journal)]).filter { !$0.isEmpty }.joined(separator: " ")
+            let did = message.blocks.compactMap { $0.outcome(journal) }
+            guard !text.isEmpty || !did.isEmpty else { return nil }
+            // What a turn drew on is under those ticks still: the coach's own by what it read, the phone's by what it did.
+            let answer = message.from == .coach ? message : thread.first { $0.answers == message.id }
+            let areas = Set(message.read?.areas ?? answer?.read?.areas ?? []).union((answer ?? message).blocks.compactMap(\.area))
+            return CardTurn(
+                who: message.from == .person ? .person : .coach, at: TalkParts.local(message.at, journal).string ?? "",
+                text: String(text.prefix(Self.recentText)), did: Array(did.prefix(Self.recentDid)), areas: CoachArea.allCases.filter(areas.contains))
+        }.suffix(Self.recentTurns).map(\.self)
         let habits = journal.habits.enumerated().map { index, habit in
             CardHabit(n: index + 1, name: habit.name, unit: journal.amountWords(1, of: habit), archived: habit.archived)
         }
@@ -365,7 +354,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
             now: journal.clock(), timeZone: journal.timeZone.identifier, locale: journal.locale.identifier,
             units: context.settings.units.rawValue, country: journal.locale.region?.identifier, areas: [],
             has: ["mood": !(journal.records[.moods] ?? []).isEmpty, "notes": !journal.dayNotes.isEmpty],
-            habits: habits, needs: journal.walkThrough.map { "\($0.kind)" }, recent: Array(recent.suffix(6)))
+            habits: habits, needs: journal.walkThrough.map { "\($0.kind)" }, recent: recent)
     }
 
     func recordRead(_ line: ReadLine, at: Date) {

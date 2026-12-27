@@ -81,7 +81,7 @@ enum NeonRenders {
         ]
         let sources =
             TodayRenders.cases + CoachRenders.cases + NeedsRenders.cases + LogRenders.cases + HabitRenders.cases
-            + SettingsRenders.cases + SignInRenders.cases + WordsRenders.cases
+            + SettingsRenders.cases + SignInRenders.cases
         for (name, source) in borrowed {
             guard let c = sources.first(where: { $0.name == source }) else { continue }
             let today = source.hasPrefix("today")

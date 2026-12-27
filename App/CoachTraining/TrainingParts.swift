@@ -88,6 +88,8 @@ import Store
         var o: [String: WireValue] = [
             "lighterWeek": .bool(train.lighterWeek),
             "runsPlan": .bool(state.runsPlan),
+            // The level alone: what it was read from is Health's to share.
+            "readiness": .string(journal.readiness.level.rawValue),
             "weekStarts": .array([.string(monday.text), .string(next.text)]),
             "authored": .object([
                 "thisWeek": .bool(state.weeks.contains { $0.weekStart == monday.text }),
@@ -106,10 +108,23 @@ import Store
                 "phases": .array(b.phases.map {
                     .object(["weeks": .number(Double($0.weeks)), "name": .string($0.name), "focus": .string($0.focus)])
                 }),
-                "retests": .array(b.retests.map {
-                    .object(["id": .string($0.id), "day": .string($0.day), "title": .string($0.title), "measure": .string($0.measure.rawValue)])
+                "week": .number(Double(week(of: b, today: today))),
+                "retests": .array(b.retests.map { t in
+                    var r: [String: WireValue] = [
+                        "id": .string(t.id), "day": .string(t.day), "title": .string(t.title), "measure": .string(t.measure.rawValue),
+                        "placed": .bool(days.contains { d in
+                            d["date"]?.string == t.day && (d["sessions"]?.array ?? []).contains { same($0["title"]?.string, t.title) }
+                        }),
+                    ]
+                    if let result = state.retestResults.first(where: { $0.retest == t.id }) { r["result"] = .number(Double(result.value)) }
+                    return .object(r)
                 }),
             ])
+        }
+        if !state.retestResults.isEmpty {
+            o["retestResults"] = .array(state.retestResults.suffix(30).map {
+                .object(["title": .string($0.title), "measure": .string($0.measure.rawValue), "day": .string($0.day), "value": .number(Double($0.value))])
+            })
         }
         let planned = days.reduce(0) { n, d in n + (d["sessions"]?.arrayCount ?? 0) }
         return AttachedPart(.training, .object(o), count: planned == 1 ? "1 planned session" : "\(planned) planned sessions")
@@ -139,7 +154,7 @@ import Store
                 "ref": .string(s.ref ?? ""), "key": .string(cut(s.plan.key, 60)), "title": .string(cut(s.plan.title, 60)),
                 "kind": .string(s.plan.kind.rawValue), "minutes": .number(Double(min(max(s.plan.minutes, 0), 600))),
             ]
-            if let snapshot { o["spec"] = WordsToEntries.wire(.object(snapshot.spec.json)) }
+            if let snapshot { o["spec"] = WireValue(.object(snapshot.spec.json)) }
             return .object(o)
         }
     }
@@ -148,7 +163,7 @@ import Store
         .object([
             "ref": .string(ref), "key": .string(cut(key, 60)), "title": .string(cut(spec.title, 60)),
             "kind": .string(spec.kind.rawValue), "minutes": .number(Double(min(max(minutes, 0), 600))),
-            "spec": WordsToEntries.wire(.object(spec.json)),
+            "spec": WireValue(.object(spec.json)),
         ])
     }
 
@@ -157,7 +172,7 @@ import Store
         var o: [String: WireValue] = ["ref": .string(ref), "step": .number(Double(step))]
         o["on"] = on.map(WireValue.string)
         o["next"] = next.map(WireValue.string)
-        if let spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
+        if let spec { o["spec"] = WireValue(.object(spec.json)) }
         return .object(o)
     }
 
@@ -185,15 +200,15 @@ import Store
             }
             if let m = l.served?.minutes { o["minutes"] = .number(Double(min(max(m, 0), 600))) }
             if let up = l.makesUp { o["makesUp"] = .string(up) }
-            if let spec = l.served?.spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
+            if let spec = l.served?.spec { o["spec"] = WireValue(.object(spec.json)) }
             if !l.results.isEmpty {
-                o["results"] = .array(l.results.prefix(maxSetResults).map { WordsToEntries.wire(.object($0.json)) })
+                o["results"] = .array(l.results.prefix(maxSetResults).map { WireValue(.object($0.json)) })
             }
-            if let f = l.feedback, !f.isEmpty { o["feedback"] = WordsToEntries.wire(.object(f.stored)) }
+            if let f = l.feedback, !f.isEmpty { o["feedback"] = WireValue(.object(f.stored)) }
             if !l.breaches.isEmpty {
                 o["breaches"] = .array(
                     l.breaches.prefix(maxLogBreaches).map { b in
-                        WordsToEntries.wire(.object(b.json(withValue: !b.kind.isHeart)))
+                        WireValue(.object(b.json(withValue: !b.kind.isHeart)))
                     })
             }
             return .object(o)
@@ -209,8 +224,10 @@ import Store
             e.ref.day >= from || (e.skip == .owed && e.writtenOffAtMs == nil)
         }.prefix(maxLedger)
         guard !shown.isEmpty else { return nil }
+        let statuses = journal.ledgerStatus
         let rows: [WireValue] = shown.map { e in
             var o: [String: WireValue] = ["ref": .string("\(e.ref)")]
+            if let status = statuses[e.ref] { o["status"] = .string(status.rawValue) }
             if let title = e.snapshot?.spec.title { o["title"] = .string(cut(title, 60)) }
             if let skip = e.skip { o["skip"] = .string(skip.rawValue) }
             if let why = e.skipWhy { o["why"] = .string(cut(why, 200)) }
@@ -275,6 +292,16 @@ import Store
     }
 
     // MARK: Helpers
+
+    /// The block's week today is in, 1 to its last.
+    static func week(of block: CoachState.TrainingBlock, today: DayKey) -> Int {
+        guard let start = DayKey(parsing: block.start) else { return 1 }
+        return min(max(start.days(to: today) / 7 + 1, 1), Int(block.weeks))
+    }
+
+    private static func same(_ a: String?, _ b: String) -> Bool {
+        a?.trimmingCharacters(in: .whitespaces).lowercased() == b.trimmingCharacters(in: .whitespaces).lowercased()
+    }
 
     static func section(of id: String) -> String { String(id.split(separator: ".").first ?? "") }
 

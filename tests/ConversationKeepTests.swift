@@ -221,21 +221,4 @@ import XCTest
         XCTAssertEqual(conversation.messages.map(\.id), ["later"])
     }
 
-    /// The server's router is skipped only where the words are plain.
-    func testPlainWordsNameTheirCoach() async {
-        let journal = await PreviewJournal.model()
-        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
-        let cases: [(String, Ability?, TalkDomain?)] = [
-            ("how many coffees this month?", .ask, nil), ("am I drinking more than last month?", .ask, nil),
-            ("how much coffee should I have?", nil, nil), ("move tomorrow's session to Friday", .talk, .train),
-            ("I want to start training again, 3 days a week with dumbbells", .talk, .train),
-            ("plan dinners for the week", .talk, .food), ("rename wine to red wine and delete the last thing I logged", .talk, .general),
-            ("did a workout this morning", nil, nil), ("had chicken for dinner", nil, nil), ("why am I so tired?", nil, nil),
-        ]
-        for (said, ability, domain) in cases {
-            let plan = CoachRouter().plan(CoachAsk(text: said), ability: nil, context: context)
-            XCTAssertEqual(plan.ability, ability, said)
-            XCTAssertEqual(plan.domain, domain, said)
-        }
-    }
 }

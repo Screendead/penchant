@@ -46,6 +46,15 @@ struct LiveCalendar: CalendarSource {
         return out
     }
 
+    func busy(from: Date, to: Date) async -> [DateInterval] {
+        guard access() == .allowed else { return [] }
+        let store = EKEventStore()
+        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil)).compactMap { event in
+            guard !event.isAllDay, let start = event.startDate, let end = event.endDate, end > start else { return nil }
+            return DateInterval(start: start, end: end)
+        }
+    }
+
     /// Minutes covered by any span at or after `from`, overlaps counted once.
     static func minutes(_ spans: [(Date, Date)], from: Date = .distantPast) -> Int {
         let cut = spans.compactMap { s, e -> (Date, Date)? in

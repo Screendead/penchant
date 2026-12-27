@@ -139,15 +139,19 @@ public struct CardHabit: Codable, Equatable, Sendable {
 public struct CardTurn: Codable, Equatable, Sendable {
     public enum Who: String, Codable, Sendable { case person, coach }
     public var who: Who
-    public var ability: Ability?
+    /// "2026-12-22T21:10", on the person's clock.
+    public var at: String
     public var text: String
+    /// What became of the changes in it, a line each.
+    public var did: [String]
     /// The areas the stored turn drew on; a turn with an unticked one is left off the card.
     public var areas: [CoachArea]
 
-    public init(who: Who, ability: Ability? = nil, text: String, areas: [CoachArea] = []) {
+    public init(who: Who, at: String = "", text: String, did: [String] = [], areas: [CoachArea] = []) {
         self.who = who
-        self.ability = ability
+        self.at = at
         self.text = text
+        self.did = did
         self.areas = areas
     }
 }
@@ -167,7 +171,7 @@ public struct ContextCard: Codable, Equatable, Sendable {
     public var habits: [CardHabit]?
     /// Today's Needs as kinds.
     public var needs: [String]
-    /// The last six Claude turns, never a phone-tier one.
+    /// The last twenty messages, the phone's own answers among them.
     public var recent: [CardTurn]
     public var hint: WireValue?
 
@@ -227,7 +231,7 @@ public struct TurnRequest: Codable, Equatable, Sendable {
     /// A retry with the same id is not charged twice.
     public var turnId: String
     public var round: Int
-    /// Nil lets the router choose.
+    /// Nil is the coach's.
     public var ability: Ability?
     public var trigger: Trigger
     public var text: String?
@@ -237,12 +241,7 @@ public struct TurnRequest: Codable, Equatable, Sendable {
     /// The server's transcript for this turn, returned untouched.
     public var carry: String?
     public var toolResults: [ToolResult]
-    /// With `ability` talk: which coach answers, when the phone can tell. The server's router is then skipped.
-    public var domain: TalkDomain?
 }
-
-/// Talk's coaches: the journal's (habits, entries, moods, settings), food's and training's.
-public enum TalkDomain: String, Codable, Sendable { case general, food, train }
 
 public enum Stage: String, Codable, Sendable { case routing, reading, counting, writing }
 

@@ -331,7 +331,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         let whole: ReadWhole?
     }
     /// How long a message the phone could log by itself waits for its food.
-    static let foodWait: Duration = .seconds(10)
+    static let foodWait: Duration = .seconds(25)
     /// The message whose food took longer than that.
     @ObservationIgnored private var late: String?
     @ObservationIgnored private var next: [Asked] = []
@@ -365,7 +365,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         if let whole = reply.handOff?.whole {
             // With Food not ticked there is only the entry to log, and the words stay here.
             guard coach?.consent.record?.areas.isSuperset(of: [.habits, .food]) == true else { return await alone(whole, id) }
-            return await askClaude(id, ability: .log, whole: whole)
+            return await askClaude(id, whole: whole)
         }
         guard let handOff = reply.handOff, coach != nil else {
             append(.coach, reply.blocks.isEmpty ? [CoachBlock(.notice("I didn't follow that."))] : reply.blocks, answers: id)
@@ -429,12 +429,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         // Only talk can look at a photo.
         let plan = coach.router.plan(ask, ability: docs.isEmpty ? asked.ability : .talk, context: context)
         let ticked = coach.consent.record?.areas ?? Set(CoachArea.allCases)
-        let domain = docs.isEmpty ? plan.domain : PhotoWords.domain(text, after: lastSaid(before: messageID), ticked: ticked)
-        ask.domain = domain
+        let of = PhotoWords.domain(text, after: lastSaid(before: messageID), ticked: ticked)
         ask.photos = docs.count
         let handler = coach.handler(for: plan.ability)
         var needs = plan.needs.union(handler.needs(ask, context: context))
-        if !docs.isEmpty { needs.insert(domain == .train ? .training : .food) }
+        if !docs.isEmpty { needs.insert(of == .train ? .training : .food) }
         let gate = await coach.gate(needs: needs)
         guard isShown(messageID) else { return }
         // A gate that answers ends the wait; only offline keeps the message.
@@ -473,10 +472,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         }
         await RecordKeeper.beforeTurn(context.journal, self)
         var parts = await handler.parts(ask, attach: plan.parts, context: context)
-        if let sent = await PhotoParts.new(photos, for: domain ?? .food, context.journal) { parts[sent.name] = sent.part }
+        if let sent = await PhotoParts.new(photos, for: of, context.journal) { parts[sent.name] = sent.part }
         let input = TurnInput(
-            ability: plan.ability, trigger: trigger, text: text, card: coach.card(hint: hint, thread: messages, context: context),
-            parts: parts, domain: domain)
+            ability: plan.ability, trigger: trigger, text: text,
+            card: coach.card(hint: hint, thread: messages, asked: messageID, context: context), parts: parts)
         // Cleared while the parts were read: nothing is sent.
         guard working != nil else { return }
         let planned = plan.ability

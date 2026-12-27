@@ -152,15 +152,15 @@ private final class Token: @unchecked Sendable {
     #expect(result?.reason == (verified ? .ok : .unverified))
 }
 
-/// "My coffee is 95 mg a cup" goes to the logging step, which has nothing to log and passes it on.
+/// A question that needs the whole journal counted is handed on inside the turn.
 @Test func aTurnFollowsTheAbilityThatTakesItOver() async {
     let sample = ScriptedCoachTransport.sample
-    let transport = ScriptedCoachTransport(scripts: [.log: { sample[.ask]!($0) }, .ask: sample[.ask]!])
+    let transport = ScriptedCoachTransport(scripts: [.talk: { sample[.ask]!($0) }, .ask: sample[.ask]!])
     let tools = Seen()
-    let input = TurnInput(ability: .log, text: "my coffee is 95 mg a cup", card: card())
+    let input = TurnInput(ability: .talk, text: "which month had the most coffees?", card: card())
     let result = await outcome(
         CoachClient(transport: transport).run(input, consent: ConsentRecord(areas: [.habits], at: now), tools: tools))
-    #expect(transport.requests.map(\.ability) == [.log, .ask])
+    #expect(transport.requests.map(\.ability) == [.talk, .ask])
     #expect(tools.abilities == [.ask])
     #expect(result?.ability == .ask)
 }
