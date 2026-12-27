@@ -230,7 +230,7 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let fid = try #require(fine.refs.first?.id)
     let f = try #require(try await j.entry(id: fid))
     #expect(f.quantity == 2 && f.amount == 1.5)
-    #expect(fine.words == "Logged 1.5 drinks of Wine at 12:00.")
+    #expect(fine.words == "Logged 1.5 drinks of Wine.", "now needs no time")
 
     applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
     #expect(try await j.entry(id: e.id) == nil)

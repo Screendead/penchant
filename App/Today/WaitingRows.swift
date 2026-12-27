@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Something from training or the coach that waits on the person, beyond what the card at the top asks.
 struct WaitingItem: Identifiable, Hashable {
-    enum Opens: Hashable { case plan, coach, questions }
+    enum Opens: Hashable { case owed(ref: String), coach, questions }
 
     let id: String
     let title: String
@@ -23,9 +23,15 @@ extension JournalModel {
             for said in commitmentsSaid where said.status == .open && said.by <= today.adding(days: 1) {
                 out.append(WaitingItem(id: "said-\(said.id)", title: said.what, detail: said.stands, opens: .coach))
             }
-            for entry in coachState.ledger where derived.ledgerStatus.value[entry.ref] == .owed {
-                let day = DayKey(parsing: entry.ref.day).map(nearDayWords) ?? ""
-                out.append(WaitingItem(id: "owed-\(entry.ref)", title: "Owed: \(entry.snapshot?.spec.title ?? "a session")", detail: "From \(day)", opens: .plan))
+            let owed = coachState.ledger.filter { derived.ledgerStatus.value[$0.ref] == .owed }
+                .sorted { ($0.ref.day, $0.ref.ordinal) < ($1.ref.day, $1.ref.ordinal) }
+            if let first = owed.first {
+                let day = DayKey(parsing: first.ref.day).map(nearDayWords) ?? ""
+                out.append(
+                    WaitingItem(
+                        id: "owed", title: owed.count == 1 ? "One session owed" : "\(owed.count) sessions owed",
+                        detail: "\(first.snapshot?.spec.title ?? "Session") from \(day)",
+                        opens: first.snapshot == nil ? .coach : .owed(ref: first.ref.description)))
             }
             if coachState.runsPlan, !scheduled(count: 7).contains(where: { $0.plan.kind != .snack }) {
                 out.append(WaitingItem(id: "week", title: "Your week isn\u{2019}t planned", detail: nil, opens: .coach))
@@ -47,7 +53,9 @@ struct WaitingRows: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        let items = journal.waitingItems
+        // On a day of rest the session's own tile has it.
+        let onTile = TodaySession.all(journal).contains { if case .owed = $0 { true } else { false } }
+        let items = journal.waitingItems.filter { !(onTile && $0.id == "owed") }
         if !items.isEmpty {
             VStack(spacing: HabitTiles.gap) {
                 ForEach(items.prefix(4)) { item in
@@ -74,7 +82,7 @@ struct WaitingRows: View {
 
     private func open(_ opens: WaitingItem.Opens) {
         switch opens {
-        case .plan: navigator.show(.training)
+        case .owed(let ref): navigator.start(.plannedSession(ref: ref))
         case .coach: navigator.openCoach()
         case .questions: navigator.start(.coachQuestions)
         }

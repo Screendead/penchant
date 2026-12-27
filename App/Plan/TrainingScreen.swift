@@ -22,7 +22,7 @@ struct TrainingScreen: View {
                             WeekMinutes().padding(.top, Space.xs)
                         }
                     }
-                    QuietRow("Training settings") { navigator.open(.trainingSettings) }
+                    RowCard { QuietRow("Training settings") { navigator.open(.trainingSettings) } }
                         .padding(.top, Space.l)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -63,24 +63,32 @@ struct TrainingHero: View {
                 StepStrip(plan: next.plan).padding(.top, Space.xs)
                 if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
                 PrimaryButton("Start") { start(next) }.padding(.top, Space.xl)
-                ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
-                    QuietRow("\(other.plan.title), \(other.plan.minutes) min") {
-                        if let ref = other.ref { navigator.start(.plannedSession(ref: ref)) }
+                RowCard {
+                    ForEach(journal.scheduled().dropFirst().filter { journal.days.day(containing: $0.at) == today }, id: \.ref) { other in
+                        QuietRow("\(other.plan.title), \(other.plan.minutes) min") {
+                            if let ref = other.ref { navigator.start(.plannedSession(ref: ref)) }
+                        }
                     }
-                    .padding(.top, Space.xs)
                 }
+                .padding(.top, Space.s)
             } else {
                 let done = journal.sessionLogs.last { journal.doneOn($0) == today && $0.outcome != .skipped }
                 figure("hammock")
                 SectionHeading("Today").padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
-                if let ref = journal.owedFirst, let owed = journal.closedSession(ref) {
-                    QuietRow("Make up \(owed.plan.title), owed from \(journal.dayWords(owed.day))") { navigator.start(.plannedSession(ref: ref)) }
-                        .padding(.top, Space.s)
-                }
-                if let next {
-                    opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
-                        .padding(.top, Space.xs)
+                let owed = journal.owedFirst.flatMap { ref in journal.closedSession(ref).map { (ref: ref, session: $0) } }
+                if owed != nil || next != nil {
+                    RowCard {
+                        if let owed {
+                            QuietRow("Make up \(owed.session.plan.title) from \(journal.dayWords(owed.session.day))") {
+                                navigator.start(.plannedSession(ref: owed.ref))
+                            }
+                        }
+                        if let next {
+                            opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
+                        }
+                    }
+                    .padding(.top, Space.l)
                 }
             }
         }
@@ -104,6 +112,7 @@ struct TrainingHero: View {
                 words().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 if s.ref != nil { Chevron() }
             }
+            .padding(.vertical, Space.s)
             .frame(minHeight: Sizes.hitTarget)
             .contentShape(Rectangle())
         }
@@ -309,11 +318,10 @@ struct Chevron: View {
     }
 }
 
-/// A quiet way on at the foot of a place: body text, a chevron, a hairline.
+/// A way on from a place, as a row of its card: body text and a chevron.
 struct QuietRow: View {
     let title: String
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, action: @escaping () -> Void) {
         self.title = title
@@ -323,15 +331,15 @@ struct QuietRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Text(title).type(TypeScale.bodyL)
+                Text(title).type(TypeScale.bodyL).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.s)
                 Chevron()
             }
+            .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SkinPress(.linkRow))
-        .overlay(alignment: .top) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowPress()
     }
 }
 

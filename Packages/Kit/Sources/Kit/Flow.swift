@@ -21,6 +21,7 @@ public struct FlowAction {
 /// accessibility text sizes. A page whose answer is a choice passes no primary: tapping the answer advances.
 public struct FlowPage<Content: View>: View {
     let title: String
+    let titleStyle: TypeStyle
     let eyebrow: String?
     let lead: String?
     let page: Int
@@ -37,13 +38,15 @@ public struct FlowPage<Content: View>: View {
 
     /// `page` counts from 0; `pages` under 2 hides the progress mark. `lead` only where the page cannot be answered
     /// without it. `centered` is for a cover: the title in the middle of the window. `eyebrow` is a short context
-    /// line above the title, such as a date or what the page is about; it is drawn in capitals.
+    /// line above the title, such as a date or what the page is about; it is drawn in capitals. `titleStyle` is smaller for
+    /// a question written for the moment, which can run to four lines.
     public init(
-        _ title: String, eyebrow: String? = nil, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
+        _ title: String, titleStyle: TypeStyle = TypeScale.displayXL, eyebrow: String? = nil, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
         back: (() -> Void)? = nil, leave: FlowAction? = nil, primary: FlowAction? = nil, secondary: FlowAction? = nil,
         @ViewBuilder content: () -> Content = { EmptyView() }
     ) {
         self.title = title
+        self.titleStyle = titleStyle
         self.eyebrow = eyebrow
         self.lead = lead
         self.page = page
@@ -59,6 +62,7 @@ public struct FlowPage<Content: View>: View {
     public var body: some View {
         GeometryReader { screen in
             let inset = screen.safeAreaInsets.top
+            let typing = screen.safeAreaInsets.bottom > 120
             VStack(spacing: 0) {
                 head(inset: inset)
                 GeometryReader { window in
@@ -71,7 +75,7 @@ public struct FlowPage<Content: View>: View {
                                     .padding(.bottom, Space.s)
                             }
                             Text(title)
-                                .type(TypeScale.displayXL)
+                                .type(titleStyle)
                                 .multilineTextAlignment(centered ? .center : .leading)
                                 .accessibilityAddTraits(.isHeader)
                             if let lead {
@@ -82,7 +86,7 @@ public struct FlowPage<Content: View>: View {
                             }
                             if Content.self != EmptyView.self { content.padding(.top, Self.slotGap) }
                             if centered { Spacer(minLength: Space.xxxl) }
-                            if footScrolls && hasFoot { buttons.padding(.top, Self.slotGap) }
+                            if footScrolls && hasFoot { buttons(sideBySide: false).padding(.top, Self.slotGap) }
                         }
                         .frame(
                             maxWidth: .infinity,
@@ -99,7 +103,7 @@ public struct FlowPage<Content: View>: View {
                     .scrollEdgeEffectHidden(true, for: .top)
                 }
                 if !footScrolls && hasFoot {
-                    buttons.padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
+                    buttons(sideBySide: typing).padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
@@ -152,11 +156,19 @@ public struct FlowPage<Content: View>: View {
         .padding(.top, Self.rowTop(inset))
     }
 
-    private var buttons: some View {
-        VStack(spacing: Space.s) {
-            if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
-            if let secondary {
-                SecondButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
+    /// Over the keyboard two short ones share a row, or they would cover what is being typed.
+    @ViewBuilder private func buttons(sideBySide: Bool) -> some View {
+        let first = primary.map { PrimaryButton($0.title, enabled: $0.enabled, action: $0.action) }
+        let second = secondary.map { SecondButton($0.title, ink: $0.ink, action: $0.action).disabled(!$0.enabled) }
+        if sideBySide, let primary, let secondary, primary.title.count <= 12, secondary.title.count <= 12 {
+            HStack(spacing: Space.s) {
+                second
+                first
+            }
+        } else {
+            VStack(spacing: Space.s) {
+                first
+                second
             }
         }
     }

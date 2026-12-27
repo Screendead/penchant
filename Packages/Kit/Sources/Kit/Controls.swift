@@ -521,6 +521,7 @@ public struct UndoBar: View {
     let undo: (() -> Void)?
     let since: Date?
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
     /// `since` is when the time to undo began, for a bar that has moved.
@@ -541,12 +542,13 @@ public struct UndoBar: View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
         AdaptiveRow(spacing: Space.s) {
             VStack(alignment: .leading, spacing: 0) {
+                // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
                 Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, ask == nil ? 0 : Space.xs)
+                    .lineLimit(ask == nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                 if let ask {
                     Button(action: ask.action) {
                         Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
-                            .frame(minHeight: Sizes.hitTarget).contentShape(Rectangle())
+                            .contentShape(Rectangle().inset(by: -Space.s))
                     }
                     .buttonStyle(SkinPress(.glyph))
                 }
@@ -556,7 +558,7 @@ public struct UndoBar: View {
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, ask == nil ? Space.xxs : 0)
+        .padding(.vertical, Space.xxs)
         .frame(minHeight: Sizes.pillHeight)
         .background(colours.ground.color, in: shape)
         .skinned(.undoBar)
