@@ -25,6 +25,10 @@ struct PlannedNotification: Equatable, Sendable, Identifiable {
         case morningCheck
         /// The coach asking after the person at a time it picked, in one line of its own.
         case coachCheckIn
+        /// The week's weigh-in, at the day and time in Reminders.
+        case weighIn
+        /// What only the older app sent: a tap on one still shown opens its place.
+        case training, week, dayNote, log
     }
 
     /// The prompt id for a check-in, the urge id for "Still there?".
@@ -43,6 +47,8 @@ struct NotificationTap: Equatable, Sendable {
     var answer: Int? = nil
     /// "Still there?" answered from the Lock Screen.
     var outcome: UrgeOutcome? = nil
+    /// When a check-in was asked.
+    var askedAt: Date? = nil
 }
 
 /// The day's ceiling on notifications (`today-and-needs.md`, Caps: 6 a day, Jack, 2026-12-18). Check-ins and

@@ -89,7 +89,11 @@ struct CoachRow: View {
                 }
             }
             .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-            LogButton { navigator.start(.log(day: journal.day)) }
+            // Now, whichever day is showing: a past day is filled in from its own +1 held, the time page or Earlier days.
+            LogButton { navigator.start(.log(day: journal.today)) }
+                .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {
+                    journal.logButton = $0
+                }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Space.gutter)
@@ -169,20 +173,25 @@ struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.accountFeed) private var account
     @Environment(\.look) private var look
     @Namespace private var pill
+
+    /// How many things wait on the person, seen from any place.
+    private var waiting: Int { journal.answerable(journal.walkThrough, account).count + journal.waitingItems.count }
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(places.enumerated()), id: \.element) { index, place in
                 let on = navigator.place == place
                 Button { open(place) } label: {
-                    PlaceFace(place: place, index: index, on: on, pill: pill)
+                    PlaceFace(place: place, index: index, on: on, waiting: place == .today ? waiting : 0, pill: pill)
                 }
                 .buttonStyle(SkinPress(on ? .placeOn : .place))
                 .environment(\.skinSeed, index)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(place.name)
+                .accessibilityValue(place == .today && waiting > 0 ? "\(waiting) waiting" : "")
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("bar.\(place.rawValue)")
                 .accessibilityShowsLargeContentViewer {
@@ -220,6 +229,7 @@ private struct PlaceFace: View {
     let place: Place
     let index: Int
     let on: Bool
+    let waiting: Int
     let pill: Namespace.ID
     @Environment(\.look) private var look
 
@@ -247,6 +257,17 @@ private struct PlaceFace: View {
                     Text(place.name).type(Self.name, on ? .text : .muted).fontWeight(on ? .bold : nil).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(look.color(on ? .text : .muted))
+            }
+        }
+        .overlay(alignment: .top) {
+            if waiting > 0 {
+                Text("\(waiting)").type(TypeScale.monoS, .onAccent)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 18, minHeight: 18)
+                    .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+                    .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.bg.color, lineWidth: 1))
+                    .offset(x: 20, y: -4)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

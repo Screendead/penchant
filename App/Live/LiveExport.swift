@@ -28,10 +28,8 @@ struct LiveExports: ExportSource {
         let vocabulary = MoodVocabulary.shared
         return log.feelings.map { f in
             let label = vocabulary.label(word: f.word, family: f.family)
-            guard let s = f.strength, s >= 1, s <= Int64(strengthWords.count) else { return label }
-            return label + ", " + strengthWords[Int(s) - 1].lowercased()
+            guard let s = MoodStrength.word(f.strength.map(Int.init)) else { return label }
+            return label + ", " + s.lowercased()
         }.joined(separator: " and ")
     }
-
-    static let strengthWords = ["A little", "Somewhat", "Quite", "Very", "Extremely"]
 }

@@ -27,8 +27,15 @@ extension JournalModel {
     /// (first run, Settings or the coach) and never dropped for not logging; before any choice, `foodInUse`.
     var chosen: Set<Area> { derived.chosen.value }
 
-    /// Unless first run left Mood out and nothing has been logged since.
-    var tracksMood: Bool { picked?.contains(.mood) != false || !moods.isEmpty }
+    /// As the Mood switch says, else unless first run left Mood out and nothing has been logged since.
+    var tracksMood: Bool { moodSwitched ?? (picked?.contains(.mood) != false || !moods.isEmpty) }
+
+    static func moodKey(_ uid: String) -> String { "mood.on.\(uid)" }
+
+    func switchMood(_ on: Bool) {
+        moodSwitched = on
+        defaults?.set(on, forKey: Self.moodKey(uid))
+    }
 
     func chosen(_ place: Place) -> Bool {
         switch place {

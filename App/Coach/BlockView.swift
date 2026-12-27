@@ -203,7 +203,6 @@ struct MoodWheelCard: View {
     let near: MoodVocabulary.Side
     let pick: (MoodVocabulary.Word) async -> Void
     @State private var family: String?
-    @State private var feeling: String?
     @State private var find = ""
     @State private var saving = false
 
@@ -211,7 +210,7 @@ struct MoodWheelCard: View {
         CoachCard {
             Text("How do you feel?").type(TypeScale.rowTitle)
             MoodPicker(
-                family: $family, feeling: $feeling, find: $find, chosen: [], near: near, findField: false
+                family: $family, find: $find, chosen: [], near: near, findField: false
             ) { word in
                 guard !saving else { return }
                 saving = true

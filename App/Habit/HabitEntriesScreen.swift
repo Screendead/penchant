@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -68,19 +69,27 @@ struct HabitEntriesScreen: View {
         let groups = Dictionary(grouping: shown, by: day)
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(groups.keys.sorted(by: >), id: \.self) { d in
-                RowGroup(dayWords(d)) {
+                RowGroup(dayWords(d), value: journal.amountWords((groups[d] ?? []).reduce(0) { $0 + journal.amount(of: $1) }, of: habit)) {
                     ForEach(groups[d] ?? [], id: \.id) { entry in
-                        LinkRow(
-                            journal.amountWords(journal.amount(of: entry), of: habit),
-                            lead: journal.timeWords(entry.createdAt.date)
-                        ) {
-                            opened = entry.id
-                            navigator.start(.entryEdit(id: entry.id))
+                        SwipeToDelete { Task { await remove(entry) } } content: {
+                            LinkRow(
+                                journal.amountWords(journal.amount(of: entry), of: habit), lead: journal.timeWords(entry.createdAt.date),
+                                value: said(entry)
+                            ) {
+                                opened = entry.id
+                                navigator.start(.entryEdit(id: entry.id))
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// Its tags, and whether it still waits for a connection.
+    private func said(_ entry: Entry) -> String? {
+        let words = entry.content.triggers.map(TriggerTree.short) + (journal.pending.contains(entry.id) && journal.offline ? ["Not yet synced"] : [])
+        return words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
     private func day(_ entry: Entry) -> DayKey { journal.days.day(containing: entry.createdAt.date) }
@@ -107,6 +116,13 @@ struct HabitEntriesScreen: View {
             coverage = .loading
         }
         loaded = true
+    }
+
+    private func remove(_ entry: Entry) async {
+        guard await journal.run(EntryDelete.self, .init(entryId: entry.id), confirmed: true)?.outcome == .applied else { return }
+        // Read again when Undo gives it back.
+        opened = entry.id
+        entries.removeAll { $0.id == entry.id }
     }
 
     private func reread(_ id: String) async {
