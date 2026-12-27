@@ -38,7 +38,7 @@ struct TodayProteinLine: View {
             }
             .todayTile()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             ([eaten.map { "Protein: \($0) of \(target)" } ?? "Protein: none logged, aim \(target)"] + beside).joined(separator: ", "))

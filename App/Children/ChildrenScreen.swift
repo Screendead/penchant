@@ -26,14 +26,13 @@ struct ChildrenScreen: View {
         ) {
             Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if children.isEmpty {
-                PrimaryButton("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("No children yet", art: .child, action: ("Add a child", { navigator.start(.childEdit(id: nil)) }))
             } else {
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup {
                     ForEach(children, id: \.id) { child in
                         LinkRow(child.value.name, value: ChildWords.age(child.value, journal)) { navigator.open(.child(id: child.id)) }
                     }
                 }
-                .padding(.top, Space.xl)
             }
         }
     }
@@ -103,7 +102,7 @@ struct ChildScreen: View {
         Page("Children", back: { navigator.back() }) {
             if let child = journal.children.first(where: { $0.id == childID })?.value {
                 Text(child.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup {
                     LinkRow("Born", value: ChildWords.age(child, journal)) { navigator.start(.childEdit(id: childID, at: .born)) }
                     LinkRow("Allergies", value: child.allergies.isEmpty ? "None" : child.allergies.map(\.name).joined(separator: ", ")) {
                         navigator.start(.childEdit(id: childID, at: .allergies))
@@ -117,17 +116,15 @@ struct ChildScreen: View {
                         navigator.start(.childEdit(id: childID, at: .texture))
                     }
                 }
-                .padding(.top, Space.xl)
-                LinkRow("Remove \(child.name)", ink: .danger, chevron: false) { removing = true }
-                    .padding(.top, Space.xxl)
-                    .confirmationDialog("Remove \(child.name)?", isPresented: $removing, titleVisibility: .visible) {
-                        Button("Remove", role: .destructive) {
+                RowGroup { LinkRow("Remove \(child.name)", ink: .danger, chevron: false) { removing = true } }
+                    .asks(
+                        "Remove \(child.name)?", isPresented: $removing,
+                        AskAnswer("Remove", danger: true) {
                             Task {
                                 let receipt = await journal.run(ChildRemove.self, .init(childId: childID), confirmed: true)
                                 if receipt?.outcome == .applied { navigator.back() }
                             }
-                        }
-                    }
+                        })
             }
         }
     }
@@ -231,10 +228,7 @@ struct ChildEditFlow: View {
             "When were they born?", page: index, of: steps.count, back: back, leave: leave,
             primary: FlowAction("Next", action: next), secondary: saveNow
         ) {
-            DatePicker("Born", selection: $born, in: ...journal.clock(), displayedComponents: .date)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
+            MonthGridPicker(day: journal.day(of: $born), through: journal.today, years: true)
         }
     }
 
@@ -517,7 +511,7 @@ struct LadderStepFlow: View {
                 : reached ? nil : "Plan not changed. No connection.",
             leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Done") { navigator.endFlow() }
         ) {
-            VStack(alignment: .leading, spacing: 0) {
+            RowCard {
                 ForEach(swaps, id: \.self) { ref in
                     LinkRow(ref.name, value: ChildWords.day(ref.day)) {
                         if let day = DayKey(parsing: ref.day) { navigator.start(.planSlot(day: day, slot: ref.slot.rawValue)) }

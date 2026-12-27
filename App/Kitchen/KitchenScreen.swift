@@ -17,7 +17,7 @@ struct KitchenScreen: View {
         ) {
             Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if kitchen.isEmpty {
-                PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("Nothing in the kitchen yet", art: .shelf, action: ("Add an item", { navigator.start(.kitchenItem(id: nil)) }))
             }
             // With a dinner planned tonight, use-first rides in it instead (food-and-household.md section 12).
             let soon = journal.tonight == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
@@ -34,14 +34,11 @@ struct KitchenScreen: View {
     }
 
     private func section(_ title: String, _ items: [KitchenEntry], value: @escaping (KitchenEntry) -> String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
-                .padding(.bottom, Space.xs)
+        RowGroup(title) {
             ForEach(items) { entry in
                 LinkRow(entry.item.name.capitalizedFirst, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
             }
         }
-        .padding(.top, Space.xl)
     }
 }
 
@@ -188,16 +185,18 @@ struct KitchenItemFlow: View {
         ) {
             if let item = entry?.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    VStack(alignment: .leading, spacing: 0) {
+                    RowCard {
                         LinkRow("Name", value: item.name) { step = .name }
                         LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
                         LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
                         LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
                     }
                     if let held = item.amount {
-                        LinkRow("Use some") {
-                            used = min(held, item.unit == .item ? 1 : 100)
-                            step = .use
+                        RowCard {
+                            LinkRow("Use some") {
+                                used = min(held, item.unit == .item ? 1 : 100)
+                                step = .use
+                            }
                         }
                     }
                 }
@@ -285,18 +284,19 @@ struct KitchenItemFlow: View {
         }
     }
 
-    @ViewBuilder private var useByRow: some View {
-        if let date = useBy {
-            VStack(alignment: .leading, spacing: 0) {
-                DatePicker(
-                    selection: Binding(get: { date }, set: { useBy = $0 }), displayedComponents: .date
-                ) { Text("Use by").type(TypeScale.rowTitle) }
-                .environment(\.timeZone, journal.timeZone)
-                .frame(minHeight: ChoiceRow.height)
+    private var useByRow: some View {
+        RowCard {
+            if let date = useBy {
+                HStack {
+                    Text("Use by").type(TypeScale.cardRow)
+                    Spacer(minLength: Space.s)
+                    DayPill(label: "Use by", day: journal.day(of: Binding(get: { date }, set: { useBy = $0 })))
+                }
+                .frame(minHeight: Sizes.cardRow)
                 LinkRow("No use-by", ink: .muted, chevron: false) { useBy = nil }
+            } else {
+                LinkRow("Add a use-by", chevron: false) { useBy = journal.days.start(of: journal.today.adding(days: 3)) }
             }
-        } else {
-            LinkRow("Add a use-by", chevron: false) { useBy = journal.days.start(of: journal.today.adding(days: 3)) }
         }
     }
 

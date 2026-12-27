@@ -262,7 +262,6 @@ struct FoodDayStrip: View {
 struct FoodAddButton: View {
     let says: String
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ says: String, action: @escaping () -> Void) {
         self.says = says
@@ -270,13 +269,6 @@ struct FoodAddButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            AppIcon(.add)
-                .foregroundStyle(look.palette.text.color)
-                .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .trailing)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(says)
+        GlyphButton(says: says, action: action) { AppIcon(.add, size: Sizes.tabIcon - Space.xxs) }
     }
 }

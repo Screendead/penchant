@@ -173,7 +173,7 @@ struct RangeBar: View {
     }
 
     private func bar(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: look.corner(radius)) }
-    private func figure(_ n: Double, _ ink: Ink) -> some View { Text(words(n)).type(TypeScale.monoS, ink) }
+    private func figure(_ n: Double, _ ink: Ink) -> some View { Text(words(n)).type(TypeScale.monoS, ink).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
 
     private var outside: Bool {
         guard let value else { return false }

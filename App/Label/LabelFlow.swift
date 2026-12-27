@@ -505,7 +505,7 @@ private struct Shutter: View {
                 .overlay(Circle().strokeBorder(look.palette.text.color, lineWidth: 4))
                 .frame(width: 76, height: 76)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel("Read the label")

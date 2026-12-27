@@ -41,7 +41,7 @@ struct TodaySessionCard: View {
             }
             .todayTile()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([title, time] + [spoken]).compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)

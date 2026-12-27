@@ -304,6 +304,8 @@ struct WorkoutFlow: View {
         }
     }
 
+    private var started: Binding<Date> { Binding(get: { startTime }, set: { start = min($0, journal.clock()) }) }
+
     private var whenPage: some View {
         FlowPage(
             "How long?", page: 1, of: 4, back: { step = .kind }, leave: leave,
@@ -312,13 +314,11 @@ struct WorkoutFlow: View {
             VStack(spacing: Space.xxxl) {
                 AmountStepper(
                     value: $minutes, unit: "minutes", in: 5...600, step: 5, text: { journal.number($0) })
-                DatePicker(
-                    "Started", selection: Binding(get: { startTime }, set: { start = $0 }),
-                    in: ...journal.clock(), displayedComponents: [.date, .hourAndMinute]
-                )
-                .font(look.font(TypeScale.body))
-                .foregroundStyle(look.palette.muted.color)
-                .tint(look.palette.accent.color)
+                HStack(spacing: Space.s) {
+                    Text("Started").type(TypeScale.bodyL, .muted)
+                    DayPill(label: "The day it started", day: journal.day(of: started), through: journal.today)
+                    TimePill(label: "The time it started", minutes: journal.minutes(of: started))
+                }
             }
             .frame(maxWidth: .infinity)
         }

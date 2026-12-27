@@ -654,6 +654,7 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
+            if via == .sheet, [MealLog.id, WeightLog.id, WorkoutLog.id].contains(receipt.action) { savedByHand += 1 }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
             let coachs = [.coach, .spoken, .food].contains(via) ? nil : (input as? EntryLog.Input).flatMap { coachHas($0.habitId, at: $0.at ?? ctx.now, tap: logged) }
             show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged, coachHas: coachs))
@@ -692,6 +693,9 @@ struct Flash: Equatable {
         if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
         return receipt
     }
+
+    /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
+    private(set) var savedByHand = 0
 
     /// Marks a row as just changed, for a flow that logged through `run`.
     func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
@@ -836,8 +840,12 @@ struct Flash: Equatable {
         }
     }
 
+    /// When the offer's time began, or began again after a question lay over it.
+    private(set) var offerSince: Date?
+
     private func countDown() {
         offerTask?.cancel()
+        offerSince = Date()
         guard let shown = offer else { return }
         // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
         let stays = shown.undoable || shown.refused ? Durations.undoWindow : Durations.noticeWindow

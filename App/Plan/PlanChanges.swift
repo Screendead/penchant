@@ -336,7 +336,7 @@ struct AddSessionFlow: View {
                         }
                         let lifts = journal.addableStrength
                         if !lifts.isEmpty {
-                            Text("Strength").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                            SectionHeading("Strength")
                                 .padding(.top, Space.l)
                             ForEach(lifts, id: \.id) { m in
                                 ChoiceRow(m.name, selected: activity == m.id) { pick(m.id, strength: true) }

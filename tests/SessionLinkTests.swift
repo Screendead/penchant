@@ -122,8 +122,8 @@ private final class HandClock: @unchecked Sendable {
     override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
 
     /// A real strength session: a warm-up of several moves, then sets with dumbbells.
-    private func plan() -> SessionPlan {
-        var plan = weekSessions(6, equipment: [.dumbbells], cardio: .running).first { $0.kind == .strength }!
+    private func plan(_ kind: SessionKind = .strength) -> SessionPlan {
+        var plan = (6...16).lazy.flatMap { weekSessions($0, equipment: [.dumbbells], cardio: .running) }.first { $0.kind == kind }!
         plan.hrStop = 90
         return plan
     }
@@ -547,7 +547,8 @@ private final class HandClock: @unchecked Sendable {
     func testTheStopScreenGoesOnceTheStopIsDealtWith() async throws {
         let wrist = WristStandIn()
         let (host, _) = await host(wrist)
-        try host.start(plan(), ref: nil, from: .phone)
+        // Intervals have a cool-down to go on to; a strength session ends there instead.
+        try host.start(plan(.intervals), ref: nil, from: .phone)
         try await until("the Watch records") { host.recorder == .watch }
         clock.pass(60)
         wrist.say(.stop, at: clock.now) { $0.bpm = 188 }

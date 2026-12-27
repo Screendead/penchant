@@ -94,9 +94,9 @@ private struct SessionQuestions: View {
                                 Text("\(n)").type(TrainType.numeralM, answers.enjoy == n ? .onAccent : .text)
                                     .frame(maxWidth: .infinity, minHeight: 72)
                                     .background(answers.enjoy == n ? look.palette.accent.color : look.palette.surface.color, in: tile)
-                                    .overlay(tile.strokeBorder(look.palette.outline.color, lineWidth: 1))
+                                    .overlay { if !look.skin.drawsEdge(.choiceRow) { tile.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(SkinPress(.choiceRow))
                             .accessibilityAddTraits(answers.enjoy == n ? .isSelected : [])
                         }
                     }
@@ -171,7 +171,7 @@ private struct SessionQuestions: View {
         WordFlow(spacing: Space.xs) {
             ForEach(all, id: \.self) { v in
                 let on = chosen.wrappedValue.contains(v)
-                PickChip(words: words(v), on: on) {
+                ChoiceChip(words(v), on: on) {
                     if on { chosen.wrappedValue.removeAll { $0 == v } } else if chosen.wrappedValue.count < most { chosen.wrappedValue.append(v) }
                 }
             }
@@ -191,7 +191,7 @@ private struct SessionQuestions: View {
             .accessibilityElement(children: .combine)
             WordFlow(spacing: Space.xs) {
                 ForEach(StepFeel.allCases, id: \.self) { feel in
-                    PickChip(words: FeedbackWords.step(feel), on: now == feel) {
+                    ChoiceChip(FeedbackWords.step(feel), on: now == feel) {
                         answers.steps.removeAll { $0.step == e.step }
                         if now != feel { answers.steps.append(StepFeedback(step: e.step, feel: feel)) }
                         answers.steps.sort { $0.step < $1.step }
@@ -209,28 +209,6 @@ private struct SessionQuestions: View {
             await save(answers, words.isEmpty ? nil : words)
             saving = false
         }
-    }
-}
-
-/// A word to turn on or off, one of several.
-struct PickChip: View {
-    let words: String
-    let on: Bool
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            Text(words).type(TypeScale.label, on ? .onAccent : .text)
-                .padding(.horizontal, Space.l).frame(minHeight: 48)
-                .background(on ? look.palette.accent.color : look.palette.surface.color, in: shape)
-                .overlay(shape.strokeBorder(on ? .clear : look.palette.outline.color, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .changes(on: on)
-        .haptic(.pageTurn, trigger: on)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

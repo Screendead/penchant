@@ -98,7 +98,7 @@ struct LoadsFlow: View {
                 case .fixed:
                     WordFlow(spacing: Space.xs) {
                         ForEach(LoadsDraft.weights(i == .kb, pounds, and: draft.weights), id: \.self) { w in
-                            PickChip(words: words(w), on: draft.weights.contains(w)) {
+                            ChoiceChip(words(w), on: draft.weights.contains(w)) {
                                 if draft.weights.contains(w) { draft.weights.remove(w) } else { draft.weights.insert(w) }
                             }
                         }

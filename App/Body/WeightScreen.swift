@@ -25,35 +25,38 @@ struct WeightScreen: View {
         let series = WeightTrend.series(weighIns, healthDays: healthDays ?? readHealth, zone: journal.timeZone)
         let trend = WeightTrend.trend(series)
         Page("Food", back: { navigator.back() }) {
-            Text("Weight").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
-                .accessibilityAddTraits(.isHeader)
+            Text("Weight").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let last = series.last, let now = trend.last {
-                Text(BodyWords.mass(now, settings.units, journal)).type(TypeScale.displayXL).padding(.top, Space.s)
-                    .accessibilityLabel("Trend \(BodyWords.mass(now, settings.units, journal))")
-                Text(latestWords(last)).type(TypeScale.body, .muted).padding(.top, Space.xs)
-                WeightChart(points: series, trend: trend, units: settings.units, today: journal.today, days: journal.days)
-                    .padding(.top, Space.xl)
+                CardGroup {
+                    Text(BodyWords.mass(now, settings.units, journal)).type(TrainType.numeralL)
+                        .accessibilityLabel("Trend \(BodyWords.mass(now, settings.units, journal))")
+                    Text(latestWords(last)).type(TypeScale.body, .muted).padding(.top, Space.xxs)
+                    WeightChart(points: series, trend: trend, units: settings.units, today: journal.today, days: journal.days)
+                        .padding(.top, Space.l)
+                }
             } else {
-                Text("No weigh-ins yet").type(TypeScale.displayL).padding(.top, Space.s)
+                EmptyPlace("No weigh-ins yet", art: .scale)
             }
-            PrimaryButton("Weigh in") { navigator.start(.weight) }.padding(.top, Space.xxl)
+            PrimaryButton("Weigh in") { navigator.start(.weight) }.padding(.top, Space.l)
             if let fat = journal.bodyFat(newestFirst: weighIns.reversed()) {
-                section("Body fat, estimated")
-                Text("~\(Int(fat.pct.rounded()))%").type(TypeScale.displayL)
-                    .accessibilityLabel("About \(Int(fat.pct.rounded())) percent, an estimate")
-                Text("Tape measure · \(dayWords(fat.atMs))").type(TypeScale.body, .muted)
-                    .padding(.top, Space.xxs)
+                CardGroup("Body fat, estimated") {
+                    Text("~\(Int(fat.pct.rounded()))%").type(TypeScale.displayL)
+                        .accessibilityLabel("About \(Int(fat.pct.rounded())) percent, an estimate")
+                    Text("Tape measure · \(dayWords(fat.atMs))").type(TypeScale.body, .muted)
+                        .padding(.top, Space.xxs)
+                }
             }
             if !weighIns.isEmpty {
-                section("Every weigh-in")
                 let newest = Array(weighIns.reversed())
-                ForEach(Array(newest.prefix(everyOne ? newest.count : Self.listed).enumerated()), id: \.offset) { _, w in
-                    WeighInRow(
-                        day: dayWords(w.atMs), time: BodyWords.clock(journal.days.clockMinutes(of: date(w.atMs))),
-                        weight: BodyWords.mass(w.kg, settings.units, journal), tape: w.waistCm != nil || w.neckCm != nil || w.hipsCm != nil)
-                }
-                if !everyOne && newest.count > Self.listed {
-                    QuietButton("Earlier weigh-ins") { everyOne = true }.padding(.top, Space.s)
+                RowGroup("Every weigh-in") {
+                    ForEach(Array(newest.prefix(everyOne ? newest.count : Self.listed).enumerated()), id: \.offset) { _, w in
+                        WeighInRow(
+                            day: dayWords(w.atMs), time: BodyWords.clock(journal.days.clockMinutes(of: date(w.atMs))),
+                            weight: BodyWords.mass(w.kg, settings.units, journal), tape: w.waistCm != nil || w.neckCm != nil || w.hipsCm != nil)
+                    }
+                    if !everyOne && newest.count > Self.listed {
+                        LinkRow("Earlier weigh-ins", chevron: false) { everyOne = true }
+                    }
                 }
             }
         }
@@ -64,11 +67,6 @@ struct WeightScreen: View {
                 return (day, kg)
             }
         }
-    }
-
-    private func section(_ title: String) -> some View {
-        Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xxxl).padding(.bottom, Space.s)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func latestWords(_ p: WeightPoint) -> String {
@@ -90,19 +88,15 @@ private struct WeighInRow: View {
     let time: String
     let weight: String
     let tape: Bool
-    @Environment(\.look) private var look
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Text(time).type(TypeScale.monoS, .muted)
-                Text(day).type(TypeScale.rowTitle)
-                Spacer(minLength: Space.s)
-                Text(tape ? "\(weight) · tape" : weight).type(TypeScale.body)
-            }
-            .padding(.vertical, Space.m)
-            Rectangle().fill(look.palette.line.color).frame(height: 1)
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Text(time).type(TypeScale.monoM, .muted)
+            Text(day).type(TypeScale.cardRow)
+            Spacer(minLength: Space.s)
+            Text(tape ? "\(weight) · tape" : weight).type(TypeScale.body)
         }
+        .frame(minHeight: Sizes.cardRow)
         .accessibilityElement(children: .combine)
     }
 }
@@ -250,14 +244,14 @@ struct WhenYouEatScreen: View {
         Page("Food", back: { navigator.back() }) {
             Text("When you eat").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let usual = clock.usual {
-                Text("Usually").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.xl)
-                Text("\(BodyWords.clock(usual.first)) to \(BodyWords.clock(usual.last))").type(TypeScale.displayL)
-                    .padding(.top, Space.xs)
-                Text("\(BodyWords.article(BodyWords.span(usual.window))) \(BodyWords.span(usual.window)) window").type(TypeScale.bodyL, .muted).padding(.top, Space.xxs)
-                Text(lateWords(clock)).type(TypeScale.bodyL).padding(.top, Space.xl)
-                if let shift = clock.weekendShift, abs(shift) >= 5 {
-                    Text("Weekends run \(BodyWords.span(Double(shift))) \(shift > 0 ? "later" : "earlier") than weekdays")
-                        .type(TypeScale.bodyL).padding(.top, Space.m)
+                CardGroup("Usually") {
+                    Text("\(BodyWords.clock(usual.first)) to \(BodyWords.clock(usual.last))").type(TypeScale.displayL)
+                    Text("\(BodyWords.article(BodyWords.span(usual.window))) \(BodyWords.span(usual.window)) window").type(TypeScale.bodyL, .muted).padding(.top, Space.xxs)
+                    Text(lateWords(clock)).type(TypeScale.bodyL).padding(.top, Space.l)
+                    if let shift = clock.weekendShift, abs(shift) >= 5 {
+                        Text("Weekends run \(BodyWords.span(Double(shift))) \(shift > 0 ? "later" : "earlier") than weekdays")
+                            .type(TypeScale.bodyL).padding(.top, Space.m)
+                    }
                 }
             } else {
                 let counted = clock.days.filter { $0.counted && $0.day != journal.today }.count
@@ -265,7 +259,7 @@ struct WhenYouEatScreen: View {
                     .type(TypeScale.bodyL, .muted).padding(.top, Space.l)
             }
             if !clock.days.isEmpty {
-                EatingDays(clock: clock, today: journal.today, words: journal.dayWords).padding(.top, Space.xxl)
+                CardGroup { EatingDays(clock: clock, today: journal.today, words: journal.dayWords) }
             }
         }
     }

@@ -83,7 +83,7 @@ private struct TileFace: View, Equatable {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))")
             .accessibilityAddTraits(.isButton)

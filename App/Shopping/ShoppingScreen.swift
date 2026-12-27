@@ -181,7 +181,7 @@ struct ShopsLine: View {
                         .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.glyph))
                 .accessibilityHint(open ? "" : "Lists them")
                 if open {
                     ForEach(thisWeek, id: \.id) { shop in

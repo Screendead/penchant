@@ -100,7 +100,7 @@ private struct WatchMetrics: View {
                         }
                     }
                     // Clear of the page dots.
-                    .padding(.bottom, Space.s)
+                    .padding(.bottom, Space.m)
                     .frame(maxWidth: .infinity, minHeight: box.size.height, alignment: .topLeading)
                 }
             }
@@ -276,7 +276,7 @@ struct WatchStopScreen: View {
             Spacer(minLength: Space.xxs)
             HStack(spacing: Space.xs) {
                 action("End", ink: look.palette.danger.color, train.end) { $0.fill(on) }
-                action("Carry on", ink: on, train.carryOn) { $0.strokeBorder(on, lineWidth: 1.5) }.layoutPriority(1)
+                action("Carry on", ink: on, train.carryOn) { $0.strokeBorder(on, lineWidth: 1.5) }
             }
         }
         .foregroundStyle(on)

@@ -34,7 +34,7 @@ struct NutritionGoalsScreen: View {
                                 }
                             }
                         }
-                        .buttonStyle(SkinPress(.linkRow))
+                        .buttonStyle(SkinPress(.card))
                     }
                 }
             }
@@ -134,13 +134,22 @@ struct GoalBar: View {
         let top = max((goal.high ?? goal.low ?? 1) * 1.2, value * 1.04, .ulpOfOne)
         let low = goal.low ?? 0, high = goal.high ?? top
         let over = goal.standing(value) == .over
+        let ink = over ? look.palette.danger.color : look.palette.text.color
+        if let own = look.skin.meter(SkinMeter(share: value / top, window: (low / top)...(high / top), ink: ink), look: look) {
+            own.accessibilityHidden(true)
+        } else {
+            plain(top: top, low: low, high: high, ink: ink)
+        }
+    }
+
+    private func plain(top: Double, low: Double, high: Double, ink: Color) -> some View {
         GeometryReader { bar in
             let x: (Double) -> CGFloat = { bar.size.width * CGFloat(min(max($0 / top, 0), 1)) }
             let span = max(x(high) - x(low), Space.xs)
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: look.corner(track / 2)).fill(look.palette.line.color).frame(height: track)
                 RoundedRectangle(cornerRadius: look.corner(track / 2))
-                    .fill(over ? look.palette.danger.color : look.palette.text.color)
+                    .fill(ink)
                     .frame(width: value > 0 ? max(x(value), track) : 0, height: track)
                 RoundedRectangle(cornerRadius: look.corner(small ? Space.xxs : Space.xs))
                     .strokeBorder(look.palette.outline.color, lineWidth: 1.5)

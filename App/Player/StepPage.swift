@@ -25,7 +25,7 @@ struct StepPage: View {
                 if size.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: Space.m) {
-                            stage(now, pulse).frame(height: 240)
+                            stage(now, pulse).frame(height: run.phase == .waiting ? 150 : 240)
                             words(now, pulse)
                         }
                         .padding(.vertical, Space.m)
@@ -38,6 +38,7 @@ struct StepPage: View {
                             stage(now, pulse).frame(minHeight: 170, idealHeight: 170, maxHeight: 330).padding(.vertical, Space.s)
                             words(now, pulse)
                         }
+                        .frame(maxHeight: .infinity, alignment: .top)
                         ScrollView {
                             VStack(spacing: Space.s) {
                                 stage(now, pulse).frame(height: 180).padding(.top, Space.s)
@@ -73,7 +74,7 @@ struct StepPage: View {
                 Text("End").type(TypeScale.label, .danger).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.glyph))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
@@ -83,7 +84,7 @@ struct StepPage: View {
         Button(action: action) {
             AppIcon(glyph).frame(width: Sizes.hitTarget, height: Sizes.hitTarget).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .foregroundStyle(look.color(.text))
         .accessibilityLabel(says)
         .accessibilityIdentifier(id)
@@ -96,6 +97,7 @@ struct StepPage: View {
             if let step = run.current { ring(step, now) }
             if let quiet = pulse.quiet, run.current.map(isCardio) != true || run.phase == .leadIn {
                 Text(quiet).type(TypeScale.bodyS, .muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
     }
@@ -114,6 +116,8 @@ struct StepPage: View {
                         .monospacedDigit().contentTransition(.numericText(countsDown: true)).lineLimit(1).minimumScaleFactor(0.4)
                 }
                 .padding(.horizontal, SessionRing.width * 5)
+                // The ring does not grow with the words.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(resting ? "Rest, \(Int(left.rounded(.up))) seconds left" : "Get ready")
             } else {
@@ -164,6 +168,7 @@ struct StepPage: View {
     private func head(_ step: PlayerStep, _ words: String, move: MoveNow? = nil, eyebrow: String? = nil, help: Bool = true) -> some View {
         VStack(spacing: 0) {
             Text(eyebrow ?? step.eyebrow(move: move)).type(TrainType.eyebrow, hue: look.hue(step.phase).ink.color).textCase(.uppercase)
+                .lineLimit(1).minimumScaleFactor(0.5)
             HStack(spacing: Space.xxs) {
                 Text(words).type(TypeScale.displayL).multilineTextAlignment(.center).minimumScaleFactor(0.7).lineLimit(2)
                     .accessibilityAddTraits(.isHeader)

@@ -288,18 +288,18 @@ private struct Bead: View {
         let d = 2 * DialLayout.beadRadius * scale
         let hue = HabitMark.hue(slot: bead.slot)
         let dark = look.brightness == .dark
+        let filled = HabitMark(slot: bead.slot) == .filled && !bead.pending
         let shape = look.dot
         ZStack {
-            shape
-                .fill(look.habitFill(slot: bead.slot))
+            HabitBead(slot: bead.slot, line: 2.4 * scale)
                 .opacity(bead.pending ? 0 : 1)
                 .overlay {
-                    if !dark && !bead.pending {
+                    if !dark && filled {
                         shape.strokeBorder(
                             look.palette.dataRim[hue].color, lineWidth: BeadTreatment.rimWidth * scale)
                     }
                 }
-                .shadow(color: dark && !bead.pending ? look.palette.dataGlow[hue].color : .clear,
+                .shadow(color: dark && filled ? look.palette.dataGlow[hue].color : .clear,
                         radius: BeadTreatment.glowBlur * scale)
             if bead.pending {
                 shape.strokeBorder(

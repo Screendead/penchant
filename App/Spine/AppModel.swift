@@ -296,7 +296,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The bar's Today: closes every page and flow and shows today.
     func home() {
-        navigator.home()
+        navigator.flow = nil
         navigator.show(.today)
         journal?.showToday()
     }
