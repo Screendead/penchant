@@ -207,7 +207,6 @@ def generate(tokens):
         f"    public static let terminal = \"{term['face']}\"",
         f"    public static let terminalCell: CGFloat = {number(term['cell'], 'faces')}",
         f"    public static let terminalScaleCell: CGFloat = {number(term['scaleCell'], 'faces')}",
-        f"    public static let terminalHeaviest = {number(term['heaviest'], 'faces')}",
         "}",
         "",
         "public enum TypeScale {",

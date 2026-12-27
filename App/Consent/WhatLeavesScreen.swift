@@ -101,7 +101,7 @@ struct ReadFooter: View {
             Button { tapped = !open } label: {
                 Text(read.words).type(TypeScale.bodyS, .muted)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .disabled(read.counts.isEmpty)
             .accessibilityHint(read.counts.isEmpty ? "" : "Lists what was sent")
             .accessibilityIdentifier("coach.read")

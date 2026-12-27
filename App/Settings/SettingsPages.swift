@@ -14,11 +14,21 @@ struct AppearanceSettingsScreen: View {
             VStack(spacing: Space.m) {
                 ForEach(Theme.all) { theme in
                     ThemeWindow(theme: theme, chosen: settings.theme.id == theme.id) {
+                        if theme.id != settings.theme.id { Leaving.shared.takeTheme() }
                         settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
                     }
                 }
             }
             .padding(.top, RowGroup<EmptyView>.gap)
+            if settings.theme.brightnesses.count > 1 {
+                VStack(spacing: 0) {
+                    GroupLabel("Light or dark")
+                    Segments("Light or dark", Appearance.allCases.map { .init($0, $0.title) }, selected: settings.appearance) { next in
+                        settings.set([.appearance: .name(next.rawValue)], words: "\(next.title).", offerIn: journal)
+                    }
+                }
+                .padding(.top, RowGroup<EmptyView>.gap)
+            }
             RowGroup {
                 SwitchRow(
                     "Reduce motion",
@@ -71,7 +81,7 @@ private struct ThemeWindowFace: View {
             .overlay { shape.strokeBorder(chosen ? look.palette.accent.color : look.palette.outline.color, lineWidth: chosen ? 3 : 1) }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
@@ -107,8 +117,8 @@ struct PrivacySettingsScreen: View {
                 LinkRow("What leaves the device") { navigator.open(.settingsLeaves) }
                 ClaudeTodayRow()
                     .padding(.vertical, Space.m)
-                    .frame(minHeight: ChoiceRow.height)
-                    .overlay(alignment: .bottom) { LineRule() }
+                    .frame(minHeight: Sizes.cardRow)
+                    .rowRule()
             }
         }
     }
@@ -192,12 +202,11 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A setting that is on or off: its title, an optional state, the switch, a hairline under it.
+/// A setting that is on or off: its title, an optional state, the switch.
 struct SwitchRow: View {
     let title: String
     let value: String?
     @Binding var on: Bool
-    @Environment(\.look) private var look
 
     init(_ title: String, value: String? = nil, on: Binding<Bool>) {
         self.title = title
@@ -208,14 +217,14 @@ struct SwitchRow: View {
     var body: some View {
         Toggle(isOn: $on) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
+                Text(title).type(TypeScale.cardRow).multilineTextAlignment(.leading)
                 if let value { Text(value).type(TypeScale.body, .muted) }
             }
         }
         .toggleStyle(.theme)
         .padding(.vertical, Space.m)
-        .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
+        .rowRule()
     }
 }
 
@@ -227,21 +236,15 @@ extension SettingsModel {
 }
 
 extension View {
-    /// Draws the window in the theme chosen in Settings, Paper before sign-in, with Settings' Reduce motion on top
-    /// of the system's. A theme with one brightness sets the system controls to it.
+    /// Draws the window in the theme chosen in Settings, Paper before sign-in, light or dark as chosen there, with
+    /// Settings' Reduce motion on top of the system's. A theme with one brightness sets the system controls to it.
     func themed(following settings: SettingsModel?) -> some View {
         let theme = settings?.theme ?? .paper
-        let reduce = settings?.isOn(.reduceMotion) ?? false
         let only = theme.brightnesses.count == 1 ? theme.brightnesses.first : nil
         return
             self
-            .transformEnvironment(\.look) { look in
-                if reduce && !look.reduceMotion {
-                    look = Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: true)
-                }
-            }
-            .themed(theme)
+            .themed(theme, still: settings?.isOn(.reduceMotion) ?? false)
             .appGlyphs()
-            .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light })
+            .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light } ?? settings?.appearance.scheme)
     }
 }

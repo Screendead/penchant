@@ -21,7 +21,7 @@ struct DayHeader: View {
                         .frame(minHeight: Sizes.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.glyph))
                 .accessibilityIdentifier("today.date")
                 .accessibilityHint(picking ? "Back to the day" : "Pick a day")
                 .accessibilityAdjustableAction { direction in
@@ -52,7 +52,7 @@ struct DayArrow: View {
                 // The target runs past the glyph's slot, out into the gutter or the gap after the day.
                 .contentShape(Rectangle().inset(by: -Space.xs + 2))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .accessibilityLabel(forward ? "The day after" : "The day before")
         .accessibilityIdentifier(forward ? "day.next" : "day.previous")
     }
@@ -124,7 +124,7 @@ private struct MonthGrid: View {
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .disabled(late)
         .opacity(late ? 0.3 : 1)
         .accessibilityLabel(journal.longDayWords(d))

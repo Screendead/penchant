@@ -267,12 +267,10 @@ struct MealFlow: View {
                 AmountStepper(
                     value: $servings, unit: servings == 1 ? "serving" : "servings", in: 0.5...10, step: 0.5,
                     text: { journal.number($0) })
-                DatePicker(
-                    "At", selection: Binding(get: { pickedTime }, set: { time = $0 }), displayedComponents: [.hourAndMinute]
-                )
-                .font(look.font(TypeScale.body))
-                .foregroundStyle(look.palette.muted.color)
-                .tint(look.palette.accent.color)
+                HStack(spacing: Space.s) {
+                    Text("At").type(TypeScale.bodyL, .muted)
+                    TimePill(label: "At", minutes: journal.minutes(of: Binding(get: { pickedTime }, set: { time = $0 })))
+                }
             }
             .frame(maxWidth: .infinity)
         }
@@ -486,9 +484,7 @@ private struct MealCheckRow: View {
             HStack(alignment: .center) {
                 Text(titled ? draft.text : MealWords.figures(draft.items, journal: journal)).type(TypeScale.bodyL, .text)
                 Spacer(minLength: Space.m)
-                DatePicker("Time", selection: time, displayedComponents: [.hourAndMinute])
-                    .labelsHidden()
-                    .tint(look.palette.accent.color)
+                TimePill(label: "Time", minutes: journal.minutes(of: time))
             }
             if titled { Text(MealWords.figures(draft.items, journal: journal)).type(TypeScale.body, .muted) }
             if let counts = journal.countWords(draft.items) { Text(counts).type(TypeScale.body, .muted) }

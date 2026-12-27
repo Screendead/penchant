@@ -122,6 +122,7 @@ import SwiftUI
             switch key {
             case .units: allowed = [MassUnits.kilograms.rawValue, MassUnits.pounds.rawValue]
             case .theme: allowed = Theme.all.map(\.id)
+            case .appearance: allowed = Appearance.allCases.map(\.rawValue)
             case .checkInPace: allowed = CheckInPace.allCases.map(\.rawValue)
             case .moodPrompts: allowed = MoodPromptPace.allCases.map(\.rawValue)
             default: allowed = []

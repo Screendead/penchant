@@ -10,20 +10,30 @@ struct NeonSkin: Skin {
         NeonParts.chrome(part, pressed: pressed, look: look, glow: .blurred)
     }
 
-    func chromeRate(_ part: SkinPart) -> Double { part == .logButton ? 15 : 0 }
+    func chromeRate(_ part: SkinPart) -> Double { part == .logButton || part == .place ? 15 : 0 }
 
     func chromeMotion(_ part: SkinPart, look: Look, t: TimeInterval) -> AnyView? {
-        look.reduceMotion ? nil : AnyView(NeonGlint(t: t))
+        guard !look.reduceMotion else { return nil }
+        if part == .logButton { return AnyView(NeonGlint(t: t)) }
+        return look.dimFlashingLights ? nil : AnyView(NeonStutter(t: t))
     }
 
     func drawsEdge(_ part: SkinPart) -> Bool { NeonParts.drawsEdge(part) }
 
     func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .blurred) }
 
+    func tallCard(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.tallCard(card, look: look) }
+
     var drawsCardEdge: Bool { true }
 
     func backdrop(look: Look, t: TimeInterval, under: SkinGroundKind) -> AnyView? {
         AnyView(NeonNight(t: look.reduceMotion ? 0 : t, sun: under == .cards ? NeonNight.sunBehindCards : NeonGround.ceiling))
+    }
+
+    /// A section's heading stands on the sky itself, and scrolls over the sun.
+    func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] {
+        guard style == TypeScale.section else { return [] }
+        return [SkinShadow(look.palette.bg.color, radius: 2), SkinShadow(look.palette.bg.color, radius: 4), SkinShadow(look.palette.bg.color.opacity(0.9), radius: 9)]
     }
 
     func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ThemeVeil()) }
@@ -42,9 +52,9 @@ struct NeonSkin: Skin {
         }
     }
 
-    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors, leaving: Image?) -> AnyView? {
         switch moment {
-        case .themeChosen: return AnyView(NeonSign(progress: progress))
+        case .themeChosen: return AnyView(NeonSign(progress: progress, leaving: leaving))
         case .launch: return AnyView(NeonSunrise(progress: progress, dim: look.dimFlashingLights))
         case .entrySaved:
             guard anchors[.logButton] != nil || anchors[.dialRing] != nil else { return nil }
@@ -54,6 +64,8 @@ struct NeonSkin: Skin {
     }
 
     func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
+
+    func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView? { NeonParts.transcriptEdge(role, look: look, glow: .blurred) }
 
     func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval {
         NeonParts.outline(part, look: look) == nil ? 0 : NeonPress.span
@@ -68,7 +80,7 @@ struct NeonSkin: Skin {
 
     func pressHaptic(_ part: SkinPart) -> Haptic? {
         switch part {
-        case .choiceRow, .linkRow, .chip: .neonRowPress
+        case .choiceRow, .linkRow, .card, .chip, .chipOn, .segment, .segmentOn, .place, .placeOn, .glyph: .neonRowPress
         case .field, .bar: nil
         default: .neonPress
         }
@@ -88,8 +100,22 @@ struct NeonSkin: Skin {
         }
     }
 
-    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? {
-        AnyView(NeonTransitionLayer(transition: transition, progress: progress, look: look))
+    func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView? {
+        AnyView(NeonTransitionLayer(transition: transition, progress: progress, look: look, leaving: leaving))
+    }
+
+    func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.surface, look.palette.text) }
+
+    /// The sign's own tubes; cards and buttons scroll into view too often to flicker every time.
+    func arrivalSpan(_ part: SkinPart) -> TimeInterval {
+        switch part {
+        case .bar, .logButton, .placeOn, .undoBar: 0.5
+        default: 0
+        }
+    }
+
+    func arrival(_ part: SkinPart, progress: Double) -> Double {
+        NeonSign.strike(progress, from: part == .bar ? 0 : part == .logButton ? 0.16 : 0.3, span: 0.6)
     }
 }
 
@@ -124,6 +150,8 @@ struct NeonNight: View {
 /// screen comes back in six bands from the top.
 struct NeonSign: View {
     let progress: Double
+    /// The look being left, which goes dark before the new one shows.
+    var leaving: Image?
 
     var body: some View {
         GeometryReader { geo in
@@ -131,6 +159,9 @@ struct NeonSign: View {
             let dark = min(1, p / 0.09)
             let size = min(0.2 * geo.size.width, 120)
             ZStack {
+                if dark < 1, let leaving {
+                    leaving.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
                 VStack(spacing: 0) {
                     ForEach(0..<6, id: \.self) { band in
                         Color.black.opacity(dark * (1 - Self.strike(p, from: 0.72 + Double(band) * 0.04, span: 0.06)))

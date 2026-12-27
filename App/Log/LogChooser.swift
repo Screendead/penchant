@@ -111,7 +111,7 @@ private struct LogRow: View {
                     .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.linkRow))
                 .accessibilityHint("Logs \(journal.amountWords(1, of: habit))")
             }
             Button(action: amount) {
@@ -125,7 +125,7 @@ private struct LogRow: View {
                 .padding(.bottom, size.isAccessibilitySize ? Space.s : 0)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityLabel("\(habit.name), amount and time")
         }
         .card(.tile)
@@ -184,7 +184,7 @@ private struct LogTile<Mark: View>: View {
             .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
             .card(.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
     }
 }
 

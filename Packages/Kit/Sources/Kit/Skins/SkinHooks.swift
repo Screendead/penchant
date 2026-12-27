@@ -31,16 +31,9 @@ extension EnvironmentValues {
 // MARK: Transitions
 
 /// A page or place changing, for skins that dress it: Terminal's typed-in page and torn frame, Neon's VHS swipe and
-/// scan line. `pagePopped` plays on the page a Back reveals, `pageTurnedBack` on a flow stepping to an earlier page.
+/// scan line. `pagePopped` plays on a Back, `pageTurnedBack` on a flow stepping to an earlier page.
 public enum SkinTransition: String, Sendable, Hashable, CaseIterable {
     case pagePushed, pagePopped, pageTurned, pageTurnedBack, placeSwitched
-}
-
-/// Which way the last move went: `.forward` when a page was pushed or a flow opened, `.back` when one closed.
-public enum NavDirection: String, Sendable, Hashable { case forward, back }
-
-extension EnvironmentValues {
-    @Entry public var navDirection: NavDirection = .forward
 }
 
 /// The glyphs Kit's own controls draw; the app supplies each theme's drawing through `\.kitGlyph`.
@@ -261,7 +254,7 @@ struct SkinPressBody<Label: View>: View {
     /// Buttons give under the finger; rows as wide as the page do not.
     private var gives: Bool {
         switch part {
-        case .primaryButton, .roundButton, .logButton: true
+        case .primaryButton, .secondButton, .roundButton, .logButton: true
         default: false
         }
     }
@@ -282,32 +275,42 @@ private struct PressFelt: ViewModifier {
 
 struct SkinCardChrome: ViewModifier {
     let card: SkinCard
+    /// Points: two windows or so. A Metal texture stops at 16,384 pixels, and one that long is 60 MB.
+    private static let tall: CGFloat = 1800
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        content.overlay { look.skin.card(card, look: look).allowsHitTesting(false).accessibilityHidden(true) }
+        let skin = look.skin
+        content.overlay {
+            GeometryReader { box in
+                if box.size.height > Self.tall {
+                    skin.tallCard(card, look: look)
+                } else {
+                    Arrival(span: skin.cardArrivalSpan) { k in
+                        if k < 1 { skin.cardArriving(card, look: look, progress: k) } else { skin.card(card, look: look) }
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 
 /// Plays the skin's layer over a transition for the skin's span, and nothing between. Under Reduce Motion nothing
 /// plays: the screen's own 150 ms fade is the change.
 ///
-/// When `trigger` changes it plays `back` if `wentBack(old, new)`, else `forward`. With `onAppear`, the first
-/// appearance plays `forward` and every later one `back`: a pushed page appears again only when a pop reveals it,
-/// and an edge swipe shows it before the path shrinks, so the path's direction cannot tell the two apart in time.
+/// When `trigger` changes it plays `back` if `wentBack(old, new)`, else `forward`.
 struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
     let forward: SkinTransition
     let back: SkinTransition
     let trigger: T
     let wentBack: (T, T) -> Bool
-    let onAppear: Bool
     @Environment(\.look) private var look
-    @Environment(\.navDirection) private var direction
     /// Set in a render, which would catch a page mid-change.
     @Environment(\.ambientTime) private var fixed
     @State private var playing: SkinTransition?
     @State private var startedAt: Date?
-    @State private var appeared = false
 
     func body(content: Content) -> some View {
         content
@@ -321,15 +324,6 @@ struct SkinTransitionPlayer<T: Equatable>: ViewModifier {
                 }
             }
             .onChange(of: trigger) { old, new in start(wentBack(old, new) ? back : forward) }
-            .onAppear {
-                guard onAppear else { return }
-                if appeared {
-                    start(back)
-                } else {
-                    appeared = true
-                    if direction == .forward { start(forward) }
-                }
-            }
             .task(id: startedAt) {
                 guard let startedAt, let playing else { return }
                 let span = look.skin.transitionSpan(playing, look: look)
@@ -353,7 +347,7 @@ struct SkinTransitionLayer: View {
 
     var body: some View {
         if !look.reduceMotion {
-            look.skin.transition(transition, look: look, progress: progress)
+            look.skin.transition(transition, look: look, progress: progress, leaving: nil)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -388,21 +382,14 @@ extension View {
     public func skinTransition<T: Equatable>(_ transition: SkinTransition, on trigger: T) -> some View {
         modifier(
             SkinTransitionPlayer(
-                forward: transition, back: transition, trigger: trigger, wentBack: { _, _ in false }, onAppear: false))
+                forward: transition, back: transition, trigger: trigger, wentBack: { _, _ in false }))
     }
 
     /// Plays `transition` each time `trigger` rises and `back` each time it falls: a flow's page number.
     public func skinTransition<T: Comparable>(_ transition: SkinTransition, back: SkinTransition, on trigger: T) -> some View {
         modifier(
             SkinTransitionPlayer(
-                forward: transition, back: back, trigger: trigger, wentBack: { old, new in new < old }, onAppear: false))
-    }
-
-    /// Plays `transition` when this view first appears after a move forward, and `back` each time it appears again:
-    /// a pushed page, and the same page when a Back reveals it.
-    public func skinTransitionOnAppear(_ transition: SkinTransition, back: SkinTransition) -> some View {
-        modifier(
-            SkinTransitionPlayer(forward: transition, back: back, trigger: 0, wentBack: { _, _ in false }, onAppear: true))
+                forward: transition, back: back, trigger: trigger, wentBack: { old, new in new < old }))
     }
 
     /// One frame of the skin's `transition` at `progress`, 0 to 1: for renders.
@@ -425,7 +412,7 @@ struct CardGround: ViewModifier {
         content
             .background {
                 // A skin's backdrop is a picture: a wash over it alone would let it through the words.
-                if slot == nil || look.skin.drawsCardEdge { shape.fill(look.palette.surface.color) }
+                if slot == nil || look.skin.drawsCardEdge { shape.fill(look.raised(look.palette.surface)) }
                 if let slot { shape.fill(look.habitFill(slot: slot).opacity(0.14)) }
             }
             .overlay {

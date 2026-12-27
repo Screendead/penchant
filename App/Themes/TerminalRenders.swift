@@ -26,7 +26,7 @@ enum TerminalRenders {
             RenderCase("terminal-kit-thread", theme: .terminal, time: time) { _ in TerminalKitThread() },
         ]
         let borrowed =
-            again(CoachRenders.cases, ["coach-saved", "coach-blocks-a"]) + again(LogRenders.cases, ["log", "log-habit-wine"])
+            again(CoachRenders.cases, ["coach-saved", "coach-blocks-a", "coach-counted-once"]) + again(LogRenders.cases, ["log", "log-habit-wine"])
             + again(NeedsRenders.cases, ["needs"]) + again(CheckInRenders.cases, ["check-in"])
             + again(SettingsRenders.cases, ["settings", "settings-appearance"])
         return screens + borrowed + watch + widgets

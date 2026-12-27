@@ -2,11 +2,12 @@ import Actions
 import Foundation
 import Kit
 import Observation
+import SwiftUI
 
 /// Every non-security setting: the registry Settings rows, `setting.set` by talk and the app guide share. Each key
 /// names the page its row is on.
 enum SettingKey: String, CaseIterable, Sendable {
-    case units, theme, reduceMotion, bedtime
+    case units, theme, appearance, reduceMotion, bedtime
     case checkInPace, checkInWindowStart, checkInWindowEnd
     case moodPrompts, stillThereReminders, weighInDay
     /// A notification at a session's time, and "How do you feel today?" the morning after one.
@@ -16,7 +17,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     var route: Route {
         switch self {
         case .units: .settingsYou
-        case .theme, .reduceMotion: .settingsAppearance
+        case .theme, .appearance, .reduceMotion: .settingsAppearance
         case .bedtime, .checkInPace, .checkInWindowStart, .checkInWindowEnd, .moodPrompts, .stillThereReminders,
             .weighInDay, .sessionReminders, .morningChecks:
             .settingsReminders
@@ -37,6 +38,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         switch self {
         case .units: .name("kilograms")
         case .theme: .name("paper")
+        case .appearance: .name(Appearance.system.rawValue)
         case .reduceMotion: .on(false)
         case .bedtime: .number(23 * 60)
         // Never on unasked: the Needs' "Start check-ins" turns them on (`logging-and-inputs.md` 7).
@@ -59,6 +61,27 @@ enum SettingKey: String, CaseIterable, Sendable {
         // 0: no weigh-in day.
         case .weighInDay: .number(0)
         default: nil
+        }
+    }
+}
+
+/// Light or dark, for a theme that has both.
+enum Appearance: String, CaseIterable, Sendable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: "Match system"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }
@@ -118,6 +141,7 @@ struct SettingChange: Equatable, Sendable {
 
     var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
     var theme: Theme { Theme.named(name(.theme)) }
+    var appearance: Appearance { Appearance(rawValue: name(.appearance)) ?? .system }
     var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .off }
     var moodPrompts: MoodPromptPace { MoodPromptPace(rawValue: name(.moodPrompts)) ?? .oneInThree }
     var allRemindersOff: Bool { SettingKey.allCases.allSatisfy { $0.off == nil || self[$0] == $0.off } }
