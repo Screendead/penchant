@@ -51,6 +51,8 @@ private struct YearCards: View {
     @State private var arrived: Set<Int> = []
     @State private var width: CGFloat = 1
     @Environment(\.look) private var look
+    /// Set in a render, which would catch the dial half drawn.
+    @Environment(\.ambientTime) private var fixed
 
     var body: some View {
         let cards = summary.cards, shown = at ?? 0
@@ -67,7 +69,7 @@ private struct YearCards: View {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(cards.indices, id: \.self) { i in
                         Pane { YearCardView(card: cards[i], summary: summary, units: units) }
-                            .environment(\.yearDrawn, look.reduceMotion || arrived.contains(i) ? 1 : 0)
+                            .environment(\.yearDrawn, look.reduceMotion || fixed != nil || arrived.contains(i) ? 1 : 0)
                             .containerRelativeFrame(.horizontal)
                             .id(i)
                     }

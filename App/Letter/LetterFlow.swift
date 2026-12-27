@@ -124,7 +124,7 @@ struct LetterFlow: View {
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(LetterWords.notes(payload.counts, notesTicked: coach.consent.ticked(.notes))).type(TypeScale.bodyL)
-                        Text("Each entry's day, time, habit, amount and tags go with it.").type(TypeScale.body, .muted)
+                        Text("Each entry's day, time, habit\(coach.consent.ticked(.notes) ? ", amount and tags" : " and amount") go with it.").type(TypeScale.body, .muted)
                     }
                     let notes = payload.sentNotes
                     if !notes.isEmpty {
