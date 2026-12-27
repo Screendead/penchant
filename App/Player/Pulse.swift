@@ -9,6 +9,8 @@ struct Pulse {
     let now: Date
     /// Why there is no rate, where the link knows; nil when only the readings can say.
     let link: String?
+    /// The Watch records, so a rate is to be expected.
+    var watched = false
 
     var bpm: Int? { run.heart.reading(at: now) }
     var zone: Int? { bpm.flatMap { b in run.hrMax.map { heartZone(b, of: $0) } } }
@@ -37,6 +39,7 @@ struct Pulse {
     var quiet: String? {
         guard bpm == nil else { return nil }
         if let link { return link }
+        guard watched || run.heart.takenAt != nil else { return nil }
         guard let last = run.heart.takenAt else { return "Waiting for your Watch" }
         return "No reading for \(playerClock(now.timeIntervalSince(last)))"
     }
@@ -105,8 +108,8 @@ struct PulseCard: View {
             if let bpm = pulse.bpm {
                 AdaptiveRow(spacing: Space.s) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                        Text("\(bpm)").type(TrainType.numeralL).monospacedDigit().contentTransition(.numericText())
-                            .foregroundStyle((pulse.zone.map(look.hue(zone:)) ?? look.train.flare).ink.color)
+                        Text("\(bpm)").type(TrainType.numeralL, hue: (pulse.zone.map(look.hue(zone:)) ?? look.train.flare).ink.color).monospacedDigit()
+                            .contentTransition(.numericText())
                         Text("bpm").type(TypeScale.bodyL, .muted)
                     }
                     Spacer(minLength: 0)

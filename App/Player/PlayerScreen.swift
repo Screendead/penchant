@@ -130,7 +130,7 @@ struct SessionGlance: View {
         VStack(alignment: .leading, spacing: Space.l) {
             ForEach(plan.glance(pounds: person.inPounds)) { part in
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(part.label).type(TrainType.eyebrow).textCase(.uppercase).foregroundStyle(look.hue(part.phase).ink.color)
+                    Text(part.label).type(TrainType.eyebrow, hue: look.hue(part.phase).ink.color).textCase(.uppercase)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(part.rows) { row in
                         let phase = part.phase == .work && plan.recovers(row.block) ? .rest : part.phase

@@ -98,7 +98,7 @@ struct BreachPanel: View {
         let points = [b.value, b.low, b.high, line].compactMap(\.self)
         let lo = points.min()!, hi = points.max()!, spread = max(hi - lo, unit == "bpm" ? 24 : unit == "reps" ? 4 : 5)
         return VStack(alignment: .leading, spacing: Space.xs) {
-            Text(eyebrow).type(TrainType.eyebrow).textCase(.uppercase).foregroundStyle(stop ? look.color(.danger) : hue.ink.color)
+            Text(eyebrow).type(TrainType.eyebrow, hue: stop ? look.color(.danger) : hue.ink.color).textCase(.uppercase)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(number(b.value)).type(TrainType.numeralXL, stop ? .danger : .text).monospacedDigit()
                 Text(unit).type(TypeScale.displayM, .muted)
@@ -118,7 +118,7 @@ struct BreachPanel: View {
 
     private var rest: some View {
         VStack(spacing: Space.s) {
-            Text("\(kind.headline) \u{00B7} \(value)").type(TrainType.eyebrow).textCase(.uppercase).foregroundStyle(hue.ink.color)
+            Text("\(kind.headline) \u{00B7} \(value)").type(TrainType.eyebrow, hue: hue.ink.color).textCase(.uppercase)
                 .multilineTextAlignment(.center)
             ZStack {
                 SessionRing(face: .clock(share), hue: hue)

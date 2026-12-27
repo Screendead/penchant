@@ -19,6 +19,19 @@ extension Look {
     func hue(zone: Int) -> TrainHue { [train.dusk, train.tide, train.leaf, train.sun, train.flare][min(max(zone, 1), 5) - 1] }
 }
 
+extension View {
+    /// Words in one of training's colours.
+    func type(_ style: TypeStyle, hue: Color) -> some View { modifier(HuedType(style: style, hue: hue)) }
+}
+
+private struct HuedType: ViewModifier {
+    let style: TypeStyle
+    let hue: Color
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View { content.font(look.font(style)).tracking(style.tracking).foregroundStyle(hue) }
+}
+
 /// The zone, 1 to 5, of a heart rate against the most it can reach: a tenth of that each from 60 %.
 func heartZone(_ bpm: Int, of most: Int) -> Int {
     let share = most > 0 ? Double(bpm) / Double(most) : 0
@@ -32,7 +45,7 @@ struct HueTag: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        Text(words).type(TypeScale.label).foregroundStyle(hue.ink.color).lineLimit(1)
+        Text(words).type(TypeScale.label, hue: hue.ink.color).lineLimit(1)
             .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
             .background(hue.wash.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
     }
@@ -238,19 +251,59 @@ struct SnapTile: View {
         .card(.tile)
         .changes(on: value)
         .haptic(.pageTurn, trigger: value)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(value) \(unit)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(unit)
+        .accessibilityValue(value)
+        .accessibilityAdjustableAction { way in
+            guard enabled else { return }
+            way == .increment ? more.act?() : less.act?()
+        }
+        .accessibilityIdentifier("train.\(unit)")
     }
 
     private func step(_ sign: String, _ says: String, _ act: (() -> Void)?) -> some View {
-        Button { act?() } label: {
-            Text(sign).type(TypeScale.displayL).frame(width: Sizes.hitTarget, height: 60).contentShape(Rectangle())
+        HoldButton(act: enabled ? act : nil) {
+            Text(sign).type(TypeScale.displayL).frame(width: 52, height: 64).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(.enabled)
-        .disabled(act == nil || !enabled)
         .opacity(act == nil || !enabled ? 0.3 : 1)
-        .accessibilityLabel(says)
+    }
+}
+
+/// One step a tap; held, it runs on, faster after a while.
+private struct HoldButton<Label: View>: View {
+    let act: (() -> Void)?
+    @ViewBuilder let label: Label
+    /// The newest action: each step a held finger makes follows from the last one's.
+    private final class Latest { var act: (() -> Void)? }
+    @State private var latest = Latest()
+    @State private var held: Task<Void, Never>?
+    @State private var pressed = false
+
+    var body: some View {
+        latest.act = act
+        return label
+            .opacity(pressed ? 0.5 : 1)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard held == nil else { return }
+                        pressed = true
+                        held = Task {
+                            latest.act?()
+                            try? await Task.sleep(for: .milliseconds(420))
+                            for i in 0... {
+                                guard !Task.isCancelled else { return }
+                                latest.act?()
+                                try? await Task.sleep(for: .milliseconds(i < 10 ? 130 : 60))
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        held?.cancel()
+                        held = nil
+                        pressed = false
+                    })
+            .onDisappear { held?.cancel() }
     }
 }
 

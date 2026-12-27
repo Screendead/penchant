@@ -395,7 +395,8 @@ enum SessionClose: Equatable, Sendable {
             await closing?.value
             await workouts.end(save: saves)
         }
-        await runtime.closed(journal).value
+        // Its alerts and its Lock Screen player go in their own time: a slow system service must not hold the person here.
+        _ = runtime.closed(journal)
         clear()
         closed = log == nil ? .dropped : .saved(current)
     }

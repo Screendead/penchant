@@ -17,7 +17,7 @@ struct StepPage: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let now = journal.clock()
-            let pulse = Pulse(run: run, now: now, link: host.quiet)
+            let pulse = Pulse(run: run, now: now, link: host.quiet, watched: host.recorder == .watch)
             VStack(spacing: 0) {
                 top(now)
                 StepStrip(run: run, now: now).padding(.top, Space.xs)
@@ -25,7 +25,7 @@ struct StepPage: View {
                 if size.isAccessibilitySize {
                     ScrollView {
                         VStack(spacing: Space.m) {
-                            stage(now).frame(height: 240)
+                            stage(now, pulse).frame(height: 240)
                             words(now, pulse)
                         }
                         .padding(.vertical, Space.m)
@@ -35,12 +35,12 @@ struct StepPage: View {
                     // A long step (a warm-up's moves, a set with everything on it) scrolls under a ring that keeps its size.
                     ViewThatFits(in: .vertical) {
                         VStack(spacing: 0) {
-                            stage(now).frame(minHeight: 170, maxHeight: .infinity).padding(.vertical, Space.s)
+                            stage(now, pulse).frame(minHeight: 170, idealHeight: 170, maxHeight: 330).padding(.vertical, Space.s)
                             words(now, pulse)
                         }
                         ScrollView {
                             VStack(spacing: Space.s) {
-                                stage(now).frame(height: 200).padding(.top, Space.s)
+                                stage(now, pulse).frame(height: 180).padding(.top, Space.s)
                                 words(now, pulse)
                             }
                             .padding(.bottom, Space.s)
@@ -91,31 +91,40 @@ struct StepPage: View {
 
     // MARK: Stage
 
-    @ViewBuilder private func stage(_ now: Date) -> some View {
-        if let step = run.current {
-            let resting = step.kind == .rest
-            ZStack {
-                SessionRing(face: face(step, now), hue: look.hue(step.phase), held: run.paused)
-                    .animation(look.reduceMotion || run.paused ? nil : .linear(duration: 0.5), value: face(step, now))
-                if resting {
-                    let left = run.remaining(at: now) ?? 0
-                    Text(playerClock(left)).type(TrainType.numeralXL).monospacedDigit()
-                        .foregroundStyle(run.ticking(at: now) == nil ? look.color(.text) : look.hue(.rest).ink.color)
-                        .contentTransition(.numericText(countsDown: true))
-                        .accessibilityLabel("Rest, \(Int(left.rounded(.up))) seconds left")
-                } else {
-                    let move = run.move(at: now)
-                    let id = move.map { Fig.id(forMove: $0.variant) } ?? Fig.id(for: step.block)
-                    ExerciseFigure(figure: id, animate: !run.paused && run.phase != .leadIn)
-                        .padding(SessionRing.width * 4)
-                        .opacity(run.paused ? 0.5 : 1)
-                        .id(id)
-                }
+    private func stage(_ now: Date, _ pulse: Pulse) -> some View {
+        VStack(spacing: Space.xs) {
+            if let step = run.current { ring(step, now) }
+            if let quiet = pulse.quiet, run.current.map(isCardio) != true || run.phase == .leadIn {
+                Text(quiet).type(TypeScale.bodyS, .muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            .contentShape(Circle())
-            .onTapGesture { if !resting { open(.how) } }
-            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func ring(_ step: PlayerStep, _ now: Date) -> some View {
+        let resting = step.kind == .rest, lead = run.phase == .leadIn, left = run.remaining(at: now) ?? 0
+        return ZStack {
+            SessionRing(face: face(step, now), hue: look.hue(step.phase), held: run.paused)
+                .animation(look.reduceMotion || run.paused ? nil : .linear(duration: 0.5), value: face(step, now))
+            if resting || lead {
+                VStack(spacing: -Space.xs) {
+                    Text(run.paused ? "Paused" : resting ? "Rest" : "Get ready").type(TrainType.eyebrow, hue: look.hue(step.phase).ink.color)
+                        .textCase(.uppercase)
+                    Text(resting ? playerClock(left) : "\(max(1, Int(left.rounded(.up))))")
+                        .type(TrainType.numeralXL, hue: run.ticking(at: now) == nil ? look.color(.text) : look.hue(step.phase).ink.color)
+                        .monospacedDigit().contentTransition(.numericText(countsDown: true)).lineLimit(1).minimumScaleFactor(0.4)
+                }
+                .padding(.horizontal, SessionRing.width * 5)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(resting ? "Rest, \(Int(left.rounded(.up))) seconds left" : "Get ready")
+            } else {
+                let move = run.move(at: now)
+                let id = move.map { Fig.id(forMove: $0.variant) } ?? Fig.id(for: step.block)
+                ExerciseFigure(figure: id, animate: !run.paused).padding(SessionRing.width * 4).opacity(run.paused ? 0.5 : 1).id(id)
+            }
+        }
+        .contentShape(Circle())
+        .onTapGesture { if !resting { open(.how) } }
+        .accessibilityElement(children: .combine)
     }
 
     private func face(_ step: PlayerStep, _ now: Date) -> SessionRing.Face {
@@ -140,7 +149,7 @@ struct StepPage: View {
                 case .set: set(step)
                 case .timed: timed(step, now, pulse)
                 }
-                if !isCardio(step) && (pulse.bpm != nil || pulse.quiet != nil && host.recorder != .none) { PulseBar(pulse: pulse) }
+                if !isCardio(step), pulse.bpm != nil { PulseBar(pulse: pulse) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -154,8 +163,7 @@ struct StepPage: View {
 
     private func head(_ step: PlayerStep, _ words: String, move: MoveNow? = nil, eyebrow: String? = nil, help: Bool = true) -> some View {
         VStack(spacing: 0) {
-            Text(eyebrow ?? step.eyebrow(move: move)).type(TrainType.eyebrow).textCase(.uppercase)
-                .foregroundStyle(look.hue(step.phase).ink.color)
+            Text(eyebrow ?? step.eyebrow(move: move)).type(TrainType.eyebrow, hue: look.hue(step.phase).ink.color).textCase(.uppercase)
             HStack(spacing: Space.xxs) {
                 Text(words).type(TypeScale.displayL).multilineTextAlignment(.center).minimumScaleFactor(0.7).lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
@@ -205,16 +213,13 @@ struct StepPage: View {
             head(
                 step, move?.name ?? SessionRun.name(step.block), move: move,
                 eyebrow: over == nil ? nil : "Over time \u{00B7} \(SessionWords.length(step.seconds ?? 0)) planned")
-            if lead {
-                Text("Get ready").type(TypeScale.label, .muted)
-                figure("\(max(1, Int((run.remaining(at: now) ?? 1).rounded(.up))))", down: true)
-            } else if let over {
+            if let over {
                 figure("+\(playerClock(over.rounded(.down)))", down: false).accessibilityLabel("\(Int(over)) seconds over time")
             } else if hold {
-                let held = Double(step.seconds ?? 0) - (run.remaining(at: now) ?? 0)
+                let held = lead ? 0 : Double(step.seconds ?? 0) - (run.remaining(at: now) ?? 0)
                 figure(playerClock(held.rounded(.down)), down: false).accessibilityLabel("\(Int(held)) seconds held")
-            } else if let left = move?.left ?? run.remaining(at: now) {
-                figure(playerClock(left), down: true).accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
+            } else if let left = lead ? Double(move?.seconds ?? step.seconds ?? 0) : move?.left ?? run.remaining(at: now) {
+                figure(playerClock(left), down: true, small: move != nil || heart).accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
             }
             if move == nil, !heart || pulse.bpm == nil, let dose = step.dose(hrMax: run.hrMax) {
                 Text(dose).type(TypeScale.body).multilineTextAlignment(.center)
@@ -228,8 +233,9 @@ struct StepPage: View {
         }
     }
 
-    private func figure(_ words: String, down: Bool) -> some View {
-        Text(words).type(TrainType.numeralXL).monospacedDigit().contentTransition(.numericText(countsDown: down)).lineLimit(1)
+    /// Smaller where a list or a chart needs the room.
+    private func figure(_ words: String, down: Bool, small: Bool = false) -> some View {
+        Text(words).type(small ? TrainType.numeralL : TrainType.numeralXL).monospacedDigit().contentTransition(.numericText(countsDown: down)).lineLimit(1)
             .minimumScaleFactor(0.6)
     }
 
@@ -242,7 +248,7 @@ struct StepPage: View {
                         Text(
                             (["Up next", next.section.hasPrefix("Round") ? next.section.lowercased() : nil, next.set.map { "set \($0) of \(next.sets ?? $0)" },
                                 next.side.map { "side \($0) of 2" }] as [String?]).compactMap(\.self).joined(separator: " \u{00B7} ")
-                        ).type(TrainType.eyebrow).textCase(.uppercase).foregroundStyle(look.hue(next.phase).ink.color)
+                        ).type(TrainType.eyebrow, hue: look.hue(next.phase).ink.color).textCase(.uppercase)
                         Text(SessionRun.name(next.block)).type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
                         if let dose = next.kind == .set ? run.target(run.step + 1) : next.dose(hrMax: run.hrMax) {
                             Text(dose).type(TypeScale.displayM)
@@ -317,7 +323,7 @@ private struct MoveList: View {
                     Text(timedMove(move.variant)?.name ?? move.variant.replacing("-", with: " ").capitalized)
                         .type(here ? TypeScale.rowTitle : TypeScale.body, i < now.index ? .muted : .text)
                     Spacer(minLength: Space.xs)
-                    Text(here ? playerClock(now.left) : SessionWords.length(move.seconds)).type(TypeScale.monoM, here ? .text : .muted)
+                    Text(playerClock(here ? now.left : Double(move.seconds))).type(TypeScale.monoM, here ? .text : .muted)
                 }
                 .padding(.horizontal, Space.s).padding(.vertical, Space.xxs + 2)
                 .background(here ? hue.wash.color : .clear, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))

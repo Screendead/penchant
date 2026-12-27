@@ -264,7 +264,7 @@ struct AwardMoment: View {
                     }
                     .frame(height: 280)
                     VStack(spacing: Space.xs) {
-                        Text("Medal earned").type(TrainType.eyebrow).textCase(.uppercase).foregroundStyle(look.train.sun.ink.color)
+                        Text("Medal earned").type(TrainType.eyebrow, hue: look.train.sun.ink.color).textCase(.uppercase)
                         Text(rule?.title ?? id).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
                         if let detail, detail != rule?.title { Text(detail).type(TypeScale.displayM) }
                         if let rule { Text(rule.rule).type(TypeScale.bodyL, .muted) }

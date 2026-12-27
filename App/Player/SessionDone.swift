@@ -172,8 +172,7 @@ struct SessionDone: View {
 
     private func tile(_ value: String, _ unit: String, _ hue: TrainHue? = nil) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).type(TrainType.numeralM).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                .foregroundStyle(hue?.ink.color ?? look.color(.text))
+            Text(value).type(TrainType.numeralM, hue: hue?.ink.color ?? look.color(.text)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
             Text(unit).type(TypeScale.bodyS, .muted)
         }
         .padding(Space.m)

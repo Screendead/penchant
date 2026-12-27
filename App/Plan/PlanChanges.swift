@@ -142,15 +142,16 @@ struct PlannedSessionFlow: View {
             FlowPage(
                 "\(spec.title), \(s.plan.minutes) min", eyebrow: "\(when(day)), \(journal.timeWords(s.at))", lead: journal.eased(s),
                 leave: close,
-                primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil
+                primary: today && host.run == nil ? FlowAction("Start") { start(s) } : nil,
+                secondary: host.run != nil ? nil
+                    : today ? FlowAction("Log it without the player", ink: .text) { self.step = .done }
+                    : FlowAction("Do it today", ink: .text) { run(SessionDoToday.self, .init(session: ref)) }
             ) {
                 VStack(alignment: .leading, spacing: 0) {
                     whole(s.plan, stop: true)
                     VStack(spacing: 0) {
-                        if today && host.run == nil { LinkRow("Log it without the player") { self.step = .done } }
                         LinkRow("Move it") { self.step = .move }
                         LinkRow("Skip it") { self.step = .skip }
-                        if !today && host.run == nil { LinkRow("Do it today") { run(SessionDoToday.self, .init(session: ref)) } }
                         if spec.steps.contains(where: { !swaps($0).isEmpty }) { LinkRow("Swap an exercise") { self.step = .swapWhich } }
                         LinkRow("Change a step") { self.step = .changeWhich }
                     }
