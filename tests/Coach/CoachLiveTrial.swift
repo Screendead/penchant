@@ -83,7 +83,7 @@ import XCTest
             try? await Task.sleep(for: .milliseconds(200))
             for (id, line) in stored(journal).sorted(by: { $0.key < $1.key }) where had[id] != line { report += "   STORED \(line)\n" }
         }
-        return report
+        return report + "   parts: \(transport.sizes)\n"
     }
 
     /// The turns with no words: a week written because the coach runs the plan, a set over its bound in a running
@@ -289,8 +289,15 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
         return text
     }
 
+    /// Characters of each part of the first request, the largest first: what a message costs is mostly these.
+    private(set) var sizes = ""
+
     func turn(_ callable: CoachCallable, _ request: TurnRequest) -> AsyncThrowingStream<TurnEvent, Error> {
         calls += 1
+        if sizes.isEmpty {
+            let each = request.parts.mapValues { (try? JSONEncoder().encode($0).count) ?? 0 }.sorted { $0.value > $1.value }
+            sizes = each.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        }
         return AsyncThrowingStream { [token] sink in
             Task {
                 do {

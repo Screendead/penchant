@@ -107,6 +107,9 @@ import Store
         let read = logs.map { FoodCoach.decode(MealLog.Input.self, actions[$0].input) }
         for (n, items) in foods.settle(read.map { $0?.items ?? [] }, heard: heard).enumerated() {
             guard var input = read[n] else { continue }
+            // "For lunch", said at noon: what they had is never later than now.
+            let now = journal.timeWords(journal.clock())
+            if input.day == journal.today.text, let time = input.time, time > now { input.time = now }
             moved = moved || foods.moved(input.items, items)
             input.items = items
             out[logs[n]].input = FoodCoach.wire(input) ?? actions[logs[n]].input

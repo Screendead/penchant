@@ -67,7 +67,7 @@ import Store
         var due: [Due] = []
         if plan, !waiting {
             let since = Int64((now.timeIntervalSince1970 - fresh) * 1000)
-            let newest = journal.sessionLogs.filter { !$0.isSnack && $0.outcome != .skipped && ($0.loggedAtMs ?? 0) >= since }
+            let newest = journal.sessionLogs.filter { !$0.isSnack && ($0.loggedAtMs ?? 0) >= since }
                 .max { ($0.loggedAtMs ?? 0) < ($1.loggedAtMs ?? 0) }
             if let newest { due.append(.session(logID: newest.id)) }
         }
@@ -135,8 +135,7 @@ import Store
     private static func speak(_ due: Due, _ conversation: ConversationModel, _ coach: CoachCenter) async -> [CoachBlock]? {
         let context = conversation.context, journal = context.journal
         await RecordKeeper.beforeTurn(journal, conversation)
-        let parts = await TalkParts.parts(
-            ["habits", "foodToday", "trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook", "outsideTraining"], journal: journal)
+        let parts = await TalkParts.parts(TalkCoach.always, journal: journal)
         guard let outcome = await coach.own(due.trigger, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
         return await TalkReply.blocks(reply, heard: "", messageID: due.id, context: context)

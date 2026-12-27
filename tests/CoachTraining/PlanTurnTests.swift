@@ -46,10 +46,10 @@ import XCTest
             .new(weekStart: start.text, sessions: [], setAtMs: at)
         }
         state.weeks = [week(monday, 0)]
-        XCTAssertEqual(PlanTurn.due(state, today: journal.today), monday)
+        XCTAssertEqual(PlanTurn.due(state, monday: monday), monday)
         state.weeks = [week(monday, 0), week(monday.adding(days: 7), 1)]
-        XCTAssertNil(PlanTurn.due(state, today: journal.today))
+        XCTAssertNil(PlanTurn.due(state, monday: monday))
         state.weeks = [week(monday.adding(days: -7), 1)]
-        XCTAssertEqual(PlanTurn.due(state, today: journal.today), monday)
+        XCTAssertEqual(PlanTurn.due(state, monday: monday), monday)
     }
 }

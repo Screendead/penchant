@@ -8,6 +8,8 @@ struct InputBar: View {
     @Binding var text: String
     /// How it starts: `.typing` with the keyboard up, `.listening` with the microphone on.
     var opens: CoachEntry = .reading
+    /// Each advance puts the keyboard up.
+    var focus = 0
     let send: (_ words: String, _ spoken: Bool) -> Void
 
     @Environment(\.dictation) private var dictation
@@ -43,6 +45,7 @@ struct InputBar: View {
         .changes(on: listening)
         .changes(on: trouble)
         .onChange(of: text) { if words.isEmpty && !listening { spoken = false } }
+        .onChange(of: focus) { typing = true }
         .onAppear {
             switch opens {
             case .reading: break

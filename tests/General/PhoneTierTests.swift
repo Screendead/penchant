@@ -30,7 +30,8 @@ import XCTest
 
     func testEachSentenceGoesWhereItShould() async {
         for (said, does) in Self.sentences {
-            let journal = await PreviewJournal.model()
+            // Nothing tapped today: what is said of a tap within two hours counts once.
+            let journal = await PreviewJournal.model(.emptyDay)
             let before = journal.entries.count
             let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
             let reply = await PhoneTier().answer(said, spoken: false, context: context)

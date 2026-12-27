@@ -30,7 +30,7 @@ import Store
                     defer { asking = false }
                     // Nil: nothing was sent (no connection, the day's allowance spent), so it is asked again when something
                     // changes.
-                    guard let blocks = await write(context: conversation.context, coach: coach) else { return }
+                    guard let blocks = await write(week, conversation, coach) else { return }
                     defaults.set(week.text, forKey: key)
                     conversation.append(.coach, blocks, answeredBy: .claude(.talk))
                     conversation.unseenReply = true
@@ -57,36 +57,41 @@ import Store
         guard let coach = conversation.coach, conversation.working == nil else { return }
         let id = conversation.append(.person, [CoachBlock(.text(again))])
         conversation.hold(WorkingTurn(messageID: id, prose: "This takes about a minute."))
-        let blocks = due(conversation.journal) == nil ? [CoachBlock(.text("It's written."))] : await write(context: conversation.context, coach: coach)
+        let blocks: [CoachBlock]? =
+            if let week = due(conversation.journal) { await write(week, conversation, coach) } else { [CoachBlock(.text("It's written."))] }
         conversation.hold(nil)
         conversation.append(.coach, blocks ?? failure(coach.reach.online ? nil : .offline), answeredBy: .claude(.talk), answers: id)
     }
 
-    /// The Monday of this week when the coach runs the plan and has written neither it nor the next; the table serves it
-    /// meanwhile.
+    /// The Monday of the week to write when the coach runs the plan and has not: this week, or from its Sunday at 17:00 the
+    /// next, beside the week's grade (`weekToPlanAt`). The table serves it meanwhile.
     static func due(_ journal: JournalModel) -> DayKey? {
-        journal.trainingProfile == nil ? nil : due(journal.coachState, today: journal.today)
+        guard journal.trainingProfile != nil else { return nil }
+        let monday = journal.today.monday
+        let ending = journal.clock() >= journal.days.instant(monday.adding(days: 6), minute: CoachOpens.verdictMinute)
+        return due(journal.coachState, monday: ending ? monday.adding(days: 7) : monday)
     }
 
-    static func due(_ state: CoachState, today: DayKey) -> DayKey? {
+    static func due(_ state: CoachState, monday: DayKey) -> DayKey? {
         guard state.runsPlan else { return nil }
-        let monday = today.monday
         // A session skipped or moved by hand copies the programme's week, set at 0: the coach has still to write it. Late
         // in a week it may write the next one instead, and that will do.
         return state.weeks.contains { $0.weekStart >= monday.text && $0.setAtMs > 0 } ? nil : monday
     }
 
-    /// What the conversation shows of the weeks it wrote, or that it wrote none; nil when nothing was sent.
-    static func write(context: PhoneTierContext, coach: CoachCenter) async -> [CoachBlock]? {
-        let journal = context.journal
-        let parts = await TalkParts.parts(["trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook"], journal: journal)
-        guard parts["plan"] != nil else { return nil }
+    /// What the conversation shows of the week it wrote and whatever else it changed for it (a block, a note, a question), or
+    /// that it wrote none; nil when nothing was sent.
+    static func write(_ week: DayKey, _ conversation: ConversationModel, _ coach: CoachCenter) async -> [CoachBlock]? {
+        let context = conversation.context, journal = context.journal
+        var parts = await TalkParts.parts(TalkCoach.always, journal: journal)
+        guard var plan = parts["plan"], case .object(var o) = plan.value else { return nil }
+        o["weekToWrite"] = .string(week.text)
+        plan.value = .object(o)
+        parts["plan"] = plan
         let first = journal.coachState.weeks.isEmpty && journal.appState.intake.finishedAtMs != nil
-        guard let outcome = await coach.own(first ? .intakeDone : .weekStart, parts: parts, context: context) else { return nil }
+        guard let outcome = await coach.own(first ? .intakeDone : .weekStart, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return failure(outcome.reason == .ok ? nil : outcome.reason) }
-        // Only weeks: anything else a plan turn proposes waits for a turn the person started.
-        let weeks = reply.actions.filter { $0.tool == "plan.setWeek" }
-        guard !weeks.isEmpty else { return failure(nil) }
-        return await TalkReply.blocks(Reply(text: reply.text, actions: weeks), heard: "", messageID: "", context: context)
+        guard reply.actions.contains(where: { $0.tool == "plan.setWeek" }) else { return failure(nil) }
+        return await TalkReply.blocks(reply, heard: "", messageID: "", context: context)
     }
 }
