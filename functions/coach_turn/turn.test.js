@@ -7,7 +7,7 @@ const path = require('node:path');
 const { coachTurn, decodeCarry, plainText, numeralsFromSent, withoutPlaceWords } = require('./turn.js');
 const allowance = require('./allowance.js');
 const { logFields } = require('./log.js');
-const { SPECIALISTS, ROUTER } = require('./abilities.js');
+const { SPECIALISTS } = require('./abilities.js');
 
 const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
 const TURN = '0b9a3c1e-5f2d-4c7a-9e1b-2d3f4a5b6c7d';
@@ -39,8 +39,6 @@ function fakeClient(replies, slowMs = 0) {
 
 const text = (t, stop = 'end_turn') => ({ stop_reason: stop, content: [{ type: 'text', text: t }] });
 const json = (o) => text(JSON.stringify(o));
-const routed = (ability, extra = {}) =>
-  json({ ability, domain: 'general', sure: 'yes', short: false, clarify: [], clarifyQuestion: '', why_none: '', ...extra });
 
 function card(extra = {}) {
   return {
@@ -74,7 +72,7 @@ async function run({ reqData = data(), replies = [], spent = 0, auth = verified,
 }
 
 test('a quiet stream says its last status again, as data: the phone drops a turn on the callable\'s own heartbeat', async () => {
-  const quiet = await run({ replies: [routed('talk'), text('Two coffees.')], slowMs: 60, quietMs: 15 });
+  const quiet = await run({ replies: [text('Two coffees.')], slowMs: 120, quietMs: 15 });
   const stages = quiet.chunks.filter((c) => c.type === 'status').map((c) => c.stage);
   assert.ok(stages.length >= 4, `${stages}`);
   const before = quiet.chunks.length;
@@ -110,29 +108,7 @@ test('gates in order', async () => {
   assert.equal(r.result.done.left.returnsAt, Date.UTC(2026, 11, 20));
 });
 
-test('routes a log to haiku and charges it', async () => {
-  const replies = [routed('log'), json({ entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] }] })];
-  const { result, used, client, chunks } = await run({ replies });
-  assert.equal(result.done.reason, 'ok');
-  assert.equal(result.done.ability, 'log');
-  assert.deepEqual(result.done.reply.blocks, []);
-  assert.deepEqual(result.done.reply.actions, [
-    { tool: 'entry.log', input: { habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: '', tags: [] } },
-  ]);
-  // Built from the card: fifteen dates up to the local today.
-  assert.match(client.requests[1].messages[0].content, /2026-12-05: Saturday[\s\S]*2026-12-19: Saturday/);
-  assert.equal(client.requests[0].model, ROUTER.model);
-  assert.equal(client.requests[0].output_config.effort, 'low');
-  assert.equal(client.requests[1].model, 'claude-haiku-5-5');
-  assert.equal(used, 2);
-  assert.equal(chunks[0].type, 'status');
-});
-
-test('a clarify, a refusal and a failure are not charged', async () => {
-  const unsure = await run({ replies: [routed('log', { sure: 'no', clarify: ['log', 'ask'], clarifyQuestion: 'Log it or ask?' })] });
-  assert.equal(unsure.result.done.reason, 'clarify');
-  assert.deepEqual(unsure.result.done.clarify, { question: 'Log it or ask?', options: ['log', 'ask'] });
-  assert.equal(unsure.used, 0);
+test('a refusal and a failure are not charged', async () => {
   const refused = await run({ reqData: data({ ability: 'talk' }), replies: [{ stop_reason: 'refusal', content: [] }] });
   assert.equal(refused.result.done.reason, 'refusal');
   assert.equal(refused.used, 0);
@@ -149,11 +125,6 @@ test('a stopped turn is not charged', async () => {
   const r = await run({ reqData: data({ ability: 'talk' }), replies: [text('Hi.')], signal: ac.signal });
   assert.equal(r.result.done.reason, 'stopped');
   assert.equal(r.used, 0);
-});
-
-test('router none maps to its reason', async () => {
-  const r = await run({ replies: [routed('none', { why_none: 'not_about_journal_or_app' })] });
-  assert.equal(r.result.done.reason, 'notAboutJournalOrApp');
 });
 
 test('talk streams prose, caches tools and system, and never forces a tool', async () => {
@@ -261,22 +232,6 @@ test('a later round with no ability takes the carry\'s, as the phone sends it', 
   assert.equal((await run({ reqData: data({ round: 1, carry: forged, toolResults: results }) })).result.done.reason, 'invalid');
 });
 
-test('an unrouted question names the routed ability on its need and its result', async () => {
-  const first = await run({ reqData: data({ text: 'how many coffees this week' }), replies: [
-    routed('ask'),
-    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
-  ] });
-  assert.equal(first.result.type, 'need');
-  assert.equal(first.result.ability, 'ask');
-  const results = [{ id: 'q1', tool: 'run_queries', output: { results: [{ id: 'a', rows: 1, columns: ['n'], more: false }] }, areas: ['habits'], refused: null }];
-  const second = await run({
-    reqData: data({ ability: first.result.ability, round: 1, carry: first.result.carry, toolResults: results }),
-    replies: [text('Counted.')],
-  });
-  assert.equal(second.result.done.reason, 'ok');
-  assert.equal(second.result.done.ability, 'ask');
-});
-
 test('the phone\'s query refusals reach the log as codes and counts', async () => {
   const first = await run({ reqData: data({ ability: 'ask', text: 'more than last month?' }), replies: [
     { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'q1', name: 'run_queries', input: { queries: [{ id: 'a', sql: 'select 1' }] } }] },
@@ -312,13 +267,6 @@ test('ask: a sentence pointing at a place on the screen is dropped from the pros
   assert.equal(kept.text, 'Yes, a bit.');
   assert.equal(kept.blocks[0].alt, 'Your results.');
   assert.equal((await answer('Totals are in the table above.')).result.done.reply.text, '');
-});
-
-test('a short question answered long is sent back once, then trimmed', async () => {
-  const long = 'Yes. ' + 'word '.repeat(40);
-  const r = await run({ replies: [routed('talk', { short: true }), text(long), text(long)] });
-  assert.equal(r.result.done.reply.text, 'Yes.');
-  assert.equal(r.client.requests[2].messages.at(-1).content[0].text, 'Shorter.');
 });
 
 test('names: router skipped, lowercase, at most ten, never its own name, weight 1', async () => {
@@ -385,14 +333,14 @@ test('reply text is plain', () => {
 });
 
 test('each specialist prefix is byte-stable', () => {
-  for (const spec of [ROUTER, ...Object.values(SPECIALISTS)]) {
+  for (const spec of Object.values(SPECIALISTS)) {
     assert.equal(JSON.stringify(spec), JSON.stringify(spec));
-    for (const s of [].concat(spec.system)) assert.doesNotMatch(s, /20\d\d-\d\d-\d\d/);
+    for (const s of [].concat(spec.system)) assert.doesNotMatch(s, /20\d\d-\d\d-\d\dT/);
   }
 });
 
 test('logs hold codes, counts and booleans only', async () => {
-  const r = await run({ replies: [routed('log'), json({ entries: [{ habit: 1, amount: 2, date: '2026-12-19', time: '11:00', note: 'secret words', tags: [] }] })] });
+  const r = await run({ reqData: data({ text: 'secret coffee' }), replies: [text('Secret words.')] });
   const line = JSON.stringify(r.logs);
   assert.doesNotMatch(line, /secret|coffee|u1/i);
   assert.deepEqual(logFields({ reason: 'ok', text: 'hi', uid: 'u1', ability: 'made up', modelCalls: 2 }), { reason: 'ok', modelCalls: 2 });
@@ -407,38 +355,6 @@ test('logs hold codes, counts and booleans only', async () => {
 // The shapes the Swift app sends and reads on rebuild (M3).
 
 const toolUse = (id, name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id, name, input }] });
-
-function logPart(extra = {}) {
-  const dates = [];
-  for (let d = 5; d <= 19; d++) {
-    const date = `2026-12-${String(d).padStart(2, '0')}`;
-    dates.push({ date, weekday: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] });
-  }
-  return {
-    mode: 'days', text: 'had 2 coffees after the gym', now: '2026-12-19T12:00', dates,
-    habits: [{ id: 60, name: 'Coffee', unit: 'cups', unit_one: 'cup' }],
-    read: { reason: 'leftover', entries: [], named: [60], unread: ['after the gym'], addHabit: null }, ...extra,
-  };
-}
-
-test('log reads parts.log as the phone sends it and proposes entry.log in the reader shape', async () => {
-  const reqData = data({ ability: 'log', parts: { log: logPart() }, card: card({ habits: [{ n: 60, name: 'Coffee', unit: 'cups', archived: false }] }) });
-  const r = await run({ reqData, replies: [json({ entries: [
-    { habit: 60, amount: 2, date: '2026-12-19', time: '11:30', note: 'after the gym', tags: [{ path: 'body/exercise', quote: 'after the gym' }] },
-    { habit: 60, amount: 1, date: '2026-12-19', time: '13:00', note: '', tags: [] },
-  ] })] });
-  assert.equal(r.result.done.reason, 'ok');
-  const [e, later] = r.result.done.reply.actions;
-  assert.equal(later.input.time, '12:00', 'a time still to come is now');
-  assert.equal(e.tool, 'entry.log');
-  assert.deepEqual(Object.keys(e.input), ['habit', 'amount', 'date', 'time', 'note', 'tags']);
-  assert.equal(e.input.habit, 60);
-  assert.equal(e.input.note, 'after the gym');
-  assert.doesNotMatch(JSON.stringify(r.client.requests[0]), /already read|leftover/i);
-  assert.deepEqual(r.client.requests[0].output_config.format.schema.properties.entries.items.properties.habit.enum, [60]);
-  const bad = data({ ability: 'log', parts: { log: logPart({ dates: [{ date: '2026-12-19', weekday: 'Monday' }] }) } });
-  assert.equal((await run({ reqData: bad })).result.done.reason, 'invalid');
-});
 
 test('talk: look_up asks for habits over a range; links carry label, habit n and day targets', async () => {
   const caps = ['coach1', 'block.link', 'block.replies', 'block.confirm', 'route.habit', 'route.settings.privacy'];

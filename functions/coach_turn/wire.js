@@ -4,9 +4,7 @@
 // The validator returns null for anything outside the shape; it never throws.
 
 const AREAS = ['habits', 'food', 'training', 'mood', 'notes', 'health', 'calendar', 'findings'];
-const ABILITIES = ['talk', 'log', 'ask', 'notes', 'tags', 'names', 'label'];
-// With ability talk: the coach the phone chose itself, which skips the router.
-const DOMAINS = ['general', 'food', 'train'];
+const ABILITIES = ['talk', 'ask', 'notes', 'tags', 'names', 'label'];
 const TRIGGERS = [
   'message', 'note', 'retry', 'notWhatIMeant', 'olderNotes', 'tidyTags', 'habitNames', 'breach', 'weekStart', 'intakeDone',
   'planDay', 'afterSession', 'weekReview', 'checkInDue',
@@ -20,24 +18,22 @@ const REASONS = [
   'full', 'noKey', 'enough', 'refusal', 'notAboutJournalOrApp', 'unsafe', 'unclear', 'needsUpdate', 'invalid',
   'apiError', 'appCheck', 'other',
 ];
-const STAGES = ['routing', 'reading', 'counting', 'writing'];
+const STAGES = ['reading', 'counting', 'writing'];
 const PHONE_TOOLS = ['run_queries', 'look_up', 'see_photos'];
 const CAPS_FAMILY = 'coach1';
 // A phone that keeps the photos it sends: several a message, an album, and see_photos.
 const PHOTOS_CAP = 'photos1';
-// The phone follows a turn it gave to one ability when another answers it.
-const MOVES_CAP = 'moves1';
 
 // Each part a phone may attach, and the consent area it draws on.
 const PART_AREAS = {
   sessions: 'training', logs: 'training', plan: 'training', intake: 'training', workouts: 'training',
   ledger: 'training', medals: 'training', trainingNow: 'training', kitPhoto: 'training', remembered: 'training',
-  coachBook: 'training', trainPhotos: 'training', album: 'training',
-  outsideTraining: 'health',
-  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food', foodPhotos: 'food',
+  coachBook: 'training', person: 'training', standing: 'training', trainPhotos: 'training', album: 'training',
+  outsideTraining: 'health', sessionHearts: 'health',
+  meals: 'food', kitchen: 'food', household: 'food', foods: 'food', aim: 'food', mealGuide: 'food', shopping: 'food', foodToday: 'food', labelPhoto: 'food', foodPhotos: 'food',
   health: 'health', body: 'health', breach: 'health',
-  habits: 'habits', habit: 'habits', log: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
-  mood: 'mood',
+  habits: 'habits', habit: 'habits', entries: 'habits', urges: 'habits', checkIns: 'habits',
+  mood: 'mood', moodDays: 'mood',
   notes: 'notes', note: 'notes', labels: 'notes',
   findings: 'findings',
   descriptions: 'habits', letters: 'habits', markers: 'habits', moments: 'habits',
@@ -60,8 +56,11 @@ const PHOTO_KINDS = ['label', 'meal', 'kit', 'body', 'other'];
 const MAX_TEXT = 2000;
 const MAX_CAPS = 120;
 const MAX_HABITS = 200;
-const MAX_RECENT = 6;
-const MAX_RECENT_TEXT = 2000;
+const MAX_RECENT = 20;
+const MAX_RECENT_TEXT = 1000;
+// What became of a reply's changes, a line each.
+const MAX_DID = 12;
+const MAX_DID_TEXT = 240;
 const MAX_TOOL_RESULTS = 8;
 // Parts and tool outputs together, as JSON characters, photos apart.
 const MAX_PAYLOAD_CHARS = 400000;
@@ -104,8 +103,9 @@ function validCard(c) {
     (r) =>
       isObj(r) &&
       (r.who === 'person' || r.who === 'coach') &&
-      (r.ability == null || isStr(r.ability, 20)) &&
       isStr(r.text, MAX_RECENT_TEXT) &&
+      optStr(r.at, 16) &&
+      (r.did == null || (Array.isArray(r.did) && r.did.length <= MAX_DID && r.did.every((d) => isStr(d, MAX_DID_TEXT)))) &&
       isAreaList(r.areas),
   );
   if (!recentOk) return null;
@@ -119,7 +119,7 @@ function validCard(c) {
     has: { ...c.has },
     habits,
     needs: [...c.needs],
-    recent: c.recent.map((r) => ({ who: r.who, ability: r.ability ?? null, text: r.text, areas: [...r.areas] })),
+    recent: c.recent.map((r) => ({ who: r.who, at: r.at ?? null, text: r.text, did: [...(r.did ?? [])], areas: [...r.areas] })),
     hint: c.hint ?? null,
   };
 }
@@ -139,7 +139,6 @@ function validRequest(raw) {
   if (!isStr(d.turnId, 64) || !/^[0-9A-Fa-f-]{32,36}$/.test(d.turnId)) return null;
   if (!isInt(d.round) || d.round < 0 || d.round > 6) return null;
   if (d.ability !== null && !ABILITIES.includes(d.ability)) return null;
-  if (d.domain != null && (d.ability !== 'talk' || !DOMAINS.includes(d.domain))) return null;
   if (!TRIGGERS.includes(d.trigger)) return null;
   if (!optStr(d.text, MAX_TEXT)) return null;
   const card = validCard(d.card);
@@ -173,7 +172,6 @@ function validRequest(raw) {
     turnId: d.turnId.toLowerCase(),
     round: d.round,
     ability: d.trigger === 'habitNames' ? 'names' : d.ability,
-    domain: d.domain ?? null,
     trigger: d.trigger,
     text: d.text,
     card,
@@ -242,7 +240,6 @@ module.exports = {
   NEW_PHOTOS,
   PHOTOS,
   PHOTOS_CAP,
-  MOVES_CAP,
   PHOTO_ID,
   PHOTO_KINDS,
   MAX_SEEN_PHOTOS,

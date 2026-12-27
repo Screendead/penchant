@@ -1,6 +1,6 @@
 'use strict';
 
-// Talk's three desks, the journal's, food's and training's: the action tools each holds, and the check every proposal
+// The coach's action tools by area, the journal's, food's and training's, and the check every proposal
 // passes before it reaches a reply. Each action's schema is the phone's own (contract/actions.schema.json); the plan
 // and its sessions also pass the frozen coachTalk's checks of the same name, against the menu, kit and loads.
 
@@ -9,7 +9,7 @@ const path = require('node:path');
 const coachTalk = require('../coach_talk.js');
 const { checkNutrients } = require('../coach/food.js');
 const catalogue = require('./catalogue.js');
-const { localNow } = require('./log_part.js');
+const { localNow } = require('./clock.js');
 
 const contract = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'contract', name), 'utf8'));
 const MENU = contract('menu.json');
@@ -25,7 +25,7 @@ const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
 
 // [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
 const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`];
-const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
+const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any. A saved food goes by its exact name in parts.foods, with unit serving and amount 1 unless they say a size or a count, and no nutrients: the app has them. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
   ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names. What they say of the habit itself is set here: "my coffee is 95 mg a cup", "a glass is 175 ml at 13%" (strength: caffeineMg in unit mg; abv and servingMl in unit ukUnit, or the one parts.habits gives it), "it costs me 3.50".'],
@@ -71,7 +71,7 @@ const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you
 
 const FOOD = [
   MEAL,
-  ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list.'],
+  ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list. A saved food in it as in log_meal.'],
   ['meal.delete', 'meal_delete', 'Delete a logged meal by its id in parts.meals.'],
   ['meal.countAs', 'meal_count_as', 'Count a logged meal\'s drink or snack as a habit too, or stop with habitId left out.'],
   ['food.save', 'save_food', 'Keep a food with its figures so it can be logged by name.'],
@@ -191,6 +191,15 @@ const DESKS = {
   food: FOOD.map(resolve),
   train: TRAINING.map(resolve),
 };
+// What a message needs most days, from every area: held at once, so the coach answers without fetching a tool.
+const EVERYDAY = [
+  'habit_create', 'habit_edit', 'habit_set_line', 'entry_log', 'entry_edit', 'entry_delete', 'entry_context', 'urge_log', 'mood_log',
+  'log_meal', 'fix_meal', 'meal_delete', 'save_food', 'food_edit', 'kitchen_add', 'kitchen_use', 'shopping_add', 'weight_log',
+  'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'do_today', 'add_session', 'log_session', 'session_feedback', 'morning_check',
+  'remember', 'forget', 'check_in_later', 'cancel_check_in', 'ask_question', 'intake_answer', 'commit', 'note_photo', 'delete_photo',
+];
+const byName = new Map(Object.values(DESKS).flat().map((t) => [t.name, t]));
+const DAILY = EVERYDAY.map((name) => byName.get(name));
 const BREACH_ACTIONS = [DECIDE, ...DESKS.train.filter((t) => ['swap_exercise', 'adjust_dose'].includes(t.name))];
 
 // ------------------------------------------------------------- the checks
@@ -557,5 +566,5 @@ const HINTS = {
 };
 
 module.exports = {
-  ACTS_CAP, BREACH_ACTIONS, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, PHOTO_TOOLS, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
+  ACTS_CAP, BREACH_ACTIONS, DAILY, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, PHOTO_TOOLS, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
 };

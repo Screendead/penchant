@@ -705,7 +705,7 @@
       }
     },
     "food.edit": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","gone","locked","long","name","same_name","shape","unit"],
       "input": {
         "type": "object",
@@ -994,7 +994,7 @@
       }
     },
     "food.save": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","locked","long","name","shape","unit"],
       "input": {
         "type": "object",
@@ -1895,7 +1895,7 @@
       }
     },
     "meal.delete": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["gone","shape"],
       "input": {
         "type": "object",
@@ -1911,7 +1911,7 @@
       }
     },
     "meal.fix": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","archived","changed","future","gone","locked","long","shape","too_many_tags","unit","unknown_habit"],
       "input": {
         "type": "object",
