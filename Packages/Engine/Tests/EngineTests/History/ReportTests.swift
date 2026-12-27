@@ -118,3 +118,18 @@ private func book(_ uses: [HabitUse]) -> FigureBook {
     #expect(habit.unitsLeftOut == "2 entries have no strength, so they are not in the units")
     #expect(habit.peak == "1 glass, Tue 15 Dec 2026")
 }
+
+// The older app's `dayScores` and tag counts, which the printed page shades and lists.
+@Test func aDayIsShadedByItsDistanceFromTheAverageDayWithAny() {
+    #expect(ReportData.scores([1, 2, 3, 4, 0]) == [0, 0, 0, 0, nil])
+    let scores = ReportData.scores([1, 2, 3, 4, 5, 0])
+    #expect(scores[2] == 0 && scores[5] == nil && abs(scores[4]! - 2 / 2.5.squareRoot()) < 1e-12)
+}
+
+@Test func thePersonsOwnWordsStayOutOfTheTagsWithTheNotes() {
+    let at = Date(timeIntervalSince1970: 0)
+    let uses = [["social/friends", "leaving do"], ["social/friends"], ["leaving do"], []].map { HabitUse(habitID: "wine", at: at, measure: 1, triggers: $0) }
+    let without = ReportData.tags(uses, ownWords: false), with = ReportData.tags(uses, ownWords: true)
+    #expect(without.0.map(\.entries) == [2] && without.tagged == 2)
+    #expect(with.0.count == 2 && with.tagged == 3)
+}
