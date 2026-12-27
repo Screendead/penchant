@@ -136,8 +136,8 @@ import XCTest
         _ = await tell("another Zorba Quill Mango")
         await until { count() == 3 }
         XCTAssertEqual(count(), 3)
-        let told = journal.entries.first { $0.viceID == habit && $0.content.loggedVia == .coach }
-        XCTAssertNotNil(told?.content.writtenAtMs, "a tap since is told by when each was written")
+        let coachs = journal.entries.first { $0.viceID == habit && $0.content.loggedVia == .coach }
+        XCTAssertNotNil(coachs?.content.writtenAtMs, "a tap since is told by when each was written")
         _ = await journal.logOne(journal.habit(habit)!)
         XCTAssertNotNil(journal.offer?.coachHas, "a tap now is offered as the coach's")
     }
