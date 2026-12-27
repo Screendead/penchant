@@ -31,16 +31,15 @@ import SwiftUI
                 out.append(PlannedNotification(id: "coach-\(c.atMs)", kind: .coachCheckIn, fireAt: c.at, title: "Your coach", body: text))
             }
         }
-        guard let profile = journal.trainingProfile else { return out }
-        if settings.isOn(.sessionReminders), profile.notify {
+        guard journal.trainingProfile != nil else { return out }
+        if settings.isOn(.sessionReminders) {
             let coming = journal.scheduled().filter { $0.at > now && $0.plan.kind != .snack && $0.ref != nil }
             // Two sessions at one time are one reminder.
             for (at, sessions) in Dictionary(grouping: coming, by: \.at) {
-                let minutes = sessions.reduce(0) { $0 + $1.plan.minutes }
                 out.append(
                     PlannedNotification(
                         id: sessions[0].ref!, kind: .sessionDue, fireAt: at, title: "Training",
-                        body: (sessions.count > 1 ? "\(sessions.count) sessions, " : "") + "\(minutes) minutes"))
+                        body: sessions.map { "\($0.plan.title) \u{00B7} \($0.plan.minutes) min" }.joined(separator: ", ")))
             }
         }
         if settings.isOn(.morningChecks) {
