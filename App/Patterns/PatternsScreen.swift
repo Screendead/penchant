@@ -22,6 +22,11 @@ struct PatternsScreen: View {
             } else {
                 PatternCards(habits: habits, standing: standing).padding(.top, Space.m)
             }
+            if patterns.report != nil { StillCollecting(habits: habits.filter { h in !standing.contains { $0.habitID == h.id } }) }
+            // Busy evenings are the one pattern that waits for something to be connected.
+            if habitID == nil, patterns.calendarAccess != .allowed {
+                RowGroup { LinkRow("Connect your calendar", value: "Busy evenings") { navigator.start(.connectCalendar) } }
+            }
             PatternsHeading("What changed and when")
             MarkedDates(habitID: habitID).padding(.top, Space.xs)
         }

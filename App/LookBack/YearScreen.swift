@@ -22,13 +22,9 @@ struct YearScreen: View {
                 if let summary = read.summary {
                     Text(YearWords.span(summary, journal: journal)).type(TypeScale.label, .muted).padding(.top, Space.xs)
                     CoverageLine(coverage: read.coverage, range: "the year").padding(.top, Space.s)
-                    VStack(alignment: .leading, spacing: Space.xxxl) {
-                        ForEach(Array(summary.cards.enumerated()), id: \.offset) { _, card in
-                            YearCardView(card: card, summary: summary, units: settings.units)
-                        }
-                    }
-                    .padding(.top, Space.xl)
-                    .vouched(read.coverage)
+                    YearCards(summary: summary, units: settings.units)
+                        .padding(.top, Space.l)
+                        .vouched(read.coverage)
                 } else if read.coverage.isComplete {
                     Text("Nothing logged in \(String(shown)).").type(TypeScale.bodyL, .muted).padding(.top, Space.l)
                 } else {
@@ -44,6 +40,57 @@ struct YearScreen: View {
             }
         }
         .task(id: "\(shown) \(journal.wholeRevision)") { read = await YearRead.load(shown, journal: journal) }
+    }
+}
+
+/// The year's cards one at a time: a swipe, or a tap at either side, goes on, and each dial draws itself round as it arrives.
+private struct YearCards: View {
+    let summary: YearSummary
+    let units: MassUnits
+    @State private var at: Int? = 0
+    @State private var arrived: Set<Int> = []
+    @State private var width: CGFloat = 1
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let cards = summary.cards, shown = at ?? 0
+        VStack(spacing: Space.l) {
+            if cards.count > 1 {
+                HStack(spacing: Space.xxs) {
+                    ForEach(cards.indices, id: \.self) { i in
+                        Capsule().fill(i <= shown ? look.palette.text.color : look.palette.line.color).frame(height: 4)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(cards.indices, id: \.self) { i in
+                        YearCardView(card: cards[i], summary: summary, units: units)
+                            .environment(\.yearDrawn, look.reduceMotion || arrived.contains(i) ? 1 : 0)
+                            .containerRelativeFrame(.horizontal)
+                            .id(i)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $at)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onTapGesture { place in
+                if place.x > width * 0.7 { step(1, cards.count) } else if place.x < width * 0.3 { step(-1, cards.count) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityScrollAction { edge in step(edge == .leading ? -1 : 1, cards.count) }
+        .onChange(of: shown, initial: true) { _, i in
+            withAnimation(.easeInOut(duration: 1.1)) { _ = arrived.insert(i) }
+        }
+    }
+
+    private func step(_ by: Int, _ count: Int) {
+        let to = min(max((at ?? 0) + by, 0), count - 1)
+        withAnimation(look.change()) { at = to }
     }
 }
 
