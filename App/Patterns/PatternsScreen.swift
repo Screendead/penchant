@@ -18,7 +18,7 @@ struct PatternsScreen: View {
                 .type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             let standing = PatternCards.standing(patterns.report, habits: habits)
             if standing.isEmpty {
-                if patterns.report != nil { Text("Nothing stands out yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.m) }
+                if patterns.report != nil { EmptyPlace("Nothing stands out yet", art: .chart) }
             } else {
                 PatternCards(habits: habits, standing: standing).padding(.top, Space.m)
             }

@@ -201,7 +201,7 @@ private struct PlanStrip: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityLabel(
             "\(journal.dayWords(day)), \(mine.isEmpty ? "rest" : mine.map { "\($0.title), \($0.detail)" }.joined(separator: "; "))")
         .accessibilityIdentifier(today ? "plan.today" : "plan.\(day.text)")

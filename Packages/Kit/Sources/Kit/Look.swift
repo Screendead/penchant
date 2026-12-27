@@ -31,6 +31,12 @@ public struct Look: Sendable {
 
     public func corner(_ radius: CGFloat) -> CGFloat { theme.corner(radius) }
 
+    /// A ground that stands off the page where the theme raises its cards: light Paper's soft shadow under it.
+    @MainActor public func raised(_ ground: RGBA) -> AnyShapeStyle {
+        guard skin.raises(self) else { return AnyShapeStyle(ground.color) }
+        return AnyShapeStyle(ground.color.shadow(.drop(color: palette.text.color.opacity(0.07), radius: 4, y: 2)))
+    }
+
     public func color(_ ink: Ink) -> Color {
         switch ink {
         case .text: palette.text.color
@@ -62,13 +68,14 @@ extension EnvironmentValues {
 
 struct Themed: ViewModifier {
     let theme: Theme
+    let still: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDimFlashingLights) private var dimFlashing
 
     func body(content: Content) -> some View {
         let look = Look(
-            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion,
+            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion || still,
             dimFlashingLights: dimFlashing)
         content
             .foregroundStyle(look.palette.text.color)
@@ -109,6 +116,15 @@ struct Typed: ViewModifier {
     static let headings: Set<TypeStyle> = [TypeScale.displayXL, TypeScale.displayL, TypeScale.displayM]
 }
 
+struct ButtonWords: ViewModifier {
+    let ink: Ink
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content.type(TypeScale.label, ink).textCase(look.faces.upperCaseLabels ? .uppercase : nil)
+    }
+}
+
 struct Changes<V: Equatable>: ViewModifier {
     let value: V
     let curve: MotionCurve
@@ -140,14 +156,18 @@ struct Felt<T: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// Draws this view and everything in it in `theme`, light or dark as the system says.
-    public func themed(_ theme: Theme = .paper) -> some View { modifier(Themed(theme: theme)) }
+    /// Draws this view and everything in it in `theme`, light or dark as the system says. `still` reduces motion where
+    /// the system does not.
+    public func themed(_ theme: Theme = .paper, still: Bool = false) -> some View { modifier(Themed(theme: theme, still: still)) }
 
     /// Sets `theme`'s colour, type and shape on this view without drawing a ground behind it.
     public func dressed(_ theme: Theme = .paper) -> some View { modifier(Dressed(theme: theme)) }
 
     /// Sets text in a step of the type scale, in one of the ink roles.
     public func type(_ style: TypeStyle, _ ink: Ink = .text) -> some View { modifier(Typed(style: style, ink: ink)) }
+
+    /// Words on a button or a chip: `label`, in capitals where the theme writes them so.
+    public func buttonWords(_ ink: Ink = .text) -> some View { modifier(ButtonWords(ink: ink)) }
 
     /// Animates a change of `value` with the theme's motion, or the 150 ms fade under Reduce Motion.
     public func changes<V: Equatable>(
@@ -175,7 +195,12 @@ extension Palette {
     }
 }
 
-public enum HabitMark {
+public enum HabitMark: Sendable {
+    /// The first five habits are filled beads, the next five rings and the next dotted rings, in the same five hues.
+    case filled, ring, dotted
+
+    public init(slot: Int) { self = [.filled, .ring, .dotted][max(slot, 0) / 5 % 3] }
+
     /// The hue index for a habit's place in creation order.
     public static func hue(slot: Int) -> Int { ((slot % 5) + 5) % 5 }
 }

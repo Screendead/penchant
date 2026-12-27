@@ -157,7 +157,7 @@ struct AttachedPhotos: View {
                 .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .topTrailing)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityLabel("Remove photo \(n + 1)")
     }
 }

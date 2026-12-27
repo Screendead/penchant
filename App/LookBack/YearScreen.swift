@@ -265,7 +265,7 @@ struct YearFactRow<Value: View>: View {
         }
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowRule()
         .accessibilityElement(children: .combine)
     }
 }

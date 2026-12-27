@@ -4,23 +4,26 @@ import SwiftUI
 public struct PrimaryButton: View {
     let title: String
     let enabled: Bool
+    let danger: Bool
     let action: () -> Void
     @Environment(\.look) private var look
 
-    public init(_ title: String, enabled: Bool = true, action: @escaping () -> Void) {
+    /// `danger` is for one that deletes.
+    public init(_ title: String, enabled: Bool = true, danger: Bool = false, action: @escaping () -> Void) {
         self.title = title
         self.enabled = enabled
+        self.danger = danger
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             Text(title)
-                .type(TypeScale.label, .onAccent)
-                .textCase(look.faces.upperCaseLabels ? .uppercase : nil)
+                .buttonWords(.onAccent)
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
                 .padding(.horizontal, Space.l)
-                .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+                .background(
+                    danger ? look.palette.danger.color : look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
         }
         .buttonStyle(SkinPress(.primaryButton))
         .opacity(enabled ? 1 : 0.4)
@@ -28,23 +31,81 @@ public struct PrimaryButton: View {
     }
 }
 
-/// An underlined text button: a page's one secondary, a way out, Undo.
+/// The outlined button beside or under a page's filled one: Skip, Move a session. `wide` fills the width it is given.
+public struct SecondButton: View {
+    let title: String
+    let ink: Ink
+    let wide: Bool
+    let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.inTranscript) private var inTranscript
+
+    public init(_ title: String, ink: Ink = .text, wide: Bool = true, action: @escaping () -> Void) {
+        self.title = title
+        self.ink = ink
+        self.wide = wide
+        self.action = action
+    }
+
+    public var body: some View {
+        if inTranscript, look.skin.session {
+            Button(action: action) { BracketWord(title: title, ink: nil) }.buttonStyle(SkinPress(.glyph))
+        } else {
+            pill
+        }
+    }
+
+    private var pill: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        return Button(action: action) {
+            Text(title)
+                .buttonWords(ink)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: wide ? .infinity : nil, minHeight: Sizes.pillHeight)
+                .padding(.horizontal, Space.xl)
+                .background {
+                    // A skin's backdrop is a picture: the page's dark stands behind the words.
+                    if look.skin.drawsEdge(.secondButton) { shape.fill(look.palette.bg.color.opacity(0.85)) }
+                }
+                .overlay {
+                    if !look.skin.drawsEdge(.secondButton) {
+                        shape.strokeBorder(ink == .danger ? look.palette.danger.color : look.palette.outline.color, lineWidth: 1.5)
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(SkinPress(.secondButton))
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+/// Words that act, with no edge of their own: a way out, Cancel, Undo.
 public struct QuietButton: View {
     let title: String
     let ink: Ink
     let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.inTranscript) private var inTranscript
 
-    public init(_ title: String, ink: Ink = .muted, action: @escaping () -> Void) {
+    private var bracketed: Bool { inTranscript && look.skin.session }
+
+    public init(_ title: String, ink: Ink = .text, action: @escaping () -> Void) {
         self.title = title
         self.ink = ink
         self.action = action
     }
 
     public var body: some View {
-        Button(action: action) {
-            Text(title).underline().type(TypeScale.body, ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+        if bracketed {
+            Button(action: action) { BracketWord(title: title, ink: ink == .danger ? look.palette.danger.color : nil) }
+                .buttonStyle(SkinPress(.glyph))
+        } else {
+            Button(action: action) {
+                Text(title).buttonWords(ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+            }
+            .buttonStyle(SkinPress(.quietButton))
         }
-        .buttonStyle(SkinPress(.quietButton))
     }
 }
 
@@ -68,9 +129,9 @@ public struct RoundButton: View {
     public var body: some View {
         Button(action: action) {
             CircleFit(diameter: diameter) {
-                Text(label).type(TypeScale.label).lineLimit(1).fixedSize().padding(Space.xs)
+                Text(label).buttonWords().lineLimit(1).fixedSize().padding(Space.xs)
             }
-            .background(look.palette.surface.color, in: ring)
+            .background(look.raised(look.palette.surface), in: ring)
             .overlay { if !look.skin.drawsEdge(.roundButton) { ring.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
@@ -99,25 +160,17 @@ extension Look {
     public var dot: RoundOrSquare { RoundOrSquare(square: theme.square) }
 }
 
-/// Back at a page's top left: a bare chevron, the theme's where the app supplies one.
+/// Back at a page's top left, the theme's chevron where the app supplies one.
 public struct BackButton: View {
     let action: () -> Void
-    @Environment(\.look) private var look
     @Environment(\.kitGlyph) private var glyph
 
     public init(action: @escaping () -> Void) { self.action = action }
 
     public var body: some View {
-        Button(action: action) {
-            Group {
-                if let glyph { glyph(.back, Sizes.tabIcon) } else { Text("\u{2039}").type(TypeScale.monoL, .muted) }
-            }
-            .foregroundStyle(look.palette.muted.color)
-            .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading)
-            .contentShape(Rectangle())
+        GlyphButton(says: "Back", action: action) {
+            if let glyph { glyph(.back, Sizes.tabIcon - Space.xxs) } else { Text("\u{2039}").type(TypeScale.monoL) }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back")
     }
 }
 
@@ -163,7 +216,7 @@ public struct LogButton: View {
     }
 }
 
-/// A habit's filled bead.
+/// A habit's bead: filled, a ring or a dotted ring by its place, so the sixth is told from the first by more than shade.
 public struct HabitDot: View {
     let slot: Int
     let diameter: CGFloat
@@ -175,9 +228,25 @@ public struct HabitDot: View {
     }
 
     public var body: some View {
-        look.dot.fill(look.habitFill(slot: slot))
+        HabitBead(slot: slot, line: max(2, diameter * 0.18))
             .frame(width: diameter, height: diameter)
             .accessibilityHidden(true)
+    }
+}
+
+/// The mark itself, filling its frame.
+struct HabitBead: View {
+    let slot: Int
+    let line: CGFloat
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let ink = look.palette.dataInk[HabitMark.hue(slot: slot)].color
+        switch HabitMark(slot: slot) {
+        case .filled: look.dot.fill(look.habitFill(slot: slot))
+        case .ring: look.dot.strokeBorder(ink, lineWidth: line)
+        case .dotted: look.dot.strokeBorder(ink, style: StrokeStyle(lineWidth: line, lineCap: .round, dash: [0.01, line * 1.7]))
+        }
     }
 }
 
@@ -274,18 +343,20 @@ public struct KitField: View {
             .skinned(.field)
     }
 
+    private var asked: Text { Text(prompt).foregroundStyle(look.palette.muted.color) }
+
     @ViewBuilder private var field: some View {
         switch kind {
         case .text:
-            TextField(prompt, text: $text).font(look.font(TypeScale.bodyL))
+            TextField(prompt, text: $text, prompt: asked).font(look.font(TypeScale.bodyL))
         case .password, .newPassword:
-            SecureField(prompt, text: $text)
+            SecureField(prompt, text: $text, prompt: asked)
                 .font(look.font(TypeScale.bodyL))
                 #if os(iOS)
                     .textContentType(kind == .newPassword ? .newPassword : .password)
                 #endif
         case .code:
-            TextField(prompt, text: $text, axis: .vertical)
+            TextField(prompt, text: $text, prompt: asked, axis: .vertical)
                 .font(look.font(TypeScale.monoM))
                 .lineLimit(1...3)
                 .autocorrectionDisabled()
@@ -312,14 +383,56 @@ public struct Chip: View {
             .background(look.palette.surface.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
             .overlay {
                 if !look.skin.drawsEdge(.chip) {
-                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.line.color, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1.5)
                 }
             }
             .skinned(.chip)
     }
 }
 
-/// One row leading on: a bold title, an optional value, a chevron, a hairline under it. `lead` sits before the
+/// One of a few choices on its own chip: filled when on, outlined when not.
+public struct ChoiceChip: View {
+    let title: String
+    let on: Bool
+    let slot: Int?
+    let tight: Bool
+    let action: () -> Void
+    @Environment(\.look) private var look
+
+    /// `slot` leads with that habit's bead. `tight` is for four to a line.
+    public init(_ title: String, on: Bool, slot: Int? = nil, tight: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.on = on
+        self.slot = slot
+        self.tight = tight
+        self.action = action
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                if let slot {
+                    HabitDot(slot: slot, diameter: 10)
+                        // A bead's hue is lost on the accent: it keeps the theme's dark or light round it.
+                        .background { if on { look.dot.fill(look.palette.onAccent.color).padding(-2) } }
+                }
+                Text(title).buttonWords(on ? .onAccent : .text)
+            }
+                .padding(.horizontal, tight ? Space.s : Space.m)
+                .frame(minHeight: Sizes.hitTarget)
+                .background(on ? look.palette.accent.color : look.palette.surface.color, in: shape)
+                .overlay {
+                    if !on, !look.skin.drawsEdge(.chip) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5) }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(SkinPress(on ? .chipOn : .chip))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// One row leading on: a title, an optional value, a chevron. `lead` sits before the
 /// title in the mono face, as an entry's time.
 public struct LinkRow: View {
     let title: String
@@ -347,7 +460,7 @@ public struct LinkRow: View {
             HStack(spacing: Space.s) {
                 AdaptiveRow(spacing: Space.s) {
                     if let lead { Text(lead).type(TypeScale.monoM, .muted) }
-                    Text(title).type(TypeScale.rowTitle, ink).multilineTextAlignment(.leading)
+                    Text(title).type(TypeScale.cardRow, ink).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if let value {
                         Text(Self.breakable(value)).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
@@ -362,11 +475,10 @@ public struct LinkRow: View {
                 }
             }
             .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
         }
-        .buttonStyle(SkinPress(.linkRow))
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowPress()
+        .rowRule()
     }
 
     /// An email has no spaces, so at large text it broke mid-word; zero-width spaces let it break after the "@"
@@ -397,39 +509,94 @@ public struct AdaptiveRow<Content: View>: View {
     }
 }
 
-/// After an action: what happened, in full, and Undo.
+/// After an action: what happened, in full, and Undo with the time it has left. Set apart from the page's cards in the
+/// theme's own way: ink in Paper, a lit block in Terminal, a cyan tube in Neon.
 public struct UndoBar: View {
     let message: String
+    let undoTitle: String
     let ask: (title: String, action: () -> Void)?
     let undo: (() -> Void)?
+    let since: Date?
     @Environment(\.look) private var look
 
     /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
-    public init(_ message: String, ask: (title: String, action: () -> Void)? = nil, undo: (() -> Void)?) {
+    /// `since` is when the time to undo began, for a bar that has moved.
+    public init(
+        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, since: Date? = nil,
+        undo: (() -> Void)?
+    ) {
+        self.undoTitle = undoTitle
+        self.since = since
         self.message = message
         self.ask = ask
         self.undo = undo
     }
 
     public var body: some View {
+        let colours = look.skin.notice(look)
+        let ink = colours.ink.color
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
         AdaptiveRow(spacing: Space.s) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(message).type(TypeScale.body)
-                if let ask { QuietButton(ask.title, ink: .accent, action: ask.action) }
+                Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, ask == nil ? 0 : Space.xs)
+                if let ask {
+                    Button(action: ask.action) {
+                        Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
+                            .frame(minHeight: Sizes.hitTarget).contentShape(Rectangle())
+                    }
+                    .buttonStyle(SkinPress(.glyph))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let undo { QuietButton("Undo", ink: .text, action: undo) }
+            if let undo { UndoButton(title: undoTitle, ink: ink, since: since, action: undo) }
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
+        .padding(.leading, Space.l)
+        .padding(.trailing, Space.xs)
+        .padding(.vertical, ask == nil ? Space.xxs : 0)
         .frame(minHeight: Sizes.pillHeight)
-        .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-        .overlay {
-            if !look.skin.drawsEdge(.undoBar) {
-                RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1)
-            }
-        }
+        .background(colours.ground.color, in: shape)
         .skinned(.undoBar)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// Undo in a pill, with a ring that empties over the time it can still be pressed.
+private struct UndoButton: View {
+    let title: String
+    let ink: Color
+    let since: Date?
+    let action: () -> Void
+    @Environment(\.look) private var look
+    @Environment(\.ambientTime) private var fixed
+    @State private var left = 1.0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                Circle().stroke(ink.opacity(0.3), lineWidth: 2.2)
+                    .overlay { Circle().trim(from: 0, to: left).stroke(ink, lineWidth: 2.2).rotationEffect(.degrees(-90)) }
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
+                Text(title).font(look.font(TypeScale.label)).foregroundStyle(ink)
+                    .textCase(look.faces.upperCaseLabels ? .uppercase : nil).fixedSize()
+            }
+            .padding(.leading, Space.s)
+            .padding(.trailing, Space.m)
+            .frame(minHeight: Sizes.hitTarget)
+            .background(ink.opacity(0.14), in: shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(SkinPress(.glyph))
+        .onChange(of: since, initial: true) {
+            guard fixed == nil else { return }
+            let whole = Double(Durations.undoWindow) / 1000
+            let remains = max(0, whole - (since.map { Date().timeIntervalSince($0) } ?? 0))
+            var plain = Transaction()
+            plain.disablesAnimations = true
+            withTransaction(plain) { left = remains / whole }
+            withAnimation(.linear(duration: remains)) { left = 0 }
+        }
     }
 }

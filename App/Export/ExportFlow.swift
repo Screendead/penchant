@@ -67,8 +67,7 @@ struct ExportMaker: View {
                 primary: FlowAction("Start") { begin() })
         case .writing(let event):
             FlowPage(ExportWords.line(event) ?? "Writing your files", centered: true, leave: FlowAction("Cancel", action: cancel)) {
-                ProgressView(value: ExportWords.fraction(event))
-                    .tint(look.palette.accent.color)
+                ShareBar(share: ExportWords.fraction(event))
                     .frame(maxWidth: 240)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)

@@ -77,7 +77,7 @@ struct ReceiptPage: View {
                         .background(Circle().fill(look.palette.surface.color).padding(6))
                         .frame(width: 72, height: 72)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.glyph))
                 .disabled(reading)
                 .accessibilityLabel(camera.usable ? "Take the photo" : "Choose a photo")
             }

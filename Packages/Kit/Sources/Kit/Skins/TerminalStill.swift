@@ -16,6 +16,8 @@ public struct TerminalStill: Skin, TranscriptMarks {
 
     public func card(_ card: SkinCard, look: Look) -> AnyView? { TerminalArt.card(card, look: look) }
 
+    public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { TerminalArt.tallCard() }
+
     public var drawsCardEdge: Bool { true }
 
     public func dialRest(look: Look, diameter: CGFloat) -> AnyView? { AnyView(TerminalRange(diameter: diameter)) }
@@ -26,11 +28,21 @@ public struct TerminalStill: Skin, TranscriptMarks {
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { TerminalArt.transcript(role) }
 
+    public var session: Bool { true }
+
     public func spinner(look: Look) -> (frames: [String], ms: Int) { TerminalArt.spinner(look: look) }
 
     public func statusTag(_ status: TranscriptStatus, look: Look) -> (text: String, color: Color)? {
         TerminalArt.statusTag(status)
     }
+
+    public func heading(_ words: String, closes: Bool) -> Text? { TerminalArt.heading(words, closes: closes) }
+
+    public func placeWords(_ name: String, index: Int, on: Bool) -> String? { TerminalArt.placeWords(name, index: index, on: on) }
+
+    public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.accent, look.palette.onAccent) }
+
+    public func meter(_ meter: SkinMeter, look: Look) -> AnyView? { AnyView(TermMeter(meter: meter)) }
 
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { TerminalArt.glow(style, look: look) }
 
@@ -44,7 +56,7 @@ public enum TerminalArt {
 
     public static func transcript(_ role: TranscriptRole) -> TranscriptStyle {
         switch role {
-        case .person: TranscriptStyle(shape: .line, type: TypeScale.monoM, prefix: "> ")
+        case .person: TranscriptStyle(shape: .line, type: TypeScale.monoM, prefix: "$ ")
         case .coach: TranscriptStyle(shape: .line, type: TypeScale.monoM, typedMs: 6)
         case .working: TranscriptStyle(shape: .line, type: TypeScale.monoM, ink: .muted)
         case .action: TranscriptStyle(shape: .outline, type: TypeScale.monoM)
@@ -64,12 +76,23 @@ public enum TerminalArt {
         }
     }
 
+    /// A heading as a report printed to a terminal sets one: `== TITLE ==`. No-break spaces hold the rules to the words.
+    public static func heading(_ words: String, closes: Bool) -> Text {
+        let rule = TermAnsi.blue.color
+        let title = Text(words.uppercased()).foregroundStyle(TermAnsi.brightWhite.color)
+        let after = closes ? Text("\u{A0}==").foregroundStyle(rule) : Text("")
+        return Text("\(Text("==\u{A0}").foregroundStyle(rule))\(title)\(after)")
+    }
+
+    /// A place as a tmux window, `0:today*`.
+    public static func placeWords(_ name: String, index: Int, on: Bool) -> String { "\(index):\(name.lowercased())\(on ? "*" : "")" }
+
     /// Glow text: red and blue copies 0.6 pt either side and the ink blurred over 0.45 of the size.
     public static func glow(_ style: TypeStyle, look: Look) -> [SkinShadow] {
         [
             SkinShadow(TermInk.red.color.opacity(0.22), radius: 0, x: -0.6),
             SkinShadow(TermInk.blue.color.opacity(0.22), radius: 0, x: 0.6),
-            SkinShadow(look.palette.text.color.opacity(0.55), radius: 0.45 * style.size / 2),
+            SkinShadow(look.palette.text.color.opacity(0.2), radius: 0.2 * style.size),
         ]
     }
 
@@ -86,30 +109,81 @@ public enum TerminalArt {
 
     public static func drawsEdge(_ part: SkinPart) -> Bool {
         switch part {
-        case .roundButton, .chip, .choiceRow, .field, .undoBar: true
+        case .secondButton, .roundButton, .chip, .choiceRow, .field, .undoBar: true
         default: false
         }
     }
 
     @MainActor public static func card(_ card: SkinCard, look: Look) -> AnyView? {
-        AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.monoS)))
+        AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.dialTime)))
+    }
+
+    @MainActor public static func tallCard() -> AnyView {
+        AnyView(
+            ZStack {
+                Rectangle().strokeBorder(TermInk.phosphor.color.opacity(0.42), lineWidth: 1)
+                ForEach(0..<4, id: \.self) { i in
+                    let corner = [Alignment.topLeading, .topTrailing, .bottomLeading, .bottomTrailing][i]
+                    TermInk.phosphor.color.frame(width: 7, height: 2).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+                    TermInk.phosphor.color.frame(width: 2, height: 7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+                }
+            })
     }
 
     @MainActor public static func chrome(_ part: SkinPart, pressed: Bool) -> AnyView? {
         switch part {
         case .primaryButton:
             AnyView(TermBrackets(stroke: 2, out: 3, serif: nil, glow: true, pressed: pressed))
+        case .secondButton:
+            AnyView(TermBrackets(stroke: 1.5, out: 3, serif: nil, glow: true, pressed: pressed))
         case .roundButton, .chip:
-            AnyView(TermBrackets(stroke: 1.5, out: 2, serif: 5, glow: false, pressed: pressed))
-        case .quietButton, .linkRow:
+            AnyView(TermBrackets(stroke: 1.5, out: 0, serif: 5, glow: false, pressed: pressed))
+        case .quietButton:
+            AnyView(TermPrompt(pressed: pressed))
+        case .glyph, .linkRow, .chipOn, .segment, .segmentOn, .place, .placeOn:
             pressed ? AnyView(TermInvert()) : nil
         case .logButton:
             AnyView(TermLogBlock(pressed: pressed))
-        case .choiceRow, .field, .undoBar:
+        case .choiceRow, .field:
             AnyView(TermPane(pressed: pressed))
+        case .undoBar:
+            nil
+        case .card:
+            pressed ? AnyView(TermPane(pressed: true)) : nil
         case .bar:
             AnyView(TermStatusRule())
         }
+    }
+}
+
+/// A bar in characters, `[#####-----]`: `=` where a goal's range is still to fill, `|` at a mark.
+public struct TermMeter: View {
+    let meter: SkinMeter
+    @Environment(\.look) private var look
+
+    static let style = TypeScale.monoM.scaled(0.8)
+
+    public var body: some View {
+        Canvas { context, size in
+            let font = look.font(Self.style)
+            let cell = context.resolve(Text("#").font(font)).measure(in: size).width
+            let cells = max(4, Int(size.width / cell) - 2)
+            func at(_ share: Double) -> Int { Int((min(max(share, 0), 1) * Double(cells)).rounded()) }
+            let full = meter.share > 0 ? max(1, at(meter.share)) : 0
+            let mark = meter.mark.map { min(at($0), cells - 1) }
+            let window = meter.window.map { at($0.lowerBound)..<max(at($0.upperBound), at($0.lowerBound) + 1) }
+            let dim = look.palette.muted.color
+            for (i, x) in ([-1] + Array(0..<cells) + [cells]).enumerated() {
+                let (glyph, ink): (String, Color) =
+                    x < 0 ? ("[", dim) : x == cells ? ("]", dim)
+                    : x == mark ? ("|", TermInk.hot.color)
+                    : x < full ? ("#", meter.ink)
+                    : window?.contains(x) == true ? ("=", TermInk.phosphor.color) : ("-", TermInk.dim.color)
+                context.draw(
+                    Text(glyph).font(font).foregroundStyle(ink), at: CGPoint(x: (CGFloat(i) + 0.5) * cell, y: size.height / 2))
+            }
+        }
+        .frame(height: Self.style.line)
     }
 }
 
@@ -117,6 +191,23 @@ public enum TerminalArt {
 struct TermInvert: View {
     var body: some View {
         Rectangle().fill(TermInk.phosphor.color).blendMode(.difference)
+    }
+}
+
+/// Words that act: dots along their foot, and the whole inverted while held.
+struct TermPrompt: View {
+    let pressed: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 40 else { return }
+            var dots = Path()
+            for x in stride(from: 6.0, to: Double(size.width) - 6, by: 3) {
+                dots.addRect(CGRect(x: x, y: (Double(size.height) / 2 + 13).rounded(), width: 1, height: 1))
+            }
+            context.fill(dots, with: .color(TermInk.phosphor.color.opacity(0.55)))
+        }
+        .overlay { if pressed { TermInvert() } }
     }
 }
 

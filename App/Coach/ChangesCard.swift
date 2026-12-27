@@ -108,19 +108,18 @@ struct ChangesCard: View {
     let rows: [ChangeRow]
 
     @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
 
     var body: some View {
         let last = rows.last { ($0.meal(journal)?.items ?? []).contains { ($0.nutrients.values[.proteinG] ?? 0) >= 0.5 } }?.id
         VStack(spacing: 0) {
             ForEach(rows) { row in
                 ChangeRowView(row: row, showsDay: row.id == last)
-                if row.id != rows.last?.id { LineRule() }
+                if row.id != rows.last?.id, !look.skin.session { LineRule() }
             }
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
+        .transcriptCard()
         .accessibilityElement(children: .contain)
     }
 }
@@ -145,7 +144,7 @@ private struct ChangeRowView: View {
             AdaptiveRow(spacing: Space.s) {
                 if let opens {
                     Button { conversation.open(opens) } label: { said(words).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SkinPress(.linkRow))
                         .accessibilityHint("Opens it to change")
                 } else {
                     said(words)
@@ -175,7 +174,7 @@ private struct ChangeRowView: View {
 
     private func said(_ words: ChangeRow.Words) -> some View {
         HStack(spacing: Space.m) {
-            ChangeMarkView(mark: ChangeMark(row.did, journal))
+            StatusMark(row.isUndone ? .warn : .ok) { ChangeMarkView(mark: ChangeMark(row.did, journal)) }
             VStack(alignment: .leading, spacing: 0) {
                 // A swap too long for one line breaks after its arrow.
                 ViewThatFits(in: .horizontal) {

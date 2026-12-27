@@ -348,17 +348,7 @@ struct SetupWhenPage: View {
         (6, "S", "Saturday"), (7, "S", "Sunday"),
     ]
 
-    private var time: Binding<Date> {
-        Binding(
-            get: {
-                Calendar.current.date(from: DateComponents(hour: Int(answers.minute / 60), minute: Int(answers.minute % 60)))
-                    ?? Date()
-            },
-            set: {
-                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
-                answers.minute = Int64((c.hour ?? 18) * 60 + (c.minute ?? 0))
-            })
-    }
+    private var time: Binding<Int> { Binding(get: { Int(answers.minute) }, set: { answers.minute = Int64($0) }) }
 
     var body: some View {
         FlowPage(
@@ -378,7 +368,7 @@ struct SetupWhenPage: View {
                                 .background(on ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
                                 .overlay(look.dot.strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SkinPress(.glyph))
                         .accessibilityLabel(day.2)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
@@ -387,9 +377,7 @@ struct SetupWhenPage: View {
                 AdaptiveRow {
                     Text("Time").type(TypeScale.rowTitle)
                     Spacer(minLength: 0)
-                    DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-                        .tint(look.palette.accent.color)
+                    TimePill(label: "Time", minutes: time)
                 }
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text("Length").type(TypeScale.rowTitle)
@@ -462,8 +450,7 @@ struct BuildingPage: View {
 
     var body: some View {
         FlowPage("Building your plan", centered: true) {
-            ProgressView(value: shown)
-                .tint(look.palette.accent.color)
+            ShareBar(share: shown)
                 .frame(maxWidth: 220)
                 .onAppear { withAnimation(.easeOut(duration: look.reduceMotion ? 0.15 : 1.2)) { shown = 1 } }
         }

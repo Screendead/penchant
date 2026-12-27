@@ -17,16 +17,15 @@ struct FoodsScreen: View {
         ) {
             Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if foods.isEmpty {
-                PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("No saved foods yet", art: .card, action: ("Add a food", { navigator.start(.foodEdit(id: nil)) }))
             } else {
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup {
                     ForEach(foods, id: \.name) { food in
                         LinkRow(food.name, value: FoodWords.summary(food, journal)) {
                             navigator.start(.foodEdit(id: food.name))
                         }
                     }
                 }
-                .padding(.top, Space.xl)
                 .changes(on: foods.map(\.name))
             }
         }
@@ -107,7 +106,7 @@ struct FoodEditFlow: View {
             KitField("Greek yoghurt, oat milk", text: $name).startsTyping()
                 .submitLabel(.next)
                 .onSubmit { if !trimmed.isEmpty { page = 1 } }
-            VStack(alignment: .leading, spacing: 0) {
+            RowCard {
                 if food == nil {
                     LinkRow("Read a label") { page = 3 }
                 } else if let food {

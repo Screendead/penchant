@@ -103,7 +103,7 @@ if every shape reads the theme"). A test renders every kit component under Termi
   Numerals). The dial's own labels are inside a fixed geometry and do not grow; the dial's information is also in its
   accessible summary and in the tiles below it, which do grow (logging row 23).
 - **Terminal's face.** IBM 3270 for every role, labels upper case, set at 600/540 of the size so a line holds what a
-  600-unit cell would. It has one weight, so Terminal's hierarchy is size, ink and glow. Literal ASCII (`== TITLE ==`,
+  600-unit cell would. Its bold is drawn from its own outlines by `tools/embolden-3270.py`. Literal ASCII (`== TITLE ==`,
   `->`) is set with ligatures off.
 
 **Terminal's face is IBM 3270 in every build, all targets** (Jack, 2026-12-21: "change the font in terminal to an

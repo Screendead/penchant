@@ -192,8 +192,7 @@ struct PlanDayDishes: View {
                 let dish = input.dish
                 VStack(alignment: .leading, spacing: Space.s) {
                     if index > 0 || inputs.count > 1 {
-                        Text(index == 0 ? input.slot.capitalized : "\(input.slot.capitalized): \(dish.name)")
-                            .type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                        SectionHeading(index == 0 ? input.slot.capitalized : "\(input.slot.capitalized): \(dish.name)")
                     }
                     HStack(spacing: Space.s) {
                         Chip("\(dish.minutes) min")

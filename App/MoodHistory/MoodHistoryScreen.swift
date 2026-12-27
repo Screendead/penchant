@@ -30,14 +30,14 @@ struct MoodHistoryScreen: View {
                 empty
             } else if !records.isEmpty {
                 if let summary = MoodSummary.make(points, today: journal.today, dayModel: journal.days) {
-                    Text(summary.sentence).type(TypeScale.bodyL).padding(.top, Space.xl)
+                    CardGroup { Text(summary.sentence).type(TypeScale.bodyL) }
                 }
                 let mapped = points.filter { $0.day > journal.today.adding(days: -Self.mapDays) }
                 if !mapped.isEmpty {
-                    MoodMap(points: mapped, today: journal.today, named: $named).padding(.top, RowGroup<EmptyView>.gap)
+                    CardGroup { MoodMap(points: mapped, today: journal.today, named: $named) }
                 }
-                calendar(points, records: records).padding(.top, RowGroup<EmptyView>.gap)
-                logs(records, points: points).padding(.top, RowGroup<EmptyView>.gap)
+                CardGroup { calendar(points, records: records) }
+                logs(records, points: points)
             }
         }
         .task(id: journal.wholeRevision) {
@@ -57,11 +57,7 @@ struct MoodHistoryScreen: View {
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            Text("No moods logged yet.").type(TypeScale.bodyL, .muted)
-            PrimaryButton("Log a mood") { navigator.start(.mood(entryID: nil)) }
-        }
-        .padding(.top, Space.xl)
+        EmptyPlace("No moods logged yet", art: .bloom, action: ("Log a mood", { navigator.start(.mood(entryID: nil)) }))
     }
 
     /// The point with its about tags as words: "work", a habit's name.
@@ -93,10 +89,10 @@ struct MoodHistoryScreen: View {
             HStack(spacing: Space.s) {
                 Text(monthWords(month)).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                RoundButton("\u{2039}", says: "Month before") { shownMonth = previousMonth(month) }
-                    .disabled(!canGoBack).opacity(canGoBack ? 1 : 0.3)
-                RoundButton("\u{203A}", says: "Month after") { shownMonth = nextMonth(month) }
-                    .disabled(!canGoOn).opacity(canGoOn ? 1 : 0.3)
+                GlyphButton(says: "Month before") { shownMonth = previousMonth(month) } mark: { AppIcon(.back, size: 20) }
+                    .disabled(!canGoBack)
+                GlyphButton(says: "Month after") { shownMonth = nextMonth(month) } mark: { AppIcon(.back, size: 20).scaleEffect(x: -1) }
+                    .disabled(!canGoOn)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xxs), count: 7), spacing: Space.xxs) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
@@ -109,7 +105,7 @@ struct MoodHistoryScreen: View {
                     } label: {
                         cell(day, today: today)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.glyph))
                     .accessibilityLabel(cellWords(day))
                 }
             }
@@ -189,10 +185,9 @@ struct MoodHistoryScreen: View {
         }
         .filter { $0.day.year == month.year && $0.day.month == month.month }
         let days = Dictionary(grouping: rows, by: \.day).sorted { $0.key > $1.key }
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.key) { day, rows in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(journal.dayWords(day)).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
+                RowGroup(journal.dayWords(day)) {
                     ForEach(rows.sorted { $0.at > $1.at }) { row in
                         LinkRow(row.title, lead: row.overall ? "Overall" : journal.timeWords(row.at)) {
                             navigator.start(.moodEdit(id: row.id))

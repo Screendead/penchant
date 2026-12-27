@@ -19,17 +19,14 @@ struct HabitSwitch: View {
     private func row(_ choices: [ChartSpec.Series]) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.l) {
+                HStack(spacing: Space.xs) {
                     ForEach(choices, id: \.self) { subject in
-                        let here = subject.kind == selection.subject.kind && subject.id == selection.subject.id
-                        Button {
+                        ChoiceChip(
+                            TrendsChoices.name(subject, journal), on: subject.kind == selection.subject.kind && subject.id == selection.subject.id,
+                            slot: subject.kind == .habit ? subject.id.map(journal.slot(of:)) : nil
+                        ) {
                             withAnimation(look.change()) { navigator.trends = TrendsChoices.pick(subject, in: selection) }
-                        } label: {
-                            Text(TrendsChoices.name(subject, journal)).type(TypeScale.displayM, here ? .text : .muted)
-                                .frame(minHeight: Sizes.hitTarget)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(here ? .isSelected : [])
                         .id(TrendsChoices.key(subject))
                     }
                 }
@@ -133,7 +130,7 @@ struct CompareChips: View {
                             if state == .connected {
                                 chip(measure.name, on: on) { $0.health = on ? nil : measure.rawValue }
                             } else {
-                                ToggleChip(measure.name, on: false) { Task { await connect(measure) } }
+                                ChoiceChip(measure.name, on: false) { Task { await connect(measure) } }
                             }
                         }
                     }
@@ -150,7 +147,7 @@ struct CompareChips: View {
     }
 
     private func chip(_ name: String, on: Bool, slot: Int? = nil, _ change: @escaping (inout TrendsSelection) -> Void) -> some View {
-        ToggleChip(name, on: on, slot: slot) {
+        ChoiceChip(name, on: on, slot: slot) {
             var next = selection
             change(&next)
             withAnimation(look.change()) { navigator.trends = next }
@@ -165,40 +162,6 @@ struct CompareChips: View {
         var next = selection
         next.health = measure.rawValue
         withAnimation(look.change()) { navigator.trends = next }
-    }
-}
-
-/// A small choice that is on or off, with a habit's bead when it is one.
-struct ToggleChip: View {
-    let title: String
-    let on: Bool
-    let slot: Int?
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    init(_ title: String, on: Bool, slot: Int? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.on = on
-        self.slot = slot
-        self.action = action
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            HStack(spacing: Space.xs) {
-                if let slot { HabitDot(slot: slot, diameter: 10) }
-                Text(title).type(TypeScale.bodyS, on ? .text : .muted).fontWeight(.semibold).lineLimit(1).fixedSize()
-            }
-            .padding(.horizontal, Space.s)
-            .frame(minHeight: Sizes.chipHeight)
-            .background(on ? look.palette.surface2.color : look.palette.surface.color, in: shape)
-            .overlay { shape.strokeBorder(on ? look.palette.text.color : look.palette.line.color, lineWidth: 1.5) }
-            .frame(minHeight: Sizes.hitTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SkinPress(.linkRow))
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

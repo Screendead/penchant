@@ -101,10 +101,9 @@ struct EntryPages: View {
             // Undo on the bar took the entry back.
             if was == true, now == false { navigator.endFlow() }
         }
-        .confirmationDialog(confirmTitle, isPresented: $confirming, titleVisibility: .visible) {
-            Button("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") { Task { await log(confirmed: true) } }
-            Button("Cancel", role: .cancel) {}
-        }
+        .asks(
+            confirmTitle, isPresented: $confirming,
+            AskAnswer("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") { Task { await log(confirmed: true) } })
     }
 
     // MARK: Pages
@@ -151,7 +150,7 @@ struct EntryPages: View {
                             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.linkRow))
                     .accessibilityHint("Pick a day")
                     DayArrow(forward: true) { move(to: day.adding(days: 1)) }
                         .disabled(day >= journal.today)

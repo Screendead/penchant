@@ -460,6 +460,7 @@ enum SettingWords {
         switch key {
         case .units: "Units"
         case .theme: "Theme"
+        case .appearance: "Appearance"
         case .reduceMotion: "Reduce motion"
         case .bedtime: "Bedtime"
         case .checkInPace: "Check-ins"
@@ -490,6 +491,7 @@ enum SettingWords {
             case CheckInPace.three.rawValue: return "3 times a day"
             case MoodPromptPace.oneInThree.rawValue: return "1 in 3 logs"
             case MoodPromptPace.always.rawValue: return "every log"
+            case Appearance.system.rawValue: return Appearance.system.title.lowercased()
             default: return key == .theme ? Theme.named(s).name : s
             }
         }
