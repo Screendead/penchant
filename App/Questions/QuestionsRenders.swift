@@ -14,6 +14,13 @@ enum QuestionsRenders {
                     """,
                 reply: Reply(text: "4 most Thursdays.", blocks: [block("table", alt: "Vapes on each Thursday.")])),
             asked(
+                "questions-chart", "coffee and vapes by weekday?",
+                sql: """
+                    SELECT e.weekday, h.name, sum(e.amount) AS total FROM entries e JOIN habits h ON h.n = e.habit
+                    WHERE h.name IN ('Coffee', 'Vape') GROUP BY e.weekday, h.name
+                    """,
+                reply: Reply(text: "", blocks: [block("chart", alt: "Coffee and vapes by weekday.")])),
+            asked(
                 "questions-stat", "how many coffees today?",
                 sql: """
                     SELECT coalesce(sum(e.amount), 0) FROM entries e JOIN habits h ON h.n = e.habit

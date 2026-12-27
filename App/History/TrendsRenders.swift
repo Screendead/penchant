@@ -51,7 +51,17 @@ enum TrendsRenders {
                 return Choosing(selection) { TrendsCompareScreen() }
             },
             RenderCase("history-when", seed: .longHistory) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsWhenScreen() }
+            },
             RenderCase("history-triggers", seed: .longHistory) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
                 Choosing(wine(journal)) { TrendsTriggersScreen() }
             },
             RenderCase("history-day", seed: .longHistory) { journal in

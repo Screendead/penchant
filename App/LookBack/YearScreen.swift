@@ -66,7 +66,7 @@ private struct YearCards: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(cards.indices, id: \.self) { i in
-                        YearCardView(card: cards[i], summary: summary, units: units)
+                        Pane { YearCardView(card: cards[i], summary: summary, units: units) }
                             .environment(\.yearDrawn, look.reduceMotion || arrived.contains(i) ? 1 : 0)
                             .containerRelativeFrame(.horizontal)
                             .id(i)

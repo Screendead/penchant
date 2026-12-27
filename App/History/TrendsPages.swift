@@ -32,20 +32,21 @@ struct TrendsWhenScreen: View {
                     CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
                     if let drawing = data.drawn {
                         let hours = drawing.hours, week = drawing.week
-                        Text("Hours of the day").type(TypeScale.label, .muted).padding(.top, Space.xl)
-                        HourRing(values: hours, ink: ink(selection))
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(HistoryTiles.hourWords(hours) ?? "")
-                            .vouched(data.coverage)
-                            .padding(.top, Space.m)
-                        if week.total > 0 {
-                            Text("Most on \(TrendsWords.weekdays[week.busiestDay])s").type(TypeScale.rowTitle).padding(.top, Space.xl)
-                            Text("An average week, by day and hour").type(TypeScale.label, .muted)
-                            WeekGrid(week: week, ink: ink(selection), number: Comparison.number)
-                                .accessibilityLabel(
-                                    zip(TrendsWords.weekdays, week.days).map { "\($0) \(Comparison.number($1))" }.joined(separator: ", "))
+                        CardGroup("Hours of the day") {
+                            HourRing(values: hours, ink: ink(selection))
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(HistoryTiles.hourWords(hours) ?? "")
                                 .vouched(data.coverage)
-                                .padding(.top, Space.s)
+                        }
+                        if week.total > 0 {
+                            CardGroup("An average week") {
+                                Text("Most on \(TrendsWords.weekdays[week.busiestDay])s").type(TypeScale.rowTitle)
+                                WeekGrid(week: week, ink: ink(selection), number: Comparison.number)
+                                    .accessibilityLabel(
+                                        zip(TrendsWords.weekdays, week.days).map { "\($0) \(Comparison.number($1))" }.joined(separator: ", "))
+                                    .vouched(data.coverage)
+                                    .padding(.top, Space.m)
+                            }
                         }
                     }
                 }
@@ -120,30 +121,30 @@ struct TrendsTriggersScreen: View {
                             Text("No tagged entries in \(TrendsWords.loading(selection.range)).").type(TypeScale.bodyL, .muted)
                                 .padding(.top, Space.xl)
                         } else {
-                            Text("Of \(drawing.triggers.tagged) tagged entries").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
-                            CausesOverTime(
-                                causes: causes, chart: chart, ink: ink,
-                                when: { TrendsFigures.when(chart.starts[$0], stepDays: chart.stepDays, today: journal.today) }
-                            )
-                            .vouched(data.coverage)
-                            .padding(.top, Space.m)
-                            VStack(spacing: Space.l) {
-                                ForEach(causes.areas.indices, id: \.self) { i in
-                                    let ink = ink.opacity(CausesOverTime.shade(i, of: causes.areas.count))
-                                    VStack(alignment: .leading, spacing: Space.xs) {
-                                        HStack(spacing: Space.xs) {
-                                            RoundedRectangle(cornerRadius: look.corner(2)).fill(ink).frame(width: 12, height: 12)
-                                            Text(TriggerShares.areaLabel(causes.areas[i])).type(TypeScale.rowTitle)
-                                            Spacer(minLength: Space.s)
-                                            Text(CausesOverTime.percent(causes.overall[i])).type(TypeScale.monoM, .muted)
+                            CardGroup("\(drawing.triggers.tagged) tagged \(drawing.triggers.tagged == 1 ? "entry" : "entries")") {
+                                CausesOverTime(
+                                    causes: causes, chart: chart, ink: ink,
+                                    when: { TrendsFigures.when(chart.starts[$0], stepDays: chart.stepDays, today: journal.today) }
+                                )
+                                .vouched(data.coverage)
+                                VStack(spacing: Space.l) {
+                                    ForEach(causes.areas.indices, id: \.self) { i in
+                                        let ink = ink.opacity(CausesOverTime.shade(i, of: causes.areas.count))
+                                        VStack(alignment: .leading, spacing: Space.xs) {
+                                            HStack(spacing: Space.xs) {
+                                                RoundedRectangle(cornerRadius: look.corner(2)).fill(ink).frame(width: 12, height: 12)
+                                                Text(TriggerShares.areaLabel(causes.areas[i])).type(TypeScale.rowTitle)
+                                                Spacer(minLength: Space.s)
+                                                Text(CausesOverTime.percent(causes.overall[i])).type(TypeScale.monoM, .muted)
+                                            }
+                                            ShareBar(share: causes.overall[i], ink: ink, height: Space.s)
                                         }
-                                        ShareBar(share: causes.overall[i], ink: ink, height: Space.s)
+                                        .accessibilityElement(children: .combine)
                                     }
-                                    .accessibilityElement(children: .combine)
                                 }
+                                .vouched(data.coverage)
+                                .padding(.top, Space.xl)
                             }
-                            .vouched(data.coverage)
-                            .padding(.top, Space.xl)
                         }
                     }
                 }
@@ -210,10 +211,9 @@ struct HistoryDayScreen: View {
                     }
                 }
                 let listed = entries.filter { habitID == nil || $0.viceID == habitID }
-                VStack(spacing: 0) {
-                    if entries.isEmpty {
-                        Text("Nothing logged.").type(TypeScale.bodyL, .muted).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, Space.m)
+                RowGroup(habitID.flatMap(journal.habit)?.name) {
+                    if listed.isEmpty {
+                        Text("Nothing logged.").type(TypeScale.cardRow, .muted).frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
                     }
                     ForEach(listed, id: \.id) { entry in
                         if let habit = journal.habit(entry.viceID) {
@@ -229,7 +229,6 @@ struct HistoryDayScreen: View {
                         navigator.show(.today)
                     }
                 }
-                .padding(.top, Space.xl)
             }
         }
         .task(id: [day.text, String(journal.wholeRevision), String(journal.urges.count)]) {

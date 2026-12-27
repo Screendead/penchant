@@ -176,30 +176,28 @@ private struct WeekPage: View {
                     if let urges = line.urges?.line { Text(urges).type(TypeScale.body, .muted).padding(.top, Space.m) }
                 }
                 if !others.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) { ForEach(others, id: \.habitID) { OtherHabitRow(line: $0) } }
-                        .padding(.top, Space.l)
+                    RowCard { ForEach(others, id: \.habitID) { OtherHabitRow(line: $0) } }.padding(.top, Space.xl)
                 }
                 if !card.busiest.isEmpty {
-                    SectionHeading("Busiest hours").padding(.top, Space.xl)
-                    VStack(alignment: .leading, spacing: 0) {
-                        let most = Double(card.busiest.map(\.entries).max() ?? 1)
+                    let most = Double(card.busiest.map(\.entries).max() ?? 1)
+                    RowGroup("Busiest hours") {
                         ForEach(card.busiest, id: \.hour) { h in
                             WeekFigureRow(
                                 WeekWords.hour(h.hour), h.entries == 1 ? "1 entry" : "\(h.entries) entries", share: Double(h.entries) / most)
                         }
                     }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    if let said = words?.paragraph {
-                        Text(said).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, Space.l).transition(.opacity)
-                    }
+                if let said = words?.paragraph {
+                    Pane { Text(said).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true) }
+                        .padding(.top, Space.xl).transition(.opacity)
+                }
+                RowCard {
                     if hasTriggers { LinkRow("What was going on") { open(.triggers) } }
                     if !card.moods.isEmpty { LinkRow("Mood", value: WeekWords.moodLead(card.moods)) { open(.mood) } }
                 }
-                .padding(.top, Space.l)
-                .changes(on: words)
+                .padding(.top, Space.xl)
             }
+            .changes(on: words)
         }
     }
 }

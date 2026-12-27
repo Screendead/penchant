@@ -132,6 +132,8 @@ struct LetterFlow: View {
                         LazyVStack(alignment: .leading, spacing: Space.l) {
                             ForEach(notes.indices, id: \.self) { SentNoteRow(note: notes[$0]) }
                         }
+                        .padding(Space.l)
+                        .card(.pane)
                     }
                 }
             }

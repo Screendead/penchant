@@ -71,7 +71,7 @@ struct CallItGuessPage: View {
                 leave: close, done: { practising = false })
         } else {
             CallItGuess(
-                subject: subject, week: open, initial: range, made: made != nil, mark: mark, page: page, of: of, back: back, close: close,
+                subject: subject, week: open, initial: range, made: made != nil, ready: days != nil, mark: mark, page: page, of: of, back: back, close: close,
                 practise: days != nil && patterns.calls.isEmpty ? { practising = true } : nil,
                 next: next, shownHeld: shownHeld
             )
@@ -84,6 +84,8 @@ private struct CallItGuess: View {
     let subject: CallSubject
     let week: DayKey
     let made: Bool
+    /// The weeks the range starts from are read; until then it can still move under the finger.
+    let ready: Bool
     let mark: Double
     let page: Int
     let of: Int
@@ -97,11 +99,12 @@ private struct CallItGuess: View {
     @Environment(JournalModel.self) private var journal
     @Environment(PatternsModel.self) private var patterns
 
-    init(subject: CallSubject, week: DayKey, initial: CallRange, made: Bool, mark: Double, page: Int, of: Int, back: @escaping () -> Void,
+    init(subject: CallSubject, week: DayKey, initial: CallRange, made: Bool, ready: Bool, mark: Double, page: Int, of: Int, back: @escaping () -> Void,
          close: FlowAction, practise: (() -> Void)?, next: @escaping () -> Void, shownHeld: RangeLine.Held?) {
         self.subject = subject
         self.week = week
         self.made = made
+        self.ready = ready
         self.mark = mark
         self.page = page
         self.of = of
@@ -116,7 +119,7 @@ private struct CallItGuess: View {
     var body: some View {
         FlowPage(
             subject.question, eyebrow: "Call it · this week", page: page, of: of, back: back, leave: close,
-            primary: FlowAction("Call it", enabled: !saving, action: save),
+            primary: FlowAction("Call it", enabled: ready && !saving, action: save),
             secondary: FlowAction(made ? "Leave it as it is" : "Skip", enabled: !saving, action: next)
         ) {
             VStack(spacing: Space.xl) {
