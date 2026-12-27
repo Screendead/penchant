@@ -119,6 +119,8 @@ struct Shell: View {
     @Environment(SettingsModel.self) private var settings
     @Environment(\.notifier) private var notifier
     @Environment(\.look) private var look
+    /// Set in a render, which would catch a page mid-change.
+    @Environment(\.ambientTime) private var fixed
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -149,8 +151,9 @@ struct Shell: View {
             }
         }
         .animation(look.change(), value: navigator.coach != nil)
-        .onAppear { navigator.leaving = { Leaving.shared.take($0, look: look) } }
-        .onChange(of: LookKey(look)) { navigator.leaving = { Leaving.shared.take($0, look: look) } }
+        .onChange(of: LookKey(look), initial: true) {
+            navigator.leaving = fixed == nil ? { [look] in Leaving.shared.take($0, look: look) } : nil
+        }
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }

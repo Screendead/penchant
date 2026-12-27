@@ -115,7 +115,7 @@ public enum TerminalArt {
     }
 
     @MainActor public static func card(_ card: SkinCard, look: Look) -> AnyView? {
-        AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.monoS)))
+        AnyView(TermPane(pressed: false, bright: card == .needCard, caption: card == .tile ? nil : look.font(TypeScale.dialTime)))
     }
 
     @MainActor public static func tallCard() -> AnyView {
