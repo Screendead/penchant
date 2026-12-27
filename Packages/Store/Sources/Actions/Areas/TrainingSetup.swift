@@ -7,11 +7,11 @@ extension ActionArea {
     static var training: ActionArea {
         ActionArea(
             actions: [
-                TrainingSetProfile.self, TrainingSetLoads.self, CoachSetRunsPlan.self, CoachShareTaps.self, IntakeAnswerSave.self,
-                IntakeMarkStale.self, IntakeCopyOnce.self,
+                TrainingSetProfile.self, TrainingSetLoads.self, TrainingSaveRack.self, CoachSetRunsPlan.self, CoachShareTaps.self,
+                IntakeAnswerSave.self, IntakeMarkStale.self, IntakeCopyOnce.self,
             ],
             what: [
-                (TrainingSetProfile.id, "A change to your training"), (TrainingSetLoads.id, "A change to your weights"),
+                (TrainingSetProfile.id, "A change to your training"), (TrainingSaveRack.id, "A set of weights"), (TrainingSetLoads.id, "A change to your weights"),
                 (CoachSetRunsPlan.id, "A change to who runs your plan"), (CoachShareTaps.id, "What your coach sees"), (IntakeAnswerSave.id, "An answer"),
                 (IntakeMarkStale.id, "A question to ask again"), (IntakeCopyOnce.id, "Your answers"),
             ])
@@ -33,6 +33,10 @@ public enum TrainingSetProfile: Action {
         public var birthYear: Int64?
         /// Only when making the profile; afterwards `training.setStartWeek` moves it.
         public var startWeek: Int64?
+        /// Loads are shown in pounds.
+        public var pounds: Bool?
+        /// Sessions remind.
+        public var notify: Bool?
         public init(
             weekdays: [Int64]? = nil, trainAtMinute: Int64? = nil, equipment: [Equipment]? = nil,
             cardio: CardioActivity? = nil, birthYear: Int64? = nil, startWeek: Int64? = nil
@@ -57,6 +61,7 @@ public enum TrainingSetProfile: Action {
             ("cardio", .string(values: CardioActivity.allCases.map(\.rawValue))),
             ("birthYear", .integer(minimum: 1900, maximum: 2100, refusal: .amount)),
             ("startWeek", .integer(minimum: 1, maximum: TrainingProfile.programmeWeeks, refusal: .shape)),
+            ("pounds", .boolean), ("notify", .boolean),
         ], required: [])
     public static let codes: [RefusalCode] = [.shape, .amount, .locked]
 
@@ -81,6 +86,8 @@ public enum TrainingSetProfile: Action {
             if let e = i.equipment { p.equipment = Equipment.allCases.filter { e.contains($0.rawValue) } }
             if let c = i.cardio.flatMap(CardioActivity.init(rawValue:)) { p.cardio = c }
             if let b = i.birthYear { p.birthYear = b }
+            if let lb = i.pounds { p.liftsInPounds = lb }
+            if let n = i.notify { p.notify = n }
             let write = try Writes.updateRecord(.trainingProfiles, id: ctx.person, content: content(p), sealer: sealer)
             return Change(writes: [write], refs: [ref], undo: [.restoreRecord(old, exists: true)])
         }
@@ -235,6 +242,97 @@ public enum TrainingSetLoads: Action {
         default: TrainingWords.common(code)
         }
     }
+}
+
+/// `training.saveRack`: one implement as its page sets it: a list of weights, with the range an adjustable one was given as,
+/// or a handle and its plates (`lib/train/loads.dart` `Rack.toJson`). No rack takes the implement away.
+public enum TrainingSaveRack: Action {
+    public struct Rack: Codable, Sendable, Equatable {
+        public struct Plates: Codable, Sendable, Equatable {
+            public var kg: Double
+            public var count: Int64
+            public init(kg: Double, count: Int64) { (self.kg, self.count) = (kg, count) }
+        }
+        /// How many of the implement: 1 or 2.
+        public var count: Int64
+        public var weights: [Double]?
+        /// Lightest, heaviest and step.
+        public var range: [Double]?
+        public var handle: Double?
+        public var plates: [Plates]?
+
+        public init(count: Int64, weights: [Double]? = nil, range: [Double]? = nil, handle: Double? = nil, plates: [Plates]? = nil) {
+            self.count = count
+            self.weights = weights
+            self.range = range
+            self.handle = handle
+            self.plates = plates
+        }
+
+        public var json: JSONObject {
+            let kg = { (v: Double) in JSONValue.double((v * 100).rounded() / 100) }
+            if let handle {
+                return JSONObject([
+                    "t": .string("plates"), "n": .int(count), "h": kg(handle),
+                    "p": .array((plates ?? []).map { .array([kg($0.kg), .int($0.count)]) }),
+                ])
+            }
+            var o = TrainingSetLoads.rack(weights ?? [], count: count)?.object ?? JSONObject()
+            if let range, range.count == 3 { o["r"] = .array(range.map(kg)) }
+            return o
+        }
+    }
+
+    public struct Input: Codable, Sendable, Equatable {
+        /// `db` or `kb`.
+        public var implement: String
+        public var rack: Rack?
+        public init(implement: String, rack: Rack?) { (self.implement, self.rack) = (implement, rack) }
+    }
+
+    public static let id = ActionID("training.saveRack")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("training.settings")]
+    private static let kg = Schema.number(maximum: TrainingSetLoads.maxKg, refusal: .amount)
+    public static let schema = Schema.object(
+        properties: [
+            ("implement", .string(values: ["db", "kb"])),
+            (
+                "rack",
+                .object(
+                    properties: [
+                        ("count", .integer(minimum: 1, maximum: 2)), ("weights", TrainingSetLoads.weights),
+                        ("range", .array(items: kg, maxItems: 3)), ("handle", kg),
+                        (
+                            "plates",
+                            .array(
+                                items: .object(
+                                    properties: [("kg", kg), ("count", .integer(minimum: 1, maximum: 40))], required: ["kg", "count"]),
+                                maxItems: 24)
+                        ),
+                    ], required: ["count"])
+            ),
+        ], required: ["implement"])
+    public static let codes: [RefusalCode] = [.shape, .amount, .gone, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await TrainingSetLoads.check(.init(), in: journal, ctx: ctx)
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
+        guard let old = try await journal.record(.trainingProfiles, id: ctx.person), let stored = old.opened,
+            var p = TrainingProfile.read(stored, zone: ctx.timeZone)
+        else { throw WriteRefusal.badShape }
+        var kit = p.kit ?? JSONObject()
+        kit[i.implement] = i.rack.map { .object($0.json) }
+        p.kit = kit.isEmpty ? nil : kit
+        let write = try Writes.updateRecord(.trainingProfiles, id: ctx.person, content: TrainingSetProfile.content(p), sealer: sealer)
+        return Change(
+            writes: [write], refs: [RecordRef(.trainingProfiles, ctx.person)], undo: [.restoreRecord(old, exists: true)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Weights saved." }
+    public static func words(_ code: RefusalCode) -> String? { TrainingSetLoads.words(code) }
 }
 
 /// The words a store refusal maps to, for the codes an action does not word itself.

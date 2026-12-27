@@ -93,9 +93,8 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         let content = UNMutableNotificationContent()
         content.title = n.title
         content.body = n.body
-        // Nothing makes a sound (`today-and-needs.md` section 6) but a step changing in a session: the phone is in a
-        // pocket, and the person's own chime switch says whether to.
-        content.sound = n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
+        // Only a session makes a sound: as it is due, and at each of its steps while the person's chime switch is on.
+        content.sound = n.kind == .sessionDue || n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
         content.interruptionLevel = .active
         content.categoryIdentifier = n.kind.rawValue
         // The Watch keeps this thread quiet while it taps the steps itself (`WatchAppDelegate`).

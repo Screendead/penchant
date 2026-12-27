@@ -216,9 +216,39 @@ struct WeightFlow: View {
     }
 }
 
+/// What the plan has for now, above a workout of their own: today's sessions, one owed and a movement snack.
+private struct PlannedWorkouts: View {
+    let mark: (String) -> Void
+    @Environment(JournalModel.self) private var journal
+    @Environment(SessionHost.self) private var host
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        if host.run == nil, journal.trainingProfile != nil {
+            ForEach(journal.scheduled(count: 1), id: \.plan.key) { s in
+                ChoiceRow("Start \(s.plan.title)", detail: "\(journal.timeWords(s.at)) \u{00B7} \(s.plan.minutes) min") {
+                    host.prepare(s)
+                    navigator.start(.player)
+                }
+                if let ref = s.ref { ChoiceRow("Mark \(s.plan.title) done") { mark(ref) } }
+            }
+            if let ref = journal.owedFirst, let owed = journal.closedSession(ref) {
+                ChoiceRow("Make up \(owed.plan.title)", detail: "Owed from \(journal.dayWords(owed.day))") {
+                    navigator.start(.plannedSession(ref: ref))
+                }
+            }
+            ChoiceRow("Movement snack", detail: "Two-minute walk") {
+                host.prepare(snackSession(), ref: nil)
+                navigator.start(.player)
+            }
+            GroupLabel("Something else").padding(.top, Space.m)
+        }
+    }
+}
+
 /// A workout by hand: type, start and minutes, then distance and effort (`WorkoutLog`), then what will be logged.
 struct WorkoutFlow: View {
-    enum Step: Hashable { case kind, when, distance, effort, confirm }
+    enum Step: Hashable { case kind, when, distance, effort, confirm, mark(String) }
 
     static let efforts = EffortWord.allCases.map { (words: $0.rawValue.capitalizedFirst, borg: Int64($0.borg)) }
 
@@ -255,6 +285,7 @@ struct WorkoutFlow: View {
             case .distance: distancePage
             case .effort: effortPage
             case .confirm: confirmPage
+            case .mark(let ref): PlannedSessionFlow(ref: ref, at: .done)
             }
         }
     }
@@ -262,6 +293,7 @@ struct WorkoutFlow: View {
     private var kindPage: some View {
         FlowPage("What did you do?", page: 0, of: 4, leave: leave) {
             VStack(spacing: ChoiceRow.gap) {
+                PlannedWorkouts { step = .mark($0) }
                 ForEach(WorkoutLog.kinds, id: \.self) { k in
                     ChoiceRow(k == "other" ? "Other" : WorkoutLog.title(k)) {
                         kind = k

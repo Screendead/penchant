@@ -100,6 +100,10 @@ public enum SessionFillHeart: Action {
         public var minutes: Int64
         public var avgBpm: Int64
         public var maxBpm: Int64
+        /// Minutes against each step's range, for a log that has none of its own.
+        public var below: Int64?
+        public var within: Int64?
+        public var above: Int64?
         public init(logID: String, minutes: Int64, avgBpm: Int64, maxBpm: Int64) {
             self.logID = logID
             self.minutes = minutes
@@ -115,6 +119,8 @@ public enum SessionFillHeart: Action {
         properties: [
             ("logID", SessionRules.logID), ("minutes", .integer(minimum: 0, maximum: 1440)),
             ("avgBpm", .integer(minimum: 0, maximum: 400)), ("maxBpm", .integer(minimum: 0, maximum: 400)),
+            ("below", .integer(minimum: 0, maximum: 600)), ("within", .integer(minimum: 0, maximum: 600)),
+            ("above", .integer(minimum: 0, maximum: 600)),
         ], required: ["logID", "minutes", "avgBpm", "maxBpm"])
     public static let codes: [RefusalCode] = [.shape, .already, .gone, .locked]
 
@@ -123,6 +129,9 @@ public enum SessionFillHeart: Action {
         heart.minutes = min(max(heart.minutes, Int(i.minutes)), 600)
         heart.avgBpm = Int(i.avgBpm)
         heart.maxBpm = max(heart.maxBpm, Int(i.maxBpm))
+        if heart.targeted == 0, let below = i.below, let within = i.within, let above = i.above {
+            (heart.below, heart.within, heart.above) = (Int(below), Int(within), Int(above))
+        }
         return SessionHeart.read(.object(heart.json))
     }
 
@@ -156,8 +165,8 @@ public enum SessionFillHeart: Action {
     }
 }
 
-/// `session.feedback`: how it went, straight after. "Nothing to report" saves `fine`, so the log has its word and
-/// the old app's debrief stops asking (`saidAnything`).
+/// `session.feedback`: what the person says about a session once it is over. What is given is kept over what the log had;
+/// `replaces`, from the page that shows every answer, makes the answers and the note exactly what is given.
 public enum SessionFeedbackSave: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var logID: String
@@ -167,6 +176,40 @@ public enum SessionFeedbackSave: Action {
         /// 1 (hated it) to 5 (loved it).
         public var enjoy: Int64?
         public var note: String?
+        /// The whole session's load: easy, right or hard. Hard eases the plan back a week.
+        public var load: String?
+        /// Where it hurt.
+        public var pain: [String]?
+        /// What got in the way.
+        public var blockers: [String]?
+        /// More, the same or less next time.
+        public var next: String?
+        /// How each exercise felt, by its index among the session's steps.
+        public var steps: [StepFelt]?
+        public var replaces: Bool?
+
+        public struct StepFelt: Codable, Sendable, Equatable {
+            public var step: Int64
+            public var feel: String
+            public init(step: Int64, feel: StepFeel) {
+                self.step = step
+                self.feel = feel.rawValue
+            }
+        }
+
+        /// Every answer of the page, as it stands.
+        public init(logID: String, all: SessionFeedback, note: String?) {
+            self.logID = logID
+            self.note = note
+            enjoy = all.enjoy.map(Int64.init)
+            load = all.load?.rawValue
+            pain = all.pain.map(\.rawValue)
+            blockers = all.blockers.map(\.rawValue)
+            next = all.next?.rawValue
+            steps = all.steps.map { StepFelt(step: Int64($0.step), feel: $0.feel) }
+            replaces = true
+        }
+
         public init(logID: String, felt: Felt? = nil, effort: Int64? = nil, enjoy: Int64? = nil, note: String? = nil) {
             self.logID = logID
             self.felt = felt?.rawValue
@@ -185,6 +228,18 @@ public enum SessionFeedbackSave: Action {
             ("effort", .integer(minimum: SessionLog.minEffort, maximum: SessionLog.maxEffort, refusal: .amount)),
             ("enjoy", .integer(minimum: 1, maximum: 5, refusal: .amount)),
             ("note", .string(minUTF16: 1, maxUTF16: 500)),
+            ("load", .string(values: LoadFeel.allCases.map(\.rawValue))),
+            ("pain", .array(items: .string(values: PainArea.allCases.map(\.rawValue)), maxItems: SessionFeedback.maxPain)),
+            ("blockers", .array(items: .string(values: Blocker.allCases.map(\.rawValue)), maxItems: SessionFeedback.maxBlockers)),
+            ("next", .string(values: NextWish.allCases.map(\.rawValue))),
+            (
+                "steps",
+                .array(
+                    items: .object(
+                        properties: [("step", .integer(minimum: 0, maximum: 19)), ("feel", .string(values: StepFeel.allCases.map(\.rawValue)))],
+                        required: ["step", "feel"]), maxItems: SessionFeedback.maxSteps)
+            ),
+            ("replaces", .boolean),
         ], required: ["logID"])
     public static let codes: [RefusalCode] = [.shape, .amount, .gone, .locked]
 
@@ -200,15 +255,22 @@ public enum SessionFeedbackSave: Action {
             throw WriteRefusal.badShape
         }
         var log = stored
-        let nothing = i.felt == nil && i.effort == nil && i.enjoy == nil && i.note == nil
-        log.feltAfter = nothing ? .fine : i.felt.flatMap(Felt.init(rawValue:)) ?? log.feltAfter
+        if let f = i.felt.flatMap(Felt.init(rawValue:)) { log.feltAfter = f }
         if let e = i.effort { log.effort = Int(e) }
-        if let n = i.note, !n.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { log.note = n }
-        if let e = i.enjoy {
-            var fb = log.feedback ?? SessionFeedback()
-            fb.enjoy = Int(e)
-            log.feedback = fb
+        let note = i.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if note?.isEmpty == false || i.replaces == true { log.note = note?.isEmpty == false ? note : nil }
+        var fb = i.replaces == true ? SessionFeedback() : log.feedback ?? SessionFeedback()
+        if let e = i.enjoy { fb.enjoy = Int(e) }
+        if let l = i.load.flatMap(LoadFeel.init(rawValue:)) { fb.load = l }
+        if let p = i.pain { fb.pain = p.compactMap(PainArea.init(rawValue:)) }
+        if let b = i.blockers { fb.blockers = b.compactMap(Blocker.init(rawValue:)) }
+        if let n = i.next.flatMap(NextWish.init(rawValue:)) { fb.next = n }
+        for s in i.steps ?? [] {
+            guard let feel = StepFeel(rawValue: s.feel) else { continue }
+            fb.steps.removeAll { $0.step == Int(s.step) }
+            fb.steps.append(StepFeedback(step: Int(s.step), feel: feel))
         }
+        log.feedback = fb.isEmpty ? nil : fb
         return try SessionRules.update(log, record: record, sealer: sealer)
     }
 

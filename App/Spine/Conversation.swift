@@ -292,8 +292,12 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
 
     /// How the coach's last message begins.
     var lastWords: String? {
-        guard let last = messages.last(where: { $0.from == .coach }) else { return nil }
-        let said = last.blocks.compactMap { block -> String? in
+        messages.last { $0.from == .coach }.flatMap(Self.words)
+    }
+
+    /// How a message begins.
+    static func words(of message: CoachMessage) -> String? {
+        let said = message.blocks.compactMap { block -> String? in
             // The receipt's own words name the week first, and the bar has no room to reach the grade.
             if block.did?.tool == CoachGradeWeek.id.rawValue, let grade = block.did?.input["grade"]?.string { return "Your week: \(grade)" }
             return switch block.kind {
@@ -378,6 +382,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             return
         }
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
+    }
+
+    /// Words for the coach alone, never read as something to log: the session player's quick replies.
+    func tellCoach(_ words: String) async {
+        await askClaude(append(.person, [CoachBlock(.text(words))]), ability: .talk)
     }
 
     /// The thread as it is shown. A card that asked for something first, or said a turn failed, is over once its

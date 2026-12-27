@@ -2409,6 +2409,13 @@
       "expect": "gone"
     },
     {
+      "name": "a rack with no training set up",
+      "tool": "training.saveRack",
+      "input": {"implement": "db", "rack": {"count": 2, "handle": 2, "plates": [{"kg": 2, "count": 4}]}},
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
       "name": "the coach runs the plan",
       "tool": "coach.setRunsPlan",
       "input": {

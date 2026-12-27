@@ -116,7 +116,7 @@ import XCTest
         host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
         let strength = try XCTUnwrap(journal.scheduled(count: 14).first { $0.plan.kind == .strength })
         try host.start(strength.plan, ref: SessionRef.parse(strength.ref.map(JSONValue.string)), from: .phone)
-        for _ in 0..<40 where host.run?.coachReachable != true { try? await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<40 where host.run?.coach == .closed { try? await Task.sleep(for: .milliseconds(50)) }
         for _ in 0..<20 where host.run?.phase != .waiting { host.apply(.next) }
         let set = try XCTUnwrap(host.run.flatMap { $0.draft($0.step) })
         let ahead = { host.run?.steps.filter { $0.kind == .set }.map { "\($0.block.name)" } ?? [] }
@@ -126,9 +126,10 @@ import XCTest
             for _ in 0..<3 where host.run?.breach == nil && host.run?.phase == .waiting {
                 host.apply(.setDone(SetLog(step: set.step, reps: 40, kg: set.kg)))
             }
+            host.apply(.keepNumber)
             let held = host.run?.breach
-            for _ in 0..<70 where host.run?.breach?.askUntil != nil && host.run?.breach?.restUntil == nil { try? await Task.sleep(for: .milliseconds(500)) }
-            return "   held: \(held.map { "\($0.breach.kind), asking \($0.askUntil != nil)" } ?? "no")\n   coach: \(host.coachSays ?? "nothing")\n   recorded: \(host.run?.breaches.map { "\($0.verdict) by \($0.by)" } ?? [])\n   plan changed: \(ahead() != was)"
+            for _ in 0..<70 where host.run?.breach?.asking == true { try? await Task.sleep(for: .milliseconds(500)) }
+            return "   held: \(held.map { "\($0.breach.kind), \($0.stage)" } ?? "no")\n   coach: \(host.run?.breach?.why ?? "nothing")\n   recorded: \(host.run?.breaches.map { "\($0.verdict) by \($0.by)" } ?? [])\n   plan changed: \(ahead() != was)"
         }
         await host.end(save: false)
 

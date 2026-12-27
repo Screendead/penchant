@@ -11,7 +11,24 @@ struct TodayTiles: View {
     @Environment(Navigator.self) private var navigator
     @Environment(ConversationModel.self) private var conversation: ConversationModel?
 
-    /// What the coach last said today: its line on the session, or the debrief after one.
+    @Environment(CoachCenter.self) private var coach: CoachCenter?
+
+    /// The day's last session once nothing is left to do: the coach on it, or that its debrief is waiting.
+    private func debrief(_ sessions: [TodaySession]) -> (line: String, logID: String)? {
+        let logs = sessions.compactMap { if case .logged(let log) = $0 { log } else { nil } }
+        guard let conversation, let coach, let log = logs.last, logs.count == sessions.count else { return nil }
+        if let said = SessionDebrief.message(log, conversation) {
+            return ConversationModel.words(of: said).map { ($0, log.id) }
+        }
+        guard journal.day == journal.today, SessionDebrief.said(log) else { return nil }
+        switch SessionDebrief.shared.stage(log, conversation, coach, now: journal.clock()) {
+        case .waiting: return ("Your coach is reading your session.", log.id)
+        case .ask, .failed: return ("Your debrief is waiting.", log.id)
+        case .none, .reply: return nil
+        }
+    }
+
+    /// What the coach last said today.
     private var coachLine: String? {
         guard let conversation, let last = conversation.messages.last(where: { $0.from == .coach }),
             journal.days.day(containing: last.at) == journal.today
@@ -31,8 +48,11 @@ struct TodayTiles: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(sessions.dropFirst().enumerated()), id: \.offset) { _, session in TodaySessionCard(session: session) }
-            if journal.chosen.contains(.training), journal.day == journal.today, let line = coachLine {
-                Button { navigator.openCoach() } label: {
+            let debrief = debrief(sessions)
+            if journal.chosen.contains(.training), let line = debrief?.line ?? (journal.day == journal.today ? coachLine : nil) {
+                Button {
+                    if let debrief { navigator.start(.sessionFeedback(logID: debrief.logID)) } else { navigator.openCoach() }
+                } label: {
                     HStack(alignment: .top, spacing: Space.s) {
                         VStack(alignment: .leading, spacing: Space.xxs) {
                             Text("Your coach").type(TypeScale.bodyS, .muted)
@@ -45,7 +65,7 @@ struct TodayTiles: View {
                 }
                 .buttonStyle(SkinPress(.card))
                 .accessibilityElement(children: .combine)
-                .accessibilityHint("Opens your coach")
+                .accessibilityHint(debrief == nil ? "Opens your coach" : "Opens your debrief")
             }
             if journal.day == journal.today, journal.partnerID != nil, let tonight = journal.tonight, !tonight.eaten { TonightTile(tonight: tonight) }
         }

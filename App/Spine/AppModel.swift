@@ -522,10 +522,13 @@ enum TrackArea: String, CaseIterable, Sendable {
         let link = services.watch
         sessionHost.attach(
             model, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier,
-            watchPresent: { await link.status().present })
+            watchStatus: { await link.status() })
         services.crash.setEnabled(settings.isOn(.crashReports))
         let health = services.health, files = model.healthFiles
         model.healthWorkouts = { since in await health.workouts(since: since, in: files) }
+        model.healthHeart = { from, to, seconds in await health.heart(from: from, to: to, every: seconds, in: files) }
+        SessionHeartFill.attach(model)
+        TrainingPrefs.attach(model, settings, defaults: defaults)
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed
         phase = .starting

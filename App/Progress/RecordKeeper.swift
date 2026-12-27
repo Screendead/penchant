@@ -33,7 +33,7 @@ import Store
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }
-        let gate = Once()
+        let gate = WaitGate()
         Task { @MainActor in
             await work.value
             gate.open()
@@ -89,9 +89,10 @@ import Store
         }
         let facts = logs.map { logFact($0, days: days, today: today) }
         let names = journal.variantNames(in: logs)
+        let km = await journal.workoutKm()
         let added = (try? await journal.runner.keepRecord(ctx: journal.context(via: .sheet)) { state in
             let report = recordReport(
-                state: state, logs: facts + creditFacts(state, days: days), now: now, days: days,
+                state: state, logs: facts + creditFacts(state, days: days), now: now, days: days, workoutKm: km,
                 nameOf: { variantWords($0, names) })
             return RecordKeeping.Found(
                 earned: report.newMedals.map { .init(id: $0.id, atMs: $0.atMs, detail: $0.detail) },
@@ -107,7 +108,8 @@ import Store
 }
 
 /// Opens once, for the first of two racing tasks.
-@MainActor private final class Once {
+/// Opened once, whichever of those it was given to comes first; `wait` returns then.
+@MainActor final class WaitGate {
     private var opened = false
     private var waiting: CheckedContinuation<Void, Never>?
 
