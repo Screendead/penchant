@@ -623,7 +623,7 @@ struct ProgressCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityHint("Opens Progress")
         .task { all = await journal.everySessionLog() }
     }
@@ -650,7 +650,7 @@ struct MedalCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(detail.map { "Medal: \(title), \($0)" } ?? "Medal: \(title)")

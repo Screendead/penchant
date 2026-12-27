@@ -180,19 +180,7 @@ private struct AreaFilter: View {
     }
 
     private func pill(_ words: String, on: Bool, action: @escaping () -> Void) -> some View {
-        let fill: Color = on ? look.palette.accent.color : look.palette.surface.color
-        let edge: Color = on ? look.palette.accent.color : look.palette.line.color
-        return Button(action: action) {
-            Text(words)
-                .type(TypeScale.label, on ? .onAccent : .text)
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: Sizes.hitTarget)
-                .background(fill, in: Capsule())
-                .overlay(Capsule().strokeBorder(edge, lineWidth: 1.5))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        ChoiceChip(words, on: on, action: action)
     }
 }
 

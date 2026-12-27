@@ -60,7 +60,7 @@ private struct PhotoPage: View {
                     AppIcon(.close).foregroundStyle(look.palette.text.color)
                         .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.glyph))
                 .accessibilityLabel("Close")
                 Spacer(minLength: 0)
                 if !journal.coachState.album.isEmpty { QuietButton("All photos", action: all) }

@@ -33,7 +33,7 @@ extension BenchRenders {
     static let names = [
         "settings", "settings-privacy", "settings-tracking-food", "settings-appearance", "kitchen", "kitchen-item", "kitchen-empty",
         "household", "children", "child", "foods", "weight-page", "when-you-eat", "habit-coffee", "habit-entries", "journal",
-        "journal-empty", "mood-history", "meal-week", "patterns", "look-back", "habit-edit",
+        "journal-empty", "mood-history", "meal-week", "patterns", "look-back", "habit-edit", "coach-coffees", "coach-undone", "coach-blocks-a", "reply-try",
     ]
 
     static func pages(of all: [RenderCase]) -> [RenderCase] {

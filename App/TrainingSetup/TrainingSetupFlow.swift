@@ -368,7 +368,7 @@ struct SetupWhenPage: View {
                                 .background(on ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
                                 .overlay(look.dot.strokeBorder(on ? look.palette.accent.color : look.palette.line.color, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SkinPress(.glyph))
                         .accessibilityLabel(day.2)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }

@@ -86,10 +86,10 @@ private struct StepPage: View {
             .padding(.bottom, Space.xs)
         }
         .ground()
-        .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
-            if run.worthSaving(at: journal.clock()) { Button("Save it") { finish(save: true) } }
-            Button("Discard it", role: .destructive) { finish(save: false) }
-        }
+        .asks(
+            "End the session?", isPresented: $ending,
+            (run.worthSaving(at: journal.clock()) ? [AskAnswer("Save it") { finish(save: true) }] : [])
+                + [AskAnswer("Discard it", danger: true) { finish(save: false) }])
     }
 
     // MARK: Top
@@ -118,7 +118,7 @@ private struct StepPage: View {
                 Text("End").type(TypeScale.label, .danger).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.glyph))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
@@ -128,7 +128,7 @@ private struct StepPage: View {
         Button(action: action) {
             AppIcon(glyph).frame(width: Sizes.hitTarget, height: Sizes.hitTarget).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .foregroundStyle(look.color(.text))
         .accessibilityLabel(says)
         .accessibilityIdentifier(id)
@@ -219,7 +219,7 @@ private struct StepPage: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityHint("Change the reps or the weight")
             .accessibilityIdentifier("player.figures")
             VStack(spacing: 0) {
@@ -532,7 +532,7 @@ struct RunningSessionBar: View {
                     .card(.tile)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityIdentifier("session.running")
             .accessibilityHint("Opens the session")
         }

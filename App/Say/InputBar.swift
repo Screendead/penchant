@@ -63,7 +63,7 @@ struct InputBar: View {
 
     private var field: some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.input))
-        return TextField(listening ? "Listening" : "Ask or tell your coach", text: $text)
+        return TextField("Ask or tell your coach", text: $text, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color))
             .font(look.font(TypeScale.bodyL))
             .focused($typing)
             .submitLabel(.send)

@@ -48,7 +48,7 @@ struct TrainingHero: View {
         VStack(alignment: .leading, spacing: 0) {
             if let run = host.run, !run.finished {
                 figure(run.current.map { Fig.id(for: $0.block) } ?? Fig.id(for: run.plan))
-                Text("Now").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
+                SectionHeading("Now").padding(.top, Space.l)
                 title(run.plan.title)
                 PrimaryButton("Open") { navigator.start(.player) }.padding(.top, Space.xl)
             } else if journal.trainingProfile == nil {
@@ -57,7 +57,7 @@ struct TrainingHero: View {
                 PrimaryButton("Set up training") { navigator.start(.trainingSetup) }.padding(.top, Space.xl)
             } else if let next, onToday {
                 figure(Fig.id(for: next.plan))
-                Text("Today, \(journal.timeWords(next.at))").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                SectionHeading("Today, \(journal.timeWords(next.at))")
                     .padding(.top, Space.l)
                 opening(next) { title("\(next.plan.title), \(next.plan.minutes) min") }
                 if let eased = journal.eased(next) { Text(eased).type(TypeScale.body, .muted).padding(.top, Space.xs) }
@@ -71,7 +71,7 @@ struct TrainingHero: View {
             } else {
                 let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
                 figure("hammock")
-                Text("Today").type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
+                SectionHeading("Today").padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
                 if let next {
                     opening(next) { Text("Next: \(next.plan.title), \(when(next))").type(TypeScale.bodyL, .muted) }
@@ -102,7 +102,7 @@ struct TrainingHero: View {
             .frame(minHeight: Sizes.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.linkRow))
     }
 
     private func title(_ words: String) -> some View {
@@ -197,7 +197,7 @@ struct WeekStrip: View {
             .padding(Space.m)
             .card(.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("This week. " + days.map(\.words).joined(separator: "; "))
         .accessibilityHint("Opens the plan")
@@ -248,7 +248,7 @@ struct WeekMinutes: View {
             .padding(Space.m)
             .card(.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "Progress, \(journal.minutesWords(weeks.last ?? 0)) this week, \(journal.minutesWords(weeks.dropLast().last ?? 0)) last week")
@@ -284,7 +284,7 @@ struct SectionHead: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+            SectionHeading(title)
             Spacer(minLength: Space.s)
             if let value { Text(value).type(TypeScale.body, .muted) }
             Chevron()
@@ -344,7 +344,7 @@ struct ChangedToday: View {
         if !changes.isEmpty {
             let state = journal.coachState
             VStack(alignment: .leading, spacing: 0) {
-                Text("Changed today").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                SectionHeading("Changed today")
                     .padding(.bottom, Space.s)
                 ForEach(changes, id: \.id) { token in
                     AdaptiveRow(spacing: Space.s) {

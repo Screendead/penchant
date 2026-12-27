@@ -66,9 +66,7 @@ public struct FlowPage<Content: View>: View {
                         VStack(alignment: centered ? .center : .leading, spacing: 0) {
                             if centered { Spacer(minLength: Space.xxxl) }
                             if let eyebrow {
-                                Text(eyebrow)
-                                    .type(TrainType.eyebrow, .muted)
-                                    .textCase(.uppercase)
+                                Eyebrow(words: eyebrow)
                                     .multilineTextAlignment(centered ? .center : .leading)
                                     .padding(.bottom, Space.s)
                             }

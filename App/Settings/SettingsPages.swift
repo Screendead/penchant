@@ -81,7 +81,7 @@ private struct ThemeWindowFace: View {
             .overlay { shape.strokeBorder(chosen ? look.palette.accent.color : look.palette.outline.color, lineWidth: chosen ? 3 : 1) }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)

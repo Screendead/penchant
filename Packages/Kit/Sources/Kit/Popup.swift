@@ -87,6 +87,10 @@ extension View {
 
     /// Asks before something that cannot be undone. Always offers Cancel.
     public func asks(_ title: String, isPresented: Binding<Bool>, _ answers: AskAnswer...) -> some View {
+        asks(title, isPresented: isPresented, answers)
+    }
+
+    public func asks(_ title: String, isPresented: Binding<Bool>, _ answers: [AskAnswer]) -> some View {
         popup(isPresented: isPresented) {
             VStack(spacing: Space.s) {
                 Text(title).type(TypeScale.displayL).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

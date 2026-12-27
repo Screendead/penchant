@@ -86,7 +86,7 @@ struct PhotoTile: View {
                 .overlay(shape.strokeBorder(chosen ? look.palette.accent.color : look.palette.line.color, lineWidth: chosen ? 3 : 1))
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         // Not disabled, which would fade its words.
         .allowsHitTesting(state != .gone || tap != nil)
         .accessibilityLabel(state.flatMap(KeptPhoto.words) ?? says)

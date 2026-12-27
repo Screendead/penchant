@@ -161,7 +161,7 @@ struct ConversationScreen: View {
         guard look.skin.session, let i = shown.firstIndex(where: { $0.id == message.id }) else { return nil }
         let day = journal.days.day(containing: message.at)
         guard i == 0 || journal.days.day(containing: shown[i - 1].at) != day else { return nil }
-        return journal.nearDayWords(day)
+        return journal.nearDayWords(day).capitalizedFirst
     }
 
     private struct Turn: Equatable {

@@ -23,6 +23,20 @@ public struct SectionHeading: View {
     }
 }
 
+/// The short context line over a page's title, in capitals or in the theme's own setting of a heading.
+struct Eyebrow: View {
+    let words: String
+    @Environment(\.look) private var look
+
+    var body: some View {
+        if let own = look.skin.heading(words, closes: true) {
+            own.font(look.font(TypeScale.section)).accessibilityLabel(words)
+        } else {
+            Text(words).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+        }
+    }
+}
+
 extension EnvironmentValues {
     /// How far a card holds its rows in from its edges; 0 for a row on the page itself, which draws its own hairline.
     @Entry var rowInset: CGFloat = 0

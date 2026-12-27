@@ -372,7 +372,7 @@ struct AimCard: View {
             } label: {
                 ProteinRangeBar(day: ProteinDay(food: journal.foodDay(journal.today), aim: aim)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityHint("Goals")
         }
     }

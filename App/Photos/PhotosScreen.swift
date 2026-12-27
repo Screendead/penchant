@@ -100,7 +100,7 @@ struct BodyPhotosScreen: View {
                     .overlay(shape.strokeBorder(look.palette.line.color, lineWidth: 1))
                     .contentShape(shape)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityLabel("Photo from \(day)")
             if !chooses {
                 Text(day).type(TypeScale.label)
@@ -113,7 +113,7 @@ struct BodyPhotosScreen: View {
                         .background(side == i ? look.palette.accent.color : .clear, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.glyph))
                 .accessibilityHint("Changes the photo on the \(i == 0 ? "left" : "right")")
                 .accessibilityAddTraits(side == i ? .isSelected : [])
             }

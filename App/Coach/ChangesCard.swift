@@ -174,7 +174,7 @@ private struct ChangeRowView: View {
 
     private func said(_ words: ChangeRow.Words) -> some View {
         HStack(spacing: Space.m) {
-            StatusMark(.ok) { ChangeMarkView(mark: ChangeMark(row.did, journal)) }
+            StatusMark(row.isUndone ? .warn : .ok) { ChangeMarkView(mark: ChangeMark(row.did, journal)) }
             VStack(alignment: .leading, spacing: 0) {
                 // A swap too long for one line breaks after its arrow.
                 ViewThatFits(in: .horizontal) {
