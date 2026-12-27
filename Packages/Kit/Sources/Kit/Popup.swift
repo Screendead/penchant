@@ -53,6 +53,7 @@ struct Popup<Card: View>: ViewModifier {
                 .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
             }
         }
+        .skinVeil()
         .environment(\.look, look)
         .foregroundStyle(look.palette.text.color)
         .tint(look.palette.accent.color)
