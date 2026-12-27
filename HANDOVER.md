@@ -54,7 +54,7 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
     he likes best in the new app: keep them.
 - **Under way**, on branch `like-the-old-app` and one branch an area cut from it (`parity-coach`, `parity-look`,
   `parity-training`, `parity-today`; food, looking back and the rest of Settings follow). The cloud lead leaves all of it alone.
-- Jack's iPhone has the Flutter app since 00:28 on 2026-12-27, 0.2.0 (3392) since 20:17: the Swift app's waiting notifications
+- Jack's iPhone has the Flutter app since 00:28 on 2026-12-27, 0.2.0 (3394) since 20:44: the Swift app's waiting notifications
   had stopped it setting its own training, check-in and weigh-in reminders, so it now clears them at launch (#861 on `master`).
   That holds for every phone that goes back. The Flutter app stays frozen but for one thing he asked for meanwhile ("yes please
   put the new app's workout figurines in the old app too", 2026-12-27): it draws the workout figures as this app does, with the
