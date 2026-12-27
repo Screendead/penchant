@@ -79,24 +79,24 @@ struct HabitEntriesScreen: View {
                     .accessibilityAddTraits(.isHeader)
                     ForEach(groups[d] ?? [], id: \.id) { entry in
                         SwipeToDelete { Task { await remove(entry) } } content: {
-                            VStack(alignment: .leading, spacing: 0) {
-                                LinkRow(
-                                    journal.amountWords(journal.amount(of: entry), of: habit),
-                                    lead: journal.timeWords(entry.createdAt.date), value: journal.pending.contains(entry.id) && journal.offline ? "Not yet synced" : nil
-                                ) {
-                                    opened = entry.id
-                                    navigator.start(.entryEdit(id: entry.id))
-                                }
-                                if !entry.content.triggers.isEmpty {
-                                    Text(entry.content.triggers.map(TriggerTree.short).joined(separator: ", ")).type(TypeScale.bodyS, .muted)
-                                        .padding(.bottom, Space.xs)
-                                }
+                            LinkRow(
+                                journal.amountWords(journal.amount(of: entry), of: habit), lead: journal.timeWords(entry.createdAt.date),
+                                value: said(entry)
+                            ) {
+                                opened = entry.id
+                                navigator.start(.entryEdit(id: entry.id))
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    /// Its tags, and whether it still waits for a connection.
+    private func said(_ entry: Entry) -> String? {
+        let words = entry.content.triggers.map(TriggerTree.short) + (journal.pending.contains(entry.id) && journal.offline ? ["Not yet synced"] : [])
+        return words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
     private func day(_ entry: Entry) -> DayKey { journal.days.day(containing: entry.createdAt.date) }
