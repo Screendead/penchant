@@ -1,4 +1,5 @@
 import Engine
+import Kit
 import Store
 import SwiftUI
 
@@ -8,7 +9,11 @@ enum PlayerRenders {
             state("player-move", .strength) { run, t in pass(&run, t + 40) },
             state("player-set", .strength) { run, t in toSet(&run, t) },
             state("player-second-set", .strength) { run, t in secondSet(&run, t) },
-            state("player-figures", .strength, page: .figures) { run, t in toSet(&run, t) },
+            state("player-sets", .strength, page: .sets) { run, t in
+                let at = toSet(&run, t)
+                run.apply(.setDone(run.draft(run.step)!), at: at + 30)
+                return at + 48
+            },
             state("player-how", .strength, page: .how) { run, t in toSet(&run, t) },
             state("player-rest", .strength) { run, t in
                 let at = toSet(&run, t)
@@ -22,7 +27,7 @@ enum PlayerRenders {
             },
             state("player-heart", .intervals) { run, t in beat(&run, from: t, to: t + 520, bpm: 152) },
             state("player-breach", .intervals) { run, t in
-                run.coachReachable = true
+                run.coach = .open
                 var at = beat(&run, from: t, to: t + 420, bpm: 122)
                 while run.breach == nil, !run.finished { at = beat(&run, from: at, to: at + 5, bpm: 184) }
                 return at + 4
@@ -44,7 +49,7 @@ enum PlayerRenders {
         ]
         return states.flatMap { $0 } + [
             RenderCase("player-none", seed: .switchBuild) { _ in PlayerScreen() },
-            RenderCase("player-feedback", seed: .switchBuild) { _ in SessionFeedbackFlow(logID: "s-1") },
+            RenderCase("player-feedback", seed: .switchBuild, prepare: ProgressRenders.seed) { _ in SessionFeedbackFlow(logID: "seed-session-14") },
             RenderCase("player-morning", seed: .switchBuild) { _ in MorningCheckFlow(logID: "s-1") },
             RenderCase("player-lock", seed: .switchBuild, size: CGSize(width: 360, height: 160)) { _ in
                 SessionActivityView(
@@ -62,20 +67,33 @@ enum PlayerRenders {
     ) -> [RenderCase] {
         [
             RenderCase(name, seed: .switchBuild, prepare: { hold($0, kind, drive) }) { _ in
-                PlayerScreen(page: page).environment(host)
+                screen(page)
             },
             RenderCase("\(name)-neon", seed: .switchBuild, theme: .neon, time: 0.6, prepare: { hold($0, kind, drive) }) { _ in
-                PlayerScreen(page: page).environment(host)
+                screen(page)
             },
             RenderCase(
                 "\(name)-terminal", seed: .switchBuild, theme: .terminal, time: 0.6, prepare: { hold($0, kind, drive) }) { _ in
-                PlayerScreen(page: page).environment(host)
+                screen(page)
             },
         ]
     }
 
+    @MainActor @ViewBuilder private static func screen(_ page: PlayerScreen.Page) -> some View {
+        if host.run?.finished == true { Landed().environment(host) } else { PlayerScreen(page: page).environment(host) }
+    }
+
     /// The render run's own host; the app's is empty in previews.
     @MainActor static let host = SessionHost()
+
+    /// The page as it lands, its motion over.
+    private struct Landed: View {
+        @Environment(\.look) private var look
+        var body: some View {
+            SessionDone(run: PlayerRenders.host.run!, state: .saved, finish: { _ in }, next: {})
+                .environment(\.look, Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: true))
+        }
+    }
 
     @MainActor private static func hold(_ journal: JournalModel, _ kind: SessionKind, _ drive: (inout SessionRun, Date) -> Date) {
         host.hold(run(kind, endingAt: journal.clock(), drive), recorder: .watch)

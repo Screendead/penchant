@@ -23,6 +23,9 @@ public struct PlayerStep: Equatable, Sendable {
     public var boundsKind: StepKind = .easy
     public var cardio = true
 
+    /// Its place in a session, whichever plan it was made from.
+    var order: [Int] { [part, round, slot, set ?? 1, side ?? 1, kind == .rest ? 1 : 0] }
+
     public var recordable: Bool { stepIndex != nil && (kind == .set || (kind == .timed && set != nil)) }
     /// The index a breach, a timeline mark and the coach name.
     public var specStep: Int { stepIndex ?? min(max(slot, 0), 19) }

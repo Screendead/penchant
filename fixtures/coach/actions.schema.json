@@ -4020,6 +4020,53 @@
             "type": "string",
             "x-minUtf16": 1,
             "x-maxUtf16": 500
+          },
+          "load": {
+            "type": "string",
+            "enum": ["easy","right","hard"]
+          },
+          "pain": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["neck","shoulder","elbow","wrist","upperBack","lowerBack","hip","knee","ankle","foot"]
+            },
+            "maxItems": 6
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["time","energy","sleep","stress","kit","space","motivation","soreness","illness","weather"]
+            },
+            "maxItems": 6
+          },
+          "next": {
+            "type": "string",
+            "enum": ["more","same","less"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19
+                },
+                "feel": {
+                  "type": "string",
+                  "enum": ["easy","right","hard","pain"]
+                }
+              },
+              "required": ["step","feel"],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          },
+          "replaces": {
+            "type": "boolean"
           }
         },
         "required": ["logID"],
@@ -4376,6 +4423,79 @@
         "additionalProperties": false
       }
     },
+    "training.saveRack": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "implement": {
+            "type": "string",
+            "enum": ["db","kb"]
+          },
+          "rack": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 40,
+                "x-refusal": "amount"
+              },
+              "range": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 3
+              },
+              "handle": {
+                "type": "number",
+                "maximum": 200.0,
+                "x-refusal": "amount"
+              },
+              "plates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kg": {
+                      "type": "number",
+                      "maximum": 200.0,
+                      "x-refusal": "amount"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 40
+                    }
+                  },
+                  "required": ["kg","count"],
+                  "additionalProperties": false
+                },
+                "maxItems": 24
+              }
+            },
+            "required": ["count"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["implement"],
+        "additionalProperties": false
+      }
+    },
     "training.setLoads": {
       "policy": "now",
       "refusals": ["amount","gone","locked","shape"],
@@ -4457,6 +4577,12 @@
             "minimum": 1,
             "maximum": 16,
             "x-refusal": "shape"
+          },
+          "pounds": {
+            "type": "boolean"
+          },
+          "notify": {
+            "type": "boolean"
           }
         },
         "required": [],

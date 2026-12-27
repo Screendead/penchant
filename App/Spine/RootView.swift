@@ -152,6 +152,7 @@ struct Shell: View {
             }
         }
         .animation(look.change(), value: navigator.coach != nil)
+        .modifier(OpensForTheWrist())
         .onChange(of: LookKey(look), initial: true) {
             navigator.leaving = fixed == nil ? { [look] in Leaving.shared.take($0, look: look) } : nil
         }
@@ -280,6 +281,9 @@ extension Route {
         case .settingsScreenTime: ScreenTimeSettingsScreen()
         case .trainingPlan: PlanScreen()
         case .trainingProgress: ProgressScreen()
+        case .lifts: LiftsScreen()
+        case .lift(let variant): LiftScreen(variant: variant)
+        case .medals: RecordScreen()
         case .trainingSettings: TrainingSettingsScreen()
         case .trainingAbout: AboutYouScreen()
         case .sessionLog(let id): SessionLogScreen(logID: id)
@@ -355,12 +359,12 @@ extension FlowRoute {
         case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
-        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)
+        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref).environment(\.bareWords, true)
         case .player: PlayerScreen()
-        case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
+        case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID).environment(\.bareWords, true)
         case .morningCheck(let logID): MorningCheckFlow(logID: logID)
         case .screenTimeSetup: ScreenTimeSetupFlow()
-        case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
+        case .plannedSession(let ref): PlannedSessionFlow(ref: ref).environment(\.bareWords, true)
         case .addSession: AddSessionFlow()
         case .planDay(let id): PlanDayFlow(id: id)
         case .report(let habitID): ReportFlow(habitID: habitID)
