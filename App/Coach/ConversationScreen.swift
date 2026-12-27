@@ -303,6 +303,7 @@ private struct QuickReplies: View {
             .padding(.horizontal, Space.gutter)
         }
         .scrollIndicators(.hidden)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
         .accessibilityIdentifier("coach.quick")
     }
