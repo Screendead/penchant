@@ -5,54 +5,77 @@ import Kit
 import Store
 import SwiftUI
 
-/// Weight: the trend, the last three months as a chart (weigh-ins filled, Health's body mass hollow), body fat as an
-/// estimate, every weigh-in.
+/// How much of the history the chart shows.
+enum WeightRange: Int, CaseIterable, Hashable {
+    case month = 1, quarter = 3, year = 12, all = 0
+
+    var title: String {
+        switch self {
+        case .month: "1 month"
+        case .quarter: "3 months"
+        case .year: "1 year"
+        case .all: "All"
+        }
+    }
+}
+
+/// Weight: the trend and its chart over a range (weigh-ins filled, Health's body mass hollow), body fat by tape and by
+/// scale, and every weigh-in, each opening to correct, move or delete it.
 struct WeightScreen: View {
-    /// Health's daily body mass; nil reads the sealed daily file. Renders pass their own.
+    /// Health's daily body mass; nil reads Health. Renders pass their own.
     var healthDays: [(day: DayKey, kg: Double)]? = nil
 
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings
-    @State private var readHealth: [(day: DayKey, kg: Double)] = []
+    @Environment(\.health) private var health
+    @State private var readHealth: [BodyDay] = []
+    @State private var range = WeightRange.quarter
     @State private var everyOne = false
 
+    /// How far back Health is read.
+    private static let healthYears = 5
     /// Weigh-ins listed before "Earlier weigh-ins".
     private static let listed = 10
 
     var body: some View {
-        let weighIns = journal.weighIns.map(\.weighIn).sorted { $0.atMs < $1.atMs }
-        let series = WeightTrend.series(weighIns, healthDays: healthDays ?? readHealth, zone: journal.timeZone)
+        let logged = journal.weighIns.sorted { $0.weighIn.atMs < $1.weighIn.atMs }
+        let weighIns = logged.map(\.weighIn)
+        let series = WeightTrend.series(weighIns, healthDays: healthDays ?? readHealth.compactMap { d in d.kg.map { (d.day, $0) } }, zone: journal.timeZone)
         let trend = WeightTrend.trend(series)
         Page("Food", back: { navigator.back() }) {
             Text("Weight").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let last = series.last, let now = trend.last {
+                Segments("Range", WeightRange.allCases.map { .init($0, $0.title) }, selected: range) { range = $0 }.padding(.top, Space.l)
                 CardGroup {
                     Text(BodyWords.mass(now, settings.units, journal)).type(TrainType.numeralL)
                         .accessibilityLabel("Trend \(BodyWords.mass(now, settings.units, journal))")
                     Text(latestWords(last)).type(TypeScale.body, .muted).padding(.top, Space.xxs)
-                    WeightChart(points: series, trend: trend, units: settings.units, today: journal.today, days: journal.days)
+                    WeightChart(points: series, trend: trend, units: settings.units, range: range, today: journal.today, days: journal.days, zone: journal.timeZone)
                         .padding(.top, Space.l)
                 }
             } else {
                 EmptyPlace("No weigh-ins yet", art: .scale)
             }
             PrimaryButton("Weigh in") { navigator.start(.weight) }.padding(.top, Space.l)
-            if let fat = bodyFat(newestFirst: weighIns.reversed()) {
+            let tape = bodyFat(newestFirst: weighIns.reversed())
+            let scale = readHealth.last { $0.fat != nil }
+            if tape != nil || scale != nil {
                 CardGroup("Body fat, estimated") {
-                    Text("~\(Int(fat.pct.rounded()))%").type(TypeScale.displayL)
-                        .accessibilityLabel("About \(Int(fat.pct.rounded())) percent, an estimate")
-                    Text("Tape measure · \(dayWords(fat.atMs))").type(TypeScale.body, .muted)
-                        .padding(.top, Space.xxs)
+                    if let tape { FatFigure(pct: tape.pct, words: "Tape measure · \(dayWords(tape.atMs))") }
+                    if let scale, let fat = scale.fat {
+                        FatFigure(pct: fat * 100, words: "Scale, from Apple Health · \(dayWords(scale.day))").padding(.top, tape == nil ? 0 : Space.l)
+                    }
                 }
             }
             if !weighIns.isEmpty {
-                let newest = Array(weighIns.reversed())
+                let newest = Array(logged.reversed())
                 RowGroup("Every weigh-in") {
-                    ForEach(Array(newest.prefix(everyOne ? newest.count : Self.listed).enumerated()), id: \.offset) { _, w in
-                        WeighInRow(
-                            day: dayWords(w.atMs), time: BodyWords.clock(journal.days.clockMinutes(of: date(w.atMs))),
-                            weight: BodyWords.mass(w.kg, settings.units, journal), tape: w.waistCm != nil || w.neckCm != nil || w.hipsCm != nil)
+                    ForEach(newest.prefix(everyOne ? newest.count : Self.listed), id: \.id) { id, w in
+                        LinkRow(
+                            dayWords(w.atMs).capitalizedFirst, lead: BodyWords.clock(journal.days.clockMinutes(of: date(w.atMs))),
+                            value: BodyWords.mass(w.kg, settings.units, journal) + (w.waistCm != nil || w.neckCm != nil || w.hipsCm != nil ? " · tape" : "")
+                        ) { navigator.start(.weighIn(id: id)) }
                     }
                     if !everyOne && newest.count > Self.listed {
                         LinkRow("Earlier weigh-ins", chevron: false) { everyOne = true }
@@ -61,11 +84,8 @@ struct WeightScreen: View {
             }
         }
         .task {
-            guard healthDays == nil, let daily = journal.derived.health.value else { return }
-            readHealth = daily.days.compactMap { key, row in
-                guard let day = DayKey(parsing: key), let kg = row["bodyMass"] else { return nil }
-                return (day, kg)
-            }
+            guard healthDays == nil else { return }
+            readHealth = await health.bodyDays(since: journal.days.start(of: journal.today.adding(days: -365 * Self.healthYears)), in: journal.healthFiles)
         }
     }
 
@@ -75,8 +95,9 @@ struct WeightScreen: View {
 
     private func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 
-    private func dayWords(_ ms: Int64) -> String {
-        let day = journal.days.day(containing: date(ms))
+    private func dayWords(_ ms: Int64) -> String { dayWords(journal.days.day(containing: date(ms))) }
+
+    private func dayWords(_ day: DayKey) -> String {
         if day == journal.today { return "today" }
         if day == journal.today.adding(days: -1) { return "yesterday" }
         return journal.dayWords(day)
@@ -93,32 +114,29 @@ struct WeightScreen: View {
     }
 }
 
-private struct WeighInRow: View {
-    let day: String
-    let time: String
-    let weight: String
-    let tape: Bool
+private struct FatFigure: View {
+    let pct: Double
+    let words: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Text(time).type(TypeScale.monoM, .muted)
-            Text(day).type(TypeScale.cardRow)
-            Spacer(minLength: Space.s)
-            Text(tape ? "\(weight) · tape" : weight).type(TypeScale.body)
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text("~\(Int(pct.rounded()))%").type(TypeScale.displayL).accessibilityLabel("About \(Int(pct.rounded())) percent, an estimate")
+            Text(words).type(TypeScale.body, .muted)
         }
-        .frame(minHeight: Sizes.cardRow)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// The weight chart: the trend as a line through every point, weigh-ins filled, Health's hollow. The trend is taken
-/// over the whole history before the last three months are cut from it, so the first point carries what came before.
+/// over the whole history before the range is cut from it, so the first point carries what came before.
 private struct WeightChart: View {
     let points: [WeightPoint]
     let trend: [Double]
     let units: MassUnits
+    let range: WeightRange
     let today: DayKey
     let days: DayModel
+    let zone: TimeZone
     @Environment(\.look) private var look
 
     private struct Shown: Identifiable {
@@ -130,25 +148,30 @@ private struct WeightChart: View {
     }
 
     private var shown: [Shown] {
-        let from = days.start(of: today.adding(days: -91)).timeIntervalSince1970 * 1000
         let all = points.indices.map {
             Shown(
                 id: $0, at: Date(timeIntervalSince1970: Double(points[$0].atMs) / 1000), kg: value(points[$0].kg),
                 trend: value(trend[$0]), health: points[$0].fromHealth)
         }
-        let recent = all.filter { $0.at.timeIntervalSince1970 * 1000 >= from }
-        return recent.isEmpty ? all : recent
+        guard range != .all else { return all }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let from = calendar.date(byAdding: .month, value: -range.rawValue, to: days.start(of: today)) ?? .distantPast
+        return all.filter { $0.at >= from }
     }
 
     private func value(_ kg: Double) -> Double { units == .pounds ? kg / 0.45359237 : kg }
 
     var body: some View {
+        if shown.isEmpty { Text("None in this time").type(TypeScale.body, .muted) } else { drawn(shown) }
+    }
+
+    private func drawn(_ shown: [Shown]) -> some View {
         let chart = look.chartLook
-        let shown = shown
         let values = shown.flatMap { [$0.kg, $0.trend] }
         let lo = (values.min() ?? 0) - 1
         let hi = (values.max() ?? 1) + 1
-        VStack(alignment: .leading, spacing: Space.m) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             Chart {
                 ForEach(shown) { p in
                     LineMark(x: .value("When", p.at), y: .value("Trend", p.trend), series: .value("Line", "trend"))
@@ -162,7 +185,7 @@ private struct WeightChart: View {
                             look.dot
                                 .fill(p.health ? Color.clear : look.palette.text.color)
                                 .overlay(look.dot.strokeBorder(look.palette.text.color, lineWidth: 1.5))
-                                .frame(width: 8, height: 8)
+                                .frame(width: shown.count > 120 ? 5 : 8, height: shown.count > 120 ? 5 : 8)
                         }
                         .accessibilityLabel(p.health ? "From Health" : "Weigh-in")
                         .accessibilityValue(String(format: "%.1f", p.kg))
@@ -173,7 +196,8 @@ private struct WeightChart: View {
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                     AxisGridLine(stroke: chart.gridStroke).foregroundStyle(chart.grid)
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(chart.axisInk)
+                    AxisValueLabel(format: range == .month || range == .quarter ? .dateTime.day().month(.abbreviated) : .dateTime.month(.abbreviated).year())
+                        .foregroundStyle(chart.axisInk)
                 }
             }
             .chartYAxis {

@@ -75,6 +75,106 @@ public enum WeightLog: Action {
     }
 }
 
+/// `weight.fix`: a weigh-in's weight, its tape measures and when it was taken, as its page holds them. How it was made
+/// and any key a later build wrote stay as stored.
+public enum WeightFix: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var weighInId: String
+        /// Nil keeps the weight stored.
+        public var value: Double?
+        public var unit: String
+        /// Nil: not measured.
+        public var waistCm: Double?
+        public var neckCm: Double?
+        public var hipsCm: Double?
+        public var at: Date
+        public init(
+            weighInId: String, value: Double? = nil, unit: MassUnits, waistCm: Double? = nil, neckCm: Double? = nil,
+            hipsCm: Double? = nil, at: Date
+        ) {
+            self.weighInId = weighInId
+            self.value = value
+            self.unit = unit == .pounds ? "lb" : "kg"
+            self.waistCm = waistCm
+            self.neckCm = neckCm
+            self.hipsCm = hipsCm
+            self.at = at
+        }
+    }
+
+    public static let id = ActionID("weight.fix")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("food.weight")]
+    public static let schema = Schema.object(
+        properties: [
+            ("weighInId", RecordRules.id), ("value", .number(exclusiveMinimum: 0, maximum: 900, refusal: .amount)),
+            ("unit", .string(values: ["kg", "lb"])), ("waistCm", WeightLog.tape), ("neckCm", WeightLog.tape),
+            ("hipsCm", WeightLog.tape), ("at", RecordRules.at),
+        ], required: ["weighInId", "unit", "at"])
+    public static let codes: [RefusalCode] = [.shape, .amount, .future, .gone, .locked]
+
+    static func content(_ i: Input, _ old: JSONObject) -> JSONObject {
+        var o = old
+        if let value = i.value { o["kg"] = .double(WeightLog.kg(.init(value: value, unit: i.unit == "lb" ? .pounds : .kilograms))) }
+        o["at"] = .int(RecordRules.ms(i.at))
+        for (key, cm) in [("waistCm", i.waistCm), ("neckCm", i.neckCm), ("hipsCm", i.hipsCm)] { o[key] = cm.map(JSONValue.double) }
+        return o
+    }
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        let (r, codes) = try await RecordRules.existing(.weighIns, i.weighInId, in: journal)
+        guard let old = r?.opened else { return codes.isEmpty ? [.locked] : codes }
+        if i.at > ctx.now { return [.future] }
+        guard let next = WeighIn.read(content(i, old)) else { return [.amount] }
+        // A measure outside a tape's bounds reads as not measured.
+        let kept = (next.waistCm != nil) == (i.waistCm != nil) && (next.neckCm != nil) == (i.neckCm != nil) && (next.hipsCm != nil) == (i.hipsCm != nil)
+        return kept ? [] : [.amount]
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
+        guard let old = try await journal.record(.weighIns, id: i.weighInId), let stored = old.opened else { throw UndoGone() }
+        return Change(
+            writes: [try Writes.updateRecord(.weighIns, id: old.id, content: content(i, stored), sealer: sealer)],
+            refs: [RecordRef(.weighIns, old.id)], undo: [.restoreRecord(old, exists: true)],
+            undoUntil: ctx.now.addingTimeInterval(ApplyPolicy.week))
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Weigh-in changed." }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .gone || code == .locked ? RecordRules.words(code, thing: "weigh-in") : WeightLog.words(code)
+    }
+}
+
+/// `weight.delete`: one weigh-in.
+public enum WeightDelete: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var weighInId: String
+        public init(weighInId: String) { self.weighInId = weighInId }
+    }
+
+    public static let id = ActionID("weight.delete")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("food.weight")]
+    public static let schema = Schema.object(properties: [("weighInId", RecordRules.id)], required: ["weighInId"])
+    public static let codes: [RefusalCode] = [.shape, .gone]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await journal.record(.weighIns, id: i.weighInId) == nil ? [.gone] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
+        guard let old = try await journal.record(.weighIns, id: i.weighInId) else { throw UndoGone() }
+        return Change(
+            writes: [Writes.delete(.weighIns, id: old.id)], refs: [RecordRef(.weighIns, old.id)],
+            undo: old.locked ? nil : [.restoreRecord(old, exists: false)], undoUntil: ctx.now.addingTimeInterval(ApplyPolicy.week))
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Weigh-in deleted." }
+
+    public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "weigh-in") }
+}
+
 /// `session.logWithoutPlayer` for a workout outside the plan: a type, a start and minutes, perhaps a distance and
 /// an effort. A done session log keyed `outside-…` whose served snapshot holds the type (`outside-run`, its title)
 /// and the minutes, so the Flutter app reads and rewrites it without loss; only `distanceM` sits beside the known

@@ -84,6 +84,18 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         return BodyMassReading(kg: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), at: sample.endDate)
     }
 
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay] {
+        guard await access(.body, in: files) == .connected else { return [] }
+        var rows: [String: [String: Double]] = [:]
+        for metric in metrics(.body) where metric.id != "height" {
+            for (day, values) in (try? await metric.read(since, Date())) ?? [:] { rows[day, default: [:]].merge(values) { a, _ in a } }
+        }
+        return rows.compactMap { key, row in
+            DayKey(parsing: key).map { BodyDay(day: $0, kg: row["bodyMass"], fat: row["bodyFatPercentage"].flatMap { (0.02...0.6).contains($0) ? $0 : nil }) }
+        }
+        .sorted { $0.day < $1.day }
+    }
+
     // MARK: Workouts, for the record of training outside the plan
 
     /// The key the Watch app marks a session's workout with (`WorkoutMark`), as the older apps did.
