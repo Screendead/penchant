@@ -175,9 +175,24 @@ public struct HabitDot: View {
     }
 
     public var body: some View {
-        look.dot.fill(look.habitFill(slot: slot))
+        HabitShape(slot: slot, line: max(diameter * 0.24, 2))
             .frame(width: diameter, height: diameter)
             .accessibilityHidden(true)
+    }
+}
+
+/// A habit's mark at whatever size it is given: filled, a ring or a dotted ring by its place, in the theme's shape.
+struct HabitShape: View {
+    let slot: Int
+    let line: CGFloat
+    @Environment(\.look) private var look
+
+    var body: some View {
+        switch HabitMark.style(slot: slot) {
+        case .filled: look.dot.fill(look.habitFill(slot: slot))
+        case .ring: look.dot.strokeBorder(look.habitFill(slot: slot), lineWidth: line)
+        case .dotted: look.dot.strokeBorder(look.habitFill(slot: slot), style: StrokeStyle(lineWidth: line, dash: [line, line * 0.8]))
+        }
     }
 }
 

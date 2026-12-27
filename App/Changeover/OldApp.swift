@@ -9,6 +9,8 @@ import Wire
 /// it finds everything as it was.
 @MainActor struct OldApp {
     let defaults: UserDefaults
+    /// Where its files are.
+    var files = URL.applicationSupportDirectory
 
     nonisolated static let lockKey = "flutter.appLock"
 
@@ -43,6 +45,7 @@ import Wire
         case "never": out[.moodPrompts] = .name(MoodPromptPace.never.rawValue)
         default: break
         }
+        if on("preview.inYourSystem") == true { out[.stillInYouOnToday] = .on(true) }
         if on("urge.checkIn") == true { out[.stillThereReminders] = .on(true) }
         if let json = text("weighInNotice.\(uid)"),
             let kept = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
@@ -95,15 +98,15 @@ import Wire
     // MARK: Sealed files
 
     /// `Application Support/sealed/<the uid in base64url>`, kept out of the way of this app's own folder.
-    static func folder(_ uid: String) -> URL {
+    func folder(_ uid: String) -> URL {
         let name = Data(uid.utf8).base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
-        return URL.applicationSupportDirectory.appending(path: "sealed").appending(path: name)
+        return files.appending(path: "sealed").appending(path: name)
     }
 
     /// The bytes of one of its sealed files, when it was written since it was last taken. Marked taken by `took`.
     private func opened(_ name: String, _ journal: JournalModel) -> (bytes: Data, took: () -> Void)? {
         guard let sealer = journal.deviceFile(.letters)?.sealer else { return nil }
-        let url = Self.folder(journal.uid).appending(path: name), mark = "changeover.\(name).\(journal.uid)"
+        let url = folder(journal.uid).appending(path: name), mark = "changeover.\(name).\(journal.uid)"
         guard let written = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
             defaults.object(forKey: mark) as? Date != written, let envelope = try? Data(contentsOf: url),
             let bytes = try? sealer.openFile(envelope, context: SealContext.deviceFile(uid: journal.uid, name: name))
@@ -137,26 +140,15 @@ import Wire
         old.took()
     }
 
-    /// `{"calls":[{"weekStart":"2026-12-21","madeAt":"…Z","items":[{"id":…,"lo":…,"mid":…,"hi":…}]}]}`
     static func guesses(_ bytes: Data, days: DayModel) -> [CallItTakeOver.Week] {
-        guard let root = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any], let calls = root["calls"] as? [[String: Any]]
-        else { return [] }
-        let clock = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        return calls.compactMap { call in
-            guard let week = (call["weekStart"] as? String).flatMap({ DayKey(parsing: String($0.prefix(10))) }), week == week.monday,
-                let items = call["items"] as? [[String: Any]]
-            else { return nil }
-            let made = (call["madeAt"] as? String).flatMap { text in
-                // Dart writes microseconds, which the format style refuses.
-                (try? clock.parse(text.replacing(/\.(\d{3})\d*/) { ".\($0.output.1)" })) ?? (try? Date(text, strategy: .iso8601))
+        CallItFile.read(bytes, zone: days.timeZone).compactMap { call in
+            guard let week = DayKey(parsing: call.weekStart), week == week.monday else { return nil }
+            let made = days.day(containing: Date(timeIntervalSince1970: Double(call.madeAtMicros) / 1_000_000))
+            let guesses = call.items.compactMap { item -> CallItTakeOver.Guess? in
+                guard let lo = item.lo.number, let hi = item.hi.number else { return nil }
+                return .init(habitId: item.id, low: Int64(lo.rounded()), high: Int64(hi.rounded()))
             }
-            let on = made.map(days.day(containing:)) ?? week
-            let guesses = items.compactMap { item -> CallItTakeOver.Guess? in
-                guard let id = item["id"] as? String, let lo = item["lo"] as? Double, let hi = item["hi"] as? Double, lo >= 0, hi >= lo
-                else { return nil }
-                return .init(habitId: id, low: Int64(lo.rounded()), high: Int64(hi.rounded()))
-            }
-            return guesses.isEmpty ? nil : .init(week: week.text, madeOn: on.text, guesses: guesses)
+            return guesses.isEmpty ? nil : .init(week: week.text, madeOn: made.text, guesses: guesses)
         }
     }
 

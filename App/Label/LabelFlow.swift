@@ -458,7 +458,7 @@ struct LabelFlow: View {
             confirmed: true)
         guard let receipt, receipt.outcome == .applied else { return }
         journal.flashRow(habit.id)
-        navigator.askMood(after: receipt, in: journal, settings: app.settings)
+        navigator.askMood(after: receipt, of: habit.id, in: journal, settings: app.settings)
     }
 
     private func create(_ name: String) async {

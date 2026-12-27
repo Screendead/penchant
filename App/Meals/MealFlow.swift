@@ -19,6 +19,8 @@ struct MealFlow: View {
 
     var day: DayKey? = nil
     var editing: String? = nil
+    /// The entry already logged that this food is.
+    var entryID: String? = nil
     /// Back to the camera, when the label reader opened this on what it read.
     var readAgain: (() -> Void)? = nil
 
@@ -57,6 +59,11 @@ struct MealFlow: View {
         _step = State(initialValue: .check)
     }
 
+    init(forEntry id: String) {
+        entryID = id
+        _step = State(initialValue: .what)
+    }
+
     /// Opens on the check page with the food a label gave, from the label reader.
     init(day: DayKey, label: LabelResult, back: @escaping () -> Void) {
         self.day = day
@@ -75,7 +82,7 @@ struct MealFlow: View {
     }
 
     private var editingMeal: (id: String, meal: Meal)? { editing.flatMap { id in journal.meals.first { $0.id == id } } }
-    private var theDay: DayKey { day ?? editingMeal.flatMap { DayKey(parsing: $0.meal.day) } ?? journal.today }
+    private var theDay: DayKey { day ?? entryID.flatMap(journal.entry).map { journal.days.day(containing: $0.createdAt.date) } ?? editingMeal.flatMap { DayKey(parsing: $0.meal.day) } ?? journal.today }
     private var matcher: FoodMatcher { FoodMatcher(foods: journal.coachState.foods, meals: journal.meals.map(\.meal)) }
     private var leave: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
@@ -412,8 +419,13 @@ struct MealFlow: View {
         }
         var left: [FoodMatcher.Draft] = []
         for d in drafts {
-            let input = MealLog.Input(
+            var input = MealLog.Input(
                 day: theDay.text, time: d.time ?? journal.timeWords(pickedTime), text: d.text, items: d.items)
+            if let entryID, let entry = journal.entry(entryID) {
+                input.entryId = entryID
+                input.time = journal.timeWords(entry.createdAt.date)
+                for i in input.items.indices { input.items[i].counts = nil }
+            }
             if await journal.run(MealLog.self, input)?.outcome != .applied { left.append(d) }
         }
         if !others.isEmpty {

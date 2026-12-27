@@ -328,8 +328,23 @@ import Store
     /// Saves the rows ticked on a review card, as one "Logged." with a receipt each.
     static func save(_ items: [ReviewItem], spoken: Bool, journal: JournalModel) async -> [CoachBlock] {
         var blocks: [CoachBlock] = []
-        for item in items where item.ticked { blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal) }
+        var undo: [UndoToken] = [], entries = 0, all = 0
+        for item in items where item.ticked {
+            blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal)
+            guard let token = journal.offer?.token else { continue }
+            undo.append(token)
+            all += 1
+            if case .entry = item.kind { entries += 1 }
+            journal.dismissOffer()
+        }
         journal.dismissOffer()
+        // Several at once go back with one Undo, as well as each by its own receipt.
+        if undo.count > 1, let last = undo.popLast() {
+            journal.show(
+                UndoOffer(
+                    id: UUID().uuidString, words: "Logged \(all) \(entries == all ? "entries" : "things").", token: last, refused: false,
+                    before: undo.reversed()))
+        }
         return blocks.isEmpty ? [] : [CoachBlock(.text("Logged."))] + blocks
     }
 
@@ -472,6 +487,7 @@ enum SettingWords {
         case .weighInDay: "Weigh-in"
         case .weighInTime: "Weigh-in time"
         case .crashReports: "Crash reports"
+        case .stillInYouOnToday: "What's still in you, on Today"
         }
     }
 

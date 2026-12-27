@@ -90,6 +90,9 @@ struct CoachRow: View {
             }
             .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
             LogButton { navigator.start(.log(day: journal.day)) }
+                .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {
+                    journal.logButton = $0
+                }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Space.gutter)
@@ -201,7 +204,11 @@ struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.accountFeed) private var account
     @Environment(\.look) private var look
+
+    /// How many things wait on the person, seen from any place.
+    private var waiting: Int { journal.answerable(journal.walkThrough, account).count + journal.waitingItems.count }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -219,11 +226,22 @@ struct AppBar: View {
         return Button(action: action) {
             AppIcon(glyph, on: here)
                 .foregroundStyle(here ? look.palette.text.color : look.palette.muted.color)
+                .overlay(alignment: .topTrailing) {
+                    if place == .today, waiting > 0 {
+                        Text("\(waiting)").type(TypeScale.monoS, .onAccent)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+                            .offset(x: 12, y: -6)
+                            .dynamicTypeSize(...DynamicTypeSize.large)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(place.name)
+        .accessibilityValue(place == .today && waiting > 0 ? "\(waiting) waiting" : "")
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier("bar.\(place.rawValue)")
         .accessibilityShowsLargeContentViewer {

@@ -75,7 +75,7 @@ struct HabitScreen: View {
             if !habit.archived && !habit.locked {
                 QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
                 TapOrHold {
-                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
+                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), of: habit.id, in: journal, settings: settings) }
                 } hold: {
                     navigator.start(.logHabit(id: habit.id, day: journal.day))
                 } label: { act in

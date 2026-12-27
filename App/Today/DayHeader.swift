@@ -63,17 +63,23 @@ struct DayArrow: View {
 struct DayPicker: View {
     let day: DayKey
     let pick: (DayKey) -> Void
+    @State private var logged: [DayKey: Set<String>] = [:]
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.xl) {
-                ForEach(months, id: \.self) { month in MonthGrid(first: month, day: day, pick: pick) }
+                ForEach(months, id: \.self) { month in MonthGrid(first: month, day: day, days: logged, pick: pick) }
             }
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.m)
         }
         .defaultScrollAnchor(.bottom)
+        .task(id: journal.wholeRevision) {
+            var out: [DayKey: Set<String>] = [:]
+            for entry in await journal.allEntries() { out[journal.days.day(containing: entry.createdAt.date), default: []].insert(entry.viceID) }
+            logged = out
+        }
     }
 
     /// The first day of each month from the oldest habit's, or a year ago if that is earlier, to this one.
@@ -92,6 +98,8 @@ struct DayPicker: View {
 private struct MonthGrid: View {
     let first: DayKey
     let day: DayKey
+    /// The habits logged on each day.
+    let days: [DayKey: Set<String>]
     let pick: (DayKey) -> Void
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
@@ -100,6 +108,12 @@ private struct MonthGrid: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(title).type(TypeScale.displayM).accessibilityAddTraits(.isHeader)
             VStack(spacing: Space.xxs) {
+                HStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
+                        Text(["M", "T", "W", "T", "F", "S", "S"][i]).type(TypeScale.monoS, .muted).frame(maxWidth: .infinity)
+                    }
+                }
+                .accessibilityHidden(true)
                 ForEach(weeks, id: \.first) { week in
                     HStack(spacing: 0) {
                         ForEach(week, id: \.self) { d in
@@ -121,14 +135,28 @@ private struct MonthGrid: View {
                 .frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
                 .background(on ? look.palette.accent.color : .clear, in: shape)
                 .overlay { if today && !on { shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5) } }
+                .overlay(alignment: .bottom) { dots(d, on: on).padding(.bottom, 4) }
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(late)
         .opacity(late ? 0.3 : 1)
-        .accessibilityLabel(journal.longDayWords(d))
+        .accessibilityLabel(([journal.longDayWords(d)] + logged(d).map { journal.habits[$0].name }).joined(separator: ", "))
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The habits logged that day, by their places.
+    private func logged(_ d: DayKey) -> [Int] {
+        (days[d] ?? []).map(journal.slot(of:)).sorted()
+    }
+
+    private func dots(_ d: DayKey, on: Bool) -> some View {
+        HStack(spacing: 1.5) {
+            ForEach(logged(d).prefix(6), id: \.self) { slot in
+                if on { Circle().fill(look.palette.onAccent.color).frame(width: 4, height: 4) } else { HabitDot(slot: slot, diameter: 4) }
+            }
+        }
     }
 
     private var weeks: [[DayKey]] {

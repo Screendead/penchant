@@ -166,6 +166,9 @@ struct DataSettingsScreen: View {
 struct TrackingSettingsScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(SettingsModel.self) private var settings
+    @Environment(\.notifier) private var notifier
+    @State private var offersCheckIns = false
 
     var body: some View {
         let archived = journal.habits.filter(\.archived)
@@ -183,6 +186,37 @@ struct TrackingSettingsScreen: View {
                 SwitchRow("Food", on: food)
                 if food.wrappedValue { LinkRow("Food settings") { navigator.open(.foodSettings) } }
             }
+            RowGroup {
+                SwitchRow("Mood", on: mood)
+                if offersCheckIns {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text("Turn on check-ins?").type(TypeScale.rowTitle)
+                        Text("Moods asked at random moments are the baseline that shows what changes how you feel.").type(TypeScale.body, .muted)
+                        AdaptiveRow(spacing: Space.xs) {
+                            NeedAnswerButton("Not now") { offersCheckIns = false }
+                            NeedAnswerButton("Turn on", filled: true) { Task { await turnOnCheckIns() } }
+                        }
+                    }
+                    .padding(Space.m)
+                    .card()
+                    .padding(.vertical, Space.s)
+                }
+                if journal.tracksMood {
+                    LinkRow("Check-ins", value: settings.checkInPace == .off ? "Off" : "On") { navigator.open(.settingsReminders) }
+                }
+            }
+            .changes(on: offersCheckIns)
+            if journal.habits.contains(where: { $0.strength != nil }) {
+                RowGroup {
+                    SwitchRow(
+                        "What\u{2019}s still in you, on Today",
+                        on: settings.binding(.stillInYouOnToday, offerIn: journal) { $0 ? "Shown on Today." : "Not shown on Today." })
+                }
+            }
+            RowGroup {
+                OlderNotesRow()
+                LinkRow("Tidy your tags") { navigator.start(.tagTidy) }
+            }
             if !archived.isEmpty {
                 RowGroup("Archived") {
                     ForEach(archived, id: \.id) { row($0) }
@@ -193,6 +227,22 @@ struct TrackingSettingsScreen: View {
 
     private func row(_ habit: Habit) -> some View {
         LinkRow(habit.name) { navigator.open(.habit(id: habit.id)) }
+    }
+
+    /// Turned on with no check-ins, it offers them.
+    private var mood: Binding<Bool> {
+        Binding(
+            get: { journal.tracksMood },
+            set: { on in
+                journal.switchMood(on)
+                offersCheckIns = on && settings.checkInPace == .off
+            })
+    }
+
+    private func turnOnCheckIns() async {
+        offersCheckIns = false
+        if await notifier.permission() == .notAsked { _ = await notifier.ask() }
+        settings.set([.checkInPace: .name(CheckInPace.three.rawValue)], words: "Check-ins 3 times a day.", offerIn: journal)
     }
 
     private var food: Binding<Bool> {

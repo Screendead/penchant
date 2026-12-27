@@ -12,6 +12,8 @@ enum SettingKey: String, CaseIterable, Sendable {
     /// A notification at a session's time, and "How do you feel today?" the morning after one.
     case sessionReminders, morningChecks
     case crashReports
+    /// "What's still in you" on Today: the band on the dial and the line under it.
+    case stillInYouOnToday
 
     var route: Route {
         switch self {
@@ -21,6 +23,7 @@ enum SettingKey: String, CaseIterable, Sendable {
             .weighInDay, .weighInTime, .sessionReminders, .morningChecks:
             .settingsReminders
         case .crashReports: .settingsPrivacy
+        case .stillInYouOnToday: .settingsTracking
         }
     }
 
@@ -50,6 +53,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .weighInDay: .number(1)
         case .weighInTime: .number(8 * 60)
         case .crashReports: .on(true)
+        case .stillInYouOnToday: .on(false)
         }
     }
 

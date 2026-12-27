@@ -29,7 +29,7 @@ struct MoodFlow: View {
         let ask = entryID.flatMap { id in MoodAsks.waiting(journal) { $0.entryID == id } }
         MoodPages(
             editing.map(MoodPages.Purpose.edit) ?? .log(via: entryID == nil || ask != nil ? .wheel : .entrySheet, entryID: entryID, at: nil),
-            ask: ask, about: entryID.flatMap { journal.entry($0)?.viceID }.map { [MoodAbout.habit($0)] } ?? [], start: start,
+            ask: ask, about: (ask?.habitID ?? entryID.flatMap { journal.entry($0)?.viceID }).map { [MoodAbout.habit($0)] } ?? [], start: start,
             leave: "Close", done: { navigator.endFlow() })
     }
 }
@@ -376,10 +376,8 @@ struct MoodPages: View {
                 return
             }
             guard case .log(let via, let entryID, let at) = purpose else { return }
-            let first = now.feelings.first
             let input = MoodNew.Input(
-                family: first?.family, word: first?.word, strength: first?.strength.map(Int64.init), span: now.span, about: now.about,
-                note: now.note, entryId: entryID, via: via, at: at, also: now.also,
+                now, entryID: entryID, via: via, at: at,
                 prompt: ask.map { MoodPrompted(kind: $0.kind == .checkIn ? .checkIn : .entry, at: $0.promptedAt, odds: $0.odds) })
             guard let made = await journal.quietly(MoodNew.self, input, id: ask?.id) else { return }
             written = made
@@ -423,6 +421,15 @@ struct MoodPages: View {
     private func delete() async {
         guard let editing, await journal.run(MoodDelete.self, .init(moodId: editing), confirmed: true)?.outcome == .applied else { return }
         done()
+    }
+}
+
+extension MoodNew.Input {
+    init(_ d: MoodDraft, entryID: String?, via: MoodVia, at: Date?, prompt: MoodPrompted? = nil) {
+        let first = d.feelings.first
+        self.init(
+            family: first?.family, word: first?.word, strength: first?.strength.map(Int64.init), span: d.span, about: d.about,
+            note: d.note, entryId: entryID, via: via, at: at, also: d.also, prompt: prompt)
     }
 }
 

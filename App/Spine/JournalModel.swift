@@ -17,8 +17,8 @@ struct UndoOffer: Identifiable, Equatable {
     var setting: SettingChange? = nil
     /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
-    /// The change `token`'s was made on top of, taken back after it: a note, then the answer about it.
-    var before: UndoToken? = nil
+    /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
+    var before: [UndoToken] = []
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -55,6 +55,10 @@ struct Flash: Equatable {
     private(set) var loaded = false
     private(set) var offer: UndoOffer?
     private(set) var flash: Flash?
+    /// The bead that last set off for the dial.
+    private(set) var arrival: BeadArrival?
+    /// Where the Log button is in the window.
+    @ObservationIgnored var logButton = CGPoint.zero
     /// Counts Undo taps and refusals, for their haptics.
     private(set) var undone = 0
     private(set) var refusals = 0
@@ -485,7 +489,7 @@ struct Flash: Equatable {
         return entries(on: day).map {
             DialBead(
                 id: $0.id, minute: model.clockMinutes(of: $0.createdAt.date), slot: slot(of: $0.viceID),
-                pending: pending.contains($0.id), label: beadLabel($0))
+                pending: pending.contains($0.id), size: amount(of: $0) / (derived.usualEntry.value[$0.viceID] ?? 1), label: beadLabel($0))
         }
     }
 
@@ -659,7 +663,9 @@ struct Flash: Equatable {
                 urgeOfToken[token.id] = urge.id
             }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
+            // As the older app says it, in place of what was logged: that it is safe here is the news.
+            let words = offline && !receipt.refs.isEmpty ? "Saved on this device. It will sync when you are back online." : receipt.words
+            show(UndoOffer(id: receipt.id, words: words, token: receipt.undo, refused: false, entryID: logged))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -687,13 +693,26 @@ struct Flash: Equatable {
             })
     }
 
-    /// The row's +1: one of `habit` on the day shown.
+    /// The row's +1: one of `habit` now, whichever day was showing, so Today comes back to today to show it. `from`: where
+    /// it was tapped, in the window.
     @discardableResult
-    func logOne(_ habit: Habit) async -> ActionReceipt? {
-        let receipt = await run(
-            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+    func logOne(_ habit: Habit, from place: CGPoint? = nil) async -> ActionReceipt? {
+        let id = ActionContext.firestoreID()
+        if day != today { showToday() }
+        arrives(id, from: place)
+        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
         return receipt
+    }
+
+    /// The entry on its way to the dial, until it has landed.
+    func arrives(_ id: String, from place: CGPoint?) {
+        arrival = BeadArrival(id: id, from: place ?? logButton)
+        Task { [weak self] in
+            // Longer than a mood asked on the way.
+            try? await Task.sleep(for: .seconds(120))
+            if self?.arrival?.id == id { self?.arrival = nil }
+        }
     }
 
     /// Marks a row as just changed, for a flow that logged through `run`.
@@ -712,7 +731,7 @@ struct Flash: Equatable {
         guard let token = current.token else { return }
         offer = nil
         undone += 1
-        for token in [token, current.before].compactMap({ $0 }) {
+        for token in [token] + current.before {
             guard let receipt = await undo(token, via: .sheet) else { return }
             if case .refused = receipt.outcome {
                 return show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
@@ -744,6 +763,19 @@ struct Flash: Equatable {
         if case .refused = receipt.outcome {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         }
+    }
+
+    /// The bar's Undo takes `token`'s change back as well.
+    func alsoUndoes(_ token: UndoToken?) {
+        guard let token, let shown = offer, shown.token != nil else { return }
+        offer?.before.append(token)
+    }
+
+    /// Says the change now in the bar in better words.
+    func reword(_ words: String) {
+        guard let now = offer, !now.refused else { return }
+        offer = UndoOffer(
+            id: now.id, words: words, token: now.token, refused: false, setting: now.setting, entryID: now.entryID, before: now.before)
     }
 
     /// Words with nothing to undo, where the Undo bar shows.
@@ -841,7 +873,7 @@ struct Flash: Equatable {
             } else if held.entryID != nil, let mood = offer, !mood.refused, mood.entryID == nil {
                 var back = held
                 back.token = mood.token
-                back.before = held.token
+                back.before = [held.token].compactMap { $0 } + held.before
                 show(back)
             }
         }

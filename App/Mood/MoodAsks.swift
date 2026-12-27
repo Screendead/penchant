@@ -17,6 +17,8 @@ struct MoodAsk: Codable, Equatable {
     let odds: Double
     var checkInID: String?
     var entryID: String?
+    /// The habit logged, which its mood starts out being about.
+    var habitID: String?
     /// Its wheel has been opened.
     var opened = false
 }

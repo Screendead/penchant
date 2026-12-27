@@ -345,6 +345,8 @@ extension FlowRoute {
         case .tagTidy: TagTidyFlow()
         case .meal(let day): MealFlow(day: day)
         case .mealEdit(let id): MealFlow(editing: id)
+        case .entryFood(let id): MealFlow(forEntry: id)
+        case .earlierDays: EarlierDaysFlow()
         case .foodEdit(let id): FoodEditFlow(foodID: id)
         case .foodAnswers: FoodAnswersFlow()
         case .coachQuestions: CoachQuestionsFlow()

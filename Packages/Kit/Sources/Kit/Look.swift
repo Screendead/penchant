@@ -163,21 +163,23 @@ extension View {
 }
 
 extension Palette {
-    /// Past five the hues come round again, half-way to the text's colour, so a sixth habit is never the first's double;
-    /// past ten, half-way to the muted one's.
-    func habit(_ slot: Int, from tones: [RGBA]) -> RGBA {
-        let tone = tones[HabitMark.hue(slot: slot)]
-        return switch (max(slot, 0) / 5) % 3 {
-        case 1: tone.mixed(text)
-        case 2: tone.mixed(muted)
-        default: tone
-        }
-    }
+    /// Past five the hues come round again, told apart by the mark's shape (`HabitMark.style`).
+    func habit(_ slot: Int, from tones: [RGBA]) -> RGBA { tones[HabitMark.hue(slot: slot)] }
 }
 
 public enum HabitMark {
     /// The hue index for a habit's place in creation order.
     public static func hue(slot: Int) -> Int { ((slot % 5) + 5) % 5 }
+
+    /// Habits 1 to 5 are filled, 6 to 10 rings and 11 to 15 dotted rings in the same five hues.
+    public enum Style: Sendable { case filled, ring, dotted }
+    public static func style(slot: Int) -> Style {
+        switch (max(slot, 0) / 5) % 3 {
+        case 1: .ring
+        case 2: .dotted
+        default: .filled
+        }
+    }
 }
 
 public enum Fonts {

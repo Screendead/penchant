@@ -20,6 +20,17 @@ struct LiveCalendar: CalendarSource {
         return granted ? .allowed : access()
     }
 
+    func meetingEnded(before at: Date) async -> Bool {
+        guard access() == .allowed else { return false }
+        let store = EKEventStore()
+        // A day back, so an event that began well before the hour is found.
+        let near = store.predicateForEvents(withStart: at.addingTimeInterval(-86_400), end: at.addingTimeInterval(60), calendars: nil)
+        return store.events(matching: near).contains { event in
+            guard !event.isAllDay, let start = event.startDate, let end = event.endDate else { return false }
+            return end.timeIntervalSince(start) >= 15 * 60 && end <= at && at < end.addingTimeInterval(3600)
+        }
+    }
+
     func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay] {
         guard access() == .allowed else { return [] }
         let model = DayModel(timeZone: zone)

@@ -13,6 +13,9 @@ struct TodayScreen: View {
     @Environment(\.todayScrolledToEnd) private var scrolledToEnd
     @Environment(\.look) private var look
     @State private var picking = false
+    /// The hour of a joined arc, its entries listed to pick from.
+    @State private var busyHour: Int?
+    @Environment(SettingsModel.self) private var settings
 
     /// `picking` opens on the months, for renders.
     init(picking: Bool = false) { _picking = State(initialValue: picking) }
@@ -42,6 +45,18 @@ struct TodayScreen: View {
             .frame(maxHeight: .infinity)
         }
         .onChange(of: journal.day) { picking = false }
+        .confirmationDialog(
+            busyHour.map { String(format: "%02d:00 to %02d:00", $0, ($0 + 1) % 24) } ?? "", isPresented: Binding(get: { busyHour != nil }, set: { if !$0 { busyHour = nil } }),
+            titleVisibility: .visible
+        ) {
+            ForEach(journal.entries(on: journal.day).filter { journal.days.clockMinutes(of: $0.createdAt.date) / 60 == busyHour }, id: \.id) { entry in
+                if let habit = journal.habit(entry.viceID) {
+                    Button("\(journal.timeWords(entry.createdAt.date)) \(habit.name), \(journal.amountWords(journal.amount(of: entry), of: habit))") {
+                        navigator.start(.entryEdit(id: entry.id))
+                    }
+                }
+            }
+        }
     }
 
     private func column(_ height: CGFloat) -> some View {
@@ -60,11 +75,18 @@ struct TodayScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
             }
+            if journal.offline { OfflineLines() }
             // Not on the whole page: a weigh-in's line on the card is dragged sideways too.
-            dial.contentShape(Rectangle()).simultaneousGesture(swipe).todayPart(.dial)
+            dial.contentShape(Rectangle()).simultaneousGesture(swipe).zIndex(1).todayPart(.dial)
+            if journal.tracksMood { MoodDayLine(day: journal.day) }
+            if let note = journal.dayNote(on: journal.day)?.text, !note.isEmpty { DayNoteLine(day: journal.day, note: note) }
+            if settings.isOn(.stillInYouOnToday) { StillInYouLine() }
             if journal.activeHabits.isEmpty { noHabits } else { HabitTiles(habits: journal.activeHabits).simultaneousGesture(swipe) }
             TodayTiles().todayPart(.after)
-            if today { TodayStrip().todayPart(.after) }
+            if today {
+                WaitingRows().todayPart(.after)
+                TodayStrip().todayPart(.after)
+            }
         }
         .padding(.horizontal, Space.gutter)
         .changes(on: journal.day)
@@ -76,20 +98,41 @@ struct TodayScreen: View {
         GeometryReader { space in
             DayDial(
                 beads: journal.beads(on: journal.day), centre: centre, diameter: space.size.width, now: now,
-                marks: journal.rimMarks(on: journal.day) + moodMarks, hours: true)
+                marks: journal.rimMarks(on: journal.day) + journal.sessionsToCome(on: journal.day) + moodMarks, hours: true,
+                arrival: arrival, band: settings.isOn(.stillInYouOnToday) ? journal.bodyBand(on: journal.day) : [], tapped: open)
         }
     }
 
+    /// The bead that last set off, waiting while a page covers the dial.
+    private var arrival: BeadArrival? {
+        journal.arrival.map { BeadArrival(id: $0.id, from: $0.from, waits: navigator.flow != nil) }
+    }
+
+    /// A tap on the dial opens what is there, to read or change.
+    private func open(_ hit: DialHit) {
+        switch hit {
+        case .bead(let id): navigator.start(.entryEdit(id: id))
+        case .hour(let hour, _): busyHour = hour
+        case .mark(let id):
+            if id.hasPrefix("mood-") { navigator.start(.moodEdit(id: String(id.dropFirst(5)))) }
+            if id.hasPrefix("meal-") { navigator.start(.mealEdit(id: String(id.dropFirst(5)))) }
+            if id.hasPrefix("session-") { navigator.open(.sessionLog(id: String(id.dropFirst(8)))) }
+            if id.hasPrefix("coming-") { navigator.start(.plannedSession(ref: String(id.dropFirst(7)))) }
+        }
+    }
+
+    /// Each mood given for its moment, as a petal a feeling. One about the day overall has no time, and one made after
+    /// midnight about the day before would sit at the wrong end: the line under the dial has those.
     private var moodMarks: [RimMark] {
-        journal.moods(on: journal.day).map { mood in
-            var word: String?
-            if case .log(let log)? = mood.content, let feeling = log.feelings.first {
-                word = MoodVocabulary.shared.label(word: feeling.word, family: feeling.family)
-            }
-            let time = journal.timeWords(mood.createdAt.date)
+        journal.moods(on: journal.day).compactMap { mood in
+            guard case .log(let log)? = mood.content, log.span == .now else { return nil }
+            let petals =
+                log.cantSay || log.feelings.isEmpty
+                ? [RimPetal(fill: nil, strength: nil)]
+                : log.feelings.map { RimPetal(fill: look.palette.mood.family($0.family).fill, strength: $0.strength.map(Int.init)) }
             return RimMark(
-                moodID: "mood-\(mood.id)", minute: journal.days.clockMinutes(of: mood.createdAt.date),
-                label: ["Mood", word, time].compactMap { $0 }.joined(separator: ", "))
+                moodID: "mood-\(mood.id)", minute: journal.days.clockMinutes(of: mood.createdAt.date), petals: petals,
+                label: "Felt \(MoodStrength.says(log).joined(separator: " and ").lowercased()) at \(journal.timeWords(mood.createdAt.date))")
         }
     }
 
@@ -97,9 +140,10 @@ struct TodayScreen: View {
         PrimaryButton("Add a habit") { navigator.start(.habitNew) }
     }
 
-    /// The hub's line: how many entries the day holds.
+    /// The hub's line: how many entries the day holds. Offline, a day this phone has nothing of may not be clear.
     private var centre: String {
         let n = journal.entries(on: journal.day).count
+        if n == 0 { return journal.offline ? "Nothing on this device" : journal.day == journal.today ? "A clear day so far" : "A clear day" }
         return n == 1 ? "1 entry" : "\(n) entries"
     }
 

@@ -112,7 +112,7 @@ enum AppGuide {
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
                 body: "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.", target: .flow(flow))
-        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .urgeEdit, .checkIn, .checkInMood:
+        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays:
             // Each opens from the thing it changes: a habit row, an entry, a mood, a reminder.
             nil
         case .habitNew:
@@ -385,7 +385,7 @@ enum AppGuide {
             .addSession, .planDay, .coachQuestions, .photo:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
-            .urgeEdit, .checkIn, .checkInMood, .dayNote, .weight, .workout, .label, .backup, .restore:
+            .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil
         }
     }

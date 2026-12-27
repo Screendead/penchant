@@ -13,6 +13,9 @@ struct MomentHost: ViewModifier {
     /// The moment still hides the app, so a tap must end it and never reach what is under it.
     @State private var hiding = false
 
+    @State private var owed = false
+    static let coverLeaves = 420
+
     @MainActor private static var launched = false
 
     func body(content: Content) -> some View {
@@ -27,7 +30,16 @@ struct MomentHost: ViewModifier {
                 if old != nil, new != nil { play(.themeChosen) }
             }
             .onChange(of: app.journal?.flash) { _, flash in
-                if flash != nil { play(.entrySaved) }
+                guard flash != nil else { return }
+                if app.navigator.flow == nil { play(.entrySaved) } else { owed = true }
+            }
+            // An entry saved on a full page: its moment plays once that page has gone and the dial can be seen.
+            .task(id: owed && app.navigator.flow == nil) {
+                guard owed, app.navigator.flow == nil else { return }
+                try? await Task.sleep(for: .milliseconds(Self.coverLeaves))
+                guard !Task.isCancelled else { return }
+                owed = false
+                play(.entrySaved)
             }
             .onChange(of: app.phase, initial: true) { old, phase in
                 guard phase == .ready, old == .starting || old == .ready, !Self.launched else { return }

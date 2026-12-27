@@ -171,6 +171,10 @@ enum FlowRoute: Hashable, Identifiable {
     /// What, how much, check and save, for a meal on `day`.
     case meal(day: DayKey)
     case mealEdit(id: String)
+    /// What an entry already logged was, as food.
+    case entryFood(id: String)
+    /// Days missed out of the last 14, filled in one after another.
+    case earlierDays
     /// A saved food by hand; nil makes a new one.
     case foodEdit(id: String?)
     /// The six answers the nutrition goals need, one a page.

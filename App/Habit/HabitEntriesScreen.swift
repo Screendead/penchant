@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -69,14 +70,28 @@ struct HabitEntriesScreen: View {
         return VStack(alignment: .leading, spacing: Space.xl) {
             ForEach(groups.keys.sorted(by: >), id: \.self) { d in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(dayWords(d)).type(TypeScale.bodyS, .muted).accessibilityAddTraits(.isHeader)
+                    HStack {
+                        Text(dayWords(d)).type(TypeScale.bodyS, .muted)
+                        Spacer(minLength: Space.s)
+                        Text(journal.amountWords((groups[d] ?? []).reduce(0) { $0 + journal.amount(of: $1) }, of: habit)).type(TypeScale.bodyS, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     ForEach(groups[d] ?? [], id: \.id) { entry in
-                        LinkRow(
-                            journal.amountWords(journal.amount(of: entry), of: habit),
-                            lead: journal.timeWords(entry.createdAt.date)
-                        ) {
-                            opened = entry.id
-                            navigator.start(.entryEdit(id: entry.id))
+                        SwipeToDelete { Task { await remove(entry) } } content: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                LinkRow(
+                                    journal.amountWords(journal.amount(of: entry), of: habit),
+                                    lead: journal.timeWords(entry.createdAt.date), value: journal.pending.contains(entry.id) && journal.offline ? "Not yet synced" : nil
+                                ) {
+                                    opened = entry.id
+                                    navigator.start(.entryEdit(id: entry.id))
+                                }
+                                if !entry.content.triggers.isEmpty {
+                                    Text(entry.content.triggers.map(TriggerTree.short).joined(separator: ", ")).type(TypeScale.bodyS, .muted)
+                                        .padding(.bottom, Space.xs)
+                                }
+                            }
                         }
                     }
                 }
@@ -108,6 +123,13 @@ struct HabitEntriesScreen: View {
             coverage = .loading
         }
         loaded = true
+    }
+
+    private func remove(_ entry: Entry) async {
+        guard await journal.run(EntryDelete.self, .init(entryId: entry.id), confirmed: true)?.outcome == .applied else { return }
+        // Read again when Undo gives it back.
+        opened = entry.id
+        entries.removeAll { $0.id == entry.id }
     }
 
     private func reread(_ id: String) async {
