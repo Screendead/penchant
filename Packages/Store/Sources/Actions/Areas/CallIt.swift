@@ -6,7 +6,7 @@ extension ActionArea {
     static var callIt: ActionArea { ActionArea(actions: [CallItGuess.self], what: [(CallItGuess.id, "A guess for the week")]) }
 }
 
-/// `callIt.guess`: a range for one habit's week, open from its Monday to the end of its Sunday. A second guess for
+/// `callIt.guess`: a range for one habit's week, or for the week's training sessions, open from its Monday to the end of its Sunday. A second guess for
 /// the same habit replaces the first and moves its day, so the score can tell how late it came.
 public enum CallItGuess: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -15,11 +15,14 @@ public enum CallItGuess: Action {
         public var habitId: String
         public var low: Int64
         public var high: Int64
-        public init(week: String, habitId: String, low: Int64, high: Int64) {
+        /// The best guess in the range.
+        public var mid: Int64?
+        public init(week: String, habitId: String, low: Int64, high: Int64, mid: Int64? = nil) {
             self.week = week
             self.habitId = habitId
             self.low = low
             self.high = high
+            self.mid = mid
         }
     }
 
@@ -34,6 +37,7 @@ public enum CallItGuess: Action {
             ("week", RecordRules.day), ("habitId", RecordRules.id),
             ("low", .integer(minimum: 0, maximum: most, refusal: .range)),
             ("high", .integer(minimum: 0, maximum: most, refusal: .range)),
+            ("mid", .integer(minimum: 0, maximum: most, refusal: .range)),
         ],
         required: ["week", "habitId", "low", "high"])
     public static let codes: [RefusalCode] = [.shape, .weekStart, .closed, .range, .unknownHabit, .locked]
@@ -43,7 +47,8 @@ public enum CallItGuess: Action {
         if PlanRules.monday(of: week) != week { return [.weekStart] }
         if week != PlanRules.monday(of: ctx.today) { return [.closed] }
         if i.low < 0 || i.high > most || i.low > i.high { return [.range] }
-        if try await !journal.habits().contains(where: { $0.id == i.habitId }) { return [.unknownHabit] }
+        if let mid = i.mid, mid < i.low || mid > i.high { return [.range] }
+        if i.habitId != CallGuess.sessions, try await !journal.habits().contains(where: { $0.id == i.habitId }) { return [.unknownHabit] }
         let id = WeekCalls.id(ownerID: ctx.person, week: week)
         if try await journal.record(.calls, id: id)?.locked == true { return [.locked] }
         return []
@@ -55,7 +60,7 @@ public enum CallItGuess: Action {
         guard let week = DayKey(parsing: i.week) else { throw UndoGone() }
         let id = WeekCalls.id(ownerID: ctx.person, week: week)
         let ref = RecordRef(.calls, id)
-        let guess = CallGuess(habitID: i.habitId, low: Int(i.low), high: Int(i.high), madeOn: ctx.today)
+        let guess = CallGuess(habitID: i.habitId, low: Int(i.low), high: Int(i.high), mid: i.mid.map(Int.init), madeOn: ctx.today)
         if let old = try await journal.record(.calls, id: id) {
             let held = old.weekCalls ?? WeekCalls(week: week, guesses: [])
             let write = try Writes.updateRecord(.calls, id: id, content: held.setting(guess).content, sealer: sealer)
