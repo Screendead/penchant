@@ -140,6 +140,7 @@ const NOT_TALKED = {
   'dinners.save': 'the calendar\'s blocks and each plate in grams, worked out by its page; who cooks is mealPlan.setCook',
   'session.end': 'the player saves the session it ran',
   'session.fillHeart': 'the Watch\'s own figures, added to the log they belong to',
+  'training.saveRack': 'handles, plates and dials are set on their own page; a list of weights is training.setLoads',
   'areas.firstChoice': 'the phone\'s own, on first run',
   'household.eveningSpans': 'the phone\'s own, from the calendar',
   'intake.copyOnce': 'the phone\'s own, moving old answers',

@@ -51,6 +51,9 @@ extension ThreadCoding {
         case .settingsScreenTime: ("settingsScreenTime", nil, nil)
         case .trainingPlan: ("trainingPlan", nil, nil)
         case .trainingProgress: ("trainingProgress", nil, nil)
+        case .lifts: ("lifts", nil, nil)
+        case .lift(let id): ("lift", id, nil)
+        case .medals: ("medals", nil, nil)
         case .trainingSettings: ("trainingSettings", nil, nil)
         case .trainingAbout: ("trainingAbout", nil, nil)
         case .sessionLog(let id): ("sessionLog", id, nil)
@@ -106,6 +109,9 @@ extension ThreadCoding {
         case "settingsScreenTime": return .settingsScreenTime
         case "trainingPlan": return .trainingPlan
         case "trainingProgress": return .trainingProgress
+        case "lifts": return .lifts
+        case "lift": return id.map { .lift($0) }
+        case "medals": return .medals
         case "trainingSettings": return .trainingSettings
         case "trainingAbout": return .trainingAbout
         case "sessionLog": return id.map { .sessionLog(id: $0) }

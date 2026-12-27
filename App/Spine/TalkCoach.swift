@@ -12,6 +12,7 @@ struct TalkCoach: AbilityHandling {
         if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
         if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food + ["intake"]) }
         if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake", "outsideTraining"]) }
+        if journal.live?() != nil { names.formUnion(["plan", "logs"]) }
         if ask.photos > 0 || PhotoWords.about(ask.text) { names.insert("album") }
         let named = await TalkParts.parts(names, journal: journal)
         return named.merging(await PatternParts.all(journal)) { a, _ in a }

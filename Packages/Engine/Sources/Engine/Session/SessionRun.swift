@@ -6,29 +6,47 @@ import Wire
 public enum SessionOp: Equatable, Sendable {
     case pause, resume, next, previous, addRest, end
     case setDone(SetLog)
-    /// The coach's answer to a breach; ignored once nobody is waiting for it.
-    case decide(BreachVerdict, restSeconds: Int?)
-    /// The person's own answer, at any point of a breach. It stands, over the stop ceiling too.
-    case answer(BreachVerdict)
+    /// The reps and load of the set at a player step: one still to do keeps them until Done, one done is corrected.
+    case fill(at: Int, SetLog)
+    /// "I didn't do this set": a set done leaves the log until it is filled again.
+    case strike(at: Int)
+    /// The coach's answer to a breach; ignored once nobody is waiting for it. `edited`: a change to what is ahead came
+    /// with it.
+    case decide(BreachVerdict, why: String, restSeconds: Int?, edited: Bool)
+    /// The coach gave no answer.
+    case noAnswer
+    /// The breach panel's one button: do what was decided, end a rest, correct the number.
+    case act
+    /// "It's right": no need to wait out the seconds to correct it.
+    case keepNumber
     /// A heart-rate reading; `apply`'s time is when it was taken.
     case heart(bpm: Int)
     /// The Watch's own stop check fired at `bpm`; `apply`'s time is when it fired.
     case watchStop(bpm: Int)
     /// The Watch's own average and peak, as its workout ended.
     case heartEnded(avg: Int?, peak: Int?)
-    /// Whether a coach will answer a breach from now on. One being asked about when it stops is the device's to answer.
-    case coach(reachable: Bool)
+    /// What a coach will answer from now on. One being asked about when it stops is the device's to answer.
+    case coach(CoachReach)
     /// The coach changed what is ahead in this session.
     case revise(SessionPlan)
 }
 
 public enum PlayerPhase: String, Sendable { case leadIn, running, waiting, over, finished }
 
-/// A breach holding the session: asking the coach until `askUntil`, then the device answers; resting until `restUntil`.
-public struct HeldBreach: Equatable, Sendable {
-    public var breach: Breach
-    public var askUntil: Date?
-    public var restUntil: Date?
+/// What the coach can be asked while a session runs.
+public enum CoachReach: String, Sendable {
+    case open
+    /// It is not sent the heart rate, so it is asked about loads and reps alone.
+    case withoutHeart
+    case closed
+}
+
+/// A set the run holds as done: `at` is its player step.
+public struct DoneSet: Equatable, Sendable {
+    public var at: Int
+    public var log: SetLog
+    /// The person then said they did not do it.
+    public var struck: Bool
 }
 
 /// A session in progress as pure state. Every countdown is an end time, so a run read back resumes by the wall clock.
@@ -36,6 +54,8 @@ public struct SessionRun: Equatable, Sendable {
     public static let leadInSeconds = 3
     public static let moreRestSeconds = 15
     public static let coachWaitSeconds = 30
+    /// How long "Wrong number? Fix it" waits before the breach goes on.
+    public static let fixSeconds = 8
     public static let deviceRestSeconds = 60
     public static let maxBreachAsks = 6
     /// The frozen player's `worthSaving`: with no set kept and less than this done, a session leaves no log.
@@ -53,24 +73,34 @@ public struct SessionRun: Equatable, Sendable {
     public private(set) var pausedAt: Date?
     public private(set) var finishedAt: Date?
     var pausedFor: TimeInterval = 0
-    public private(set) var held = false
+    public internal(set) var held = false
     public private(set) var endedEarly = false
     var cut = false
     var overFrom: TimeInterval?
     var entries: [Int: SetLog] = [:]
     var confirmed: Set<Int> = []
+    var struck: Set<Int> = []
     public private(set) var marks: [StepMark] = []
-    public private(set) var breaches: [BreachRecord] = []
-    public private(set) var watch: BoundsWatch
-    public private(set) var breach: HeldBreach?
+    public internal(set) var breaches: [BreachRecord] = []
+    public internal(set) var watch: BoundsWatch
+    public internal(set) var breach: HeldBreach?
+    /// The set to correct after "Wrong number? Fix it", until the session moves on from where it was.
+    public internal(set) var fixing: Int?
+    var fixedAt: Int?
+    /// A stop the Watch reported under another breach's panel: the next one, once that has closed.
+    var stopWaiting: Int?
     public let hrMax: Int?
     public let pregnant: Bool
     public let hrMeds: Bool
     /// Last time's sets by exercise, which a set starts from.
     public let lastDone: [String: LastDone]
     public let inPounds: Bool
-    /// True only while a coach will answer: a breach holds the session for one, and with none the device answers at once.
-    public var coachReachable = false
+    /// The loads the person's kit can make, by kind; a kind with no entry was never set up, and takes any load.
+    public let loads: [LoadKind: [Double]]
+    /// A breach holds the session only for a coach that will answer; with none the device answers at once.
+    public var coach = CoachReach.closed
+    /// The owed session this one stands in for, a `SessionRef`'s text.
+    public var makesUp: String?
     public private(set) var heart = HeartTally()
     var asked = 0
     var highs = 0
@@ -79,7 +109,8 @@ public struct SessionRun: Equatable, Sendable {
 
     public init(
         id: String, ref: SessionRef?, plan: SessionPlan, startedAt: Date, hrMax: Int? = nil, pregnant: Bool = false,
-        hrMeds: Bool = false, lastDone: [String: LastDone] = [:], inPounds: Bool = false
+        hrMeds: Bool = false, lastDone: [String: LastDone] = [:], inPounds: Bool = false,
+        loads: [LoadKind: [Double]] = [:]
     ) {
         self.id = id
         self.ref = ref
@@ -90,6 +121,7 @@ public struct SessionRun: Equatable, Sendable {
         self.hrMeds = hrMeds
         self.lastDone = lastDone
         self.inPounds = inPounds
+        self.loads = loads
         steps = PlayerSteps.of(plan)
         watch = BoundsWatch(
             stopBpm: hrMax.flatMap { Bounds.stopBpm(plan, hrMax: $0, pregnant: pregnant, hrMeds: hrMeds) })
@@ -109,7 +141,22 @@ public struct SessionRun: Equatable, Sendable {
 
     public var outcome: SessionOutcome { finished && !endedEarly && !cut ? .done : .partial }
 
-    public var sets: [SetLog] { confirmed.sorted().compactMap { entries[$0] } }
+    public var sets: [SetLog] { doneSets.filter { !$0.struck }.map(\.log) }
+
+    /// Every set and hold done so far, oldest first, those then struck marked.
+    public var doneSets: [DoneSet] {
+        confirmed.sorted().compactMap { i in entries[i].map { DoneSet(at: i, log: $0, struck: struck.contains(i)) } }
+    }
+
+    /// How long the last step has run past its planned time, less pauses; nil unless it has.
+    public func overBy(at now: Date) -> TimeInterval? { overFrom.map { max(0, elapsed(at: now) - $0) } }
+
+    /// The share of a timed step or rest gone, 0 to 1; 0 in the lead-in and at a set.
+    public func stepDone(at now: Date) -> Double {
+        if phase == .over { return 1 }
+        guard phase == .running, let whole = current?.seconds, let left = remaining(at: now) else { return 0 }
+        return whole == 0 ? 1 : min(1, max(0, 1 - left / Double(whole)))
+    }
 
     /// Since the start, less the time paused; it stops at the finish.
     public func elapsed(at now: Date) -> TimeInterval {
@@ -127,15 +174,29 @@ public struct SessionRun: Equatable, Sendable {
 
     func ms(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 * 1000).rounded(.down)) }
 
-    /// The coach changed this session while it runs: what is ahead takes the new plan, and a step done stays as it was
-    /// asked for. Refused, and the plan kept, when the new one does not begin with the steps already done.
-    mutating func revise(_ next: SessionPlan) {
+    /// The coach changed this session while it runs: the steps done stay as they were asked for, and the rest come from
+    /// `next`, from the first at or after where the run is. The step under way keeps its clock unless it changed. What was
+    /// filled in for a step still ahead goes, and so do the sets done of an exercise that was swapped: they would read as
+    /// the new one's.
+    mutating func revise(_ next: SessionPlan, _ now: Date) {
+        guard !finished, let here = current else { return }
         let ahead = PlayerSteps.of(next)
-        guard ahead.count > step, zip(steps, ahead).prefix(step).allSatisfy({ $0.kind == $1.kind && $0.stepIndex == $1.stepIndex }),
-            ahead[step].kind == steps[step].kind, ahead[step].stepIndex == steps[step].stepIndex
-        else { return }
-        steps = Array(steps.prefix(step) + ahead.dropFirst(step))
+        let was = Dictionary(steps.compactMap { s in s.stepIndex.map { ($0, s.block.variant) } }) { a, _ in a }
+        let swapped = Set(ahead.compactMap { s in s.stepIndex.flatMap { k in was[k].flatMap { $0 != s.block.variant ? k : nil } } })
+        entries = entries.filter { i, set in !(i >= step && !confirmed.contains(i)) && !swapped.contains(set.step) }
+        confirmed = confirmed.filter { entries[$0] != nil }
+        struck = struck.filter { entries[$0] != nil }
         plan = next
+        guard let from = ahead.firstIndex(where: { !($0.order.lexicographicallyPrecedes(here.order)) }) else {
+            steps = Array(steps[...step])
+            return finish(now)
+        }
+        steps = Array(steps[..<step] + ahead[from...])
+        let same = steps[step].order == here.order && steps[step].kind == here.kind && steps[step].seconds == here.seconds
+            && (here.kind == .rest || steps[step].block == here.block)
+        if same { return watch.rangeMoved(live(steps[step])) }
+        enter(step, at: now)
+        if paused { leftWhenPaused = endsAt?.timeIntervalSince(now) }
     }
 
     // MARK: Ops
@@ -158,47 +219,83 @@ public struct SessionRun: Equatable, Sendable {
         case .addRest:
             addRest()
         case .end:
+            if let held = breach { endAtBreach(held, now) }
             endEarly(now)
         case .setDone(let set):
             setDone(set, now)
-        case .decide(let verdict, let rest):
-            if let held = breach, held.askUntil != nil { act(verdict, restSeconds: rest, by: .coach, held.breach, now) }
-        case .answer(let verdict):
-            if let held = breach { answered(verdict, held, now) }
+        case .fill(let i, let set):
+            guard steps.indices.contains(i), steps[i].kind == .set, steps[i].recordable else { break }
+            entries[i] = SetLog(step: set.step, reps: set.reps.map { min(max($0, 0), 500) }, kg: set.kg)
+            struck.remove(i)
+        case .strike(let i):
+            if confirmed.contains(i) { struck.insert(i) }
+        case .decide(let verdict, let why, let rest, let edited):
+            guard breach?.asking == true else { break }
+            breach?.edited = edited
+            decided(verdict, by: .coach, why: why, rest: rest, now)
+        case .noAnswer:
+            if breach?.asking == true { deviceAnswer(.unreachable, now) }
+        case .act:
+            act(now)
+        case .keepNumber:
+            if breach?.stage == .fixing { toCoach(now) }
         case .heart(let bpm):
             heart(bpm, now)
         case .watchStop(let bpm):
-            if breach == nil, !finished, let b = watch.watchStop(bpm: bpm, atMs: ms(now)) { open(b, now) }
+            guard !finished else { break }
+            if let held = breach {
+                if held.breach.kind != .hrStop { stopWaiting = stopWaiting ?? bpm }
+            } else if let b = watch.watchStop(bpm: bpm, atMs: ms(now)) {
+                open(b, now)
+            }
         case .heartEnded(let avg, let peak):
             heart.ended(avg: avg, peak: peak)
-        case .coach(let reachable):
-            coachReachable = reachable
-            if !reachable, let held = breach, held.askUntil != nil, held.restUntil == nil { deviceAnswer(held.breach, now) }
+        case .coach(let reach):
+            coach = reach
+            if reach == .closed, breach?.asking == true { deviceAnswer(.unreachable, now) }
         case .revise(let next):
-            revise(next)
+            revise(next, now)
         }
+        settle(now)
         sync(now)
     }
 
     /// What the clock alone does by `now`, with no op.
     public mutating func pass(at now: Date) {
         tick(now)
+        settle(now)
         sync(now)
     }
 
     /// When the clock alone next changes what is shown: a step's or a move's end, a breach's rest or the coach's wait.
     public func nextChange(after now: Date) -> Date? {
-        if let held = breach { return held.askUntil ?? held.restUntil }
+        if let held = breach { return held.until }
         guard !paused, let endsAt else { return nil }
         guard phase == .running, let left = move(at: now)?.left else { return endsAt }
         return min(endsAt, now.addingTimeInterval(left))
     }
 
+    /// When the last three seconds of the countdown under way next tick; nil with nothing counting down.
+    public func nextTick(after now: Date) -> Date? {
+        guard breach == nil, !paused, let endsAt, phase == .leadIn || phase == .running else { return nil }
+        return (1...3).reversed().map { endsAt.addingTimeInterval(-Double($0)) }.first { $0 > now }
+    }
+
+    /// 3, 2 or 1 in the last seconds of a rest, a timed step or a get-ready.
+    public func ticking(at now: Date) -> Int? {
+        guard breach == nil, !paused, phase == .leadIn || phase == .running, let left = remaining(at: now), left > 0
+        else { return nil }
+        let second = Int(left.rounded(.up))
+        return second <= 3 ? second : nil
+    }
+
     /// Moves the clocks on: timers, the coach's wait and a breach's rest.
     mutating func tick(_ now: Date) {
-        if let held = breach {
-            if let until = held.askUntil, now >= until { deviceAnswer(held.breach, until) }
-            if let until = breach?.restUntil, now >= until {
+        while let held = breach, let until = held.until, now >= until {
+            switch held.stage {
+            case .fixing: toCoach(until)
+            case .asking: deviceAnswer(.unreachable, until)
+            case .resting, .verdict, .ended:
                 breach = nil
                 release(until)
             }
@@ -247,11 +344,13 @@ public struct SessionRun: Equatable, Sendable {
             return
         }
         guard phase == .waiting, !paused, steps[step].recordable else { return }
-        entries[step] = set
-        confirmed.insert(step)
+        let at = step
+        entries[at] = set
+        confirmed.insert(at)
+        struck.remove(at)
         let broken = watch.setDone(reps: set.reps, kg: set.kg)
         advance(now)
-        if let broken { open(broken, now) }
+        if let broken { open(broken, now, set: at) }
     }
 
     mutating func pause(_ now: Date) {
@@ -293,6 +392,16 @@ public struct SessionRun: Equatable, Sendable {
         enter(max(i, 0), at: now)
         for j in step..<steps.count where steps[j].kind == .timed {
             if confirmed.remove(j) != nil { entries[j] = nil }
+            struck.remove(j)
+        }
+    }
+
+    /// What waited for where the run now is: a corrected set judged again, then a stop from the Watch.
+    private mutating func settle(_ now: Date) {
+        judgeFixed(now)
+        if let bpm = stopWaiting, breach == nil {
+            stopWaiting = nil
+            if !finished, let b = watch.watchStop(bpm: bpm, atMs: ms(now)) { open(b, now) }
         }
     }
 
@@ -356,6 +465,7 @@ public struct SessionRun: Equatable, Sendable {
         for (n, i) in kept.enumerated() { moved[i] = step + 1 + n }
         var e: [Int: SetLog] = [:]
         var c: Set<Int> = []
+        struck = Set(struck.compactMap { $0 <= step ? $0 : moved[$0] })
         for i in confirmed {
             guard let to = i <= step ? i : moved[i], let log = entries[i] else { continue }
             e[to] = log
@@ -428,76 +538,6 @@ public struct SessionRun: Equatable, Sendable {
         if !paused && watch.judge.paused { watch.resume(atMs: ms(now)) }
     }
 
-    // MARK: Breaches
-
-    mutating func open(_ b: Breach, _ now: Date) {
-        guard breach == nil, !finished else {
-            watch.retract(b)
-            return
-        }
-        pause(now)
-        held = paused
-        if coachReachable && asked < Self.maxBreachAsks {
-            asked += 1
-            breach = HeldBreach(breach: b, askUntil: now.addingTimeInterval(TimeInterval(Self.coachWaitSeconds)))
-        } else {
-            breach = HeldBreach(breach: b, askUntil: now)
-            deviceAnswer(b, now)
-        }
-    }
-
-    /// The device's own answer: above the range rests a minute and the second time goes to the cool-down; over the
-    /// stop ceiling goes to the cool-down and the second time ends; anything else carries on.
-    mutating func deviceAnswer(_ b: Breach, _ now: Date) {
-        switch b.kind {
-        case .hrHigh:
-            highs += 1
-            act(highs == 1 ? .rest : .cooldown, restSeconds: Self.deviceRestSeconds, by: .device, b, now)
-        case .hrStop:
-            stops += 1
-            act(stops == 1 ? .cooldown : .end, restSeconds: nil, by: .device, b, now)
-        default:
-            act(.carryOn, restSeconds: nil, by: .device, b, now)
-        }
-    }
-
-    /// The log keeps who answered as the coach or the device: a person's answer replaces the device's own.
-    mutating func answered(_ verdict: BreachVerdict, _ held: HeldBreach, _ now: Date) {
-        if held.restUntil != nil {
-            breach = nil
-            watch.loosen(held.breach)
-            verdict == .end ? endEarly(now) : verdict == .cooldown ? toCooldown(now) : release(now)
-        } else {
-            act(verdict, restSeconds: nil, by: .device, held.breach, now, byPerson: true)
-        }
-    }
-
-    mutating func act(
-        _ verdict: BreachVerdict, restSeconds: Int?, by: BreachBy, _ b: Breach, _ now: Date, byPerson: Bool = false
-    ) {
-        var verdict = verdict
-        if b.kind == .hrStop, !byPerson, verdict == .carryOn || verdict == .push { verdict = .cooldown }
-        if breaches.count < BreachRecord.maxPerLog {
-            breaches.append(BreachRecord(kind: b.kind, step: b.step, value: Bounds.out(b.value), verdict: verdict, by: by))
-        }
-        switch verdict {
-        case .rest:
-            breach = HeldBreach(
-                breach: b, restUntil: now.addingTimeInterval(TimeInterval(restSeconds ?? Self.deviceRestSeconds)))
-            return
-        case .carryOn, .ease, .push:
-            watch.loosen(b)
-            release(now)
-        case .skip:
-            skipExercise(now)
-        case .cooldown:
-            toCooldown(now)
-        case .end:
-            endEarly(now)
-        }
-        breach = nil
-    }
-
     // MARK: The log
 
     /// The log `session.end` saves, as the frozen `loggedRun` writes it: logged when the run finished, with the plan
@@ -507,7 +547,7 @@ public struct SessionRun: Equatable, Sendable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let c = calendar.dateComponents([.year, .month, .day], from: startedAt)
-        let day = ref?.day ?? String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        let day = ref?.day ?? makesUp.flatMap { SessionRef.parse(.string($0))?.day } ?? String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
         var timeline = marks
         if timeline.count > StepMark.maxPerLog {
             var work: [StepMark] = []
@@ -517,7 +557,7 @@ public struct SessionRun: Equatable, Sendable {
         return SessionLog(
             id: id, sessionKey: plan.key, plannedFor: day, outcome: outcome, loggedAtMs: ms(finishedAt ?? now),
             zone: zone.identifier, served: snapshotOf(plan), ref: ref?.description,
-            results: Array(sets.prefix(SetLog.maxPerLog)), heart: heart.summary, breaches: breaches, startedAtMs: ms(startedAt),
+            makesUp: makesUp, results: Array(sets.prefix(SetLog.maxPerLog)), heart: heart.summary, breaches: breaches, startedAtMs: ms(startedAt),
             timeline: timeline)
     }
 }

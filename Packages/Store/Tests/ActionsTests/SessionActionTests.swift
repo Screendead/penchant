@@ -43,15 +43,20 @@ private func without(_ o: JSONObject, _ keys: Set<String>) -> [String: JSONValue
     #expect(gone.outcome == .refused([.gone]))
 }
 
-@Test func nothingToReportSavesFine() async throws {
+/// The questions' page rewrites every answer; the coach, told one thing, adds to what is there.
+@Test func thePageReplacesTheAnswersAndTheCoachAddsToThem() async throws {
     let (j, run) = try await World.journal()
-    var parsed = try storedLog()
-    parsed["feltAfter"] = nil
-    parsed["effort"] = nil
-    parsed["note"] = nil
     _ = try await run.run(
-        SessionEnd.self, .init(id: "s-2", content: String(decoding: JSON.encode(parsed), as: UTF8.self)),
-        ctx: World.ctx())
-    _ = try await run.run(SessionFeedbackSave.self, .init(logID: "s-2"), ctx: World.ctx())
-    #expect(try await j.record(.trainingSessions, id: "s-2")?.sessionLog?.feltAfter == .fine)
+        SessionEnd.self, .init(id: "s-2", content: String(decoding: JSON.encode(try storedLog()), as: UTF8.self)), ctx: World.ctx())
+    let all = SessionFeedback(enjoy: 2, load: .hard, steps: [StepFeedback(step: 1, feel: .pain)], pain: [.knee], blockers: [.sleep], next: .less)
+    _ = try await run.run(SessionFeedbackSave.self, .init(logID: "s-2", all: all, note: "Left knee."), ctx: World.ctx())
+    var told = SessionFeedbackSave.Input(logID: "s-2", enjoy: 3)
+    told.steps = [.init(step: 2, feel: .right)]
+    _ = try await run.run(SessionFeedbackSave.self, told, ctx: World.ctx())
+    let log = try #require(try await j.record(.trainingSessions, id: "s-2")?.sessionLog)
+    #expect(log.feedback?.enjoy == 3 && log.feedback?.load == .hard && log.feedback?.pain == [.knee] && log.feedback?.steps.count == 2)
+    #expect(log.note == "Left knee.")
+    _ = try await run.run(SessionFeedbackSave.self, .init(logID: "s-2", all: SessionFeedback(load: .right), note: nil), ctx: World.ctx())
+    let changed = try #require(try await j.record(.trainingSessions, id: "s-2")?.sessionLog)
+    #expect(changed.feedback == SessionFeedback(load: .right) && changed.note == nil)
 }

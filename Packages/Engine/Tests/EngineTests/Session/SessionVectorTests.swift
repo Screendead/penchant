@@ -269,7 +269,8 @@ private func breachJSON(_ b: Breach?) -> JSONValue {
             var run = SessionRun(id: "s", ref: nil, plan: plan, startedAt: start)
             let earlier = kinds[..<i].filter { $0 == kinds[i] }
             for k in earlier + [kinds[i]] {
-                run.deviceAnswer(Breach(kind: k, step: 0, value: 150, count: 1), start)
+                run.breach = HeldBreach(Breach(kind: k, step: 0, value: 150, count: 1), .asking, set: nil)
+                run.deviceAnswer(.unreachable, start)
             }
             #expect(run.breaches.last?.verdict.rawValue == w["verdict"]!.string!, "\(name) answer \(i)")
             #expect(run.breaches.last?.by == .device, "\(name) answer \(i)")

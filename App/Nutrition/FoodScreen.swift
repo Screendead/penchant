@@ -80,7 +80,7 @@ extension JournalModel {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let now = clock()
-        if sessionLogs.contains(where: { $0.plannedFor == today.text && $0.served?.spec.kind == .strength }) { return true }
+        if sessionLogs.contains(where: { doneOn($0) == today && $0.served?.spec.kind == .strength }) { return true }
         return scheduled(count: 1).contains { $0.plan.kind == .strength && calendar.isDate($0.at, inSameDayAs: now) }
     }
 
@@ -94,7 +94,7 @@ extension JournalModel {
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        for log in sessionLogs where log.plannedFor == day.text && log.outcome != .skipped {
+        for log in sessionLogs where doneOn(log) == day && log.outcome != .skipped {
             guard let ms = log.startedAtMs ?? log.loggedAtMs else { continue }
             let start = Date(timeIntervalSince1970: Double(ms) / 1000)
             let parts = calendar.dateComponents([.hour, .minute], from: start)

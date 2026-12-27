@@ -26,6 +26,27 @@ public func weekSessions(_ week: Int, equipment: Set<Equipment>, cardio: CardioA
 /// The day's minimum count of two-minute walks.
 public func snacksPerDay(_ week: Int) -> Int { weekSpec(max(week, 1)).snacksPerDay }
 
+/// The week's brisk stair climbs, three flights each; nil in weeks without them.
+public func stairSnacks(_ week: Int) -> (perDay: Int, days: Int)? {
+    let spec = weekSpec(max(week, 1))
+    return spec.stairSnacksPerDay == 0 ? nil : (spec.stairSnacksPerDay, spec.stairSnackDays)
+}
+
+/// The two-minute walk to break up sitting. It is no session: it asks nothing and closes nothing.
+public func snackSession() -> SessionPlan {
+    var walk = Block(name: "Easy walk")
+    walk.seconds = 120
+    walk.target = Target(.rpe, 6, 9)
+    walk.cue = "Any pace that feels easy."
+    walk.figure = "walk"
+    walk.howTo = [
+        "Stand up and walk: round the room, the house or the block.", "Any easy pace; swing your arms and loosen your shoulders.",
+    ]
+    return SessionPlan(
+        key: "snack", kind: .snack, title: "Two-minute walk", minutes: 2, groups: [BlockGroup(blocks: [walk])],
+        why: "A couple of minutes on your feet breaks up time spent lying or sitting, which is the biggest thing to change.")
+}
+
 /// A lighter week (8, 12, 16 and every fourth week after): a checkpoint with less work, which a drop-back repeats
 /// rather than leaves (§1.4).
 public func isLighterWeek(_ week: Int) -> Bool { weekSpec(max(week, 1)).stage == .lighter }

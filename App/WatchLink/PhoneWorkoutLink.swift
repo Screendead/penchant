@@ -66,9 +66,7 @@ final class PhoneWorkoutLink: WatchWorkoutLinking, @unchecked Sendable {
 
     /// The Health question was put before this (`SessionHost.askHealth`), so no sheet uses up the wait.
     func open(_ begin: LiveMessage) async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable(),
-            store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
-        else { return false }
+        guard await HKHealthStore.savesWorkouts(store) else { return false }
         let planned = Self.published?.sessions.first { $0.id == begin.id }
         let configuration = HKWorkoutConfiguration(
             TrainActivity(kind: begin.kind ?? planned?.kind ?? "easy", activity: begin.activity ?? planned?.activity))

@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 
 /// The sound and the few spoken words at each step of a session. Each step's word sounds once, whichever of the phone's
 /// own clock or the Watch's marks brings it first. It borrows the audio for the moment it needs, ducking music and
@@ -12,6 +13,7 @@ import AVFoundation
         static let sounds = "train.cues.sounds"
         static let voice = "train.cues.voice"
         static let speaker = "train.cues.speaker"
+        static let taps = "train.cues.taps"
     }
 
     nonisolated private static func on(_ key: String, unset: Bool) -> Bool {
@@ -19,6 +21,8 @@ import AVFoundation
     }
     nonisolated static var soundsOn: Bool { on(Key.sounds, unset: true) }
     static var voiceOn: Bool { on(Key.voice, unset: true) }
+    /// The Watch's taps at each step.
+    static var tapsOn: Bool { on(Key.taps, unset: true) }
     static var speakerOn: Bool { on(Key.speaker, unset: false) }
 
     /// Tests run whole sessions, on a Mac someone is using.
@@ -50,6 +54,14 @@ import AVFoundation
             synthesizer.speak(utterance)
         }
         giveBack(after: delay + 0.6)
+    }
+
+    /// One of a countdown's last seconds; `twice` as a get-ready ends. A system sound: it follows the ring switch and never
+    /// dips the music under it.
+    func tick(twice: Bool = false) {
+        guard Self.soundsOn, !Self.mute else { return }
+        AudioServicesPlaySystemSound(1057)
+        if twice { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { AudioServicesPlaySystemSound(1057) } }
     }
 
     /// A limit broken: it sounds whatever the switches say.

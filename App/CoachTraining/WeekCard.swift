@@ -193,7 +193,8 @@ struct WeekCard: View {
         var out: [DayKey: [Session]] = [:]
         let end = start.adding(days: 7)
         for log in journal.sessionLogs where log.outcome != .skipped {
-            guard let day = DayKey(parsing: log.plannedFor), day >= start, day < end, let spec = log.served?.spec else { continue }
+            let day = journal.doneOn(log)
+            guard day >= start, day < end, let spec = log.served?.spec else { continue }
             out[day, default: []].append(Session(title: spec.title, minutes: sessionMinutes(spec), steps: spec.steps, done: true))
         }
         for p in proposed ?? Self.planned(start, journal) where p.day >= start && p.day < end {
