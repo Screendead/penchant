@@ -84,7 +84,7 @@ struct TodaySessionCard: View {
         case .planned(let s):
             Text("\(s.plan.minutes) min").type(TypeScale.monoM)
         case .logged(let log):
-            Text([log.outcome == .done ? "Done" : "Part done", detail(log)].compactMap { $0 }.joined(separator: ", ")).type(TypeScale.label)
+            Text(stands(log)).type(TypeScale.label)
         case .missed(_, nil): Text("Missed").type(TypeScale.label, .muted)
         case .missed, .owed:
             Text("Make it up")
@@ -97,10 +97,15 @@ struct TodaySessionCard: View {
         ForEach(eased, id: \.self) { Text($0).type(TypeScale.bodyS, .muted).fixedSize(horizontal: false, vertical: true) }
     }
 
+    private func stands(_ log: SessionLog) -> String {
+        [log.outcome == .done ? "Done" : "Partly done", detail(log)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     /// "32 min, 12 sets".
-    private func detail(_ log: SessionLog) -> String? {
-        let minutes = countedMinutes(log)
-        return minutes > 0 ? "\(minutes) min" : nil
+    private func detail(_ log: SessionLog) -> String {
+        let minutes = countedMinutes(log), sets = log.results.count
+        return [minutes > 0 ? "\(minutes) min" : nil, sets > 0 ? "\(sets) \(sets == 1 ? "set" : "sets")" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     /// Why today's was eased, every reason.
@@ -121,6 +126,7 @@ struct TodaySessionCard: View {
 
     private var time: String? {
         if case .planned(let s) = session { return journal.timeWords(s.at) }
+        if case .logged(let log) = session { return log.loggedAtMs.map { journal.timeWords(Date(timeIntervalSince1970: Double($0) / 1000)) } }
         if case .next(let s) = session { return "\(journal.nearDayWords(journal.days.day(containing: s.at))) \(journal.timeWords(s.at))" }
         if case .owed(_, let day, _) = session { return "Owed from \(journal.nearDayWords(day))" }
         return nil
@@ -130,7 +136,7 @@ struct TodaySessionCard: View {
         switch session {
         case .planned(let s) where startable(s) || running: running ? "Open" : "Start"
         case .planned(let s): "\(s.plan.minutes) minutes"
-        case .logged(let log): log.outcome == .done ? "Done" : "Part done"
+        case .logged(let log): stands(log)
         case .missed(_, nil): "Missed"
         case .missed, .owed: "Make it up"
         case .next: "Rest day"
