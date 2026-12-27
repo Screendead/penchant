@@ -343,6 +343,8 @@ const READ = ['text', 'why', 'note', 'what', 'basis'];
 const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, READ.includes(k) && typeof v === 'string' ? inWords(v) : v]));
 function readInput(tool, raw, view) {
   const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
+  // "For lunch", said at noon: what they had is never later than now.
+  if (tool.id === 'meal.log' && input?.day === view.now.date && typeof input.time === 'string' && input.time > view.now.time) return { ...input, time: view.now.time };
   if (tool.id === 'plan.setWeek') return untimed(input);
   // The letter stands above the paragraph, so a paragraph that opens with it again loses it.
   if (tool.id === 'coach.weeklyVerdict' && typeof input?.text === 'string') return { ...input, text: input.text.replace(/^[A-F][+-]?\s*[.:,–—]\s+/, '') };
