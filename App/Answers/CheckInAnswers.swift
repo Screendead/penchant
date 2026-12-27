@@ -21,8 +21,8 @@ import Wire
             id: moment.id, promptedAt: moment.at.timeIntervalSince1970, closesAt: closes(moment.at).timeIntervalSince1970)
     }
 
-    /// Writes one answer, 0 to 5, sealed in the app's process. The window comes from the phone's own moment, so
-    /// an id this phone did not draw, or withdrew, is refused.
+    /// Writes one answer, 0 to 5, sealed in the app's process, however late. An id this phone did not draw, or withdrew,
+    /// is refused.
     static func answer(promptID: String, answer: Int32, at: Date, journal: JournalModel, app: AppModel) async
         -> SurfaceOutcome
     {
@@ -30,11 +30,9 @@ import Wire
         guard DueCheckIn.answers.contains(answer),
             let moment = CheckInSchedule.moments(journal).first(where: { $0.id == promptID && !$0.withdrawn })
         else { return closed }
-        let closesAt = closes(moment.at)
-        guard at <= closesAt else { return closed }
         let receipt = await journal.run(
             CheckInAnswer.self,
-            .init(promptId: promptID, promptedAt: moment.at, closesAt: closesAt, urge: Int64(answer)), via: .widget)
+            .init(promptId: promptID, promptedAt: moment.at, closesAt: CheckInSchedule.open(journal), urge: Int64(answer)), via: .widget)
         guard let receipt else { return SurfaceOutcome(result: .refused, words: "That wasn't saved.", request: nil) }
         guard receipt.outcome == .applied else {
             return SurfaceOutcome(result: .refused, words: receipt.words, request: nil)

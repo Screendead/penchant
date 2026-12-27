@@ -17,6 +17,8 @@ struct ChartDrawing: Equatable {
         var dash: [CGFloat] = []
         /// A point on every value, as mood and weight have.
         var dots: CGFloat = 0
+        /// Rings, not filled points: an urge is no entry.
+        var hollow = false
         /// The wash from the line to the foot, for a curve that stands in for bars.
         var filled = false
     }
@@ -183,7 +185,7 @@ private struct ChartPaint: View, Equatable {
                             if chart.point == .square { dots.addRect(square) } else { dots.addEllipse(in: square) }
                         }
                     }
-                    context.fill(dots, with: .color(one.ink))
+                    if one.hollow { context.stroke(dots, with: .color(one.ink), lineWidth: 1.5) } else { context.fill(dots, with: .color(one.ink)) }
                 }
             }
             if let rule = drawing.rule {

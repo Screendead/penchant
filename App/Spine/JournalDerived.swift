@@ -63,6 +63,8 @@ struct EntryIndex {
 @MainActor final class JournalDerived {
     let index: Derived<EntryIndex>
     let habitPlaces: Derived<[String: Int]>
+    /// The middle of each habit's entries in the window, so one unusual entry does not move it.
+    let usualEntry: Derived<[String: Double]>
     let beads: Derived<Memo<DayKey, [DialBead]>>
 
     let urges: Derived<[Urge]>
@@ -96,6 +98,7 @@ struct EntryIndex {
     let shoppingList: Derived<ShoppingList>
 
     let needs: Derived<NeedsResult>
+    let waiting: Derived<[WaitingItem]>
     let dayLine: Derived<String>
     let stripComparison: Derived<StripLine?>
 
@@ -108,13 +111,24 @@ struct EntryIndex {
         habitPlaces = Derived {
             Dictionary(j.habits.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
+        usualEntry = Derived {
+            Dictionary(grouping: j.entries, by: \.viceID).compactMapValues { entries in
+                let sorted = entries.map(j.amount(of:)).filter { $0 > 0 }.sorted()
+                guard !sorted.isEmpty else { return nil }
+                let mid = sorted.count / 2
+                return sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+            }
+        }
         beads = Derived {
-            _ = (j.derived.index.value, j.derived.habitPlaces.value, j.pending)
+            _ = (j.derived.usualEntry.value, j.derived.index.value, j.derived.habitPlaces.value, j.pending)
             return Memo { j.makeBeads(on: $0) }
         }
 
         urges = Derived { (j.records[.urges] ?? []).compactMap(\.urge) }
-        moods = Derived { (j.records[.moods] ?? []).compactMap(\.mood) }
+        // A prompt nobody answered is kept as one for the patterns, and is no mood.
+        moods = Derived {
+            (j.records[.moods] ?? []).compactMap(\.mood).filter { if case .miss? = $0.content { false } else { true } }
+        }
         weighIns = Derived {
             let from = j.days.start(of: j.windowStart)
             let rows = j.weighInsBeforeWindow.filter { $0.createdAt.date < from } + (j.records[.weighIns] ?? [])
@@ -202,6 +216,7 @@ struct EntryIndex {
         }
         shoppingList = Derived(clock: clock) { now in (j.makeShoppingList(), endOfDay(now)) }
 
+        waiting = Derived(clock: clock) { now in (j.makeWaiting(), endOfDay(now)) }
         needs = Derived(clock: clock) { now in
             _ = j.minute
             let input = j.needsInput()

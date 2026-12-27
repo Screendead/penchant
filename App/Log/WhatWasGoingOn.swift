@@ -52,7 +52,7 @@ struct WhatWasGoingOn: View {
                     usual: TriggerTree.usual(recent.filter { $0.viceID == habit.id }.prefix(50).map(\.content.triggers)),
                     own: TriggerTree.own(recent.map(\.content.triggers)), asksUrge: true,
                     opened: NoteDraft(note: entry.content.note ?? "", tags: entry.content.triggers, urge: entry.content.urge),
-                    answered: entry.content.followUp, start: start, reader: reader, back: back, leave: done
+                    answered: entry.content.followUp, start: start, reader: reader, at: entry.createdAt.date, back: back, leave: done
                 ) { draft, answer in
                     if await journal.saveContext(of: entry, draft, answer) { done() }
                 }
@@ -71,6 +71,28 @@ struct WhatWasGoingOn: View {
     }
 }
 
+/// The same pages for an entry not saved yet: what they hold goes with it when it is logged.
+struct WhatWasGoingOnNew: View {
+    let habit: Habit
+    let at: Date
+    let opened: NoteDraft
+    let back: () -> Void
+    let keep: (NoteDraft, NoteFollowUp.Input?) -> Void
+    /// Stands for the entry until it has an id.
+    private static let unsaved = "new"
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        let recent = journal.entries.reversed()
+        NotePages(
+            WhatWasGoingOn.title, eyebrow: "\(habit.name), \(journal.timeWords(at))", limit: TextBound.note.limit, entryID: Self.unsaved,
+            day: journal.days.day(containing: at), usualFor: habit.name,
+            usual: TriggerTree.usual(recent.filter { $0.viceID == habit.id }.prefix(50).map(\.content.triggers)),
+            own: TriggerTree.own(recent.map(\.content.triggers)), asksUrge: true, opened: opened, at: at, back: back, leave: back,
+            save: keep)
+    }
+}
+
 extension JournalModel {
     /// An entry's note, tags and urge, then the answer to the question about them, with one Undo for both.
     func saveContext(of entry: Entry, _ draft: NoteDraft, _ answer: NoteFollowUp.Input?) async -> Bool {
@@ -79,16 +101,19 @@ extension JournalModel {
             entryId: entry.id, tags: draft.tags == was.triggers ? nil : draft.tags,
             note: draft.note == (was.note ?? "") ? nil : draft.note,
             urge: draft.urge == was.urge ? .keep : draft.urge.map { .set($0) } ?? .clear)
-        return await save(EntrySetContext.self, input, answer)
+        // The store knows tags by their paths; people by their names.
+        let said = draft.tags.map(TriggerTree.short).joined(separator: ", ")
+        return await save(EntrySetContext.self, input, answer, words: said.isEmpty ? nil : "Saved: \(said).")
     }
 
     /// `input`, then the answer to the question about the note it holds; Undo takes back both.
-    func save<A: Action>(_ action: A.Type, _ input: A.Input, _ answer: NoteFollowUp.Input?) async -> Bool {
+    func save<A: Action>(_ action: A.Type, _ input: A.Input, _ answer: NoteFollowUp.Input?, words: String? = nil) async -> Bool {
         guard let first = await run(action, input), first.outcome == .applied else { return false }
+        if let words { reword(words) }
         guard let answer else { return true }
         guard let second = await run(NoteFollowUp.self, answer) else { return true }
         if second.outcome == .applied {
-            show(UndoOffer(id: second.id, words: first.words, token: second.undo, refused: false, before: first.undo))
+            show(UndoOffer(id: second.id, words: words ?? first.words, token: second.undo, refused: false, before: [first.undo].compactMap { $0 }))
         }
         return true
     }

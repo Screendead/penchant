@@ -1039,6 +1039,25 @@
       "expect": "gone"
     },
     {
+      "name": "changing an urge that is not there",
+      "tool": "urge.edit",
+      "input": {
+        "urgeId": "nope",
+        "level": 3
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "deleting an urge that is not there",
+      "tool": "urge.delete",
+      "input": {
+        "urgeId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
       "name": "a check-in in its window",
       "tool": "checkIn.answer",
       "input": {

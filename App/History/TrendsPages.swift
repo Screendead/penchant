@@ -146,7 +146,8 @@ struct TrendsTriggersScreen: View {
     }
 }
 
-/// One day opened from a chart: that evening's entries on the dial and as rows, read-only, with "Open on Today".
+/// One day opened from a chart: that evening's entries on the dial, every habit's total, the entries of the habit charted
+/// and the day's urges, each opening to read or change, with "Open on Today".
 /// An entry before 05:00 belongs to the evening before, as it does on the chart.
 struct HistoryDayScreen: View {
     let day: DayKey
@@ -166,23 +167,55 @@ struct HistoryDayScreen: View {
                             id: entry.id, minute: model.clockMinutes(of: entry.createdAt.date), slot: journal.slot(of: entry.viceID),
                             label: label(entry))
                     },
-                    diameter: 240
+                    diameter: 240,
+                    tapped: { hit in
+                        switch hit {
+                        case .bead(let id): navigator.start(.entryEdit(id: id))
+                        case .hour(_, let ids): if let first = ids.first { navigator.start(.entryEdit(id: first)) }
+                        case .mark: break
+                        }
+                    }
                 )
                 .frame(maxWidth: .infinity)
                 .padding(.top, Space.xl)
+                WordFlow(spacing: Space.xs) {
+                    ForEach(journal.habits.filter { habit in entries.contains { $0.viceID == habit.id } }, id: \.id) { habit in
+                        let total = entries.filter { $0.viceID == habit.id }.reduce(0) { $0 + journal.amount(of: $1) }
+                        HStack(spacing: Space.xs) {
+                            HabitDot(slot: journal.slot(of: habit.id), diameter: 10)
+                            Text("\(habit.name) \(journal.amountWords(total, of: habit))").type(TypeScale.label)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.xs)
+                        .card(.tile)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.top, Space.l)
+                let urges = journal.urges.filter { model.lateDay(of: $0.createdAt.date) == day && (habitID == nil || $0.viceID == habitID) }
+                if !urges.isEmpty {
+                    RowGroup("Urges") {
+                        ForEach(urges, id: \.id) { urge in
+                            LinkRow(
+                                journal.habit(urge.viceID)?.name ?? "", lead: journal.timeWords(urge.createdAt.date),
+                                value: [urge.content.strength.map { "\($0) of 5" }, urge.content.outcome.map(UrgeWords.outcome)].compactMap { $0 }.joined(separator: ", ")
+                            ) { navigator.start(.urgeEdit(id: urge.id)) }
+                        }
+                    }
+                }
+                let listed = entries.filter { habitID == nil || $0.viceID == habitID }
                 VStack(spacing: 0) {
                     if entries.isEmpty {
                         Text("Nothing logged.").type(TypeScale.bodyL, .muted).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, Space.m)
                     }
-                    ForEach(entries, id: \.id) { entry in
+                    ForEach(listed, id: \.id) { entry in
                         if let habit = journal.habit(entry.viceID) {
                             LinkRow(
                                 habitID == nil ? habit.name : journal.amountWords(journal.amount(of: entry), of: habit),
                                 lead: journal.timeWords(entry.createdAt.date),
-                                value: habitID == nil ? journal.amountWords(journal.amount(of: entry), of: habit) : nil,
-                                chevron: false
-                            ) {}
+                                value: habitID == nil ? journal.amountWords(journal.amount(of: entry), of: habit) : nil
+                            ) { navigator.start(.entryEdit(id: entry.id)) }
                         }
                     }
                     LinkRow("Open on Today") {
@@ -197,7 +230,7 @@ struct HistoryDayScreen: View {
             let read = await journal.rangeRead(from: day)
             let model = journal.days
             entries = read.history.entries
-                .filter { model.lateDay(of: $0.createdAt.date) == day && (habitID == nil || $0.viceID == habitID) }
+                .filter { model.lateDay(of: $0.createdAt.date) == day }
                 .sorted { $0.createdAt.date < $1.createdAt.date }
         }
     }

@@ -24,7 +24,7 @@ struct RootView: View {
             case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal {
-                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsWeighInsRemembered().keepsEveningSpans().session(app, journal)
                         .environment(\.weekWords, WeekRead.source(app))
                 }
             }
@@ -118,6 +118,7 @@ struct Shell: View {
     @Environment(JournalModel.self) private var journal
     @Environment(SettingsModel.self) private var settings
     @Environment(\.notifier) private var notifier
+    @Environment(\.scenePhase) private var phase
     @Environment(\.look) private var look
     /// Set in a render, which would catch a page mid-change.
     @Environment(\.ambientTime) private var fixed
@@ -158,6 +159,15 @@ struct Shell: View {
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }
+        // Each time the app comes to the front: the mood a check-in answered elsewhere still owes, then the silences due.
+        .task(id: phase == .active) {
+            guard phase == .active else { return }
+            await journal.firstLoad()
+            if navigator.flow == nil, navigator.coach == nil, let promptID = MoodAsks.owed(journal)?.checkInID {
+                navigator.start(.checkInMood(promptID: promptID))
+            }
+            await MoodAsks.settle(journal)
+        }
         .onOpenURL { url in
             if let link = SurfaceLink(url) {
                 open(link)
@@ -173,12 +183,6 @@ struct Shell: View {
             AmbientClock.shared.covered = flow != nil
             AmbientClock.shared.touch()
             if case .mood(_?) = flow { journal.holdOffer(true) } else { journal.holdOffer(false) }
-        }
-        // However the switch goes off (Reminders, all off, by talk), every pending "Still there?" goes with it.
-        .onChange(of: settings.isOn(.stillThereReminders)) { _, on in
-            guard !on else { return }
-            journal.urgeFollowUps = []
-            Task { await notifier.cancelAll(of: .stillThere) }
         }
     }
 
@@ -199,6 +203,11 @@ struct Shell: View {
         case .sessionDue: navigator.start(.plannedSession(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
+        case .weighIn: navigator.start(.weight, from: tap)
+        case .training: navigator.show(.training)
+        case .week: navigator.start(.week(journal.today.monday.adding(days: -7)), from: tap)
+        case .dayNote: navigator.start(.dayNote(day: DayKey(parsing: tap.id) ?? journal.today), from: tap)
+        case .log: navigator.start(.log(day: journal.today), from: tap)
         case .stillThere:
             guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
                 await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
@@ -330,7 +339,9 @@ extension FlowRoute {
         case .moodEdit(let id): MoodFlow(editing: id)
         case .urge(let habitID): UrgeFlow(habitID: habitID)
         case .stillThere(let urgeID): StillThereFlow(urgeID: urgeID)
+        case .urgeEdit(let id): UrgeEditFlow(urgeID: id)
         case .checkIn(let promptID): CheckInFlow(promptID: promptID)
+        case .checkInMood(let promptID): CheckInFlow(promptID: promptID, answered: true)
         case .dayNote(let day): DayNoteFlow(day: day)
         case .weight: WeightFlow()
         case .workout: WorkoutFlow()
@@ -341,6 +352,8 @@ extension FlowRoute {
         case .tagTidy: TagTidyFlow()
         case .meal(let day): MealFlow(day: day)
         case .mealEdit(let id): MealFlow(editing: id)
+        case .entryFood(let id): MealFlow(forEntry: id)
+        case .earlierDays: EarlierDaysFlow()
         case .foodEdit(let id): FoodEditFlow(foodID: id)
         case .foodAnswers: FoodAnswersFlow()
         case .coachQuestions: CoachQuestionsFlow()

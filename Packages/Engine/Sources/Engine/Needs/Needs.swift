@@ -216,8 +216,10 @@ public enum Needs {
         if let dinner = input.dinnerToday, !dinner.eaten, dinnerFrom <= now {
             raise(.tonight, dinner.id, appears: dinnerFrom, expires: endOfToday, "Tonight: \(dinner.name)")
         }
-        if let w = input.weighIn, w.weekdayIndex == today.weekdayIndex, !w.weighedToday {
-            raise(.weighIn, nil, appears: dayModel.start(of: today), expires: endOfToday, "Weigh-in")
+        if let w = input.weighIn, w.weekdayIndex == today.weekdayIndex, !w.weighedToday,
+            case let from = dayModel.instant(today, minute: w.minute), from <= now
+        {
+            raise(.weighIn, nil, appears: from, expires: endOfToday, "Weigh-in")
         }
 
         // Catch-up.

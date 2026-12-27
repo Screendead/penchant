@@ -35,6 +35,7 @@ struct HabitTile: View {
     var body: some View {
         TileFace(
             habit: habit, count: journal.count(of: habit.id, on: journal.day), slot: journal.slot(of: habit.id), roomy: roomy,
+            against: journal.lineTotal(habit, on: journal.day),
             flash: journal.flash.flatMap { $0.habitID == habit.id ? $0 : nil }
         ).equatable()
     }
@@ -46,15 +47,19 @@ private struct TileFace: View, Equatable {
     let count: Double
     let slot: Int
     let roomy: Bool
+    /// The total its line is read against; nil with no line set.
+    let against: Double?
     let flash: Flash?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings: SettingsModel?
     @Environment(\.look) private var look
     @State private var lit = false
+    /// Where the +1 is in the window: the bead it logs flies from there.
+    @State private var place = CGPoint.zero
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.habit == b.habit && a.count == b.count && a.slot == b.slot && a.roomy == b.roomy && a.flash == b.flash
+        a.habit == b.habit && a.count == b.count && a.slot == b.slot && a.roomy == b.roomy && a.against == b.against && a.flash == b.flash
     }
 
     var body: some View {
@@ -77,6 +82,7 @@ private struct TileFace: View, Equatable {
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    if let line = habit.line, let against { LineBar(line: line, total: against, slot: slot) }
                 }
                 .padding(.leading, Space.m - 2)
                 .padding(.vertical, roomy ? Space.s : Space.xxs)
@@ -85,18 +91,19 @@ private struct TileFace: View, Equatable {
             }
             .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))")
+            .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))" + (habit.line.flatMap { line in against.map { ", \(journal.lineWords(line, total: $0))" } } ?? ""))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("today.row.\(habit.name)")
             if !habit.locked {
                 TapOrHold {
-                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
+                    Task { await navigator.askMoodInPassing(after: await journal.logOne(habit, from: place), of: habit.id, in: journal, settings: settings) }
                 } hold: {
                     navigator.start(.logHabit(id: habit.id, day: journal.day))
                 } label: { act in
                     RoundButton("+1", says: "Log one \(habit.name)", action: act)
                 }
                 .padding(.trailing, Space.xs)
+                .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) { place = $0 }
             }
         }
         .background(look.habitFill(slot: slot).opacity(lit ? 0.22 : 0), in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
@@ -110,6 +117,49 @@ private struct TileFace: View, Equatable {
                 withAnimation(look.change(Curves.exit, milliseconds: Durations.fadeThrough)) { lit = false }
             }
         }
+    }
+}
+
+/// "3 of 4 a day" over a track with a tick at the line. The line sits three quarters along until the total passes the
+/// track's end; past the line the fill runs on in the same colour.
+private struct LineBar: View {
+    let line: HabitLine
+    let total: Double
+    let slot: Int
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let end = max(line.amount * 4 / 3, total, 0.01)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(journal.lineWords(line, total: total)).type(TypeScale.monoS, .muted).lineLimit(1).minimumScaleFactor(0.7)
+            GeometryReader { space in
+                let w = space.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(look.palette.line.color).frame(height: 4)
+                    Capsule().fill(look.habitFill(slot: slot).opacity(0.8)).frame(width: w * min(total / end, 1), height: 4)
+                    look.palette.text.color.opacity(0.7).frame(width: 2, height: 10).offset(x: w * line.amount / end - 1)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 10)
+        }
+        .padding(.trailing, Space.xs)
+        .accessibilityHidden(true)
+    }
+}
+
+extension JournalModel {
+    /// What a habit's line is read against on `day`: that day's total, or the last 7 days' for a weekly one.
+    func lineTotal(_ habit: Habit, on day: DayKey) -> Double? {
+        guard let line = habit.line else { return nil }
+        guard line.period == .week else { return count(of: habit.id, on: day) }
+        return (0..<7).reduce(0) { $0 + count(of: habit.id, on: day.adding(days: -$1)) }
+    }
+
+    /// "3 of 4 a day", "9 of 14 in 7 days".
+    func lineWords(_ line: HabitLine, total: Double) -> String {
+        "\(number(total)) of \(number(line.amount)) \(line.period == .week ? "in 7 days" : "a day")"
     }
 }
 

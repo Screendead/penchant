@@ -42,8 +42,8 @@ extension PhoneTier {
             }
         }
         if off("reminders|notifications") { return (SettingKey.allCases.filter { $0.isReminder && $0.off != nil }, nil) }
-        if on("reduce motion|reduced motion") || off("animations?|the animations?") { return ([.reduceMotion], .on(true)) }
-        if off("reduce motion|reduced motion") || on("animations?") { return ([.reduceMotion], .on(false)) }
+        if on("reduce motion|reduced motion") || off("animations?|the animations?") { return ([.reduceMotion], .name(MotionChoice.reduce.rawValue)) }
+        if off("reduce motion|reduced motion") || on("animations?") { return ([.reduceMotion], .name(MotionChoice.full.rawValue)) }
         if let pace = whole("(?:set |change |make |do )?(?:my |the )?check-?\\s?ins?(?: with me)?(?: to)? (once|twice|three times|3 times)(?: (?:a|per|every) day| daily)?")
             ?? whole("check in with me (once|twice|three times|3 times)(?: (?:a|per|every) day| daily)?")
         {
