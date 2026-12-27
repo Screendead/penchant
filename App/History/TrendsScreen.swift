@@ -29,8 +29,7 @@ struct TrendsScreen: View {
                             HistoryTiles(drawing: data.drawn, subject: data.selection.subject).padding(.top, Space.m)
                         }
                     } else {
-                        Text("Nothing to chart yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                        AddButton("Add a habit") { navigator.start(.habitNew) }
+                        EmptyPlace("Nothing to chart yet", art: .chart, action: ("Add a habit", { navigator.start(.habitNew) }))
                         if !journal.habits.isEmpty { HistoryTiles(drawing: nil, subject: nil).padding(.top, Space.xl) }
                     }
                 }

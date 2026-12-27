@@ -35,7 +35,7 @@ struct WeightScreen: View {
                         .padding(.top, Space.l)
                 }
             } else {
-                Text("No weigh-ins yet").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
+                EmptyPlace("No weigh-ins yet", art: .scale)
             }
             PrimaryButton("Weigh in") { navigator.start(.weight) }.padding(.top, Space.l)
             if let fat = bodyFat(newestFirst: weighIns.reversed()) {

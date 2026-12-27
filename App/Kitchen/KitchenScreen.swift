@@ -17,7 +17,7 @@ struct KitchenScreen: View {
         ) {
             Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if kitchen.isEmpty {
-                PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("Nothing in the kitchen yet", art: .shelf, action: ("Add an item", { navigator.start(.kitchenItem(id: nil)) }))
             }
             // With a dinner planned tonight, use-first rides in it instead (food-and-household.md section 12).
             let soon = journal.tonight == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
@@ -287,10 +287,11 @@ struct KitchenItemFlow: View {
     private var useByRow: some View {
         RowCard {
             if let date = useBy {
-                DatePicker(
-                    selection: Binding(get: { date }, set: { useBy = $0 }), displayedComponents: .date
-                ) { Text("Use by").type(TypeScale.cardRow) }
-                .environment(\.timeZone, journal.timeZone)
+                HStack {
+                    Text("Use by").type(TypeScale.cardRow)
+                    Spacer(minLength: Space.s)
+                    DayPill(label: "Use by", day: journal.day(of: Binding(get: { date }, set: { useBy = $0 })))
+                }
                 .frame(minHeight: Sizes.cardRow)
                 LinkRow("No use-by", ink: .muted, chevron: false) { useBy = nil }
             } else {

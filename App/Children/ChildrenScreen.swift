@@ -26,7 +26,7 @@ struct ChildrenScreen: View {
         ) {
             Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if children.isEmpty {
-                PrimaryButton("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("No children yet", art: .child, action: ("Add a child", { navigator.start(.childEdit(id: nil)) }))
             } else {
                 RowGroup {
                     ForEach(children, id: \.id) { child in
@@ -117,14 +117,14 @@ struct ChildScreen: View {
                     }
                 }
                 RowGroup { LinkRow("Remove \(child.name)", ink: .danger, chevron: false) { removing = true } }
-                    .confirmationDialog("Remove \(child.name)?", isPresented: $removing, titleVisibility: .visible) {
-                        Button("Remove", role: .destructive) {
+                    .asks(
+                        "Remove \(child.name)?", isPresented: $removing,
+                        AskAnswer("Remove", danger: true) {
                             Task {
                                 let receipt = await journal.run(ChildRemove.self, .init(childId: childID), confirmed: true)
                                 if receipt?.outcome == .applied { navigator.back() }
                             }
-                        }
-                    }
+                        })
             }
         }
     }
@@ -228,10 +228,7 @@ struct ChildEditFlow: View {
             "When were they born?", page: index, of: steps.count, back: back, leave: leave,
             primary: FlowAction("Next", action: next), secondary: saveNow
         ) {
-            DatePicker("Born", selection: $born, in: ...journal.clock(), displayedComponents: .date)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
+            MonthGridPicker(day: journal.day(of: $born), through: journal.today, years: true)
         }
     }
 

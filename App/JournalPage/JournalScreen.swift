@@ -67,9 +67,7 @@ struct JournalScreen: View {
             found(results)
         }
         if days.isEmpty, results.map({ $0.habitIDs.isEmpty && $0.day == nil }) ?? true {
-            Text(results != nil ? "Nothing found" : "Nothing written yet")
-                .type(TypeScale.bodyL, .muted)
-                .padding(.top, RowGroup<EmptyView>.gap)
+            EmptyPlace(results != nil ? "Nothing found" : "Nothing written yet", art: .notebook)
         }
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.day) { day in

@@ -89,19 +89,11 @@ extension View {
     /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
-        modifier(NavDirectionSource()).environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
+        environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
             .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
             .services(app.services)
     }
-}
-
-/// Puts the navigator's direction in the environment for Kit's pages. Its own view, so a push or a pop redraws only
-/// what reads the direction, never the window.
-private struct NavDirectionSource: ViewModifier {
-    @Environment(Navigator.self) private var navigator
-
-    func body(content: Content) -> some View { content.environment(\.navDirection, navigator.direction) }
 }
 
 /// Lets a tap through to what is under a page from the moment the page starts to leave.
@@ -111,6 +103,13 @@ private struct Touchable: ViewModifier {
     func body(content: Content) -> some View { content.allowsHitTesting(on) }
 
     static var untilLeaving: AnyTransition { .modifier(active: Touchable(on: false), identity: Touchable(on: true)) }
+}
+
+private struct LookKey: Equatable {
+    let theme: String
+    let still: Bool
+
+    init(_ look: Look) { (theme, still) = (look.theme.id, look.reduceMotion) }
 }
 
 /// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.
@@ -131,14 +130,14 @@ struct Shell: View {
                     Places(shown: navigator.place)
                     // Here, not on Today: the report and Needs need it whichever place is shown.
                     .patternsUpkeep()
-                    .skinTransition(.placeSwitched, on: navigator.place)
                     // Once, under every place, so none can miss it.
-                    .ground(under: navigator.place == .today ? .cards : .words)
+                    .ground()
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { route in
                         route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
+                .overlay { LeavingLayer() }
                 .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
@@ -150,6 +149,8 @@ struct Shell: View {
             }
         }
         .animation(look.change(), value: navigator.coach != nil)
+        .onAppear { navigator.leaving = { Leaving.shared.take($0, look: look) } }
+        .onChange(of: LookKey(look)) { navigator.leaving = { Leaving.shared.take($0, look: look) } }
         .task {
             for await tap in notifier.taps() { await open(tap) }
         }
@@ -219,9 +220,7 @@ struct UndoSlot: View {
     var body: some View {
         ZStack {
             if let offer = journal.offer, offer.id != except {
-                UndoBar(
-                    offer.words, ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) },
-                    undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
+                UndoBar(offer: offer, navigator, journal)
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, gap)
                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
@@ -240,6 +239,7 @@ struct OfferHaptics: ViewModifier {
     func body(content: Content) -> some View {
         content
             .haptic(.log, trigger: journal.flash)
+            .haptic(.log, trigger: journal.savedByHand)
             .haptic(.undo, trigger: journal.undone)
             .haptic(.error, trigger: journal.refusals)
     }

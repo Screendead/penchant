@@ -43,11 +43,12 @@ public struct TranscriptLine: View {
                 text.padding(.horizontal, Space.l).padding(.vertical, Space.s).background(look.palette.surface2.color, in: shape)
             case .outline:
                 text.padding(.horizontal, Space.l).padding(.vertical, Space.s)
-                    .overlay(shape.strokeBorder(look.palette.accent.color, lineWidth: 1))
+                    .background(look.palette.surface.color, in: shape)
+                    .overlay { edge ?? AnyView(shape.strokeBorder(look.palette.accent.color, lineWidth: 1)) }
             case .glass:
                 text.padding(.horizontal, Space.l).padding(.vertical, Space.s)
                     .background(look.palette.surface.color, in: shape)
-                    .overlay(shape.strokeBorder(look.palette.line.color, lineWidth: 1))
+                    .overlay { edge ?? AnyView(shape.strokeBorder(look.palette.line.color, lineWidth: 1)) }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -71,6 +72,8 @@ public struct TranscriptLine: View {
             line(style, count: words.count)
         }
     }
+
+    private var edge: AnyView? { look.skin.transcriptEdge(role, look: look) }
 
     private var marks: (any TranscriptMarks)? { look.skin as? any TranscriptMarks }
 
@@ -121,4 +124,42 @@ public struct TranscriptLine: View {
     private static var seen: Set<String> = []
 
     static func first(_ words: String) -> Bool { seen.insert(words).inserted }
+}
+
+/// The app is at work and cannot say how far along it is: Terminal's spinner, Neon's running tube, a turning arc.
+public struct WaitMark: View {
+    let side: CGFloat
+    @Environment(\.look) private var look
+    @Environment(\.ambientTime) private var fixed
+
+    public init(side: CGFloat = 32) { self.side = side }
+
+    public var body: some View {
+        let spinner = (look.skin as? any TranscriptMarks)?.spinner(look: look)
+        Group {
+            if let fixed {
+                mark(at: fixed, spinner)
+            } else if look.reduceMotion {
+                mark(at: 0, spinner)
+            } else {
+                TimelineView(.animation(minimumInterval: spinner.map { Double(max($0.ms, 16)) / 1000 } ?? 1 / 30)) { context in
+                    mark(at: context.date.timeIntervalSinceReferenceDate, spinner)
+                }
+            }
+        }
+        .frame(width: side, height: side)
+        .accessibilityLabel("Working")
+    }
+
+    @ViewBuilder private func mark(at t: TimeInterval, _ spinner: (frames: [String], ms: Int)?) -> some View {
+        if let spinner, !spinner.frames.isEmpty {
+            Text(verbatim: spinner.frames[TranscriptLine.frame(t, step: Double(max(spinner.ms, 16)) / 1000, count: spinner.frames.count)])
+                .type(TypeScale.monoL, .accent)
+        } else {
+            Circle().trim(from: 0, to: 0.7)
+                .stroke(look.palette.outline.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .padding(2)
+                .rotationEffect(.degrees(t.truncatingRemainder(dividingBy: 1.1) / 1.1 * 360))
+        }
+    }
 }

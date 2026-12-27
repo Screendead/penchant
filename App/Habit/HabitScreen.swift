@@ -63,42 +63,45 @@ struct HabitScreen: View {
             Text(habit.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
         }
 
-        AdaptiveRow(spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(journal.number(count))
-                    .type(TypeScale.countXL)
-                    .contentTransition(.numericText())
-                Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
-            }
-            .accessibilityElement(children: .combine)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !habit.archived && !habit.locked {
-                QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
-                TapOrHold {
-                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
-                } hold: {
-                    navigator.start(.logHabit(id: habit.id, day: journal.day))
-                } label: { act in
-                    RoundButton("+1", says: "Log one \(habit.name)", diameter: 64, action: act)
-                }
-            }
-        }
-        .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
-        .padding(.top, Space.xl)
-
         let facts = [
             coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual?
                 .trimmingCharacters(in: ["."]) : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
         ].compactMap { $0 }
-        if !facts.isEmpty {
-            WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
-                .vouched(coverage)
-                .padding(.top, Space.l)
+        Pane {
+            VStack(alignment: .leading, spacing: 0) {
+                AdaptiveRow(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(journal.number(count))
+                            .type(TypeScale.countXL)
+                            .contentTransition(.numericText())
+                        Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !habit.archived && !habit.locked {
+                        QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
+                        TapOrHold {
+                            Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
+                        } hold: {
+                            navigator.start(.logHabit(id: habit.id, day: journal.day))
+                        } label: { act in
+                            RoundButton("+1", says: "Log one \(habit.name)", diameter: 64, action: act)
+                        }
+                    }
+                }
+                .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
+                if !facts.isEmpty {
+                    WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
+                        .vouched(coverage)
+                        .padding(.top, Space.l)
+                }
+            }
         }
+        .padding(.top, Space.xl)
 
-        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, RowGroup<EmptyView>.gap)
+        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, Space.s)
 
         HabitPatterns(habitID: habit.id)
 

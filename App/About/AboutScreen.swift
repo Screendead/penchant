@@ -352,7 +352,7 @@ struct DebugBundleFlow: View {
                 primary: FlowAction("Make the full bundle") { make(.full) })
         case .making:
             FlowPage("Making the bundle", page: 1, of: 2, leave: close) {
-                ProgressView().padding(.top, Space.xl)
+                WaitMark().padding(.top, Space.xl)
             }
         case .failed(let scope):
             FlowPage(

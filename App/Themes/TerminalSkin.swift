@@ -92,31 +92,37 @@ struct TerminalSkin: Skin, TranscriptMarks {
     func momentSpan(_ moment: SkinMoment) -> TimeInterval {
         switch moment {
         case .launch: 0.96
-        case .themeChosen: 1.3
+        case .themeChosen: 1.4
         case .entrySaved: 1.7
         }
     }
 
-    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? {
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors, leaving: Image?) -> AnyView? {
         switch moment {
         case .launch: AnyView(TermBoot(progress: progress))
-        case .themeChosen: AnyView(TermPowerOn(progress: progress))
+        case .themeChosen: AnyView(TermPowerCycle(progress: progress, leaving: leaving))
         case .entrySaved: AnyView(TermCommitted(progress: progress, from: anchors[.logButton]))
         }
     }
 
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
         switch transition {
-        case .pagePushed: 0.32
-        case .pagePopped: 0.24
-        case .placeSwitched: 0.26
+        case .pagePushed: 0.24
+        case .pagePopped: 0.2
+        case .placeSwitched: 0.2
         case .pageTurned, .pageTurnedBack: 0.36
         }
     }
 
-    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? {
-        AnyView(TermTransition(transition: transition, progress: progress, calm: look.dimFlashingLights))
+    func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView? {
+        AnyView(TermTransition(transition: transition, progress: progress, calm: look.dimFlashingLights, leaving: leaving))
     }
+
+    func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { still.notice(look) }
+
+    var cardArrivalSpan: TimeInterval { 0.24 }
+
+    func cardArriving(_ card: SkinCard, look: Look, progress: Double) -> AnyView? { AnyView(TermTrace(progress: progress)) }
 }
 
 // MARK: Press
@@ -237,12 +243,29 @@ private struct TermPressLayer: View {
 
 // MARK: Transitions
 
-/// A page typed in from the top behind a block cursor; a flow's page led in by a hot scan edge shedding characters; a
-/// place torn for a few frames, then refreshed by one scan down the tube.
+/// A card's frame written round it by a cursor, from the top left.
+private struct TermTrace: View {
+    let progress: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let frame = Path(CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5))
+            let drawn = frame.trimmedPath(from: 0, to: max(0.001, 1 - (1 - progress) * (1 - progress)))
+            context.stroke(drawn, with: .color(TermInk.phosphor.color.opacity(0.7)), lineWidth: 1)
+            if let head = drawn.currentPoint {
+                context.fill(Path(CGRect(x: head.x - 3, y: head.y - 5, width: 6, height: 10)), with: .color(TermInk.hot.color))
+            }
+        }
+    }
+}
+
+/// A page typed in from the top behind a block cursor, over the one being left; a flow's page led in by a hot scan edge
+/// shedding characters; a place cut to the next with a torn frame of the old one between, then one scan down the tube.
 private struct TermTransition: View {
     let transition: SkinTransition
     let progress: Double
     let calm: Bool
+    let leaving: Image?
 
     static let line: CGFloat = 18
 
@@ -252,9 +275,17 @@ private struct TermTransition: View {
             guard k < 1 else { return }
             switch transition {
             case .pagePushed: typed(&context, size, k)
-            case .pagePopped: scan(&context, size, k)
+            case .pagePopped:
+                if let leaving {
+                    var old = context
+                    let y = size.height * Curves.enter.value(at: k)
+                    old.clip(to: Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)))
+                    old.draw(leaving, at: .zero, anchor: .topLeading)
+                }
+                scan(&context, size, k)
             case .pageTurned, .pageTurnedBack: seam(&context, size, k)
             case .placeSwitched:
+                if let leaving, k < 0.45 { torn(context, size, k, leaving) }
                 if k < 0.3, !calm { tear(&context, size, k) }
                 scan(&context, size, k)
             }
@@ -266,12 +297,31 @@ private struct TermTransition: View {
         let at = k * size.height / Self.line
         let row = at.rounded(.down) * Self.line
         let x = (at - at.rounded(.down)) * size.width
-        context.fill(Path(CGRect(x: 0, y: row + Self.line, width: size.width, height: size.height)), with: .color(TermInk.tube.color))
+        let below = Path(CGRect(x: 0, y: row + Self.line, width: size.width, height: size.height))
+        context.fill(below, with: .color(TermInk.tube.color))
+        if let leaving {
+            var old = context
+            old.clip(to: below)
+            old.opacity = 0.6
+            old.draw(leaving, at: .zero, anchor: .topLeading)
+        }
         context.fill(Path(CGRect(x: x, y: row, width: size.width - x, height: Self.line)), with: .color(TermInk.tube.color))
         let block = CGRect(x: x, y: row + 2, width: 0.55 * Self.line, height: 14)
         context.fill(Path(block.insetBy(dx: -3, dy: -3)), with: .color(TermInk.phosphor.color.opacity(0.25)))
         context.fill(Path(block), with: .color(TermInk.hot.color))
         context.fill(Path(CGRect(x: 0, y: row + 1, width: x, height: Self.line - 2)), with: .color(TermInk.phosphor.color.opacity(0.10)))
+    }
+
+    /// The old place whole for a frame or two, then a few bands of it thrown sideways.
+    private func torn(_ context: GraphicsContext, _ size: CGSize, _ k: Double, _ leaving: Image) {
+        guard k >= 0.18 else { return context.draw(leaving, at: .zero, anchor: .topLeading) }
+        for i in 0..<5 {
+            let n = Double(i)
+            let x = (TermROM.hash(n, 41) - 0.5) * 70
+            var band = context
+            band.clip(to: Path(CGRect(x: x, y: TermROM.hash(n, 43) * size.height, width: size.width, height: 6 + 50 * TermROM.hash(n, 45))))
+            band.draw(leaving, at: CGPoint(x: x, y: 0), anchor: .topLeading)
+        }
     }
 
     private func scan(_ context: inout GraphicsContext, _ size: CGSize, _ k: Double) {
@@ -432,18 +482,45 @@ private struct TermBoot: View {
     }
 }
 
-/// The theme chosen: dark, a dot grows into a line, and the picture opens from the line under an over-bright wash.
-private struct TermPowerOn: View {
+/// The theme chosen: the look being left whitens and collapses to a line and a dot, the tube is dark for a beat, then a
+/// green dot grows into a line and the picture opens from it under an over-bright wash.
+private struct TermPowerCycle: View {
     let progress: Double
+    let leaving: Image?
+
+    static let shut = 0.2
+    static let lit = 0.42
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
+            if progress < Self.lit {
+                let k = min(1, progress / Self.shut)
+                let dot = max(0, min(1, (progress - Self.shut) / 0.12))
+                ZStack {
+                    Color.black
+                    leaving.map { picture in
+                        picture.frame(width: w, height: h, alignment: .topLeading).clipped()
+                            .overlay(Color.white.opacity(0.85 * k))
+                            .scaleEffect(y: max(0.003, 1 - k * k * k))
+                            .opacity(k < 1 ? 1 : 0)
+                    }
+                    if k >= 1, dot < 1 {
+                        Color.white.frame(width: max(4, w * (1 - dot)), height: 2).shadow(color: .white, radius: 6)
+                    }
+                }
+            } else {
+                opening(w, h, (progress - Self.lit) / (1 - Self.lit))
+            }
+        }
+    }
+
+    private func opening(_ w: CGFloat, _ h: CGFloat, _ progress: Double) -> some View {
             let line = min(1, progress / 0.25)
             let open = max(0, (progress - 0.25) / 0.45)
             let wash = max(0, 1 - (progress - 0.25) / 0.75)
-            ZStack {
+            return ZStack {
                 TermInk.phosphor.color.opacity(0.35 * wash).blendMode(.plusLighter)
                 VStack(spacing: 0) {
                     Color.black.frame(height: max(0, h / 2 * (1 - open)))
@@ -456,7 +533,6 @@ private struct TermPowerOn: View {
                         .shadow(color: TermInk.phosphor.color, radius: 8)
                 }
             }
-        }
     }
 }
 

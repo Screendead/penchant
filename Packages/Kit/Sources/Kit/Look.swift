@@ -68,13 +68,14 @@ extension EnvironmentValues {
 
 struct Themed: ViewModifier {
     let theme: Theme
+    let still: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDimFlashingLights) private var dimFlashing
 
     func body(content: Content) -> some View {
         let look = Look(
-            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion,
+            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion || still,
             dimFlashingLights: dimFlashing)
         content
             .foregroundStyle(look.palette.text.color)
@@ -155,8 +156,9 @@ struct Felt<T: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// Draws this view and everything in it in `theme`, light or dark as the system says.
-    public func themed(_ theme: Theme = .paper) -> some View { modifier(Themed(theme: theme)) }
+    /// Draws this view and everything in it in `theme`, light or dark as the system says. `still` reduces motion where
+    /// the system does not.
+    public func themed(_ theme: Theme = .paper, still: Bool = false) -> some View { modifier(Themed(theme: theme, still: still)) }
 
     /// Sets `theme`'s colour, type and shape on this view without drawing a ground behind it.
     public func dressed(_ theme: Theme = .paper) -> some View { modifier(Dressed(theme: theme)) }
@@ -193,7 +195,12 @@ extension Palette {
     }
 }
 
-public enum HabitMark {
+public enum HabitMark: Sendable {
+    /// The first five habits are filled beads, the next five rings and the next dotted rings, in the same five hues.
+    case filled, ring, dotted
+
+    public init(slot: Int) { self = [.filled, .ring, .dotted][max(slot, 0) / 5 % 3] }
+
     /// The hue index for a habit's place in creation order.
     public static func hue(slot: Int) -> Int { ((slot % 5) + 5) % 5 }
 }

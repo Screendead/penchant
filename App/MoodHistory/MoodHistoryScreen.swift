@@ -57,11 +57,7 @@ struct MoodHistoryScreen: View {
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            Text("No moods logged yet.").type(TypeScale.bodyL, .muted)
-            PrimaryButton("Log a mood") { navigator.start(.mood(entryID: nil)) }
-        }
-        .padding(.top, Space.xl)
+        EmptyPlace("No moods logged yet", art: .bloom, action: ("Log a mood", { navigator.start(.mood(entryID: nil)) }))
     }
 
     /// The point with its about tags as words: "work", a habit's name.
@@ -93,10 +89,10 @@ struct MoodHistoryScreen: View {
             HStack(spacing: Space.s) {
                 Text(monthWords(month)).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                RoundButton("\u{2039}", says: "Month before") { shownMonth = previousMonth(month) }
-                    .disabled(!canGoBack).opacity(canGoBack ? 1 : 0.3)
-                RoundButton("\u{203A}", says: "Month after") { shownMonth = nextMonth(month) }
-                    .disabled(!canGoOn).opacity(canGoOn ? 1 : 0.3)
+                GlyphButton(says: "Month before") { shownMonth = previousMonth(month) } mark: { AppIcon(.back, size: 20) }
+                    .disabled(!canGoBack)
+                GlyphButton(says: "Month after") { shownMonth = nextMonth(month) } mark: { AppIcon(.back, size: 20).scaleEffect(x: -1) }
+                    .disabled(!canGoOn)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xxs), count: 7), spacing: Space.xxs) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in

@@ -106,7 +106,7 @@ public struct FlowPage<Content: View>: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
-        .ground()
+        .ground(under: centered ? .words : .cards)
         .edgeBack(back)
     }
 
@@ -201,7 +201,6 @@ public struct Page<Trailing: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .ground()
-        .skinTransitionOnAppear(.pagePushed, back: .pagePopped)
     }
 }
 

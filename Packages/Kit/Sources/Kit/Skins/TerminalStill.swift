@@ -36,6 +36,8 @@ public struct TerminalStill: Skin, TranscriptMarks {
 
     public func placeWords(_ name: String, index: Int, on: Bool) -> String? { TerminalArt.placeWords(name, index: index, on: on) }
 
+    public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.accent, look.palette.onAccent) }
+
     public func meter(_ meter: SkinMeter, look: Look) -> AnyView? { AnyView(TermMeter(meter: meter)) }
 
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { TerminalArt.glow(style, look: look) }
@@ -126,8 +128,10 @@ public enum TerminalArt {
             pressed ? AnyView(TermInvert()) : nil
         case .logButton:
             AnyView(TermLogBlock(pressed: pressed))
-        case .choiceRow, .field, .undoBar:
+        case .choiceRow, .field:
             AnyView(TermPane(pressed: pressed))
+        case .undoBar:
+            nil
         case .card:
             pressed ? AnyView(TermPane(pressed: true)) : nil
         case .bar:

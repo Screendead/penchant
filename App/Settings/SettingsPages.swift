@@ -14,11 +14,21 @@ struct AppearanceSettingsScreen: View {
             VStack(spacing: Space.m) {
                 ForEach(Theme.all) { theme in
                     ThemeWindow(theme: theme, chosen: settings.theme.id == theme.id) {
+                        if theme.id != settings.theme.id { Leaving.shared.takeTheme() }
                         settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
                     }
                 }
             }
             .padding(.top, RowGroup<EmptyView>.gap)
+            if settings.theme.brightnesses.count > 1 {
+                VStack(spacing: 0) {
+                    GroupLabel("Light or dark")
+                    Segments("Light or dark", Appearance.allCases.map { .init($0, $0.title) }, selected: settings.appearance) { next in
+                        settings.set([.appearance: .name(next.rawValue)], words: "\(next.title).", offerIn: journal)
+                    }
+                }
+                .padding(.top, RowGroup<EmptyView>.gap)
+            }
             RowGroup {
                 SwitchRow(
                     "Reduce motion",
@@ -226,21 +236,15 @@ extension SettingsModel {
 }
 
 extension View {
-    /// Draws the window in the theme chosen in Settings, Paper before sign-in, with Settings' Reduce motion on top
-    /// of the system's. A theme with one brightness sets the system controls to it.
+    /// Draws the window in the theme chosen in Settings, Paper before sign-in, light or dark as chosen there, with
+    /// Settings' Reduce motion on top of the system's. A theme with one brightness sets the system controls to it.
     func themed(following settings: SettingsModel?) -> some View {
         let theme = settings?.theme ?? .paper
-        let reduce = settings?.isOn(.reduceMotion) ?? false
         let only = theme.brightnesses.count == 1 ? theme.brightnesses.first : nil
         return
             self
-            .transformEnvironment(\.look) { look in
-                if reduce && !look.reduceMotion {
-                    look = Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: true)
-                }
-            }
-            .themed(theme)
+            .themed(theme, still: settings?.isOn(.reduceMotion) ?? false)
             .appGlyphs()
-            .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light })
+            .preferredColorScheme(only.map { $0 == .dark ? ColorScheme.dark : .light } ?? settings?.appearance.scheme)
     }
 }

@@ -15,9 +15,13 @@ public struct NeonStill: Skin {
 
     public func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .still) }
 
+    public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.surface, look.palette.text) }
+
     public var drawsCardEdge: Bool { true }
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
+
+    public func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView? { NeonParts.transcriptEdge(role, look: look, glow: .still) }
 }
 
 /// The brightest the backdrop may be under bare words, as WCAG relative luminance. Over `ceiling` (its fills and glows) `muted` and
@@ -232,7 +236,7 @@ public enum NeonParts {
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)
             return AnyView(NeonTube(shape, ink: .cyan, width: 1.5, power: held, glow: glow))
         case .undoBar:
-            return AnyView(NeonTube(RoundedRectangle(cornerRadius: 16), ink: .cyan, width: 1.6, power: 1, glow: glow))
+            return AnyView(NeonTube(RoundedRectangle(cornerRadius: look.corner(Radius.tile)), ink: .cyan, width: 1.6, power: 1, glow: glow))
         case .quietButton:
             guard pressed else { return nil }
             return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: held, glow: glow, glass: false))
@@ -273,10 +277,19 @@ public enum NeonParts {
         case .logButton: (AnyShape(Circle().inset(by: NeonLogRings.inner)), .pink, 2.2)
         case .choiceRow, .card: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .dusk, 1.5)
         case .linkRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)), .cyan, 1.5)
-        case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: 16)), .cyan, 1.6)
+        case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .cyan, 1.6)
         case .quietButton: (AnyShape(Underline()), .pink, 1.6)
         case .field, .bar: nil
         }
+    }
+
+    /// The person's lines in a cyan tube, the coach's in a dim dusk one.
+    @MainActor public static func transcriptEdge(_ role: TranscriptRole, look: Look, glow: NeonGlow) -> AnyView {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
+        return AnyView(
+            role == .person
+                ? NeonTube(shape, ink: .cyan, width: 1.5, power: 0.8, spread: 0.7, glow: glow)
+                : NeonTube(shape, ink: .dusk, width: 1.2, power: 0.5, spread: 0.8, glow: glow))
     }
 
     public static func transcript(_ role: TranscriptRole) -> TranscriptStyle {

@@ -114,8 +114,11 @@ public struct SkinBead: Sendable, Hashable {
     /// Seconds a moment plays; 0 has none.
     func momentSpan(_ moment: SkinMoment) -> TimeInterval
     /// `anchors` are the places on screen a moment may draw between, as Neon's laser from the Log button to the ring.
-    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView?
+    /// `leaving` is the window as the theme before drew it, for `themeChosen`.
+    func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors, leaving: Image?) -> AnyView?
     func transcript(_ role: TranscriptRole) -> TranscriptStyle
+    /// The edge of a line of the thread that has one, in its bounds; nil: a plain hairline.
+    func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView?
     /// A section's heading in the theme's own words and inks; nil: small muted words. `closes` is false where the text
     /// is too large for a rule after the words.
     func heading(_ words: String, closes: Bool) -> Text?
@@ -150,8 +153,19 @@ public struct SkinBead: Sendable, Hashable {
     /// Seconds a transition plays; 0 has none.
     func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval
     /// Over the changing page or place at `progress`, 0 to 1, while it plays. Never a wrap of the page: a page that
-    /// changes its place in the tree loses its scroll and focus.
-    func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView?
+    /// changes its place in the tree loses its scroll and focus. `leaving` is the window before the change, at its own
+    /// size from the top left; nil for a flow's page, which slides away by itself.
+    func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView?
+    /// The words' and ground's colours on the bar after a change.
+    func notice(_ look: Look) -> (ground: RGBA, ink: RGBA)
+    /// Seconds a part takes to come on when it first appears; 0 is there at once.
+    func arrivalSpan(_ part: SkinPart) -> TimeInterval
+    /// How lit an arriving part is, 0 to 1.
+    func arrival(_ part: SkinPart, progress: Double) -> Double
+    /// Seconds a card's edge takes to draw itself when it first appears.
+    var cardArrivalSpan: TimeInterval { get }
+    /// In place of `card` while the edge draws itself.
+    func cardArriving(_ card: SkinCard, look: Look, progress: Double) -> AnyView?
 }
 
 extension Skin {
@@ -171,13 +185,14 @@ extension Skin {
         case .action: TranscriptStyle(shape: .outline, type: TypeScale.label)
         }
     }
+    public func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView? { nil }
     public func heading(_ words: String, closes: Bool) -> Text? { nil }
     public func placeWords(_ name: String, index: Int, on: Bool) -> String? { nil }
     public func meter(_ meter: SkinMeter, look: Look) -> AnyView? { nil }
     public func raises(_ look: Look) -> Bool { false }
     public var ambientRates: AmbientRates { .still }
     public func momentSpan(_ moment: SkinMoment) -> TimeInterval { 0 }
-    public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors) -> AnyView? { nil }
+    public func moment(_ moment: SkinMoment, look: Look, progress: Double, anchors: SkinAnchors, leaving: Image?) -> AnyView? { nil }
     public func pressSpan(_ part: SkinPart, look: Look) -> TimeInterval { 0 }
     public func press(_ part: SkinPart, phase: SkinPressPhase, look: Look) -> AnyView? { nil }
     public func wrapsPress(_ part: SkinPart) -> Bool { false }
@@ -188,7 +203,12 @@ extension Skin {
     public func card(_ card: SkinCard, look: Look) -> AnyView? { nil }
     public var drawsCardEdge: Bool { false }
     public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval { 0 }
-    public func transition(_ transition: SkinTransition, look: Look, progress: Double) -> AnyView? { nil }
+    public func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView? { nil }
+    public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.text, look.palette.bg) }
+    public func arrivalSpan(_ part: SkinPart) -> TimeInterval { 0 }
+    public func arrival(_ part: SkinPart, progress: Double) -> Double { 1 }
+    public var cardArrivalSpan: TimeInterval { 0 }
+    public func cardArriving(_ card: SkinCard, look: Look, progress: Double) -> AnyView? { nil }
 }
 
 /// Paper: tokens only.
@@ -196,6 +216,24 @@ public struct PaperSkin: Skin {
     public init() {}
 
     public func raises(_ look: Look) -> Bool { look.brightness == .light }
+
+    public func transitionSpan(_ transition: SkinTransition, look: Look) -> TimeInterval {
+        transition == .placeSwitched ? Double(Durations.placeSwitch) / 1000 : 0
+    }
+
+    /// The old place goes in the first third, then the new one comes up out of the page.
+    public func transition(_ transition: SkinTransition, look: Look, progress: Double, leaving: Image?) -> AnyView? {
+        guard let leaving else { return nil }
+        return AnyView(
+            Canvas { context, size in
+                context.opacity = progress < Self.handover ? 1 : 1 - (progress - Self.handover) / (1 - Self.handover)
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(look.palette.bg.color))
+                context.opacity = max(0, 1 - progress / Self.handover)
+                context.draw(leaving, at: .zero, anchor: .topLeading)
+            })
+    }
+
+    static let handover = 0.35
 }
 
 /// The skin for each theme id. Terminal's and Neon's are registered by whichever target can draw them: the app
@@ -339,6 +377,33 @@ public struct Ambient<Content: View>: View {
     }
 }
 
+// MARK: Arrival
+
+/// Draws `content` through `span` seconds from its first appearance, then once more at 1 and never again.
+struct Arrival<Content: View>: View {
+    let span: TimeInterval
+    @ViewBuilder let content: (Double) -> Content
+    @Environment(\.look) private var look
+    @Environment(\.ambientTime) private var fixed
+    @State private var from: Date?
+    @State private var done = false
+
+    var body: some View {
+        if span <= 0 || done || look.reduceMotion || fixed != nil {
+            content(1)
+        } else {
+            TimelineView(.animation) { context in
+                content(from.map { min(1, max(0, context.date.timeIntervalSince($0) / span)) } ?? 0)
+            }
+            .task {
+                from = Date()
+                try? await Task.sleep(for: .seconds(span))
+                done = true
+            }
+        }
+    }
+}
+
 // MARK: Call sites
 
 struct SkinChrome: ViewModifier {
@@ -351,7 +416,9 @@ struct SkinChrome: ViewModifier {
         let rate = skin.chromeRate(part)
         content.overlay {
             ZStack {
-                skin.chrome(part, pressed: pressed, look: look)
+                Arrival(span: skin.arrivalSpan(part)) { k in
+                    skin.chrome(part, pressed: pressed, look: look).opacity(k < 1 ? skin.arrival(part, progress: k) : 1)
+                }
                 if rate > 0 { Ambient(rate: rate) { t in skin.chromeMotion(part, look: look, t: t) } }
             }
             .allowsHitTesting(false)
@@ -459,21 +526,22 @@ extension View {
     public func skinned(_ part: SkinPart) -> some View { modifier(SkinChrome(part: part, pressed: false)) }
 
     /// The theme's ground behind this view: `bg` and the skin's backdrop. Every place and page uses this, never
-    /// `palette.bg` itself. A place whose words all stand on cards says `cards`.
-    public func ground(under kind: SkinGroundKind = .words) -> some View { modifier(SkinGround(under: kind)) }
+    /// `palette.bg` itself. A page with bare words where the backdrop is brightest says `words`.
+    public func ground(under kind: SkinGroundKind = .cards) -> some View { modifier(SkinGround(under: kind)) }
 
     /// The skin's veil over this view: once per window.
     public func skinVeil() -> some View { modifier(SkinVeil()) }
 
     /// Plays the skin's overlay for `moment` at `progress`, 0 to 1.
-    public func skinMoment(_ moment: SkinMoment?, progress: Double) -> some View {
-        modifier(SkinMomentOverlay(moment: moment, progress: progress))
+    public func skinMoment(_ moment: SkinMoment?, progress: Double, leaving: Image? = nil) -> some View {
+        modifier(SkinMomentOverlay(moment: moment, progress: progress, leaving: leaving))
     }
 }
 
 struct SkinMomentOverlay: ViewModifier {
     let moment: SkinMoment?
     let progress: Double
+    let leaving: Image?
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
@@ -481,7 +549,7 @@ struct SkinMomentOverlay: ViewModifier {
             if let moment, !look.reduceMotion {
                 GeometryReader { geo in
                     let frames = SkinAnchors(anchors.mapValues { geo[$0] })
-                    look.skin.moment(moment, look: look, progress: progress, anchors: frames)
+                    look.skin.moment(moment, look: look, progress: progress, anchors: frames, leaving: leaving)
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)

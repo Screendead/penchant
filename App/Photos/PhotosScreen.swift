@@ -14,7 +14,7 @@ struct PhotosScreen: View {
         Page(navigator.path.count > 1 ? "About you" : navigator.place.name, back: { navigator.back() }) {
             Text("Photos").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if photos.isEmpty {
-                Text("None sent yet").type(TypeScale.bodyL, .muted).padding(.top, Space.m)
+                EmptyPlace("None sent yet", art: .photo)
                 Pill("Open Coach", filled: false) { navigator.openCoach() }.padding(.top, Space.m)
             }
             LazyVStack(alignment: .leading, spacing: Space.xl) {
@@ -82,7 +82,7 @@ struct BodyPhotosScreen: View {
                     }
                 }
             } else {
-                Text("None yet").type(TypeScale.bodyL, .muted).padding(.top, Space.m)
+                EmptyPlace("None yet", art: .photo)
                 Pill("Open Coach", filled: false) { navigator.openCoach() }.padding(.top, Space.m)
             }
         }

@@ -17,7 +17,7 @@ struct FoodsScreen: View {
         ) {
             Text("Saved foods").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if foods.isEmpty {
-                PrimaryButton("Add a food") { navigator.start(.foodEdit(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("No saved foods yet", art: .card, action: ("Add a food", { navigator.start(.foodEdit(id: nil)) }))
             } else {
                 RowGroup {
                     ForEach(foods, id: \.name) { food in

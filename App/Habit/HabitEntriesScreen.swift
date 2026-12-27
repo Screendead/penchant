@@ -31,7 +31,7 @@ struct HabitEntriesScreen: View {
                 if !loaded {
                     Text("Loading all of it").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
                 } else if shown.isEmpty {
-                    Text("Nothing logged yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
+                    EmptyPlace("Nothing logged yet", art: .clipboard)
                 } else {
                     list(habit)
                     if more {

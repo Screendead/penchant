@@ -645,6 +645,7 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
+            if via == .sheet, [MealLog.id, WeightLog.id, WorkoutLog.id].contains(receipt.action) { savedByHand += 1 }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
             show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
@@ -682,6 +683,9 @@ struct Flash: Equatable {
         if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
         return receipt
     }
+
+    /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
+    private(set) var savedByHand = 0
 
     /// Marks a row as just changed, for a flow that logged through `run`.
     func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
