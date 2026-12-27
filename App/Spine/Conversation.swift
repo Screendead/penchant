@@ -377,6 +377,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         await askClaude(id, hint: handOff.hint, fallback: reply.blocks)
     }
 
+    /// Words for the coach alone, never read as something to log: the session player's quick replies.
+    func tellCoach(_ words: String) async {
+        await askClaude(append(.person, [CoachBlock(.text(words))]), ability: .talk)
+    }
+
     /// The thread as it is shown. A card that asked for something first, or said a turn failed, is over once its
     /// message has been asked again, and so is the consent card once the consent is given: it goes, with the phone's own
     /// reading beside it unless that was saved.

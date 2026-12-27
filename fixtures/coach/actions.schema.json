@@ -3992,6 +3992,53 @@
             "type": "string",
             "x-minUtf16": 1,
             "x-maxUtf16": 500
+          },
+          "load": {
+            "type": "string",
+            "enum": ["easy","right","hard"]
+          },
+          "pain": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["neck","shoulder","elbow","wrist","upperBack","lowerBack","hip","knee","ankle","foot"]
+            },
+            "maxItems": 6
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["time","energy","sleep","stress","kit","space","motivation","soreness","illness","weather"]
+            },
+            "maxItems": 6
+          },
+          "next": {
+            "type": "string",
+            "enum": ["more","same","less"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19
+                },
+                "feel": {
+                  "type": "string",
+                  "enum": ["easy","right","hard","pain"]
+                }
+              },
+              "required": ["step","feel"],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          },
+          "replaces": {
+            "type": "boolean"
           }
         },
         "required": ["logID"],
@@ -4429,6 +4476,12 @@
             "minimum": 1,
             "maximum": 16,
             "x-refusal": "shape"
+          },
+          "pounds": {
+            "type": "boolean"
+          },
+          "notify": {
+            "type": "boolean"
           }
         },
         "required": [],

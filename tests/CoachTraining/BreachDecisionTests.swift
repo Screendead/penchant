@@ -78,17 +78,46 @@ final class BreachDecisionTests: XCTestCase {
         host.coach = coach.session
         host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
         try host.start(planned.plan, ref: SessionRef.parse(.string(ref)), from: .phone)
-        for _ in 0..<40 where host.run?.coachReachable != true { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<40 where host.run?.coach == .closed { try await Task.sleep(for: .milliseconds(50)) }
         for _ in 0..<6 where host.run?.phase != .waiting { host.apply(.next) }
         for _ in 0..<3 where host.run?.breach == nil { host.apply(.setDone(SetLog(step: 1, reps: 40, kg: 16))) }
-        XCTAssertNotNil(host.run?.breach?.askUntil)
-        for _ in 0..<60 where host.coachSays == nil { try await Task.sleep(for: .milliseconds(50)) }
+        host.apply(.keepNumber)
+        XCTAssertEqual(host.run?.breach?.asking, true)
+        for _ in 0..<60 where host.run?.breach?.asking == true { try await Task.sleep(for: .milliseconds(50)) }
 
-        XCTAssertEqual(host.coachSays, "Too light. 24 kg next.")
+        XCTAssertEqual(host.run?.breach?.why, "Too light. 24 kg next.")
+        XCTAssertEqual(host.run?.breach?.stage, .verdict)
+        host.apply(.act)
         XCTAssertNil(host.run?.breach)
         XCTAssertEqual(host.run?.plan.groups.first?.blocks.first?.kg, 24)
         XCTAssertEqual(host.run?.sets.count, 1)
         XCTAssertEqual(transport.requests.first?.trigger, .breach)
+        await host.end(save: false)
+    }
+
+    /// The plan changed by talk while its session runs: the change lands in the steps still ahead, and the sets done stay.
+    @MainActor func testAChangeToThePlanReachesTheRunningSession() async throws {
+        let journal = await PreviewJournal.model(.switchBuild)
+        await journal.run(TrainingSetProfile.self, .init(equipment: [.dumbbells]), confirmed: true)
+        await journal.run(SessionAdd.self, .init(day: journal.today.text, activity: "goblet-squat-db"), confirmed: true)
+        for _ in 0..<40 where journal.scheduled().first?.plan.kind != .strength { try await Task.sleep(for: .milliseconds(50)) }
+        let planned = try XCTUnwrap(journal.scheduled().first { $0.plan.kind == .strength }), ref = try XCTUnwrap(planned.ref)
+        let host = SessionHost()
+        host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
+        host.prepare(planned)
+        XCTAssertNil(host.run, "the page alone starts nothing")
+        try host.start(try XCTUnwrap(host.ready), from: .phone)
+        for _ in 0..<6 where host.run?.phase != .waiting { host.apply(.next) }
+        host.apply(.fill(at: try XCTUnwrap(host.run?.step), SetLog(step: 1, reps: 11, kg: 16)))
+        host.apply(.setDone(try XCTUnwrap(host.run.flatMap { $0.draft($0.step) })))
+        let sets = { host.run?.steps.count { $0.kind == .set } ?? 0 }, was = sets()
+        XCTAssertNotNil(journal.live?())
+        let slot = Int64(try XCTUnwrap(host.run?.sets.first?.step))
+        let receipt = await journal.run(SessionAdjustDose.self, .init(session: ref, step: slot, sets: 6), confirmed: true)
+        XCTAssertEqual(receipt?.outcome, .applied)
+        for _ in 0..<60 where sets() == was { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertGreaterThan(sets(), was)
+        XCTAssertEqual(host.run?.sets.first?.reps, 11)
         await host.end(save: false)
     }
 }

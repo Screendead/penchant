@@ -167,7 +167,7 @@ private final class HandClock: @unchecked Sendable {
     }
 
     private func attach(_ host: SessionHost, _ journal: JournalModel, _ wrist: WristStandIn, present: Bool = true) {
-        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchPresent: { present })
+        host.attach(journal, workouts: phone, watch: wrist, notifier: PreviewNotifier(), watchStatus: { WatchStatus(paired: true, appInstalled: present) })
     }
 
     /// Time for a word already sent to have been acted on.
@@ -289,7 +289,7 @@ private final class HandClock: @unchecked Sendable {
         let (host, _) = await host(wrist)
         host.watchPatience = .milliseconds(200)
         try host.start(plan(), ref: nil, from: .phone)
-        try await until("the phone records") { self.phone.running && host.notice != nil }
+        try await until("the phone records") { self.phone.running && host.quiet != nil && host.recorder == .phone }
         XCTAssertEqual(phone.started, 1)
         await host.end(save: false)
     }
@@ -551,7 +551,11 @@ private final class HandClock: @unchecked Sendable {
         try await until("the Watch records") { host.recorder == .watch }
         clock.pass(60)
         wrist.say(.stop, at: clock.now) { $0.bpm = 188 }
+        try await until("the device has decided") { host.run?.breach?.stage == .verdict }
+        XCTAssertTrue(wrist.told(.clear).isEmpty, "it stays until someone answers it")
+        wrist.say(.command, at: clock.now) { $0.c = LiveMessage.Command.resume.rawValue }
         try await until("the wrist's Stop screen is taken down") { !wrist.told(.clear).isEmpty }
+        XCTAssertNil(host.run?.breach)
         await host.end(save: false)
     }
 

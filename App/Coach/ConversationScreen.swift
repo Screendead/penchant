@@ -200,7 +200,7 @@ struct ConversationScreen: View {
 }
 
 /// One message: the person's words in a bubble on the right, the coach's blocks on the left.
-private struct MessageView: View {
+struct MessageView: View {
     let message: CoachMessage
     /// The small print, what it read and the way to say it missed, sits under the newest reply alone.
     let last: Bool

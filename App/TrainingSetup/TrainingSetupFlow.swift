@@ -75,7 +75,9 @@ struct SetupAnswers {
         return out
     }
 
-    var cardio: CardioActivity { goal == .run ? .running : .walking }
+    /// What they do for cardio; until they say, running for a run and walking for the rest.
+    var cardioChosen: CardioActivity?
+    var cardio: CardioActivity { cardioChosen ?? (goal == .run ? .running : .walking) }
 
     /// `kit.gymKit`: the gym kit and the rope, which the profile cannot hold.
     var gymKit: [String] {
@@ -110,6 +112,7 @@ struct SetupAnswers {
         }
         for k in gymKit where k != "None of these" { kit.insert(k == "Rope" ? "A rope" : k) }
         if answers["kit.more"]?.choices?.contains("A swimming pool") == true { kit.insert("A pool") }
+        cardioChosen = profile.cardio
         weekdays = Set(profile.weekdays)
         minute = profile.trainAtMinute
         length = (answers["schedule.minutes"]?.number?.number).map { Int64($0) }
@@ -119,7 +122,7 @@ struct SetupAnswers {
 
 /// Training set up in four questions, then the plan.
 struct TrainingSetupFlow: View {
-    enum Step: Hashable { case goal, goalWords, place, kit, when, level, born, building }
+    enum Step: Hashable { case goal, goalWords, place, kit, cardio, when, level, born, building }
 
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -136,7 +139,7 @@ struct TrainingSetupFlow: View {
     private var steps: [Step] {
         var out: [Step] = [.goal, .place]
         if !answers.kitChoices.isEmpty { out.append(.kit) }
-        out += [.when, .level]
+        out += [.cardio, .when, .level]
         if journal.trainingProfile == nil { out.append(.born) }
         return out
     }
@@ -181,6 +184,10 @@ struct TrainingSetupFlow: View {
             case .kit:
                 SetupKitPage(answers: $answers, page: page(.kit), of: steps.count, back: previous(.kit), leave: leave) {
                     next(after: .kit)
+                }
+            case .cardio:
+                SetupCardioPage(answers: $answers, page: page(.cardio), of: steps.count, back: previous(.cardio), leave: leave) {
+                    next(after: .cardio)
                 }
             case .when:
                 SetupWhenPage(answers: $answers, page: page(.when), of: steps.count, back: previous(.when), leave: leave) {
@@ -406,6 +413,30 @@ struct SetupWhenPage: View {
     }
 }
 
+struct SetupCardioPage: View {
+    @Binding var answers: SetupAnswers
+    let page: Int
+    let of: Int
+    let back: (() -> Void)?
+    let leave: FlowAction
+    let done: () -> Void
+
+    static func words(_ c: CardioActivity) -> String { c.rawValue.capitalizedFirst }
+
+    var body: some View {
+        FlowPage("What do you do for cardio?", page: page, of: of, back: back, leave: leave) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(CardioActivity.allCases, id: \.self) { c in
+                    ChoiceRow(Self.words(c), selected: answers.cardio == c) {
+                        answers.cardioChosen = c
+                        done()
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct SetupLevelPage: View {
     @Binding var answers: SetupAnswers
     let page: Int
@@ -435,6 +466,7 @@ struct SetupBornPage: View {
     let back: (() -> Void)?
     let leave: FlowAction
     let problem: String?
+    var primary = "Build my plan"
     let done: () -> Void
 
     private var valid: Bool {
@@ -445,7 +477,7 @@ struct SetupBornPage: View {
     var body: some View {
         FlowPage(
             "What year were you born?", page: page, of: of, back: back, leave: leave,
-            primary: FlowAction("Build my plan", enabled: valid, action: done)
+            primary: FlowAction(primary, enabled: valid, action: done)
         ) {
             VStack(alignment: .leading, spacing: Space.s) {
                 KitField("Year", text: $answers.birthYear).startsTyping()
@@ -477,9 +509,13 @@ private struct SessionCueSwitches: View {
     @AppStorage(StepSounds.Key.sounds) private var sounds = true
     @AppStorage(StepSounds.Key.voice) private var voice = true
     @AppStorage(StepSounds.Key.speaker) private var speaker = false
+    @AppStorage(StepSounds.Key.taps) private var taps = true
+    @AppStorage(LastTimeRun.key) private var race = false
 
     var body: some View {
         RowGroup {
+            SwitchRow("Tap my wrist at each step", on: $taps)
+            SwitchRow("Race last time", on: $race)
             SwitchRow("Chime at each step", on: $sounds)
             SwitchRow("Say the next step", value: voice && !speaker ? "In headphones" : nil, on: $voice)
             if voice { SwitchRow("Say it from the speaker too", on: $speaker) }
@@ -488,7 +524,7 @@ private struct SessionCueSwitches: View {
 }
 
 struct TrainingSettingsScreen: View {
-    enum Editing: Hashable { case goal, goalWords, place, kit, when, loads }
+    enum Editing: Hashable { case goal, goalWords, place, kit, cardio, when, loads, born }
 
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -526,6 +562,7 @@ struct TrainingSettingsScreen: View {
                     open(.place, profile)
                 }
                 LinkRow("Loads", value: loadsValue(profile)) { open(.loads, profile) }
+                LinkRow("Cardio", value: SetupCardioPage.words(profile.cardio)) { open(.cardio, profile) }
                 LinkRow("Schedule", value: scheduleValue(profile)) { open(.when, profile) }
                 LinkRow("Starting point", value: StartWeekFlow.levels.last { $0.week <= profile.startWeek ?? 0 }?.title) { navigator.start(.startWeek) }
                 SwitchRow(
@@ -541,6 +578,7 @@ struct TrainingSettingsScreen: View {
                 if journal.coachState.runsPlan, !coach.consent.ticked(.training) {
                     LinkRow("Let your coach read your training") { navigator.start(.consent) }
                 }
+                LinkRow("Year of birth", value: "\(profile.birthYear)") { open(.born, profile) }
                 LinkRow("About you") { navigator.open(.trainingAbout) }
                 OutsideWorkoutsRow()
             }
@@ -598,8 +636,21 @@ struct TrainingSettingsScreen: View {
             ) {
                 save(profile: true, ids: ["schedule.minutes"])
             }
-        case .loads:
-            LoadsPage(profile: profile, back: done)
+        case .cardio:
+            SetupCardioPage(answers: $answers, page: 0, of: 1, back: done, leave: FlowAction("Cancel", action: done)) {
+                editing = nil
+                let cardio = answers.cardio
+                Task { await journal.run(TrainingSetProfile.self, .init(cardio: cardio), confirmed: true) }
+            }
+        case .born:
+            SetupBornPage(
+                answers: $answers, page: 0, of: 1, back: done, leave: FlowAction("Cancel", action: done), problem: nil, primary: "Save"
+            ) {
+                editing = nil
+                let year = Int64(answers.birthYear)
+                Task { await journal.run(TrainingSetProfile.self, .init(birthYear: year), confirmed: true) }
+            }
+        case .loads: LoadsFlow(profile: profile, back: done)
         }
     }
 
@@ -614,85 +665,6 @@ struct TrainingSettingsScreen: View {
             }
             await SetupAnswersSave.intake(a, in: journal, only: ids)
         }
-    }
-}
-
-/// The dumbbells and kettlebells owned, in the person's units.
-struct LoadsPage: View {
-    let profile: TrainingProfile
-    let back: () -> Void
-    @Environment(JournalModel.self) private var journal
-    @Environment(SettingsModel.self) private var settings
-    @State private var dumbbells = ""
-    @State private var kettlebells = ""
-    @State private var pairs = false
-    @State private var loaded = false
-
-    private static let kgPerPound = 0.45359237
-    private var pounds: Bool { settings.units == .pounds }
-    private var unit: String { pounds ? "lb" : "kg" }
-
-    var body: some View {
-        FlowPage(
-            "Loads", back: back, primary: FlowAction("Save", enabled: parse(dumbbells) != nil && parse(kettlebells) != nil) { save() }
-        ) {
-            VStack(alignment: .leading, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Dumbbells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 5, 7.5, 10", text: $dumbbells).keyboardType(.numbersAndPunctuation)
-                    if stored("db")?["t"] == .string("plates") && dumbbells.isEmpty {
-                        Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
-                    }
-                }
-                SwitchRow("In pairs", on: $pairs)
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Kettlebells, \(unit)").type(TypeScale.rowTitle)
-                    KitField("For example 8, 12, 16", text: $kettlebells).keyboardType(.numbersAndPunctuation)
-                    if stored("kb")?["t"] == .string("plates") && kettlebells.isEmpty {
-                        Text("Plates and handles, kept as set").type(TypeScale.body, .muted)
-                    }
-                }
-            }
-        }
-        .onAppear {
-            guard !loaded else { return }
-            loaded = true
-            dumbbells = words(stored("db"))
-            kettlebells = words(stored("kb"))
-            pairs = stored("db")?["n"] == .int(2)
-        }
-    }
-
-    private func stored(_ key: String) -> JSONObject? { profile.kit?[key]?.object }
-
-    private func words(_ rack: JSONObject?) -> String {
-        guard rack?["t"] == .string("list"), let w = rack?["w"]?.array else { return "" }
-        return w.compactMap(\.number).map { kg in
-            let v = pounds ? kg / Self.kgPerPound : kg
-            let r = (v * 10).rounded() / 10
-            return r.rounded() == r ? String(Int(r)) : String(r)
-        }.joined(separator: ", ")
-    }
-
-    /// Kilograms, or nil when a part is not a weight.
-    private func parse(_ text: String) -> [Double]? {
-        let parts = text.split(whereSeparator: { $0 == "," || $0 == " " }).map { $0.replacingOccurrences(of: ",", with: ".") }
-        var out: [Double] = []
-        for p in parts {
-            guard let v = Double(p), v > 0 else { return nil }
-            out.append(pounds ? v * Self.kgPerPound : v)
-        }
-        return out.allSatisfy { $0 <= 200 } && out.count <= 40 ? out : nil
-    }
-
-    private func save() {
-        let db = parse(dumbbells) ?? []
-        let kb = parse(kettlebells) ?? []
-        let keepDb = db.isEmpty && stored("db")?["t"] == .string("plates")
-        let keepKb = kb.isEmpty && stored("kb")?["t"] == .string("plates")
-        let input = TrainingSetLoads.Input(dumbbells: keepDb ? nil : db, kettlebells: keepKb ? nil : kb, pairs: pairs)
-        back()
-        Task { await journal.run(TrainingSetLoads.self, input) }
     }
 }
 

@@ -147,21 +147,9 @@ struct NeedAnswers: View {
                 NeedAnswerButton("Start", filled: true) { start() }
             }
         case .sessionFeedback:
-            row {
-                ForEach([(Felt.good, "Good"), (.fine, "Fine"), (.drained, "Drained"), (.worse, "Worse")], id: \.1) { felt, words in
-                    NeedAnswerButton(words) {
-                        run { await journal.run(SessionFeedbackSave.self, .init(logID: need.id.subject ?? "", felt: felt)) }
-                    }
-                }
-            }
+            row { NeedAnswerButton("Say how it went", filled: true) { navigator.start(.sessionFeedback(logID: need.id.subject ?? "")) } }
         case .nextMorningCheck:
-            row {
-                ForEach([(Felt.good, "Good"), (.fine, "Fine"), (.drained, "Sore"), (.worse, "Hurting")], id: \.1) { felt, words in
-                    NeedAnswerButton(words) {
-                        run { await journal.run(SessionMorningCheck.self, .init(logID: need.id.subject ?? "", felt: felt)) }
-                    }
-                }
-            }
+            row { NeedAnswerButton("Answer", filled: true) { navigator.start(.morningCheck(logID: need.id.subject ?? "")) } }
         case .tonight:
             row {
                 NeedAnswerButton("Something else") { navigator.start(.meal(day: journal.today)) }

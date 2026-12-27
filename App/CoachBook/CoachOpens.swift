@@ -63,7 +63,7 @@ import Store
         let now = journal.clock(), state = journal.coachState
         let plan = state.runsPlan && journal.trainingProfile != nil
         // A turn before the person has said how it went would answer the session unheard.
-        let waiting = journal.needs.needs.contains { $0.kind == .sessionFeedback }
+        let waiting = journal.needs.needs.contains { $0.kind == .sessionFeedback && !SessionDebrief.passedOver($0.id.subject, journal) }
         var due: [Due] = []
         if plan, !waiting {
             let since = Int64((now.timeIntervalSince1970 - fresh) * 1000)
@@ -110,7 +110,7 @@ import Store
         let tried = defaults.dictionary(forKey: key)?[today] as? Int ?? 0
         // This phone's own list too: the thread may not be back yet, or may have been cleared.
         let saidKey = "coach.said.\(journal.uid)", said = defaults.stringArray(forKey: saidKey) ?? []
-        guard !speaking, !busy(), conversation.working == nil, tried < perDay, coach.allowance.band.level == .plenty,
+        guard !speaking, !conversation.opening, !busy(), conversation.working == nil, tried < perDay, coach.allowance.band.level == .plenty,
             coach.consent.ticked(.training), let due = due(journal, said: Set(conversation.messages.map(\.id) + said))
         else { return }
         if case .week = due, waitsForAnAnswer(conversation) { return }

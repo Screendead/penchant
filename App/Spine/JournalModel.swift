@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Engine
 import Foundation
 import Kit
@@ -52,6 +53,8 @@ struct Flash: Equatable {
     private(set) var entries: [Entry] = []
     /// `SessionHost` holds a session, so nothing asks to start one.
     var inSession = false
+    /// That session, or the one about to start, for the coach's training part; `SessionHost` sets it.
+    @ObservationIgnored var live: (() -> WireValue?)?
     /// Ids of entries written on this phone and not yet on the server.
     private(set) var pending: Set<String> = []
     private(set) var loaded = false
@@ -74,6 +77,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
     /// Health's workouts since a time, for the record of training outside the plan; nil in previews.
     @ObservationIgnored var healthWorkouts: ((Date) async -> [HealthWorkout])?
+    /// Health's heart rate between two moments, a mean every so many seconds.
+    @ObservationIgnored var healthHeart: ((Date, Date, Int) async -> [HeartPoint])?
     /// What this phone writes to Apple Health from the journal; nil where nothing is written (renders, previews).
     var habitHealth: HabitHealth?
     /// Whether any habit on this phone writes to Health. What is there stays when an account is deleted.

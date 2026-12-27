@@ -93,7 +93,7 @@ struct TodaySessionCard: View {
         case .planned where running:
             navigator.start(.player)
         case .planned(let s) where startable(s):
-            try? host.start(s.plan, ref: SessionRef.parse(s.ref.map(JSONValue.string)), from: .phone)
+            host.prepare(s)
             navigator.start(.player)
         case .planned(let s):
             if let ref = s.ref { navigator.start(.plannedSession(ref: ref)) }
