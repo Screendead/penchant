@@ -17,6 +17,8 @@ struct UndoOffer: Identifiable, Equatable {
     var setting: SettingChange? = nil
     /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// When the coach logged one of the same habit shortly before: Undo is then "Same one".
+    var coachHas: Date? = nil
     /// The change `token`'s was made on top of, taken back after it: a note, then the answer about it.
     var before: UndoToken? = nil
 
@@ -108,9 +110,11 @@ struct Flash: Equatable {
     @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
     /// The shipped vocabulary's version, stamped on each new mood; the mood owner sets it with `knownMoodID`.
     @ObservationIgnored var moodVocabulary: Int64 = 1
-    /// Whether one entry's amount is far above the habit's usual, for `entry.log`'s confirm. Set by whoever owns the
-    /// usual single entry; until then nothing is far above.
-    @ObservationIgnored var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool = { _, _ in false }
+    /// Whether one entry's amount is over three times the habit's usual one, for `entry.log`'s confirm.
+    var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool {
+        let typical = derived.typical.value
+        return { id, amount in typical[id].map { amount > 3 * $0 } ?? false }
+    }
     /// The `coachThread` messages of the last `windowDays` and their paging, for the stored conversation's owner.
     func thread(from: Date) -> AsyncStream<Snapshot<SealedRecord>> { source.records(.coachThread, from: from) }
     /// The day Today shows. The Log flow starts on it.
@@ -646,7 +650,8 @@ struct Flash: Equatable {
                 urgeOfToken[token.id] = urge.id
             }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
+            let coachs = [.coach, .spoken, .food].contains(via) ? nil : (input as? EntryLog.Input).flatMap { coachHas($0.habitId, at: $0.at ?? ctx.now) }
+            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged, coachHas: coachs))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }

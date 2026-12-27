@@ -37,7 +37,7 @@ import Store
                 guard confirm.isEmpty else {
                     return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels
                 }
-                return await Self.apply(lines, result, spoken: spoken, journal: journal) + wheels
+                return await Self.apply(lines, result, heard: text, spoken: spoken, journal: journal) + wheels
             }
             if lines.contains(where: { journal.isEaten($0.input.habitId) && journal.knownFood($0) == nil }) {
                 return PhoneReply([], handOff: PhoneReply.HandOff(whole: ReadWhole(read: result, spoken: spoken, alone: alone)))
@@ -116,7 +116,7 @@ import Store
         let habits = journal.habits.map(WordsHabit.init)
         let pounds = settings[.units] == .name("pounds")
         return WordsParser(
-            habits: habits, model: journal.days, moodWords: moodWords, massUnit: pounds ? .pounds : .kilograms)
+            habits: habits, model: journal.days, moodWords: moodWords, massUnit: pounds ? .pounds : .kilograms, farAboveUsual: journal.farAboveUsual)
     }
 
     /// Every word, family and synonym in the mood vocabulary. A label beats a synonym; a synonym of two words is left
@@ -189,7 +189,7 @@ import Store
 
     /// Runs each line and answers "Logged." with a receipt per change. The thread's receipt carries the Undo, so the
     /// shell's Undo bar is put away to leave one.
-    static func apply(_ lines: [LogLine], _ result: WordsResult, spoken: Bool, journal: JournalModel) async
+    static func apply(_ lines: [LogLine], _ result: WordsResult, heard: String, spoken: Bool, journal: JournalModel) async
         -> [CoachBlock]
     {
         let via: LoggedVia = spoken ? .spoken : .coach
@@ -205,10 +205,15 @@ import Store
                 receipts.append(CoachBlock(.receipt(words: receipt.words, undo: nil, refused: true)))
             }
         }
+        var taken: Set<String> = []
         for line in lines {
             if let food = journal.knownFood(line) {
                 let row = ReviewItem(id: "", kind: .meal(food), ticked: true, line: FoodCoach.mealLine(food, journal: journal))
-                receipts += await saved(row, via: via, journal: journal)
+                receipts += await saved(row, via: via, heard: heard, taken: &taken, journal: journal)
+                continue
+            }
+            if let once = await joined(line.input, via: via, heard: heard, taken: &taken, journal: journal) {
+                receipts += once
                 continue
             }
             let before = journal.count(of: line.input.habitId, on: line.day)
@@ -330,20 +335,27 @@ import Store
     /// Saves the rows ticked on a review card, as one "Logged." with a receipt each.
     static func save(_ items: [ReviewItem], spoken: Bool, journal: JournalModel) async -> [CoachBlock] {
         var blocks: [CoachBlock] = []
-        for item in items where item.ticked { blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal) }
+        var taken: Set<String> = []
+        for item in items where item.ticked { blocks += await saved(item, via: spoken ? .spoken : .coach, heard: "", taken: &taken, journal: journal) }
         journal.dismissOffer()
         return blocks.isEmpty ? [] : [CoachBlock(.text("Logged."))] + blocks
     }
 
     /// One row saved: its receipt, and what goes under it.
-    static func saved(_ item: ReviewItem, via: LoggedVia, journal: JournalModel) async -> [CoachBlock] {
+    static func saved(_ item: ReviewItem, via: LoggedVia, heard: String, taken: inout Set<String>, journal: JournalModel) async -> [CoachBlock] {
         let receipt: ActionReceipt?
+        var once: [Date] = []
         switch item.kind {
-        case .entry(let input): receipt = await journal.run(EntryLog.self, input, via: via)
+        case .entry(let input):
+            if let already = await joined(input, via: via, heard: heard, taken: &taken, journal: journal) { return already }
+            receipt = await journal.run(EntryLog.self, input, via: via, confirmed: true)
         case .mood(let input): receipt = await journal.run(MoodNew.self, input, via: via)
         case .urge(let input): receipt = await journal.run(UrgeLog.self, input, via: via)
         case .weight(let input): receipt = await journal.run(WeightLog.self, input, via: via)
-        case .meal(let input): receipt = await journal.run(MealLog.self, input, via: via)
+        case .meal(let input):
+            let one = JournalModel.isAnother(heard) ? (input, []) : journal.joined(input, but: &taken)
+            once = one.1
+            receipt = await journal.run(MealLog.self, one.0, via: via)
         case .note(let input): receipt = await journal.run(DayNoteSet.self, input, via: via)
         case .unread: return []
         }
@@ -360,6 +372,7 @@ import Store
         // Where a meal leaves the day, under its receipt.
         if applied, case .meal = item.kind, let id = receipt?.refs.first(where: { $0.collection == .meals })?.id {
             blocks.append(CoachBlock(.meal(id: id)))
+            blocks += journal.countedOnce(once, item.kind.did, instead: receipt?.undo?.id)
         }
         if applied, let word = item.learn, case .entry(let input) = item.kind,
             let learned = await learn(word, for: input.habitId, via: via, journal: journal)
@@ -367,6 +380,21 @@ import Store
             blocks.append(learned)
         }
         return blocks
+    }
+
+    /// An entry told that a tap within two hours already is: that tap takes its count, and nothing is added. Nil when it is new.
+    static func joined(_ input: EntryLog.Input, via: LoggedVia, heard: String, taken: inout Set<String>, journal: JournalModel) async -> [CoachBlock]? {
+        guard !JournalModel.isAnother(heard), let habit = journal.habit(input.habitId) else { return nil }
+        let there = journal.already(input.habitId, input.quantity, at: input.at ?? journal.clock(), tapsOnly: true, but: taken)
+        guard !there.isEmpty else { return nil }
+        taken.formUnion(there.map(\.entry.id))
+        var undo: String?
+        for (entry, quantity) in there where abs(quantity - journal.amount(of: entry)) > 0.005 {
+            undo = await journal.run(EntryEdit.self, .init(entryId: entry.id, quantity: quantity), via: via, confirmed: true)?.undo?.id
+        }
+        let did = ReviewItem.Kind.entry(input).did
+        let words = "\(habit.name), \(journal.amountWords(input.quantity, of: habit)) · \(journal.timeWords(there[0].entry.createdAt.date))"
+        return [CoachBlock(.receipt(words: words, undo: undo, refused: false), did: did)] + journal.countedOnce(there.map(\.entry.createdAt.date), did, instead: undo)
     }
 
     /// Adds `word` to the habit's other names, dropping the oldest when the list is full. Nil when it already has it

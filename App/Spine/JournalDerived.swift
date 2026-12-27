@@ -62,6 +62,8 @@ struct EntryIndex {
 /// Everything screens read from the journal that is worked out, not stored: each made once when its inputs change.
 @MainActor final class JournalDerived {
     let index: Derived<EntryIndex>
+    /// Each habit's middle entry, where it has enough to have one (functions/summary.js `typicalQuantity`).
+    let typical: Derived<[String: Double]>
     let habitPlaces: Derived<[String: Int]>
     let beads: Derived<Memo<DayKey, [DialBead]>>
 
@@ -105,6 +107,12 @@ struct EntryIndex {
         let endOfDay = { @MainActor (now: Date) in j.days.start(of: j.days.day(containing: now).adding(days: 1)) }
 
         index = Derived { EntryIndex(j.entries, days: j.days) }
+        typical = Derived {
+            Dictionary(grouping: j.derived.index.value.uses.filter { $0.measure > 0 }, by: \.habitID).filter { $0.value.count >= 5 }.mapValues { uses in
+                let sorted = uses.map(\.measure).sorted(), mid = sorted.count / 2
+                return sorted.count.isMultiple(of: 2) ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+            }
+        }
         habitPlaces = Derived {
             Dictionary(j.habits.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         }

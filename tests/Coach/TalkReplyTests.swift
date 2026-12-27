@@ -52,22 +52,23 @@ import XCTest
     }
 
     func testFixingAMealAndSavingAFood() async throws {
-        let (journal, conversation, context) = await open(.switchBuild)
+        let (journal, _, context) = await open(.switchBuild)
         let item = WireValue.object([
             "name": .string("Porridge"), "amount": .number(2), "unit": .string("serving"),
             "nutrients": .object(["kcal": .number(420), "proteinG": .number(16)]),
         ])
-        try await tap(
-            action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]), "420\u{00A0}kcal, 16 g\u{00A0}protein", conversation, context)
+        func make(_ action: ProposedAction) async {
+            let blocks = await TalkReply.blocks(Reply(text: "", actions: [action]), heard: "", messageID: "m", context: context)
+            guard case .receipt(_, _?, false)? = blocks.first?.kind else { return XCTFail("\(blocks)") }
+        }
+        await make(action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]))
         await until { journal.meals.first { $0.id == "seed-meal" }?.meal.items.count == 1 }
         XCTAssertEqual(journal.meals.first { $0.id == "seed-meal" }?.meal.items.first?.amount, 2)
 
         let figures = WireValue.object([
             "unit": .string("g"), "basis": .number(100), "nutrients": .object(["kcal": .number(450), "proteinG": .number(10)]),
         ])
-        try await tap(
-            action("food.save", ["name": .string("Granola"), "figures": figures]), "Save Granola?\n450\u{00A0}kcal, 10 g\u{00A0}protein per 100 g",
-            conversation, context)
+        await make(action("food.save", ["name": .string("Granola"), "figures": figures]))
         await until { journal.coachState.foods.contains { $0.name == "Granola" } }
         XCTAssertTrue(journal.coachState.foods.contains { $0.name == "Granola" })
     }

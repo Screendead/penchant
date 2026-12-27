@@ -77,6 +77,8 @@ struct ActionProposal: Equatable, Sendable {
     let line: String
     /// "Remove".
     let button: String
+    /// The Undo of a change this one stands in for, taken back first.
+    var instead: String? = nil
 }
 
 /// What a confirm card's tap does.
@@ -739,6 +741,10 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         case .action(let p):
             confirming.insert(block.id)
             defer { confirming.remove(block.id) }
+            if let undo = p.instead, let made = messages.flatMap(\.blocks).first(where: { if case .receipt(_, undo, false) = $0.kind { true } else { false } }) {
+                await self.undo(made)
+                guard !canUndo(made) else { return }
+            }
             swap(block, for: await TalkReply.run(p.action, journal: context.journal, confirmed: true))
         }
     }

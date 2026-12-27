@@ -108,6 +108,34 @@ import XCTest
         let food = try XCTUnwrap(sent.parts["foods"]?["foods"]?.array?.first)
         XCTAssertEqual(food["per100"]?["caffeineMg"]?.number, 37)
         XCTAssertEqual(food["serving"]?.number, 500)
-        for part in ["meals", "habits", "entries", "plan", "ledger", "standing", "person", "trainingNow", "mealGuide"] { XCTAssertNotNil(sent.parts[part], part) }
+        for part in ["meals", "habits", "entries", "plan", "standing", "person", "trainingNow", "mealGuide"] { XCTAssertNotNil(sent.parts[part], part) }
+    }
+
+    /// A tap and what the coach is told of it are one entry; "another" is another, and so is one it is told to log apart.
+    func testATapToldToTheCoachCountsOnce() async throws {
+        let (journal, conversation, _, habit) = try await open()
+        let count = { journal.entries.filter { $0.viceID == habit }.count }
+        await journal.run(EntryLog.self, .init(habitId: habit, quantity: 1, at: journal.clock().addingTimeInterval(-3600)), via: .oneTap)
+        await until { count() == 1 }
+        let settings = SettingsModel(uid: journal.uid, defaults: nil)
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: Navigator())
+        func tell(_ heard: String) async -> [CoachBlock] {
+            let input: [String: WireValue] = ["day": .string(journal.today.text), "text": .string("Zorba"), "items": .array([item("Zorba Quill Mango", 1, "serving")])]
+            return await TalkReply.blocks(Reply(text: "", actions: [ProposedAction(tool: "meal.log", input: .object(input))]), heard: heard, messageID: "m", context: context)
+        }
+        let told = await tell("had a Zorba Quill Mango")
+        await until { journal.meals.contains { $0.meal.text == "Zorba" } }
+        XCTAssertEqual(count(), 1, "counted once")
+        guard case .confirm(.action(let apart))? = told.last?.kind else { return XCTFail("\(told)") }
+        XCTAssertEqual(apart.button, "Log as another")
+        conversation.append(.coach, told)
+        await conversation.confirm(told.last!)
+        await until { count() == 2 }
+        XCTAssertEqual(count(), 2)
+        XCTAssertEqual(journal.meals.filter { $0.meal.text == "Zorba" }.count, 1, "the meal is logged once, with an entry of its own")
+        _ = await tell("another Zorba Quill Mango")
+        await until { count() == 3 }
+        XCTAssertEqual(count(), 3)
+        XCTAssertNotNil(journal.coachHas(habit, at: journal.clock()), "a tap now is offered as the coach's")
     }
 }

@@ -37,7 +37,9 @@ struct SavedFoods {
         for length in stride(from: min(most, heard.count), through: 1, by: -1) {
             for start in 0...(heard.count - length) {
                 let run = start..<(start + length)
-                guard !Self.filler.contains(heard[run.lowerBound]), Self.quantity(heard[run.lowerBound]) == nil else { continue }
+                // "ml of a quill mango": what sizes it stays outside its name.
+                guard !Self.tokens(heard[run.lowerBound]).isEmpty, !Self.tokens(heard[run.upperBound - 1]).isEmpty, Self.quantity(heard[run.lowerBound]) == nil
+                else { continue }
                 if named(heard[run].joined(separator: " "))?.name == food.name { return run }
             }
         }
@@ -203,6 +205,8 @@ extension SavedFoods {
         let loose = meals.indices.flatMap { m in meals[m].indices.filter { found[m][$0] == nil }.map { (m, $0) } }
         for (m, i) in loose {
             let own = Set(Self.tokens(meals[m][i].name))
+            // Named with a word more than the food has, it is another of its kind ("Quill Mango Zero").
+            left.removeAll { own.isStrictSuperset(of: Self.tokens($0.name)) }
             let at = left.firstIndex { !own.isDisjoint(with: Self.tokens($0.name) + Self.tokens($0.brand ?? "")) }
                 ?? (loose.count == 1 && meals.joined().count == 1 && left.count == 1 ? 0 : nil)
             if let at { found[m][i] = left.remove(at: at) }

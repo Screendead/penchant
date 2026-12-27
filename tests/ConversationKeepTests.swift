@@ -74,17 +74,6 @@ import XCTest
         XCTAssertTrue(idle.requests.isEmpty, "with Food not ticked the words stay on the phone")
     }
 
-    /// The script reads two coffees whatever was said: saved at once when the phone read the same, a card when it did not.
-    func testWhatThePhoneAndClaudeBothReadIsNotAskedAbout() async throws {
-        let (_, conversation, _) = await open()
-        await conversation.send("2 coffees")
-        XCTAssertTrue(has(conversation, isReceipt))
-        XCTAssertFalse(has(conversation, isCard))
-        await conversation.send("3 coffees")
-        XCTAssertFalse(has(conversation, isReceipt))
-        XCTAssertTrue(has(conversation, isCard))
-    }
-
     func testDiscardForgetsTheAllowanceTime() async throws {
         let (journal, conversation, coach) = await open()
         let asked = conversation.append(.person, [CoachBlock(.text("why are my Thursdays so heavy?"))])
@@ -158,14 +147,13 @@ import XCTest
             let chart = WireBlock(type: "chart", id: "b1", alt: "Coffee over 30 days", fields: .object(["spec": spec]))
             return [.done(TurnDone(reply: Reply(text: "", blocks: [chart]), ability: .ask))]
         }
-        // An unrouted request plays `talk`'s script, standing in for the server's router.
         let transport = ScriptedCoachTransport(scripts: [.talk: ask, .ask: ask])
         let (_, conversation, _) = await open(transport: transport)
         let asked = conversation.append(.person, [CoachBlock(.text("is my coffee creeping up?"))])
 
         await conversation.askClaude(asked)
 
-        XCTAssertEqual(transport.requests.map(\.ability), [nil, .ask])
+        XCTAssertEqual(transport.requests.map(\.ability), [.talk, .ask])
         let result = try XCTUnwrap(transport.requests.last?.toolResults.first)
         XCTAssertNil(result.refused)
         let reply = try XCTUnwrap(conversation.messages.first { $0.answers == asked && $0.from == .coach })

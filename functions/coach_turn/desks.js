@@ -156,7 +156,15 @@ function strip({ name, description, input_schema }) {
   return { name, description, input_schema };
 }
 
+// Which entry a drink already is, the phone finds for itself.
+const withoutEntry = (s) => {
+  const out = structuredClone(s);
+  delete out.properties.items.items.properties.counts.items.properties.entry;
+  return out;
+};
 const EXTRA = {
+  'meal.log': withoutEntry,
+  'meal.fix': withoutEntry,
   'mood.log': (s) => withMoods(s),
   'mood.edit': (s) => withMoods(s),
   'session.add': (s) => withEnum(s, 'activity', MENU.map((m) => m.id)),

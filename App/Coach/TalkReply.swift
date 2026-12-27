@@ -37,6 +37,7 @@ import Store
         let actions = settled.actions.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
         let shown = refs(journal)
+        var taken: Set<String> = []
         for (tool, real) in actions {
             guard let action = real.map({ standing($0, shown: shown, journal) }) else {
                 out.append(refused(unknownName(tool)))
@@ -47,9 +48,18 @@ import Store
             case MealLog.id.rawValue:
                 if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
                     out += await PhoneTier.saved(
-                        FoodCoach.review(.meal(input), line: FoodCoach.mealLine(input, journal: journal)), via: .coach, journal: journal)
+                        FoodCoach.review(.meal(input), line: FoodCoach.mealLine(input, journal: journal)), via: .coach, heard: heard, taken: &taken,
+                        journal: journal)
                 } else {
                     out.append(refused(notMade))
+                }
+            case EntryLog.id.rawValue:
+                if let input = FoodCoach.decode(EntryLog.Input.self, action.input),
+                    let once = await PhoneTier.joined(input, via: .coach, heard: heard, taken: &taken, journal: journal)
+                {
+                    out += once
+                } else {
+                    out.append(await apply(action, journal: journal))
                 }
             case MealPlanEditMeal.id.rawValue:
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }

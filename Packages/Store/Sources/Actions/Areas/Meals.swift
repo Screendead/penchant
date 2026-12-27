@@ -98,7 +98,7 @@ enum MealRules {
             ("amount", .number(exclusiveMinimum: 0, maximum: 5000, refusal: .amount)),
             ("unit", .string(values: ["g", "ml", "serving", "pack"], refusal: .unit)),
             ("est", .boolean), ("nutrients", nutrients), ("food", .boolean),
-            ("counts", .array(items: MealCountInput.schema, maxItems: 4)),
+            ("counts", .array(items: MealCountInput.schema, maxItems: 12)),
         ], required: ["name", "amount", "unit"])
 
     static let items = Schema.array(items: item, maxItems: maxItems)

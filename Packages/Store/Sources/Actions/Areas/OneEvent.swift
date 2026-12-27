@@ -7,8 +7,11 @@ public struct MealCountInput: Codable, Sendable, Equatable {
     public var quantity: Double
     public var tags: [String]?
     public var note: String?
+    /// An entry already logged that this is: the food joins it, and no other is made.
+    public var entry: String?
 
-    public init(habitId: String, quantity: Double, tags: [String]? = nil, note: String? = nil) {
+    public init(habitId: String, quantity: Double, tags: [String]? = nil, note: String? = nil, entry: String? = nil) {
+        self.entry = entry
         self.habitId = habitId
         self.quantity = quantity
         self.tags = tags
@@ -18,7 +21,7 @@ public struct MealCountInput: Codable, Sendable, Equatable {
     static let schema = Schema.object(
         properties: [
             ("habitId", HabitRules.idSchema), ("quantity", EntryRules.quantity), ("tags", EntryRules.tags),
-            ("note", EntryRules.note),
+            ("note", EntryRules.note), ("entry", RecordRules.id),
         ], required: ["habitId", "quantity"])
 }
 
@@ -43,7 +46,9 @@ enum OneEvent {
         var change = Change(writes: [], refs: [], undo: [])
         /// By the item's place in the list.
         var links: [Int: [ItemCount]] = [:]
-        var first: String? { links.sorted { $0.key < $1.key }.first?.value.first?.entry }
+        /// Entries this made; one it joined may have a meal of its own name.
+        var fresh: Set<String> = []
+        var first: String? { links.sorted { $0.key < $1.key }.first?.value.first { fresh.contains($0.entry) }?.entry }
     }
 
     /// The entries `items` count as, all at `at`.
@@ -54,6 +59,12 @@ enum OneEvent {
         for (n, item) in items {
             for count in item.counts ?? [] {
                 guard let habit = try await journal.habit(id: count.habitId) else { throw UndoGone() }
+                if let id = count.entry, let there = try await journal.entry(id: id), there.viceID == count.habitId, !there.locked {
+                    let was = value(there)
+                    if was > 0, abs(was - count.quantity) > 0.005 { try follow(there, by: count.quantity / was, sealer: sealer, in: &made.change) }
+                    made.links[n, default: []].append(ItemCount(habit: count.habitId, amount: count.quantity, entry: id))
+                    continue
+                }
                 var entry = EntryLog.Input(
                     habitId: count.habitId, quantity: count.quantity, at: at, tags: count.tags, note: count.note)
                 (entry.abv, entry.caffeineMg) = strength(item, count.quantity, habit)
@@ -62,6 +73,7 @@ enum OneEvent {
                 made.change.refs += logged.refs
                 made.change.undo? += logged.undo ?? []
                 guard let id = logged.refs.first?.id else { continue }
+                made.fresh.insert(id)
                 made.links[n, default: []].append(ItemCount(habit: count.habitId, amount: count.quantity, entry: id))
             }
         }

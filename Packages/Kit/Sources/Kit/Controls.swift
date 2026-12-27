@@ -400,13 +400,15 @@ public struct AdaptiveRow<Content: View>: View {
 /// After an action: what happened, in full, and Undo.
 public struct UndoBar: View {
     let message: String
+    let undoTitle: String
     let ask: (title: String, action: () -> Void)?
     let undo: (() -> Void)?
     @Environment(\.look) private var look
 
     /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
-    public init(_ message: String, ask: (title: String, action: () -> Void)? = nil, undo: (() -> Void)?) {
+    public init(_ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, undo: (() -> Void)?) {
         self.message = message
+        self.undoTitle = undoTitle
         self.ask = ask
         self.undo = undo
     }
@@ -418,7 +420,7 @@ public struct UndoBar: View {
                 if let ask { QuietButton(ask.title, ink: .accent, action: ask.action) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let undo { QuietButton("Undo", ink: .text, action: undo) }
+            if let undo { QuietButton(undoTitle, ink: .text, action: undo) }
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.xs)

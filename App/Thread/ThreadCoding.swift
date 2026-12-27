@@ -94,6 +94,7 @@ enum ThreadCoding {
                 f["tool"] = .string(p.action.tool)
                 f["input"] = value(p.action.input)
                 f["button"] = .string(p.button)
+                if let instead = p.instead { f["instead"] = .string(instead) }
             }
         case .link(let label, let target, let button):
             (type, alt) = ("link", label)
@@ -299,7 +300,8 @@ enum ThreadCoding {
             guard let input = f["input"].flatMap({ decode(WireValue.self, $0) }), let button = f["button"]?.string else {
                 return nil
             }
-            return .confirm(.action(ActionProposal(action: ProposedAction(tool: tool, input: input), line: line, button: button)))
+            return .confirm(.action(ActionProposal(
+                action: ProposedAction(tool: tool, input: input), line: line, button: button, instead: f["instead"]?.string)))
         }
         var changes: [SettingKey: SettingValue] = [:]
         for c in f["changes"]?.array ?? [] {
