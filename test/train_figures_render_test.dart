@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/app_theme.dart';
+import 'package:tracker/design/themes.dart';
+import 'package:tracker/design/train_theme.dart';
 import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/figures/figures.dart';
 
@@ -18,15 +20,19 @@ import 'render_fonts.dart';
 
 const String _dir = String.fromEnvironment('RENDER_DIR');
 
-Widget _app(Brightness brightness, Widget child, {bool still = false}) =>
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: appTheme(brightness),
-      home: MediaQuery(
-        data: MediaQueryData(disableAnimations: still),
-        child: Scaffold(body: child),
-      ),
-    );
+Widget _app(
+  Brightness brightness,
+  Widget child, {
+  bool still = false,
+  PenchantTheme theme = PenchantTheme.paper,
+}) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: appTheme(brightness, theme),
+  home: MediaQuery(
+    data: MediaQueryData(disableAnimations: still),
+    child: Scaffold(body: child),
+  ),
+);
 
 Future<void> _shoot(
   WidgetTester tester,
@@ -57,6 +63,25 @@ void main() {
           _app(Brightness.dark, ExerciseFigureFrame(figure: id, t: t)),
         );
         expect(tester.takeException(), isNull, reason: '$id at $t');
+      }
+    }
+  });
+
+  testWidgets('every figure paints in the themes that draw it themselves', (
+    WidgetTester tester,
+  ) async {
+    for (final String theme in <String>['neon', 'terminal']) {
+      for (final String id in figureIds) {
+        for (final double t in <double>[0, 0.45]) {
+          await tester.pumpWidget(
+            _app(
+              Brightness.dark,
+              ExerciseFigureFrame(figure: id, t: t, width: 360),
+              theme: PenchantTheme.byId(theme),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '$theme, $id at $t');
+        }
       }
     }
   });
@@ -147,6 +172,57 @@ void main() {
       }, skip: _dir.isEmpty);
     }
 
+    // A dozen figures in every theme, as each draws them.
+    for (final PenchantTheme theme in PenchantTheme.all) {
+      for (final Brightness brightness in theme.brightnesses) {
+        testWidgets('${theme.name}, ${brightness.name}', (
+          WidgetTester tester,
+        ) async {
+          tester.view.devicePixelRatio = 2;
+          tester.view.physicalSize = const Size(1440, 1160);
+          addTearDown(tester.view.reset);
+          final GlobalKey key = GlobalKey();
+          await tester.pumpWidget(
+            _app(
+              brightness,
+              RepaintBoundary(
+                key: key,
+                child: Builder(
+                  builder: (BuildContext context) => ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: Column(
+                      children: <Widget>[
+                        const ExerciseFigureFrame(
+                          figure: 'hammock',
+                          size: 190,
+                          width: 720,
+                        ),
+                        Wrap(
+                          children: <Widget>[
+                            for (final String id in figureIds.skip(1).take(8))
+                              ExerciseFigureFrame(
+                                figure: id,
+                                size: 180,
+                                t: 0.45,
+                                accent: TrainColors.of(
+                                  context,
+                                ).phase(TrainPhase.work).fill,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              theme: theme,
+            ),
+          );
+          await _shoot(tester, key, 'theme-${theme.id}-${brightness.name}');
+        }, skip: _dir.isEmpty);
+      }
+    }
+
     test('drift', () {
       final StringBuffer out = StringBuffer();
       for (final String id in figureIds) {
@@ -160,6 +236,8 @@ void main() {
           'wrist',
           'wrist2',
         ]) {
+          // The hammock's far arm is out of sight.
+          if (!def.rig(0).j.containsKey(joint)) continue;
           Rect? span;
           for (int i = 0; i < 48; i++) {
             final Offset p = def.rig(i / 48)[joint];

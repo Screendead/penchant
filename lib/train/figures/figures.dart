@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'pose.dart';
 
+part 'figure_hammock.dart';
 part 'figures_home.dart';
 part 'figures_warmup.dart';
 
@@ -11,7 +12,14 @@ abstract interface class PropCanvas {
   void line(Offset a, Offset b, {double weight = 1, bool faint = false});
   void circle(Offset c, double r, {bool fill = true});
   void box(Rect r, {double radius = 0.03});
-  void path(List<Offset> points, {bool faint = false, bool close = false});
+
+  /// [hot] draws it as the working segments are drawn.
+  void path(
+    List<Offset> points, {
+    bool faint = false,
+    bool close = false,
+    bool hot = false,
+  });
 }
 
 typedef PropsAt = void Function(PropCanvas c, Rig r, double t);
@@ -169,6 +177,7 @@ Rig _gait(
 }
 
 final Map<String, FigureDef> figureDefs = <String, FigureDef>{
+  'hammock': _hammock(),
   'squat': _keys(
     const <Key>[
       (Pose(upper: 12, fore: 20), 0.6, 1.5),

@@ -123,6 +123,20 @@ List<Block> sessionExercises(SessionPlan plan) {
   ];
 }
 
+/// The figure a session is known by: its first lift, else its longest effort.
+String mainFigure(SessionPlan plan) {
+  final List<Block> all = sessionExercises(
+    plan,
+  ).where((Block b) => b.moves.isEmpty).toList();
+  Duration long(Block b) => b.duration ?? Duration.zero;
+  final Block? main =
+      all.where((Block b) => b.sets != null).firstOrNull ??
+      (all.isEmpty
+          ? null
+          : all.reduce((Block a, Block b) => long(b) > long(a) ? b : a));
+  return main?.figure ?? 'generic';
+}
+
 /// The two lines beside a session's length: what it is made of, and how
 /// hard. The second is null where the plan sets no target.
 ({String first, String? second}) sessionLines(SessionPlan plan, {int? hrMax}) {

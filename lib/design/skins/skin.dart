@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
+import 'package:tracker/design/skins/figure_marks.dart';
 import 'package:tracker/design/tokens.dart';
 
 // What a theme is beyond its palette. Every hook has a default that does
@@ -577,6 +578,11 @@ abstract class Skin {
     double time = 0,
     bool still = false,
   }) => false;
+
+  /// One frame of an exercise figure, [marks] in paint order within [size].
+  /// Return true if drawn; false leaves the app's ink figure. It runs for
+  /// every frame of a moving figure, so keep it to a few paths.
+  bool paintFigure(Canvas canvas, Size size, List<FigureMark> marks) => false;
 
   /// The app's own pill, for skins that only add to it.
   static void paintPlainBody(Canvas canvas, SkinSurface s) {

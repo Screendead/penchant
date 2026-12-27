@@ -51,6 +51,7 @@ is listed in `PenchantTheme.all` (`lib/design/themes.dart`). An id is stored on 
 | `paintBead`, `paintHourArc` | centre, angle, radius, `HabitMark`, `DialColors`; start, sweep, track radius, half width, shares | Draw an entry's bead or a crowded hour's arc; return false to leave the app's. Above `paintDial`. Keep the habit's hue (`colors.habit(mark)`). |
 | `animatesDial` | | `paintDial` repaints on the ambient clock (`time`) while the dial is on screen and motion is allowed. |
 | `animatesBeads` | | The same for `paintBead` and `paintHourArc`, false by default: they share a layer with the app's own beads and their glows, so say true only if those two read `time`. `bool get animatesBeads => true;` |
+| `paintFigure` | `Canvas`, `Size`, `List<FigureMark>` | Draws one frame of an exercise figure from its marks (limbs, the working ones `hot`, what it holds, its traced path); return false to keep the app's ink figure. Thirty frames a second in the session player and on Training. |
 | `dialFps` | | The most the dial's skin paint repaints in a second (20). |
 
 **`SkinSurface`** is one control as a painter sees it: `part`, `rect` and `radius` (the drawn shape, in the canvas's

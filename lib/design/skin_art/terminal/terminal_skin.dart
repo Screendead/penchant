@@ -13,7 +13,9 @@ import 'package:tracker/design/skin_art/terminal/press.dart';
 import 'package:tracker/design/skin_art/terminal/term_box.dart';
 import 'package:tracker/design/skin_art/terminal/term_idioms.dart';
 import 'package:tracker/design/skin_art/terminal/term_text.dart';
+import 'package:tracker/design/skin_art/terminal/term_figure.dart';
 import 'package:tracker/design/skin_art/terminal/terminal_palette.dart';
+import 'package:tracker/design/skins/figure_marks.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/dial_theme.dart';
 import 'package:tracker/design/habit_mark.dart';
@@ -63,6 +65,12 @@ class TerminalSkin extends Skin {
 
   @override
   bool skins(SkinPart part) => _dressed.contains(part);
+
+  @override
+  bool paintFigure(Canvas canvas, Size size, List<FigureMark> marks) {
+    paintTermFigure(canvas, size, marks, _ink);
+    return true;
+  }
 
   // The brackets' glow, and the serifs that stand proud of the box.
   @override

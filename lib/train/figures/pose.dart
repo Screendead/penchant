@@ -149,7 +149,9 @@ class Rig {
   });
 }
 
-(Offset, Offset) _ik(
+/// The joint and the end of two bones, [a] then [b], reaching from [root] towards [target]; [bend] picks the side the
+/// joint falls on.
+(Offset, Offset) ik(
   Offset root,
   Offset target,
   double a,
@@ -202,7 +204,7 @@ Rig resolve(Pose p) {
   }
 
   void plantArm(String s, Offset target) {
-    final (Offset e, Offset w) = _ik(
+    final (Offset e, Offset w) = ik(
       j['shoulder']!,
       target,
       Bones.upper,
@@ -214,7 +216,7 @@ Rig resolve(Pose p) {
   }
 
   void plantLeg(String s, Offset target, double foot) {
-    final (Offset k, Offset a) = _ik(
+    final (Offset k, Offset a) = ik(
       j['hip']!,
       target,
       Bones.thigh,

@@ -10,6 +10,7 @@ import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/skins/skin_chrome.dart';
 import 'package:tracker/errors/firestore_errors.dart';
 import 'package:tracker/formats.dart';
+import 'package:tracker/train/figures/exercise_figure.dart';
 import 'package:tracker/train/home/home_actions.dart';
 import 'package:tracker/train/home/home_model.dart';
 import 'package:tracker/train/home/home_providers.dart';
@@ -130,6 +131,7 @@ class PlanPlace extends ConsumerWidget {
     return page(<Widget>[
       TrainColumns(
         main: <Widget>[
+          _TodaysFigure(home: home, open: (PlanEntry e) => _open(act, e)),
           const TrainSectionLabel('This week'),
           TrainCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -385,6 +387,47 @@ class PlanPlace extends ConsumerWidget {
       return () => act.look(plan, e.day);
     }
     return null;
+  }
+}
+
+/// Today's session doing its main exercise, which opens it; someone in a hammock once nothing is left to do today.
+class _TodaysFigure extends StatelessWidget {
+  const _TodaysFigure({required this.home, required this.open});
+
+  final TrainHome home;
+  final VoidCallback? Function(PlanEntry entry) open;
+
+  static const double height = 190;
+
+  @override
+  Widget build(BuildContext context) {
+    final PlanEntry? next = home.week
+        .where((PlanDay d) => d.day == home.today)
+        .expand((PlanDay d) => d.entries)
+        .where((PlanEntry e) => e.session != null && e.plan != null)
+        .firstOrNull;
+    return Semantics(
+      button: next != null,
+      label: next == null ? 'Rest day' : 'Open ${next.title}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: next == null ? null : open(next),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: DialSpace.l),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) =>
+                ExerciseFigure(
+                  figure: next == null ? 'hammock' : mainFigure(next.plan!),
+                  size: height,
+                  width: box.maxWidth,
+                  rests: true,
+                  accent: TrainColors.of(context).phase(TrainPhase.work).fill,
+                ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
