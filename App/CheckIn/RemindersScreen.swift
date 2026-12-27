@@ -300,36 +300,7 @@ private struct TimePage: View {
                 close()
             }
         ) {
-            ClockPicker(label: title, minutes: $minutes)
+            TimeDial(minutes: $minutes)
         }
-    }
-}
-
-/// A 24-hour time of day, as local clock minutes.
-struct ClockPicker: View {
-    let label: String
-    @Binding var minutes: Int
-    @Environment(\.look) private var look
-
-    private static var calendar: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = .gmt
-        return c
-    }
-
-    var body: some View {
-        DatePicker(
-            label,
-            selection: Binding(
-                get: { Date(timeIntervalSince1970: Double(minutes) * 60) },
-                set: {
-                    let parts = Self.calendar.dateComponents([.hour, .minute], from: $0)
-                    minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-                }),
-            displayedComponents: .hourAndMinute
-        )
-        .font(look.font(TypeScale.rowTitle))
-        .environment(\.timeZone, .gmt)
-        .environment(\.locale, Locale(identifier: "en_GB"))
     }
 }

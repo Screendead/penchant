@@ -53,7 +53,7 @@ struct EarlierDaysFlow: View {
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.choiceRow))
                     .card(.tile)
                     .overlay {
                         if on { RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.accent.color, lineWidth: 3) }

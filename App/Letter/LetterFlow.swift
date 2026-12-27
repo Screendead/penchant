@@ -273,9 +273,9 @@ struct LetterScreen: View {
             }
             .padding(.top, Space.xxl)
         }
-        .confirmationDialog("Delete this letter?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { patterns.deleteLetter(id: letter.id, journal: journal) }
-        }
+        .asks(
+            "Delete this letter?", isPresented: $deleting,
+            AskAnswer("Delete", danger: true) { patterns.deleteLetter(id: letter.id, journal: journal) })
     }
 }
 

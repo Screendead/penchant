@@ -114,10 +114,9 @@ struct EntryPages: View {
             // Undo on the bar took the entry back.
             if was == true, now == false { navigator.endFlow() }
         }
-        .confirmationDialog(confirmTitle, isPresented: $confirming, titleVisibility: .visible) {
-            Button("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") { Task { await log(confirmed: true) } }
-            Button("Cancel", role: .cancel) {}
-        }
+        .asks(
+            confirmTitle, isPresented: $confirming,
+            AskAnswer("Log \(habit.map { journal.amountWords(amount, of: $0) } ?? "")") { Task { await log(confirmed: true) } })
     }
 
     // MARK: Pages
@@ -204,7 +203,7 @@ struct EntryPages: View {
                             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.linkRow))
                     .accessibilityHint("Pick a day")
                     DayArrow(forward: true) { move(to: day.adding(days: 1)) }
                         .disabled(day >= journal.today)
@@ -375,7 +374,9 @@ extension Navigator {
     }
 
     /// The same after a log in one tap on a page, unless the person has already opened something else.
-    func askMoodInPassing(after receipt: ActionReceipt?, of habitID: String, in journal: JournalModel, settings: SettingsModel?) {
+    func askMoodInPassing(after receipt: ActionReceipt?, of habitID: String, in journal: JournalModel, settings: SettingsModel?) async {
+        // The tile's count rolls first: the page covers it, and a covered window stops drawing half way through the roll.
+        try? await Task.sleep(for: .milliseconds(Durations.tallyRoll))
         if flow == nil, coach == nil, let question = moodQuestion(after: receipt, of: habitID, journal, settings) { start(question) }
     }
 

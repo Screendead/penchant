@@ -32,11 +32,11 @@ struct HabitEntriesScreen: View {
                 if !loaded {
                     Text("Loading all of it").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
                 } else if shown.isEmpty {
-                    Text("Nothing logged yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
+                    EmptyPlace("Nothing logged yet", art: .clipboard)
                 } else {
-                    list(habit).padding(.top, Space.xl)
+                    list(habit)
                     if more {
-                        QuietButton("Show older") { Task { await load() } }
+                        SecondButton("Show older") { Task { await load() } }
                             .disabled(loading)
                             .padding(.top, Space.l)
                     }
@@ -67,16 +67,9 @@ struct HabitEntriesScreen: View {
 
     private func list(_ habit: Habit) -> some View {
         let groups = Dictionary(grouping: shown, by: day)
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(groups.keys.sorted(by: >), id: \.self) { d in
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text(dayWords(d)).type(TypeScale.bodyS, .muted)
-                        Spacer(minLength: Space.s)
-                        Text(journal.amountWords((groups[d] ?? []).reduce(0) { $0 + journal.amount(of: $1) }, of: habit)).type(TypeScale.bodyS, .muted)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
+                RowGroup(dayWords(d), value: journal.amountWords((groups[d] ?? []).reduce(0) { $0 + journal.amount(of: $1) }, of: habit)) {
                     ForEach(groups[d] ?? [], id: \.id) { entry in
                         SwipeToDelete { Task { await remove(entry) } } content: {
                             LinkRow(

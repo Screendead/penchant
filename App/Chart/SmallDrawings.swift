@@ -43,7 +43,7 @@ struct PlaceTile<Drawing: View>: View {
             .frame(minHeight: Sizes.hitTarget)
             .card(.tile)
         }
-        .buttonStyle(SkinPress(.linkRow))
+        .buttonStyle(SkinPress(.card))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isButton)
@@ -211,11 +211,19 @@ struct ShareBar: View {
     @Environment(\.look) private var look
 
     var body: some View {
+        let ink = ink ?? look.palette.text.color
+        Group {
+            if let own = look.skin.meter(SkinMeter(share: share, mark: mark, ink: ink), look: look) { own } else { plain(ink) }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func plain(_ ink: Color) -> some View {
         GeometryReader { bar in
             let shape = RoundedRectangle(cornerRadius: look.corner(height / 2))
             ZStack(alignment: .leading) {
                 shape.fill(look.palette.line.color)
-                shape.fill(ink ?? look.palette.text.color).frame(width: bar.size.width * min(max(share, 0), 1))
+                shape.fill(ink).frame(width: bar.size.width * min(max(share, 0), 1))
                 if let mark {
                     Rectangle().fill(look.palette.outline.color).frame(width: 2, height: height + Space.xs)
                         .offset(x: bar.size.width * min(max(mark, 0), 1) - 1)
@@ -223,6 +231,5 @@ struct ShareBar: View {
             }
         }
         .frame(height: height)
-        .accessibilityHidden(true)
     }
 }

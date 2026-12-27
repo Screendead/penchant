@@ -51,8 +51,10 @@ struct LookBackScreen: View {
             }
 
             PatternsHeading("Letters")
-            ForEach(patterns.letters, id: \.id) { letter in
-                LinkRow(LetterWords.title(letter, journal: journal)) { navigator.open(.letter(id: letter.id)) }
+            RowCard {
+                ForEach(patterns.letters, id: \.id) { letter in
+                    LinkRow(LetterWords.title(letter, journal: journal)) { navigator.open(.letter(id: letter.id)) }
+                }
             }
             AddButton("Write a letter") { navigator.start(.letterWrite(nil)) }
 

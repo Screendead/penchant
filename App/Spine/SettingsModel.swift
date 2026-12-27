@@ -2,11 +2,12 @@ import Actions
 import Foundation
 import Kit
 import Observation
+import SwiftUI
 
 /// Every non-security setting: the registry Settings rows, `setting.set` by talk and the app guide share. Each key
 /// names the page its row is on.
 enum SettingKey: String, CaseIterable, Sendable {
-    case units, theme, reduceMotion, bedtime
+    case units, theme, appearance, reduceMotion, bedtime
     case checkInPace, checkInWindowStart, checkInWindowEnd
     case moodPrompts, stillThereReminders, weighInDay, weighInTime
     /// A notification at a session's time, and "How do you feel today?" the morning after one.
@@ -18,7 +19,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     var route: Route {
         switch self {
         case .units: .settingsYou
-        case .theme, .reduceMotion: .settingsAppearance
+        case .theme, .appearance, .reduceMotion: .settingsAppearance
         case .bedtime, .checkInPace, .checkInWindowStart, .checkInWindowEnd, .moodPrompts, .stillThereReminders,
             .weighInDay, .weighInTime, .sessionReminders, .morningChecks:
             .settingsReminders
@@ -40,6 +41,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         switch self {
         case .units: .name("kilograms")
         case .theme: .name("paper")
+        case .appearance: .name(Appearance.system.rawValue)
         case .reduceMotion: .name(MotionChoice.system.rawValue)
         case .bedtime: .number(23 * 60)
         // Never on unasked: turning Mood on offers them.
@@ -73,15 +75,29 @@ enum SettingKey: String, CaseIterable, Sendable {
 /// How the app treats motion: as the phone does, always reduced, or full whatever the phone says.
 enum MotionChoice: String, CaseIterable, Sendable {
     case system, reduce, full
+}
 
-    func reduces(_ phone: Bool) -> Bool {
+/// Light or dark, for a theme that has both.
+enum Appearance: String, CaseIterable, Sendable {
+    case system, light, dark
+
+    var title: String {
         switch self {
-        case .system: phone
-        case .reduce: true
-        case .full: false
+        case .system: "Match system"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }
+
 enum CheckInPace: String, CaseIterable, Sendable { case off, once, twice, three }
 enum MoodPromptPace: String, CaseIterable, Sendable { case never, oneInThree, always }
 
@@ -158,6 +174,7 @@ struct SettingChange: Equatable, Sendable {
     var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
     var theme: Theme { Theme.named(name(.theme)) }
     var motion: MotionChoice { MotionChoice(rawValue: name(.reduceMotion)) ?? .system }
+    var appearance: Appearance { Appearance(rawValue: name(.appearance)) ?? .system }
     var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .off }
     var moodPrompts: MoodPromptPace { MoodPromptPace(rawValue: name(.moodPrompts)) ?? .oneInThree }
     var allRemindersOff: Bool { SettingKey.allCases.allSatisfy { $0.off == nil || self[$0] == $0.off } }

@@ -65,7 +65,7 @@ struct WaitingRows: View {
                         .frame(minHeight: Sizes.hitTarget)
                         .card(.tile)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.card))
                     .accessibilityElement(children: .combine)
                 }
             }

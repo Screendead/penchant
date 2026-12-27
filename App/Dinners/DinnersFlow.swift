@@ -213,8 +213,7 @@ private struct DinnerDayRow: View {
             .accessibilityElement(children: .combine)
         } else {
             DinnerCard {
-                Text(DinnerWords.weekday(date, journal) + (day.conflicts.isEmpty ? "" : " · " + DinnerWords.why(day, journal)))
-                    .type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                SectionHeading(DinnerWords.weekday(date, journal) + (day.conflicts.isEmpty ? "" : " · " + DinnerWords.why(day, journal)))
                 Text(day.ref.name).type(TypeScale.rowTitle)
                 ForEach(lines, id: \.self) { Text($0).type(TypeScale.body, .muted) }
                 AdaptiveRow(spacing: Space.m) {
@@ -407,7 +406,7 @@ struct DishDetail: View {
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+            SectionHeading(title)
             content()
         }
     }
@@ -482,8 +481,7 @@ struct RecipeScreen: View {
     var body: some View {
         Page("Week", back: { navigator.back() }) {
             if let plan = journal.mealPlan(id: planID), let found = PlannedMealRef.find(mealID, in: plan.value) {
-                Text(journal.longDayWords(DayKey(parsing: found.ref.day) ?? journal.today))
-                    .type(TrainType.eyebrow, .muted).textCase(.uppercase).padding(.top, Space.l)
+                SectionHeading(journal.longDayWords(DayKey(parsing: found.ref.day) ?? journal.today)).padding(.top, Space.l)
                 Text(found.meal.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.s)
                 DishDetail(planID: planID, ref: found.ref, meal: found.meal).padding(.top, Space.l)
                 RecipeLines(

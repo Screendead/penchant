@@ -662,6 +662,7 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
+            if via == .sheet, [MealLog.id, WeightLog.id, WorkoutLog.id].contains(receipt.action) { savedByHand += 1 }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
             // As the older app says it, in place of what was logged: that it is safe here is the news.
             let words = offline && !receipt.refs.isEmpty ? "Saved on this device. It will sync when you are back online." : receipt.words
@@ -714,6 +715,9 @@ struct Flash: Equatable {
             if self?.arrival?.id == id { self?.arrival = nil }
         }
     }
+
+    /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
+    private(set) var savedByHand = 0
 
     /// Marks a row as just changed, for a flow that logged through `run`.
     func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
@@ -879,8 +883,12 @@ struct Flash: Equatable {
         }
     }
 
+    /// When the offer's time began, or began again after a question lay over it.
+    private(set) var offerSince: Date?
+
     private func countDown() {
         offerTask?.cancel()
+        offerSince = Date()
         guard let shown = offer else { return }
         // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
         let stays = shown.undoable || shown.refused ? Durations.undoWindow : Durations.noticeWindow

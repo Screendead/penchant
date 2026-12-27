@@ -89,14 +89,14 @@ private struct TileFace: View, Equatable {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(habit.name), \(journal.amountWords(count, of: habit))" + (habit.line.flatMap { line in against.map { ", \(journal.lineWords(line, total: $0))" } } ?? ""))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("today.row.\(habit.name)")
             if !habit.locked {
                 TapOrHold {
-                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit, from: place), of: habit.id, in: journal, settings: settings) }
+                    Task { await navigator.askMoodInPassing(after: await journal.logOne(habit, from: place), of: habit.id, in: journal, settings: settings) }
                 } hold: {
                     navigator.start(.logHabit(id: habit.id, day: journal.day))
                 } label: { act in

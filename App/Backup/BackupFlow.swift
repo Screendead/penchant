@@ -83,7 +83,7 @@ struct BackupMaker: View {
         switch step {
         case .making:
             FlowPage("Making your backup", centered: true, leave: close) {
-                ProgressView().controlSize(.large).frame(maxWidth: .infinity)
+                WaitMark().frame(maxWidth: .infinity)
             }
         case .problem(let problem):
             FlowPage(

@@ -45,17 +45,30 @@ struct TodayScreen: View {
             .frame(maxHeight: .infinity)
         }
         .onChange(of: journal.day) { picking = false }
-        .confirmationDialog(
-            busyHour.map { String(format: "%02d:00 to %02d:00", $0, ($0 + 1) % 24) } ?? "", isPresented: Binding(get: { busyHour != nil }, set: { if !$0 { busyHour = nil } }),
-            titleVisibility: .visible
-        ) {
-            ForEach(journal.entries(on: journal.day).filter { journal.days.clockMinutes(of: $0.createdAt.date) / 60 == busyHour }, id: \.id) { entry in
-                if let habit = journal.habit(entry.viceID) {
-                    Button("\(journal.timeWords(entry.createdAt.date)) \(habit.name), \(journal.amountWords(journal.amount(of: entry), of: habit))") {
-                        navigator.start(.entryEdit(id: entry.id))
+        .popup(isPresented: Binding(get: { busyHour != nil }, set: { if !$0 { busyHour = nil } })) {
+            if let hour = busyHour { hourCard(hour) }
+        }
+    }
+
+    /// The entries of a joined arc, to pick one from.
+    private func hourCard(_ hour: Int) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(String(format: "%02d:00 to %02d:00", hour, (hour + 1) % 24)).type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
+            RowCard {
+                ForEach(journal.entries(on: journal.day).filter { journal.days.clockMinutes(of: $0.createdAt.date) / 60 == hour }, id: \.id) { entry in
+                    if let habit = journal.habit(entry.viceID) {
+                        LinkRow(habit.name, lead: journal.timeWords(entry.createdAt.date), value: journal.amountWords(journal.amount(of: entry), of: habit)) {
+                            busyHour = nil
+                            // Once the card has gone: a window over the page holds back the next.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(250))
+                                navigator.start(.entryEdit(id: entry.id))
+                            }
+                        }
                     }
                 }
             }
+            SecondButton("Cancel") { busyHour = nil }
         }
     }
 

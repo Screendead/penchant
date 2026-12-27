@@ -20,7 +20,7 @@ struct SwipeToDelete<Content: View>: View {
 
     var body: some View {
         content
-            .background(look.palette.bg.color.opacity(x == 0 ? 0 : 1))
+            .background(look.palette.surface.color.opacity(x == 0 ? 0 : 1))
             .offset(x: x)
             .background(alignment: .trailing) {
                 if x < 0 {

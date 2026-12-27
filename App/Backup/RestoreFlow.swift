@@ -34,7 +34,7 @@ struct RestoreFlow: View {
         switch step {
         case .checking:
             FlowPage("Restore from a backup", centered: true, leave: close) {
-                ProgressView().controlSize(.large).frame(maxWidth: .infinity)
+                WaitMark().frame(maxWidth: .infinity)
             }
         case .offline:
             FlowPage(
@@ -225,13 +225,7 @@ struct RestoreBar: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(look.palette.line.color)
-                Capsule().fill(look.palette.text.color).frame(width: g.size.width * min(max(fraction, 0), 1))
-            }
-        }
-        .frame(height: 6)
+        ShareBar(share: fraction)
         .accessibilityElement()
         .accessibilityValue("\(Int(fraction * 100)) percent")
     }

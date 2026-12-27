@@ -226,7 +226,6 @@ public enum Faces {
     public static let terminal = "IBM 3270"
     public static let terminalCell: CGFloat = 540
     public static let terminalScaleCell: CGFloat = 600
-    public static let terminalHeaviest = 400
 }
 
 public enum TypeScale {
@@ -250,6 +249,14 @@ public enum TypeScale {
     public static let rowTitle = TypeStyle(
         face: .text, weight: 700, size: 17, line: 22,
         tracking: 0, relativeTo: .body, grows: true)
+    /// A row's name in a card
+    public static let cardRow = TypeStyle(
+        face: .text, weight: 500, size: 16, line: 20,
+        tracking: 0, relativeTo: .body, grows: true)
+    /// The heading over a card
+    public static let section = TypeStyle(
+        face: .text, weight: 600, size: 13, line: 18,
+        tracking: 0, relativeTo: .footnote, grows: true)
     /// A flow page's lead, field text, a stepper's unit
     public static let bodyL = TypeStyle(
         face: .text, weight: 400, size: 17, line: 24,
@@ -345,7 +352,8 @@ public enum Sizes {
     public static let tallyRow: CGFloat = 38
     public static let tallyPlus: CGFloat = 32
     public static let hitTarget: CGFloat = 44
-    public static let tabBar: CGFloat = 49
+    public static let cardRow: CGFloat = 56
+    public static let tabBar: CGFloat = 63
     public static let tabIcon: CGFloat = 26
 }
 

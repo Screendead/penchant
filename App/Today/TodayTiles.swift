@@ -43,7 +43,7 @@ struct TodayTiles: View {
                     .contentShape(Rectangle())
                     .todayTile()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.card))
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Opens your coach")
             }
@@ -74,7 +74,7 @@ private struct TonightTile: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityHint("Shows the recipe")
             if !mine {
                 NeedAnswerButton("I\u{2019}ll cook") {

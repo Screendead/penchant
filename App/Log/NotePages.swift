@@ -373,7 +373,7 @@ private struct TagChoices: View {
                     .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.card))
                 .card(.tile)
                 .accessibilityValue(picked == 0 ? "" : "\(picked) picked")
             }
@@ -382,7 +382,7 @@ private struct TagChoices: View {
 
     private func group(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+            SectionHeading(title)
             content()
         }
     }

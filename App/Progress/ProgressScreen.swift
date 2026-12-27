@@ -391,15 +391,14 @@ struct SessionLogScreen: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .confirmationDialog("Delete this session?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .asks(
+            "Delete this session?", isPresented: $deleting,
+            AskAnswer("Delete", danger: true) {
                 Task {
                     let receipt = await journal.run(SessionDeleteLog.self, .init(logId: logID), confirmed: true)
                     if receipt?.outcome == .applied { navigator.back() }
                 }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+            })
     }
 
     @ViewBuilder private func content(_ log: SessionLog) -> some View {
@@ -624,7 +623,7 @@ struct ProgressCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityHint("Opens Progress")
         .task { all = await journal.everySessionLog() }
     }
@@ -651,7 +650,7 @@ struct MedalCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(detail.map { "Medal: \(title), \($0)" } ?? "Medal: \(title)")

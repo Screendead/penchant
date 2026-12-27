@@ -58,7 +58,7 @@ struct MoodDayLine: View {
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.quietButton))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(logs.isEmpty ? "How you\u{2019}ve felt" : logs.map { says($0.mood, $0.log) }.joined(separator: ", "))
         .accessibilityHint("Opens your mood history")
@@ -127,7 +127,7 @@ struct DayNoteLine: View {
                 .padding(.horizontal, Space.m)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .card(.tile)
         .accessibilityLabel("Note: \(note)")
         .accessibilityHint("Opens the note")
@@ -151,7 +151,7 @@ struct StillInYouLine: View {
                     .padding(.horizontal, Space.m)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.quietButton))
             .accessibilityElement(children: .combine)
         }
     }

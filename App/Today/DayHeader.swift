@@ -12,16 +12,17 @@ struct DayHeader: View {
     var body: some View {
         let isToday = journal.day == journal.today
         PlaceHeader {
-            HStack(spacing: 0) {
+            HStack(spacing: Space.xs) {
                 DayArrow(forward: false) { showDay(journal, by: -1, look: look) }
                 Button {
                     withAnimation(look.change()) { picking.toggle() }
                 } label: {
                     PlaceTitle(isToday ? "Today" : journal.dayWords(journal.day), detail: isToday ? journal.dayWords(journal.day) : nil)
+                        .padding(.horizontal, Space.m)
                         .frame(minHeight: Sizes.hitTarget)
-                        .contentShape(Rectangle())
+                        .pillGround()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.quietButton))
                 .accessibilityIdentifier("today.date")
                 .accessibilityHint(picking ? "Back to the day" : "Pick a day")
                 .accessibilityAdjustableAction { direction in
@@ -41,19 +42,11 @@ struct DayHeader: View {
 struct DayArrow: View {
     let forward: Bool
     let action: () -> Void
-    @Environment(\.look) private var look
 
     var body: some View {
-        Button(action: action) {
-            AppIcon(.back, size: Sizes.tabIcon - Space.xxs)
-                .scaleEffect(x: forward ? -1 : 1)
-                .foregroundStyle(look.palette.text.color)
-                .frame(width: Space.xxl, height: Sizes.hitTarget, alignment: forward ? .trailing : .leading)
-                // The target runs past the glyph's slot, out into the gutter or the gap after the day.
-                .contentShape(Rectangle().inset(by: -Space.xs + 2))
+        GlyphButton(says: forward ? "The day after" : "The day before", action: action) {
+            AppIcon(.back, size: Sizes.tabIcon - 2).scaleEffect(x: forward ? -1 : 1)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(forward ? "The day after" : "The day before")
         .accessibilityIdentifier(forward ? "day.next" : "day.previous")
     }
 }
@@ -139,7 +132,7 @@ private struct MonthGrid: View {
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .disabled(late)
         .opacity(late ? 0.3 : 1)
         .accessibilityLabel(([journal.longDayWords(d)] + logged(d).map { journal.habits[$0].name }).joined(separator: ", "))

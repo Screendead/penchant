@@ -63,29 +63,6 @@ struct HabitScreen: View {
             Text(habit.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
         }
 
-        AdaptiveRow(spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(journal.number(count))
-                    .type(TypeScale.countXL)
-                    .contentTransition(.numericText())
-                Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
-            }
-            .accessibilityElement(children: .combine)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !habit.archived && !habit.locked {
-                QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
-                TapOrHold {
-                    Task { navigator.askMoodInPassing(after: await journal.logOne(habit), of: habit.id, in: journal, settings: settings) }
-                } hold: {
-                    navigator.start(.logHabit(id: habit.id, day: journal.day))
-                } label: { act in
-                    RoundButton("+1", says: "Log one \(habit.name)", diameter: 64, action: act)
-                }
-            }
-        }
-        .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
-        .padding(.top, Space.xl)
-
         let facts = [
             coverage.heldFrom == nil ? TrendsFigures.make(selection, book: book, locale: journal.locale).usual?
                 .trimmingCharacters(in: ["."]) : nil,
@@ -93,17 +70,43 @@ struct HabitScreen: View {
             urgeWords(habit, on: day),
             habit.line.flatMap { line in journal.lineTotal(habit, on: day).map { journal.lineWords(line, total: $0) } },
         ].compactMap { $0 }
-        if !facts.isEmpty {
-            WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
-                .vouched(coverage)
-                .padding(.top, Space.l)
+        Pane {
+            VStack(alignment: .leading, spacing: 0) {
+                AdaptiveRow(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(journal.number(count))
+                            .type(TypeScale.countXL)
+                            .contentTransition(.numericText())
+                        Text(countWords(count, of: habit, on: day)).type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !habit.archived && !habit.locked {
+                        QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
+                        TapOrHold {
+                            Task { await navigator.askMoodInPassing(after: await journal.logOne(habit), of: habit.id, in: journal, settings: settings) }
+                        } hold: {
+                            navigator.start(.logHabit(id: habit.id, day: journal.day))
+                        } label: { act in
+                            RoundButton("+1", says: "Log one \(habit.name)", diameter: 64, action: act)
+                        }
+                    }
+                }
+                .changes(on: count, Curves.enter, milliseconds: Durations.tallyRoll)
+                if !facts.isEmpty {
+                    WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
+                        .vouched(coverage)
+                        .padding(.top, Space.l)
+                }
+            }
         }
+        .padding(.top, Space.xl)
 
-        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, RowGroup<EmptyView>.gap)
+        lastThirtyDays(selection, book: book, coverage: coverage).padding(.top, Space.s)
 
         HabitPatterns(habitID: habit.id)
 
-        recent(habit).padding(.top, RowGroup<EmptyView>.gap)
+        recent(habit)
 
         if habit.strength != nil {
             RowGroup { LinkRow("What's still in you") { navigator.open(.stillInYou) } }
@@ -113,7 +116,7 @@ struct HabitScreen: View {
     /// The last few entries of the live window, newest first, then all of them.
     private func recent(_ habit: Habit) -> some View {
         let last = journal.entries.reversed().lazy.filter { $0.viceID == habit.id }.prefix(Self.recentEntries)
-        return VStack(alignment: .leading, spacing: 0) {
+        return RowGroup {
             ForEach(Array(last), id: \.id) { entry in
                 let day = journal.days.day(containing: entry.createdAt.date)
                 let amount = journal.amountWords(journal.amount(of: entry), of: habit)
@@ -122,7 +125,7 @@ struct HabitScreen: View {
                     value: day == journal.today ? "Today" : journal.dayWords(day)
                 ) { navigator.start(.entryEdit(id: entry.id)) }
             }
-            QuietButton("Every entry") { navigator.open(.habitEntries(id: habit.id)) }.padding(.top, Space.xs)
+            LinkRow("Every entry") { navigator.open(.habitEntries(id: habit.id)) }
         }
     }
 
@@ -137,7 +140,7 @@ struct HabitScreen: View {
             } label: {
                 VStack(alignment: .leading, spacing: Space.m) {
                     HStack(spacing: Space.s) {
-                        Text("The last 30 days").type(TypeScale.rowTitle)
+                        Text("The last 30 days").type(TypeScale.cardRow)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
@@ -150,9 +153,11 @@ struct HabitScreen: View {
                         .allowsHitTesting(false)
                         .vouched(coverage)
                 }
-                .contentShape(Rectangle())
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+                .card(.pane)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("The last 30 days")
             .accessibilityValue(coverage.isComplete ? figures.summary : "")

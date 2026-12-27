@@ -20,7 +20,7 @@ struct KeyWaitScreen: View {
             secondary: FlowAction("Sign out") { Task { problem = await signOut() } }
         ) {
             VStack(spacing: Space.l) {
-                ProgressView().controlSize(.large).tint(look.palette.muted.color)
+                WaitMark()
                 if slow {
                     Text("No answer yet. Check this phone is online.")
                         .type(TypeScale.body, .muted)

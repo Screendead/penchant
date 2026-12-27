@@ -38,7 +38,7 @@ struct WeekCard: View {
         let changed = days.filter { week[$0]?.contains { $0.change != nil } == true }
         let shown = picked ?? changed.first ?? days.first { $0 >= journal.today } ?? days.first
         VStack(alignment: .leading, spacing: Space.l) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+            SectionHeading(title)
             HStack(spacing: Space.xxs) {
                 ForEach(0..<7, id: \.self) { i in
                     let day = start.adding(days: i)
@@ -244,7 +244,7 @@ struct BlockPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text("\(input.weeks) weeks").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                SectionHeading("\(input.weeks) weeks")
                 Text(input.goal).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { box in

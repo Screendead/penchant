@@ -497,7 +497,7 @@ private struct FeelingChip: View {
                 .accessibilityLabel("Take off \(words)")
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.chipOn))
         .background(hue.wash.color, in: shape)
         .overlay(shape.strokeBorder(hue.fill.color, lineWidth: 1.5))
     }
@@ -779,7 +779,7 @@ struct MoodWheel: View {
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
         // Every segment's frame is the whole wheel, whose centre is the empty hub.
@@ -817,7 +817,6 @@ struct WordChip: View {
     /// Four on one line in Terminal's wide letters.
     let tight: Bool
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, selected: Bool, says: String? = nil, tight: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -828,22 +827,7 @@ struct WordChip: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            Text(title)
-                .type(TypeScale.label, selected ? .onAccent : .text)
-                .padding(.horizontal, tight ? Space.s : Space.m)
-                .frame(minHeight: Sizes.hitTarget)
-                .background(selected ? look.palette.accent.color : look.palette.surface.color, in: shape)
-                .overlay(
-                    shape.strokeBorder(
-                        selected ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5)
-                )
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(says ?? "")
+        ChoiceChip(title, on: selected, tight: tight, action: action).accessibilityHint(says ?? "")
     }
 }
 
