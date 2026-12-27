@@ -397,6 +397,8 @@ struct SessionLogScreen: View {
 
     var body: some View {
         let log = journal.sessionLogs.first { $0.id == logID } ?? older
+        // Read here, not only in the card's closure: that alone would not draw the card again when a set is picked.
+        let picked = fixing
         Page("Session", back: { navigator.back() }) {
             if let log {
                 content(log)
@@ -410,7 +412,7 @@ struct SessionLogScreen: View {
             }
         }
         .popup(isPresented: $fixes) {
-            if let fix = fixing {
+            if let fix = picked {
                 SetFixPage(
                     name: fix.name, number: fix.set + 1, set: fix.current, loads: fix.loads, pounds: journal.sessionPerson.inPounds,
                     canStrike: !fix.adds, card: true, back: { fixes = false }
@@ -571,10 +573,10 @@ struct SessionLogScreen: View {
         let person = journal.sessionPerson
         let block = log.served.map(planFromSnapshot).flatMap { plan in PlayerSteps.of(plan).first { $0.stepIndex == step }?.block }
         let kind = block?.load, loaded = kind != nil || now.kg != nil || !(block?.needs.isDisjoint(with: [.dumbbells, .kettlebell, .gym]) ?? true)
-        fixes = true
         fixing = SetFix(
             logID: log.id, step: step, set: set, name: title, current: now, adds: adds,
             loads: loaded && now.seconds == nil ? setLoads(kind.flatMap { person.loads[$0] } ?? [], now.kg, pounds: person.inPounds) : nil)
+        fixes = true
     }
 
     /// One more set of an exercise, starting from its last.
