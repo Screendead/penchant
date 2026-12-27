@@ -12,7 +12,7 @@ struct UndoOffer: Identifiable, Equatable {
     let id: String
     let words: String
     /// Nil for a refusal, or a change that keeps no undo.
-    let token: UndoToken?
+    var token: UndoToken?
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
@@ -20,8 +20,8 @@ struct UndoOffer: Identifiable, Equatable {
     var entryID: String? = nil
     /// When the coach logged one of the same habit shortly before: Undo is then "Same one".
     var coachHas: Date? = nil
-    /// The change `token`'s was made on top of, taken back after it: a note, then the answer about it.
-    var before: UndoToken? = nil
+    /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
+    var before: [UndoToken] = []
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -60,6 +60,10 @@ struct Flash: Equatable {
     private(set) var loaded = false
     private(set) var offer: UndoOffer?
     private(set) var flash: Flash?
+    /// The bead that last set off for the dial.
+    private(set) var arrival: BeadArrival?
+    /// Where the Log button is in the window.
+    @ObservationIgnored var logButton = CGPoint.zero
     /// Counts Undo taps and refusals, for their haptics.
     private(set) var undone = 0
     private(set) var refusals = 0
@@ -94,7 +98,11 @@ struct Flash: Equatable {
     /// The check-in schedule, set by the check-in owner's scheduler; nil while check-ins are off.
     var checkInFacts: CheckInFacts?
     /// Urges whose "Ask me in 15 minutes?" was accepted on this phone.
-    var urgeFollowUps: Set<String> = []
+    /// Kept, since the app may be closed before the 15 minutes are up; urges are named by id alone.
+    var urgeFollowUps: Set<String> = [] {
+        didSet { if oldValue != urgeFollowUps { defaults?.set(urgeFollowUps.sorted(), forKey: Self.followUpsKey(uid)) } }
+    }
+    static func followUpsKey(_ uid: String) -> String { "urge.followUps.\(uid)" }
     /// Every day note, from its own listener.
     private(set) var dayNotes: [DayNote] = []
     /// The household this account is in, as last heard; nil before it is heard and where households are not read.
@@ -109,6 +117,8 @@ struct Flash: Equatable {
     @ObservationIgnored var flushingHeld = false
     /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
     var weighInWeekday: Int?
+    /// And its time, in minutes past midnight.
+    var weighInMinute = 8 * 60
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
     @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
@@ -140,6 +150,12 @@ struct Flash: Equatable {
     @ObservationIgnored private var intakeCopyStarted = false
     /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
     @ObservationIgnored private var launchWrites: Task<Void, Never>?
+    /// This phone's settings; nil in previews.
+    @ObservationIgnored var defaults: UserDefaults?
+    /// Mood switched on or off on this phone; nil while the person never touched it.
+    var moodSwitched: Bool?
+    /// The mood questions not yet settled, where no file is kept.
+    @ObservationIgnored var moodAsksHeld: [MoodAsk] = []
     /// What first run chose on this phone; nil for a person it never asked.
     var picked: Set<TrackArea>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
@@ -155,7 +171,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
-    @ObservationIgnored private var heldOffer: String?
+    @ObservationIgnored private var heldOffer: UndoOffer?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
     /// Every device file this journal hands out writes through it.
@@ -482,7 +498,7 @@ struct Flash: Equatable {
         return entries(on: day).map {
             DialBead(
                 id: $0.id, minute: model.clockMinutes(of: $0.createdAt.date), slot: slot(of: $0.viceID),
-                pending: pending.contains($0.id), label: beadLabel($0))
+                pending: pending.contains($0.id), size: amount(of: $0) / (derived.usualEntry.value[$0.viceID] ?? 1), label: beadLabel($0))
         }
     }
 
@@ -591,6 +607,7 @@ struct Flash: Equatable {
     /// The Need kinds with a page to show; the engine gives the walk-through's pages to these alone.
     static let builtKinds: Set<NeedKind> = Set([
         .checkIn, .stillThere, .yesterdaysGaps, .refusedChanges, .logFirstOne, .verifyEmail, .saveRecoveryKey,
+        .saveBackup,
     ]).union(TrainingNeeds.builtKinds).union(FoodNeeds.builtKinds)
 
     /// The walk-through's pages, in the engine's order.
@@ -657,7 +674,9 @@ struct Flash: Equatable {
             if via == .sheet, [MealLog.id, WeightLog.id, WorkoutLog.id].contains(receipt.action) { savedByHand += 1 }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
             let coachs = [.coach, .spoken, .food].contains(via) ? nil : (input as? EntryLog.Input).flatMap { coachHas($0.habitId, at: $0.at ?? ctx.now, tap: logged) }
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged, coachHas: coachs))
+            // As the older app says it, in place of what was logged: that it is safe here is the news.
+            let words = offline && !receipt.refs.isEmpty ? "Saved on this device. It will sync when you are back online." : receipt.words
+            show(UndoOffer(id: receipt.id, words: words, token: receipt.undo, refused: false, entryID: logged, coachHas: coachs))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -685,13 +704,26 @@ struct Flash: Equatable {
             })
     }
 
-    /// The row's +1: one of `habit` on the day shown.
+    /// The row's +1: one of `habit` now, whichever day was showing, so Today comes back to today to show it. `from`: where
+    /// it was tapped, in the window.
     @discardableResult
-    func logOne(_ habit: Habit) async -> ActionReceipt? {
-        let receipt = await run(
-            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+    func logOne(_ habit: Habit, from place: CGPoint? = nil) async -> ActionReceipt? {
+        let id = ActionContext.firestoreID()
+        if day != today { showToday() }
+        arrives(id, from: place)
+        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
         return receipt
+    }
+
+    /// The entry on its way to the dial, until it has landed.
+    func arrives(_ id: String, from place: CGPoint?) {
+        arrival = BeadArrival(id: id, from: place ?? logButton)
+        Task { [weak self] in
+            // Longer than a mood asked on the way.
+            try? await Task.sleep(for: .seconds(120))
+            if self?.arrival?.id == id { self?.arrival = nil }
+        }
     }
 
     /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
@@ -713,7 +745,7 @@ struct Flash: Equatable {
         guard let token = current.token else { return }
         offer = nil
         undone += 1
-        for token in [token, current.before].compactMap({ $0 }) {
+        for token in [token] + current.before {
             guard let receipt = await undo(token, via: .sheet) else { return }
             if case .refused = receipt.outcome {
                 return show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
@@ -745,6 +777,19 @@ struct Flash: Equatable {
         if case .refused = receipt.outcome {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         }
+    }
+
+    /// The bar's Undo takes `token`'s change back as well.
+    func alsoUndoes(_ token: UndoToken?) {
+        guard let token, let shown = offer, shown.token != nil else { return }
+        offer?.before.append(token)
+    }
+
+    /// Says the change now in the bar in better words.
+    func reword(_ words: String) {
+        guard let now = offer, !now.refused else { return }
+        offer = UndoOffer(
+            id: now.id, words: words, token: now.token, refused: false, setting: now.setting, entryID: now.entryID, before: now.before)
     }
 
     /// Words with nothing to undo, where the Undo bar shows.
@@ -829,14 +874,22 @@ struct Flash: Equatable {
     }
 
     /// Stops the bar's time while a question the app asks by itself lies over it, and gives it back once that has
-    /// gone, so asking never costs the person their Undo or "What was going on?".
+    /// gone, so asking never costs the person their Undo or "What was going on?". A mood given in between is part of the
+    /// same log, and goes with it when that is undone.
     func holdOffer(_ hold: Bool) {
         if hold {
             offerTask?.cancel()
-            heldOffer = offer?.id
+            heldOffer = offer
         } else if let held = heldOffer {
             heldOffer = nil
-            if offer?.id == held { countDown() }
+            if offer?.id == held.id {
+                countDown()
+            } else if held.entryID != nil, let mood = offer, !mood.refused, mood.entryID == nil {
+                var back = held
+                back.token = mood.token
+                back.before = [held.token].compactMap { $0 } + held.before
+                show(back)
+            }
         }
     }
 

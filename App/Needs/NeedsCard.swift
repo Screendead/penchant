@@ -107,7 +107,7 @@ struct NeedAnswers: View {
     /// The small line over the question: when, or what it is about.
     private var context: String? {
         switch need.kind {
-        case .checkIn: need.expires.map { "Check-in, until \(journal.timeWords($0))" }
+        case .checkIn: "Asked at \(journal.timeWords(need.appears))"
         case .stillThere: need.id.subject.flatMap(journal.urge).map { UrgeWords.which($0, in: journal) }
         case .todaysSession: session.map { "\(journal.timeWords($0.at)), \($0.plan.minutes) min" }
         case .sessionFeedback, .nextMorningCheck:
@@ -125,7 +125,7 @@ struct NeedAnswers: View {
     @ViewBuilder private var answers: some View {
         switch need.kind {
         case .checkIn:
-            UrgeScale(chosen: urge) { n in checkIn(n) }
+            UrgeScale(chosen: urge, ends: false) { n in checkIn(n) }
         case .stillThere:
             row {
                 NeedAnswerButton("Gone") { resolve(.passed) }
@@ -265,7 +265,11 @@ struct NeedAnswers: View {
         urge = n
         busy = true
         Task {
-            if !(await CheckInFlow.save(n, promptID: promptID, at: need.appears, journal: journal, notifier: notifier)) { urge = nil }
+            if await CheckInFlow.save(n, promptID: promptID, at: need.appears, journal: journal, notifier: notifier) {
+                if CheckInFlow.asksMood(promptID, journal) { navigator.start(.checkInMood(promptID: promptID)) }
+            } else {
+                urge = nil
+            }
             busy = false
         }
     }
@@ -274,7 +278,9 @@ struct NeedAnswers: View {
         guard let urge = need.id.subject.flatMap(journal.urge) else { return }
         busy = true
         Task {
-            await UrgeWords.settle(urge, outcome, journal: journal, notifier: notifier)
+            if await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier) {
+                navigator.askAmount(after: outcome, of: urge, journal)
+            }
             busy = false
         }
     }

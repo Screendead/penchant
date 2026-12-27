@@ -15,15 +15,6 @@ public enum UrgeLog: Action {
         }
     }
 
-    /// The strength scale in words, 1 first: the flow's rows and the receipt say the same.
-    public static let strengthWords = ["Faint", "Mild", "Strong", "Very strong", "Strongest"]
-
-    /// "very strong"; nil off the scale.
-    public static func strengthWord(_ level: Int64) -> String? {
-        guard level >= Limits.minUrge, level <= Limits.maxUrge else { return nil }
-        return strengthWords[Int(level - Limits.minUrge)].lowercased()
-    }
-
     public static let id = ActionID("urge.log")
     public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("log.urge"), .coach]
@@ -55,7 +46,7 @@ public enum UrgeLog: Action {
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         "Logged an urge for \(Wording.name(try await journal.habit(id: i.habitId))), "
-            + (strengthWord(i.level) ?? "\(i.level) of 5") + "," + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+            + "\(i.level) of \(Limits.maxUrge)" + "," + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "urge") }
@@ -105,4 +96,81 @@ public enum UrgeResolve: Action {
     }
 
     public static func words(_ code: RefusalCode) -> String? { RecordRules.words(code, thing: "urge") }
+}
+
+/// `urge.edit`: an urge noted earlier, its strength or what happened.
+public enum UrgeEdit: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var urgeId: String
+        public var level: Int64?
+        public var outcome: String?
+        public init(urgeId: String, level: Int64? = nil, outcome: UrgeOutcome? = nil) {
+            self.urgeId = urgeId
+            self.level = level
+            self.outcome = outcome?.rawValue
+        }
+    }
+
+    public static let id = ActionID("urge.edit")
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("urge.row"), .coach]
+    public static let schema = Schema.object(
+        properties: [
+            ("urgeId", RecordRules.id), ("level", .integer(minimum: Limits.minUrge, maximum: Limits.maxUrge)),
+            ("outcome", .string(values: ["passed", "stillThere", "hadOne"])),
+        ], required: ["urgeId"])
+    public static let codes: [RefusalCode] = [.shape, .gone, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await RecordRules.existing(.urges, i.urgeId, in: journal).1
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await RecordRules.existing(.urges, i.urgeId, in: journal).0, var content = old.opened
+        else { throw UndoGone() }
+        if let level = i.level { content["strength"] = .int(level) }
+        if let outcome = i.outcome, outcome != content["outcome"]?.string {
+            content["outcome"] = .string(outcome)
+            content["outcomeAt"] = .int(RecordRules.ms(ctx.now))
+        }
+        let write = try Writes.updateRecord(.urges, id: old.id, content: content, sealer: sealer)
+        return Change(writes: [write], refs: [RecordRef(.urges, old.id)], undo: [.restoreRecord(old, exists: true)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Changed that urge." }
+
+    public static func words(_ code: RefusalCode) -> String? { UrgeResolve.words(code) }
+}
+
+/// `urge.delete`.
+public enum UrgeDelete: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var urgeId: String
+        public init(urgeId: String) { self.urgeId = urgeId }
+    }
+
+    public static let id = ActionID("urge.delete")
+    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let entryPoints: [EntryPoint] = [.route("urge.row"), .coach]
+    public static let schema = Schema.object(properties: [("urgeId", RecordRules.id)], required: ["urgeId"])
+    public static let codes: [RefusalCode] = [.shape, .gone]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        try await journal.record(.urges, id: i.urgeId) == nil ? [.gone] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        guard let old = try await journal.record(.urges, id: i.urgeId) else { throw UndoGone() }
+        return Change(
+            writes: [Writes.delete(.urges, id: old.id)], refs: [RecordRef(.urges, old.id)],
+            undo: old.locked ? nil : [.restoreRecord(old, exists: false)])
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Deleted that urge." }
+
+    public static func words(_ code: RefusalCode) -> String? { UrgeResolve.words(code) }
 }

@@ -63,6 +63,7 @@ struct LogChooser: View {
                 if !feels { ChoiceRow("A mood") { navigator.start(.mood(entryID: nil)) } }
                 // A household's shelves keep no shops yet; the spine routes them to the person's own.
                 if !journal.shelfHome.shared { ChoiceRow("A shop") { navigator.start(.shop(id: nil)) } }
+                if !habits.isEmpty { ChoiceRow("Earlier days") { navigator.start(.earlierDays) } }
                 ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
                 ChoiceRow("A note") { navigator.start(.dayNote(day: day)) }
                 ChoiceRow("A workout") { navigator.start(.workout) }
@@ -77,7 +78,7 @@ struct LogChooser: View {
             Task {
                 guard let receipt = await journal.logOne(habit, on: day) else { return logging = false }
                 switch receipt.outcome {
-                case .applied: navigator.askMood(after: receipt, in: journal, settings: settings)
+                case .applied: navigator.askMood(after: receipt, of: habit.id, in: journal, settings: settings)
                 case .needsConfirm: navigator.start(.logHabit(id: habit.id, day: day))
                 default: logging = false
                 }
@@ -214,7 +215,12 @@ extension JournalModel {
     /// One of `habit` on `day`, in one tap.
     @discardableResult
     func logOne(_ habit: Habit, on day: DayKey) async -> ActionReceipt? {
-        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+        let id = ActionContext.firestoreID()
+        if day == today {
+            showToday()
+            arrives(id, from: nil)
+        }
+        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flashRow(habit.id) }
         return receipt
     }

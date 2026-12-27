@@ -1,16 +1,17 @@
 import Actions
+import Engine
 import Kit
 import Store
 import SwiftUI
 
-/// Mood, logging and editing in one flow: the wheel (family, feeling, word, or type to find), then strength and
-/// "Right now" or "Today overall". `entryID` ties a new mood to the entry it was asked after; `editing` opens an
+/// Mood, logging and editing in one flow. `entryID` ties a new mood to the entry it was asked after; `editing` opens an
 /// existing mood on the same pages, with Delete.
 struct MoodFlow: View {
     let entryID: String?
     let editing: String?
     let start: MoodPages.Start
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
 
     init(entryID: String? = nil, start: MoodPages.Start = .init()) {
         self.entryID = entryID
@@ -25,280 +26,615 @@ struct MoodFlow: View {
     }
 
     var body: some View {
+        let ask = entryID.flatMap { id in MoodAsks.waiting(journal) { $0.entryID == id } }
         MoodPages(
-            via: entryID == nil ? .wheel : .entrySheet, entryID: entryID, editing: editing, start: start,
-            leave: FlowAction("Close") { navigator.endFlow() }, done: { navigator.endFlow() })
+            editing.map(MoodPages.Purpose.edit) ?? .log(via: entryID == nil || ask != nil ? .wheel : .entrySheet, entryID: entryID, at: nil),
+            ask: ask, about: (ask?.habitID ?? entryID.flatMap { journal.entry($0)?.viceID }).map { [MoodAbout.habit($0)] } ?? [], start: start,
+            leave: "Close", done: { navigator.endFlow() })
     }
 }
 
-/// The mood pages, for any flow that asks how someone feels: the check-in passes `via: .checkIn` and its own
-/// page numbers.
-struct MoodPages: View {
-    /// Where the pages open, for renders.
-    struct Start {
-        var family: String?
-        var feeling: String?
-        var find = ""
-        var word: String?
-        /// A second word, chosen with "+ Mixed".
-        var also: String?
-        /// Opens on "What else?" after `word`.
-        var askAlso = false
-    }
-
-    /// A family, perhaps a word: what one feeling of a mood holds.
-    struct Pick: Equatable {
+/// A mood while its pages are open.
+struct MoodDraft: Equatable {
+    /// A family, perhaps how strongly, perhaps a word for it.
+    struct Feeling: Equatable {
         var family: String
         var word: String?
+        var strength: Int?
     }
 
-    private enum Step: Hashable { case word, strength, second }
+    var feelings: [Feeling] = []
+    var cantSay = false
+    var span = MoodSpan.now
+    var about: [String] = []
+    var note = ""
 
-    let via: MoodVia
-    let entryID: String?
-    let editing: String?
-    let start: Start
-    let leave: FlowAction
+    var answered: Bool { cantSay || !feelings.isEmpty }
+    fileprivate var also: MoodAlso? {
+        feelings.dropFirst().first.map { MoodAlso(family: $0.family, word: $0.word, strength: $0.strength.map(Int64.init)) }
+    }
+}
+
+/// How strong a feeling is, in words, 1 first.
+enum MoodStrength {
+    static let words = ["A little", "Somewhat", "Quite", "Very", "Extremely"]
+    static func word(_ n: Int?) -> String? { n.flatMap { words.indices.contains($0 - 1) ? words[$0 - 1] : nil } }
+
+    /// "Fear, very", "Anxious", "Can't say".
+    @MainActor static func says(_ f: MoodDraft.Feeling) -> String {
+        [MoodVocabulary.shared.label(word: f.word, family: f.family), word(f.strength)?.lowercased()].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    @MainActor static func says(_ log: MoodLog) -> [String] {
+        log.cantSay || log.feelings.isEmpty
+            ? ["Can\u{2019}t say"] : log.feelings.map { says(.init(family: $0.family, word: $0.word, strength: $0.strength.map(Int.init))) }
+    }
+}
+
+/// The mood pages, for any flow that asks how someone feels. One touch on the wheel says the feeling and how strong, and
+/// lifting saves it; the word, a second feeling, what it was about and a note are there for whoever wants them.
+struct MoodPages: View {
+    enum Purpose {
+        case log(via: MoodVia, entryID: String?, at: Date?)
+        case edit(String)
+        /// Nothing is written: whoever opened the pages keeps the answer. Nil takes it off.
+        case draft(MoodDraft?, keep: (MoodDraft?) -> Void)
+    }
+
+    /// Where the pages open, for renders.
+    struct Start {
+        var draft: MoodDraft?
+        var step = Step.wheel(0)
+        var find = ""
+    }
+
+    enum Step: Hashable { case wheel(Int), word(Int), more }
+
+    let purpose: Purpose
+    /// The prompt this answers, if one asked.
+    let ask: MoodAsk?
+    let leaveTitle: String
     let eyebrow: String?
-    let back: (() -> Void)?
+    let outerBack: (() -> Void)?
     let page: Int
     let pages: Int
     let done: () -> Void
 
     @State private var step: Step
-    @State private var first: Pick?
-    @State private var second: Pick?
-    @State private var strength: Int?
-    @State private var span: MoodSpan = .now
-    @State private var family: String?
-    @State private var feeling: String?
+    @State private var draft: MoodDraft
     @State private var find: String
-    @State private var saved: (first: Pick?, second: Pick?, strength: Int?)?
-    /// The stored second feeling's strength, written back while its family stays.
-    @State private var secondStrength: Int64?
-    @State private var saving = false
-    /// A mood older than the live window, read by id.
+    /// As last written.
+    @State private var kept: MoodDraft?
+    /// The mood once it is written, and what takes it back.
+    @State private var written: ActionReceipt?
+    @State private var saving: Task<Void, Never>?
+    @State private var asked = false
+    /// The mood opened to be changed; nil until it is read.
     @State private var stored: Mood?
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
 
-    static let mixedSaves = true
-
     private let vocabulary = MoodVocabulary.shared
+    static let maxAbout = 12
 
     init(
-        via: MoodVia, entryID: String? = nil, editing: String? = nil, start: Start = .init(), leave: FlowAction,
-        page: Int = 0, of pages: Int = 2, eyebrow: String? = nil, back: (() -> Void)? = nil,
-        done: @escaping () -> Void
+        _ purpose: Purpose, ask: MoodAsk? = nil, about: [String] = [], start: Start = .init(), leave: String = "Close", page: Int = 0,
+        of pages: Int = 1, eyebrow: String? = nil, back: (() -> Void)? = nil, done: @escaping () -> Void
     ) {
-        self.via = via
-        self.entryID = entryID
-        self.editing = editing
-        self.start = start
-        self.leave = leave
+        self.purpose = purpose
+        self.ask = ask
+        leaveTitle = leave
         self.eyebrow = eyebrow
-        self.back = back
+        outerBack = back
         self.page = page
         self.pages = pages
         self.done = done
-        let word = start.word.flatMap { MoodVocabulary.shared.word($0) }
-        let also = word == nil ? nil : start.also.flatMap { MoodVocabulary.shared.word($0) }
-        _step = State(initialValue: word == nil ? .word : start.askAlso ? .second : .strength)
-        _first = State(initialValue: word.map { Pick(family: $0.family, word: $0.id) })
-        _second = State(initialValue: also.map { Pick(family: $0.family, word: $0.id) })
-        _family = State(initialValue: start.family)
-        _feeling = State(initialValue: start.feeling)
+        var first = start.draft ?? MoodDraft(about: about)
+        if case .draft(let held?, _) = purpose { first = held }
+        _draft = State(initialValue: first)
         _find = State(initialValue: start.find)
+        let opens: Step =
+            switch purpose {
+            case .edit: .more
+            case .draft(let held, _): held == nil ? .wheel(0) : .more
+            case .log: start.step
+            }
+        _step = State(initialValue: opens)
     }
 
+    private var editing: String? { if case .edit(let id) = purpose { id } else { nil } }
+    private var drafting: Bool { if case .draft = purpose { true } else { false } }
+    private var leave: FlowAction { FlowAction(leaveTitle, action: finish) }
     private var exists: Bool? { editing.map { journal.mood($0) != nil } }
 
     var body: some View {
         FlowSteps(step) { step in
             switch step {
-            case .word:
-                wordPage("How do you feel?", choose: { w in
-                    first = Pick(family: w.family, word: w.id)
-                    self.step = .strength
-                })
-            case .second:
-                wordPage("What else?", choose: { w in
-                    guard w.id != first?.word else { return }
-                    second = Pick(family: w.family, word: w.id)
-                    self.step = .strength
-                })
-            case .strength: strengthPage
+            case .wheel(let slot): wheelPage(slot)
+            case .word(let slot): wordPage(slot)
+            case .more: morePage
             }
         }
-        // An edit opens where its mood says, with no slide from the wheel.
-        .id(editing == nil || saved != nil)
         .onAppear {
             vocabulary.install(on: journal)
-            load()
+            load(editing.flatMap(journal.mood))
+            guard let ask, !asked else { return }
+            asked = true
+            MoodAsks.opened(ask, journal)
+        }
+        .onDisappear {
+            guard let ask else { return }
+            let answered = saving, journal = journal
+            Task {
+                await answered?.value
+                await MoodAsks.closed(ask, journal)
+            }
         }
         .task(id: editing) {
             guard let editing, journal.mood(editing) == nil else { return }
-            stored = await journal.record(.moods, byID: editing)?.mood
-            load()
+            load(await journal.record(.moods, byID: editing)?.mood)
         }
         .onChange(of: exists) { was, now in
             // Undo on the bar took the mood back.
             if was == true, now == false { done() }
-            if now == true { load() }
         }
     }
 
     // MARK: Pages
 
-    private func wordPage(_ title: String, choose: @escaping (MoodVocabulary.Word) -> Void) -> some View {
-        let back: (() -> Void)? =
-            step == .second || (editing != nil && first != nil) ? { step = .strength } : self.back
-        let secondary: FlowAction? =
-            step == .second ? nil
-            : editing == nil ? FlowAction("Can\u{2019}t say", enabled: !saving) { Task { await cantSay() } }
-            : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
-        return FlowPage(title, eyebrow: eyebrow, page: page, of: pages, back: back, leave: leave, secondary: secondary) {
-            MoodPicker(family: $family, feeling: $feeling, find: $find, chosen: chosenIDs, choose: { w in
-                find = ""
-                choose(w)
-            })
-        }
-    }
-
-    private var strengthPage: some View {
-        let new = editing == nil
-        let primary: FlowAction? =
-            !new && changed && saved != nil ? FlowAction("Save", enabled: !saving) { Task { await save() } } : nil
-        let secondary =
-            new
-            ? FlowAction("Save without strength", enabled: !saving) {
-                strength = nil
-                Task { await save() }
-            }
-            : FlowAction("Delete", enabled: !saving, ink: .danger) { Task { await delete() } }
+    private func wheelPage(_ slot: Int) -> some View {
+        let first = slot == 0
+        let title = !first ? "What else?" : ask?.kind == .checkIn ? "And how do you feel?" : "How do you feel?"
+        let back: (() -> Void)? = !first || editing != nil || draft.answered ? { step = draft.feelings.isEmpty ? .more : .word(0) } : outerBack
         return FlowPage(
-            "How strong?", eyebrow: eyebrow, page: min(page + 1, max(pages - 1, 0)), of: pages, back: { openWheel() },
-            leave: leave,
-            primary: primary, secondary: secondary
+            title, eyebrow: eyebrow, page: page, of: pages, back: back, leave: leave,
+            secondary: first ? FlowAction("Can\u{2019}t say") { cantSay() } : nil
         ) {
-            VStack(alignment: .leading, spacing: Space.xxl) {
-                WordFlow(spacing: Space.xs) {
-                    if let first {
-                        WordChip(label(first), selected: true, says: "Change the word") { openWheel() }
-                    }
-                    if let second {
-                        WordChip(label(second), selected: true, says: "Take it off") { self.second = nil }
-                    } else if Self.mixedSaves {
-                        WordChip("+ Mixed", selected: false) {
-                            family = nil
-                            feeling = nil
-                            step = .second
-                        }
-                    }
-                }
-                if new { SpanChoice(span: $span) }
-                StrengthTouch(value: $strength, tint: (first.map { look.palette.mood.family($0.family).ink } ?? look.palette.accent).color) {
-                    Task { await save() }
-                }
-                    .disabled(saving)
+            VStack(spacing: Space.xl) {
+                MoodTouchWheel(feelings: draft.feelings, slot: slot) { family, strength in pick(family, strength, slot) }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, -Space.s)
+                if first, written == nil, editing == nil, !drafting { SpanChoice(span: $draft.span) }
+                if first { KitField("Find a word", text: $find).autocorrectionDisabled().textInputAutocapitalization(.never) }
+                if first, !typed.isEmpty { words(vocabulary.find(find), slot: slot) }
             }
         }
     }
 
-    // MARK: State
+    private var typed: String { find.trimmingCharacters(in: .whitespaces) }
 
-    private var chosenIDs: Set<String> { Set([first?.word, second?.word].compactMap { $0 }) }
-
-    private var changed: Bool {
-        guard let saved else { return false }
-        return saved.first != first || saved.second != second || saved.strength != strength
-    }
-
-    private func label(_ pick: Pick) -> String { vocabulary.label(word: pick.word, family: pick.family) }
-
-    private func openWheel() {
-        if let word = first?.word.flatMap(vocabulary.word) {
-            family = word.family
-            feeling = word.parent == nil ? word.id : topFeeling(of: word)
+    private func wordPage(_ slot: Int) -> some View {
+        let feeling = draft.feelings.indices.contains(slot) ? draft.feelings[slot] : nil
+        let family = feeling?.family ?? ""
+        let all = ranked(family), yours = shortlist(family)
+        return FlowPage(
+            "A word for it?", eyebrow: eyebrow, page: page, of: pages, back: { step = .wheel(slot) }, leave: leave,
+            primary: FlowAction(drafting || editing != nil ? "Next" : "Done") { drafting || editing != nil ? step = .more : finish() },
+            secondary: FlowAction("What was it about?") { step = .more }
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                feelings
+                if !yours.isEmpty { words(yours, slot: slot) }
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(all, id: \.word.id) { row in words([row.word] + row.finer, slot: slot) }
+                }
+            }
         }
-        step = .word
     }
 
-    private func topFeeling(of word: MoodVocabulary.Word) -> String {
-        var w = word
-        while let p = w.parent, let up = vocabulary.word(p) { w = up }
-        return w.id
-    }
-
-    private func load() {
-        guard let editing, saved == nil, let mood = journal.mood(editing) ?? stored, case .log(let log)? = mood.content else {
-            return
+    private var morePage: some View {
+        let changed = kept != nil && draft != kept
+        let primary =
+            editing == nil
+            ? FlowAction("Done", enabled: draft.answered) { finish() }
+            : FlowAction("Save", enabled: changed && draft.answered && noteFits) { Task { await save() } }
+        let secondary: FlowAction? =
+            editing != nil
+            ? FlowAction("Delete", ink: .danger) { Task { await delete() } }
+            : drafting ? FlowAction("Take it off", ink: .danger) { takeOff() } : nil
+        return FlowPage(
+            "What\u{2019}s it about?", eyebrow: eyebrow ?? stored.map { journal.timeWords($0.createdAt.date) }, page: page, of: pages,
+            back: editing != nil || draft.feelings.isEmpty ? nil : { step = .word(0) }, leave: leave, primary: primary, secondary: secondary
+        ) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                feelings
+                VStack(alignment: .leading, spacing: Space.s) {
+                    WordFlow(spacing: Space.xs) { ForEach(MoodAbout.fixed, id: \.self) { about($0, Self.aboutWords($0, journal) ?? $0) } }
+                    WordFlow(spacing: Space.xs) {
+                        ForEach(journal.activeHabits, id: \.id) { about(MoodAbout.habit($0.id), $0.name) }
+                    }
+                }
+                WordsField(prompt: "What was going on? For you to read later.", text: $draft.note, lines: 3, types: false)
+                if !noteFits { Text("\(draft.note.utf16.count - TextBound.note.limit) too many").type(TypeScale.bodyS, .danger) }
+            }
         }
-        let feelings = log.feelings.map { Pick(family: $0.family, word: $0.word) }
-        first = feelings.first
-        second = feelings.dropFirst().first
-        strength = log.feelings.first?.strength.map(Int.init)
-        secondStrength = log.feelings.dropFirst().first?.strength
-        span = log.span
-        saved = (first, second, strength)
-        step = first == nil ? .word : .strength
     }
+
+    /// Each feeling so far, its word and how strong; a tap says it again, the cross takes it off.
+    private var feelings: some View {
+        WordFlow(spacing: Space.xs) {
+            if draft.cantSay { WordChip("Can\u{2019}t say", selected: true, says: "Change it") { step = .wheel(0) } }
+            ForEach(Array(draft.feelings.enumerated()), id: \.offset) { i, f in
+                FeelingChip(
+                    words: MoodStrength.says(f), hue: look.palette.mood.family(f.family), open: { step = .wheel(i) },
+                    remove: draft.feelings.count > 1 ? { change { $0.feelings.remove(at: i) } } : nil)
+            }
+            if draft.feelings.count == 1 { WordChip("+ Mixed", selected: false) { step = .wheel(1) } }
+        }
+    }
+
+    private func words(_ list: [MoodVocabulary.Word], slot: Int) -> some View {
+        WordFlow(spacing: Space.xs) {
+            ForEach(list) { w in
+                let on = draft.feelings.indices.contains(slot) && draft.feelings[slot].word == w.id
+                WordChip(w.label, selected: on) { name(w, slot) }
+            }
+        }
+    }
+
+    private func about(_ tag: String, _ title: String) -> some View {
+        let on = draft.about.contains(tag)
+        return WordChip(title, selected: on) {
+            change { d in
+                if on { d.about.removeAll { $0 == tag } } else { d.about.append(tag) }
+            }
+        }
+        .disabled(!on && draft.about.count >= Self.maxAbout)
+    }
+
+    /// "Work", "Wine"; nil for a habit that is gone or a tag this build does not know.
+    static func aboutWords(_ tag: String, _ journal: JournalModel) -> String? {
+        if let id = MoodAbout.habitID(tag) { return journal.habit(id)?.name }
+        return MoodAbout.fixed.contains(tag) ? tag.prefix(1).uppercased() + tag.dropFirst() : nil
+    }
+
+    // MARK: The person's own words
+
+    /// How often each word was picked in the live window, this mood left out so a word picked here never moves its own chip.
+    private var uses: [String: Int] {
+        var uses: [String: Int] = [:]
+        for mood in journal.moods where mood.id != editing && mood.id != moodID {
+            guard case .log(let log)? = mood.content else { continue }
+            for word in log.feelings.compactMap(\.word) { uses[word, default: 0] += 1 }
+        }
+        return uses
+    }
+
+    private func shortlist(_ family: String) -> [MoodVocabulary.Word] {
+        let uses = uses
+        return Array(
+            vocabulary.words(in: family).enumerated().filter { uses[$0.element.id, default: 0] > 0 }
+                .sorted { (-uses[$0.element.id, default: 0], $0.offset) < (-uses[$1.element.id, default: 0], $1.offset) }
+                .prefix(3).map(\.element))
+    }
+
+    /// The family's everyday words with their finer ones, most used first.
+    private func ranked(_ family: String) -> [(word: MoodVocabulary.Word, finer: [MoodVocabulary.Word])] {
+        let uses = uses
+        let rows = vocabulary.feelings(in: family).map { ($0, Array(vocabulary.words(under: $0.id).dropFirst())) }
+        func use(_ row: (MoodVocabulary.Word, [MoodVocabulary.Word])) -> Int { ([row.0] + row.1).reduce(0) { $0 + uses[$1.id, default: 0] } }
+        return rows.enumerated().sorted { (-use($0.element), $0.offset) < (-use($1.element), $1.offset) }.map { ($0.element.0, $0.element.1) }
+    }
+
+    // MARK: Answers
+
+    private func pick(_ family: String, _ strength: Int?, _ slot: Int) {
+        change { d in
+            d.cantSay = false
+            let was = d.feelings.indices.contains(slot) ? d.feelings[slot] : nil
+            let next = MoodDraft.Feeling(family: family, word: was?.family == family ? was?.word : nil, strength: strength)
+            if was == nil { d.feelings.append(next) } else { d.feelings[slot] = next }
+        }
+        step = .word(min(slot, draft.feelings.count - 1))
+    }
+
+    private func name(_ w: MoodVocabulary.Word, _ slot: Int) {
+        find = ""
+        change { d in
+            d.cantSay = false
+            guard d.feelings.indices.contains(slot) else { return d.feelings.append(.init(family: w.family, word: w.id)) }
+            let was = d.feelings[slot]
+            d.feelings[slot] = .init(family: w.family, word: was.word == w.id ? nil : w.id, strength: was.family == w.family ? was.strength : nil)
+        }
+        if case .wheel = step { step = .word(slot) }
+    }
+
+    private func cantSay() {
+        change { d in
+            d.cantSay = true
+            d.feelings = []
+        }
+        if editing == nil, !drafting { finish() } else { step = .more }
+    }
+
+    /// Every answer to a new mood is written as it is given, so closing at any point keeps what was said.
+    private func change(_ edit: (inout MoodDraft) -> Void) {
+        edit(&draft)
+        if editing == nil, !drafting, draft.answered { write() }
+    }
+
+    private var noteFits: Bool { draft.note.utf16.count <= TextBound.note.limit }
+    private var moodID: String? { written?.refs.first?.id }
 
     // MARK: Writes
 
-    private func save() async {
-        guard let first else { return }
-        saving = true
-        defer { saving = false }
-        let level = strength.map(Int64.init)
-        if let editing {
-            let input = MoodEdit.Input(
-                moodId: editing, family: first.family, word: first.word.map { .set($0) } ?? .clear,
-                strength: level.map { .set($0) } ?? .clear, also: alsoPatch)
-            guard let r = await journal.run(MoodEdit.self, input, confirmed: true), r.outcome == .applied else { return }
-        } else {
+    private func load(_ mood: Mood?) {
+        guard kept == nil, let mood, case .log(let log)? = mood.content else { return }
+        stored = mood
+        draft = MoodDraft(log)
+        kept = draft
+    }
+
+    private func write() {
+        let previous = saving
+        saving = Task {
+            await previous?.value
+            guard draft != kept else { return }
+            let now = draft
+            if let moodID {
+                if await journal.quietly(MoodEdit.self, Self.edit(moodID, now)) != nil { kept = now }
+                return
+            }
+            guard case .log(let via, let entryID, let at) = purpose else { return }
             let input = MoodNew.Input(
-                family: first.family, word: first.word, strength: level, span: span, entryId: entryID, via: via,
-                also: second.map { MoodAlso(family: $0.family, word: $0.word) })
-            guard let r = await journal.run(MoodNew.self, input), r.outcome == .applied else { return }
+                now, entryID: entryID, via: via, at: at,
+                prompt: ask.map { MoodPrompted(kind: $0.kind == .checkIn ? .checkIn : .entry, at: $0.promptedAt, odds: $0.odds) })
+            guard let made = await journal.quietly(MoodNew.self, input, id: ask?.id) else { return }
+            written = made
+            kept = now
         }
+    }
+
+    private static func edit(_ id: String, _ d: MoodDraft) -> MoodEdit.Input {
+        let first = d.feelings.first
+        return MoodEdit.Input(
+            moodId: id, family: first?.family, word: first?.word.map { .set($0) } ?? .clear,
+            strength: first?.strength.map { .set(Int64($0)) } ?? .clear, about: d.about, note: d.note.isEmpty ? .clear : .set(d.note),
+            also: d.also.map { .set($0) } ?? .clear, cantSay: d.cantSay)
+    }
+
+    private func finish() {
+        if case .draft(let was, let keep) = purpose {
+            if draft != was, draft.answered, noteFits { keep(draft) }
+            return done()
+        }
+        guard editing == nil, draft.answered, noteFits else { return done() }
+        write()
+        let last = saving, journal = journal
+        Task {
+            await last?.value
+            if let written { journal.show(written) }
+            done()
+        }
+    }
+
+    private func takeOff() {
+        if case .draft(_, let keep) = purpose { keep(nil) }
         done()
     }
 
-    /// The one strength touch is the first feeling's; a second keeps the strength stored with it, if any.
-    private var alsoPatch: Patch<MoodAlso> {
-        let was = saved?.second
-        if second == was { return .keep }
-        guard let second else { return .clear }
-        let kept = was?.family == second.family ? secondStrength : nil
-        return .set(MoodAlso(family: second.family, word: second.word, strength: kept))
-    }
-
-    private func cantSay() async {
-        saving = true
-        defer { saving = false }
-        let input = MoodNew.Input(span: span, entryId: entryID, via: via)
-        guard let r = await journal.run(MoodNew.self, input), r.outcome == .applied else { return }
+    private func save() async {
+        guard let editing, await journal.run(MoodEdit.self, Self.edit(editing, draft), confirmed: true)?.outcome == .applied else { return }
         done()
     }
 
     private func delete() async {
-        guard let editing else { return }
-        saving = true
-        defer { saving = false }
-        let r = await journal.run(MoodDelete.self, .init(moodId: editing), confirmed: true)
-        if r?.outcome == .applied { done() }
+        guard let editing, await journal.run(MoodDelete.self, .init(moodId: editing), confirmed: true)?.outcome == .applied else { return }
+        done()
     }
 }
 
-// MARK: The wheel
+extension MoodNew.Input {
+    init(_ d: MoodDraft, entryID: String?, via: MoodVia, at: Date?, prompt: MoodPrompted? = nil) {
+        let first = d.feelings.first
+        self.init(
+            family: first?.family, word: first?.word, strength: first?.strength.map(Int64.init), span: d.span, about: d.about,
+            note: d.note, entryId: entryID, via: via, at: at, also: d.also, prompt: prompt)
+    }
+}
 
-/// The three steps on one page: the seven families on a ring; a family opens its feelings around it and lists its
-/// words under the wheel; a feeling narrows the list to its own. Typing lists every word whose label or synonym
-/// matches, over all three.
+extension MoodDraft {
+    init(_ log: MoodLog) {
+        feelings = log.feelings.map { .init(family: $0.family, word: $0.word, strength: $0.strength.map(Int.init)) }
+        cantSay = log.cantSay
+        span = log.span
+        about = log.about
+        note = log.note ?? ""
+    }
+}
+
+extension JournalModel {
+    /// Runs an action with nothing in the Undo bar; its page shows the receipt when it is done with it. Nil when it was
+    /// refused or could not be saved, which does show.
+    func quietly<A: Action>(_ action: A.Type, _ input: A.Input, id: String? = nil) async -> ActionReceipt? {
+        var ctx = context(via: .sheet)
+        if let id { ctx.newID = { id } }
+        guard let receipt = try? await runner.run(action, input, ctx: ctx, confirmed: true) else {
+            say("That wasn't saved. Try it again.")
+            return nil
+        }
+        guard receipt.outcome == .applied else {
+            say(receipt.words)
+            return nil
+        }
+        refreshWhole(receipt.refs)
+        return receipt
+    }
+
+    /// Puts a change already made in the Undo bar.
+    func show(_ receipt: ActionReceipt) {
+        show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false))
+    }
+}
+
+/// One feeling so far: its family's colour, its words, and a cross where it can be taken off.
+private struct FeelingChip: View {
+    let words: String
+    let hue: MoodHue
+    let open: () -> Void
+    let remove: (() -> Void)?
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
+        HStack(spacing: 0) {
+            Button(action: open) {
+                HStack(spacing: Space.xs) {
+                    Circle().fill(hue.fill.color).frame(width: Space.m, height: Space.m)
+                    Text(words).type(TypeScale.label)
+                }
+                .padding(.leading, Space.m)
+                .padding(.trailing, remove == nil ? Space.m : Space.xs)
+                .frame(minHeight: Sizes.hitTarget)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint("Change it")
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "xmark").type(TypeScale.bodyS, .muted).frame(width: Sizes.hitTarget, height: Sizes.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Take off \(words)")
+            }
+        }
+        .buttonStyle(SkinPress(.chipOn))
+        .background(hue.wash.color, in: shape)
+        .overlay(shape.strokeBorder(hue.fill.color, lineWidth: 1.5))
+    }
+}
+
+// MARK: The wheel to touch
+
+/// The seven families round a hub, as wide as the page. The angle a finger is at says the feeling and how far out it is
+/// says how strong, both named in the hub while it moves; lifting picks them, and lifting in the hub or off the wheel
+/// changes nothing.
+struct MoodTouchWheel: View {
+    let feelings: [MoodDraft.Feeling]
+    /// The feeling a touch changes; one past the last adds one.
+    let slot: Int
+    let pick: (_ family: String, _ strength: Int?) -> Void
+    @State private var touch: Touch?
+    @Environment(\.look) private var look
+
+    private enum Touch: Equatable {
+        case at(family: String, strength: Int)
+        case off
+    }
+
+    private let vocabulary = MoodVocabulary.shared
+    /// In a 300-unit box.
+    private static let box: CGFloat = 300, hub: CGFloat = 52, rim: CGFloat = 149
+    static let most: CGFloat = 380
+
+    var body: some View {
+        GeometryReader { space in
+            let side = space.size.width
+            ZStack {
+                wedges
+                hub
+            }
+            .frame(width: Self.box, height: Self.box)
+            .scaleEffect(side / Self.box)
+            .frame(width: side, height: side)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { touch = at($0.location, side) }
+                    .onEnded { end in
+                        if case .at(let family, let strength) = at(end.location, side) { pick(family, strength) }
+                        touch = nil
+                    })
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: Self.most)
+        .dynamicTypeSize(.large)
+        .haptic(.pageTurn, trigger: touch)
+        .accessibilityRepresentation {
+            VStack {
+                ForEach(vocabulary.families) { f in
+                    Button(f.label) { pick(f.id, nil) }
+                        .accessibilityHint("Picks this feeling, with no strength")
+                        .accessibilityActions {
+                            ForEach(1...5, id: \.self) { n in Button(MoodStrength.words[n - 1]) { pick(f.id, n) } }
+                        }
+                }
+            }
+        }
+    }
+
+    private func at(_ p: CGPoint, _ side: CGFloat) -> Touch {
+        let k = Self.box / max(side, 1)
+        let x = p.x * k - Self.box / 2, y = p.y * k - Self.box / 2
+        let r = hypot(x, y)
+        guard r >= Self.hub, r <= Self.rim + 16 else { return .off }
+        let n = CGFloat(max(vocabulary.families.count, 1))
+        let turn = (atan2(x, -y) * 180 / .pi + 360 + 180 / n).truncatingRemainder(dividingBy: 360)
+        let family = vocabulary.families[min(Int(turn / (360 / n)), vocabulary.families.count - 1)]
+        let strength = Int((r - Self.hub) / (Self.rim - Self.hub) * 5) + 1
+        return .at(family: family.id, strength: min(strength, 5))
+    }
+
+    /// How strongly each family is lit: the finger's, else what is picked.
+    private func lit(_ family: String) -> Int? {
+        if case .at(let f, let n)? = touch { return f == family ? n : other(family) }
+        return feelings.first { $0.family == family }.map { $0.strength ?? 5 }
+    }
+
+    private func other(_ family: String) -> Int? {
+        feelings.enumerated().first { $0.offset != slot && $0.element.family == family }.map { $0.element.strength ?? 5 }
+    }
+
+    private var wedges: some View {
+        let families = vocabulary.families, n = CGFloat(max(families.count, 1))
+        let step = (Self.rim - Self.hub) / 5
+        return ForEach(Array(families.enumerated()), id: \.element.id) { i, f in
+            let hue = look.palette.mood.family(f.id), mid = CGFloat(i) * 360 / n
+            let strong = lit(f.id) ?? 0
+            let a = mid * .pi / 180, r = Self.hub + (Self.rim - Self.hub) * 0.56
+            ZStack {
+                ForEach(1...5, id: \.self) { k in
+                    RingSegment(
+                        inner: Self.hub + CGFloat(k - 1) * step + 0.75, outer: Self.hub + CGFloat(k) * step - 0.75, start: mid - 180 / n + 0.8,
+                        end: mid + 180 / n - 0.8
+                    )
+                    .fill(k <= strong ? hue.fill.color : hue.wash.color)
+                }
+                Text(f.label).font(look.font(TypeScale.rowTitle)).foregroundStyle((strong >= 3 ? look.palette.bg : look.palette.text).color)
+                    .shadow(color: strong > 0 && strong < 3 ? hue.wash.color : .clear, radius: 2)
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 84)
+                    .offset(x: r * sin(a), y: -r * cos(a))
+            }
+        }
+        .animation(look.change(milliseconds: 90), value: touch)
+    }
+
+    private var hub: some View {
+        let words: (String, String) =
+            switch touch {
+            case .at(let family, let n)?: (vocabulary.label(word: nil, family: family), MoodStrength.words[n - 1])
+            case .off?: ("Let go", "to cancel")
+            case nil:
+                if feelings.indices.contains(slot) {
+                    (vocabulary.label(word: nil, family: feelings[slot].family), MoodStrength.word(feelings[slot].strength) ?? "")
+                } else {
+                    ("Out is", "stronger")
+                }
+            }
+        return VStack(spacing: 0) {
+            Text(words.0).font(look.font(TypeScale.label)).foregroundStyle(look.palette.text.color)
+            if !words.1.isEmpty { Text(words.1).font(look.font(TypeScale.bodyS)).foregroundStyle(look.palette.muted.color) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .frame(width: 2 * Self.hub - 14)
+    }
+}
+
+// MARK: The wheel of words
+
+/// The seven families on a wheel; the one tapped lists its words under it, whole. Typing lists every word whose label or
+/// synonym matches, over all of them.
 struct MoodPicker: View {
     @Binding var family: String?
-    @Binding var feeling: String?
     @Binding var find: String
     let chosen: Set<String>
     /// The side the wheel starts near, marked until a family is picked.
@@ -312,12 +648,12 @@ struct MoodPicker: View {
 
     private var shown: [MoodVocabulary.Word] {
         if !find.trimmingCharacters(in: .whitespaces).isEmpty { return vocabulary.find(find) }
-        return feeling.map(vocabulary.words(under:)) ?? family.map(vocabulary.words(in:)) ?? []
+        return family.map(vocabulary.words(in:)) ?? []
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            MoodWheel(family: $family, feeling: $feeling, near: near)
+            MoodWheel(family: $family, near: near)
                 .frame(maxWidth: .infinity)
             if !shown.isEmpty {
                 WordFlow(spacing: Space.xs) {
@@ -342,11 +678,9 @@ struct MoodPicker: View {
     }
 }
 
-/// Seven families on one ring; the one tapped moves inward and its feelings fill an outer ring. `near` marks the
-/// families on one side while none is open.
+/// The seven families on one ring. `near` marks those on one side while none is picked.
 struct MoodWheel: View {
     @Binding var family: String?
-    @Binding var feeling: String?
     var near: MoodVocabulary.Side? = nil
     @Environment(\.look) private var look
 
@@ -354,34 +688,14 @@ struct MoodWheel: View {
     /// The prototype draws the wheel in a 300-unit box at 262 points.
     private static let box: CGFloat = 300
     static let side: CGFloat = 262
+    private static let hub: CGFloat = 62
+    private static let rim: CGFloat = 148
 
     var body: some View {
         let families = vocabulary.families
-        let open = family.flatMap { f in families.firstIndex { $0.id == f } }
-        let k = CGFloat(max(families.count, 1))
         ZStack {
-            if let open, let fam = family {
-                let feelings = vocabulary.feelings(in: fam)
-                ForEach(Array(feelings.enumerated()), id: \.element.id) { j, w in
-                    let n = CGFloat(feelings.count)
-                    segment(
-                        inner: 104, outer: 148, hue: look.palette.mood.family(fam), mid: CGFloat(open) * 360 / k + CGFloat(j) * 360 / n, span: 360 / n,
-                        label: w.label, mark: feeling == w.id ? .on : .plain, rotated: true, size: .small
-                    ) {
-                        feeling = feeling == w.id ? nil : w.id
-                    }
-                }
-                .transition(look.transition(.scale(scale: 0.86).combined(with: .opacity)))
-            }
             ForEach(Array(families.enumerated()), id: \.element.id) { i, f in
-                segment(
-                    inner: open == nil ? 62 : 46, outer: open == nil ? 148 : 100, hue: look.palette.mood.family(f.id), mid: CGFloat(i) * 360 / k,
-                    span: 360 / k, label: f.label, mark: mark(f), rotated: false,
-                    size: open == nil ? .large : .medium
-                ) {
-                    feeling = nil
-                    family = family == f.id ? nil : f.id
-                }
+                segment(f, mid: CGFloat(i) * 360 / CGFloat(families.count), span: 360 / CGFloat(families.count))
             }
         }
         .frame(width: Self.box, height: Self.box)
@@ -389,12 +703,9 @@ struct MoodWheel: View {
         .frame(width: Self.side, height: Self.side)
         .dynamicTypeSize(.large)
         .animation(look.change(), value: family)
-        .animation(look.change(), value: feeling)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Feelings")
     }
-
-    private enum LabelSize { case large, medium, small }
 
     private enum Mark { case on, near, far, plain }
 
@@ -404,45 +715,33 @@ struct MoodWheel: View {
         return f.side == near ? .near : .far
     }
 
-    private func segment(
-        inner: CGFloat, outer: CGFloat, hue: MoodHue, mid: CGFloat, span: CGFloat, label: String, mark: Mark,
-        rotated: Bool, size: LabelSize, action: @escaping () -> Void
-    ) -> some View {
-        let on = mark == .on
-        let p = look.palette
+    private func segment(_ f: MoodVocabulary.Family, mid: CGFloat, span: CGFloat) -> some View {
+        let mark = mark(f), on = mark == .on
+        let p = look.palette, hue = p.mood.family(f.id)
         // The ink clears 4.5:1 on the ground, so the ground reads on it.
         let fill = on ? hue.ink : mark == .far ? p.surface : hue.wash
         let edge = mark == .far ? p.line : on ? hue.ink : hue.fill
         let ink = on ? p.bg : mark == .far ? p.muted : p.text
-        let shape = RingSegment(inner: inner, outer: outer, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
-        let r = (inner + outer) / 2
-        let a = mid * .pi / 180
+        let shape = RingSegment(inner: Self.hub, outer: Self.rim, start: mid - span / 2 + 1, end: mid + span / 2 - 1)
+        let r = (Self.hub + Self.rim) / 2, a = mid * .pi / 180
         let at = CGPoint(x: Self.box / 2 + r * sin(a), y: Self.box / 2 - r * cos(a))
-        var turn = mid.truncatingRemainder(dividingBy: 360)
-        if turn > 90 && turn < 270 { turn += 180 }
-        let font: Font =
-            switch size {
-            case .large: look.font(TypeScale.rowTitle)
-            case .medium: look.font(TypeScale.bodyS).weight(.semibold)
-            case .small: look.font(TypeScale.bodyS).weight(.semibold)
-            }
-        return Button(action: action) {
+        return Button { family = on ? nil : f.id } label: {
             ZStack {
                 shape.fill(fill.color)
                 shape.stroke(edge.color, lineWidth: mark == .near ? 2 : 1)
-                Text(label)
-                    .font(font)
+                Text(f.label)
+                    .font(look.font(TypeScale.rowTitle))
                     .foregroundStyle(ink.color)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: rotated ? outer - inner - 4 : (outer - inner) * 1.3)
-                    .rotationEffect(.degrees(rotated ? turn : 0))
+                    // A wide face shrinks to the wedge.
+                    .minimumScaleFactor(0.5)
+                    .frame(width: (Self.rim - Self.hub) * 1.1)
                     .position(at)
             }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .buttonStyle(SkinPress(.glyph))
+        .accessibilityLabel(f.label)
         .accessibilityAddTraits(on ? .isSelected : [])
         // Every segment's frame is the whole wheel, whose centre is the empty hub.
         .accessibilityActivationPoint(UnitPoint(x: at.x / Self.box, y: at.y / Self.box))
@@ -504,70 +803,6 @@ struct SpanChoice: View {
             WordChip("Today overall", selected: span == .today) { span = .today }
         }
         .changes(on: span)
-    }
-}
-
-/// Strength 1 to 5 in one touch: the finger picks, lifting saves.
-struct StrengthTouch: View {
-    @Binding var value: Int?
-    let tint: Color
-    let lift: () -> Void
-    @Environment(\.look) private var look
-    @Environment(\.isEnabled) private var enabled
-    @State private var width: CGFloat = 1
-
-    private static let levels = 1...5
-
-    var body: some View {
-        VStack(spacing: Space.s) {
-            HStack(spacing: 0) {
-                ForEach(Array(Self.levels), id: \.self) { n in
-                    let on = (value ?? 0) >= n
-                    let d = 24 + CGFloat(n) * 6
-                    Circle()
-                        .fill(on ? tint : look.palette.surface.color)
-                        .overlay(
-                            Circle().strokeBorder(on ? tint : look.palette.outline.color, lineWidth: 1.5)
-                        )
-                        .frame(width: d, height: d)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                }
-            }
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max($0, 1) }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { g in value = level(at: g.location.x) }
-                    .onEnded { g in
-                        value = level(at: g.location.x)
-                        lift()
-                    }
-            )
-            .allowsHitTesting(enabled)
-            .haptic(.pageTurn, trigger: value)
-            .changes(on: value)
-            HStack {
-                Text("A little").type(TypeScale.bodyS, .muted)
-                Spacer()
-                Text("Very").type(TypeScale.bodyS, .muted)
-            }
-            .accessibilityHidden(true)
-        }
-        .accessibilityRepresentation {
-            HStack {
-                ForEach(Array(Self.levels), id: \.self) { n in
-                    Button("\(n) of 5") {
-                        value = n
-                        lift()
-                    }
-                }
-            }
-        }
-    }
-
-    private func level(at x: CGFloat) -> Int {
-        let n = Int((x / width * CGFloat(Self.levels.count)).rounded(.down)) + 1
-        return min(max(n, Self.levels.lowerBound), Self.levels.upperBound)
     }
 }
 

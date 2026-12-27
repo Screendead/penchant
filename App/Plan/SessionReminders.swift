@@ -72,6 +72,7 @@ private struct KeepsSessionsRemembered: ViewModifier {
         let reminders = SessionReminders(journal: journal, settings: settings, notifier: notifier)
         content.task(id: phase == .active ? reminders.planned() : []) {
             guard phase == .active, !(notifier is PreviewNotifier) else { return }
+            OldApp.takeTrainingNotices(journal, settings)
             await reminders.refresh()
         }
     }

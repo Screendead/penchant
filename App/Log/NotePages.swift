@@ -39,8 +39,12 @@ struct NotePages: View {
     let leave: () -> Void
     let save: (NoteDraft, NoteFollowUp.Input?) async -> Void
 
+    /// The entry's time, near which a calendar event may have ended.
+    let at: Date?
+
     @State private var step: Step
     @State private var draft: NoteDraft
+    @State private var meeting = false
     @State private var query = ""
     @State private var answer = ""
     @State private var saving = false
@@ -49,13 +53,14 @@ struct NotePages: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(SettingsModel.self) private var settings: SettingsModel?
+    @Environment(PatternsModel.self) private var patterns: PatternsModel?
     @Environment(CoachCenter.self) private var coach: CoachCenter?
     @Environment(\.look) private var look
 
     init(
         _ title: String, eyebrow: String? = nil, prompt: String = "In your own words", limit: Int, entryID: String? = nil,
         day: DayKey? = nil, usualFor: String? = nil, usual: [String] = [], own: [String] = [], asksUrge: Bool = false,
-        opened: NoteDraft, answered: Store.FollowUp? = nil, start: Step = .note, reader: NoteReader = NoteReader(),
+        opened: NoteDraft, answered: Store.FollowUp? = nil, start: Step = .note, reader: NoteReader = NoteReader(), at: Date? = nil,
         delete: (() -> Void)? = nil, back: (() -> Void)? = nil, leave: @escaping () -> Void,
         save: @escaping (NoteDraft, NoteFollowUp.Input?) async -> Void
     ) {
@@ -71,6 +76,7 @@ struct NotePages: View {
         self.asksUrge = asksUrge
         self.opened = opened
         self.answered = answered
+        self.at = at
         self.delete = delete
         self.back = back
         self.leave = leave
@@ -117,6 +123,7 @@ struct NotePages: View {
         }
         .onChange(of: reader.arrived) { _, tags in arrive(tags) }
         .onDisappear { reader.stop() }
+        .task(id: at) { if let at { meeting = await patterns?.calendar.meetingEnded(before: at) ?? false } }
     }
 
     private var notePage: some View {
@@ -167,7 +174,7 @@ struct NotePages: View {
                 }
                 if let line = reader.line { Text(line).type(TypeScale.monoS, .muted) }
                 TagChoices(
-                    tags: $draft.tags, query: $query, usualFor: usualFor, usual: usual, own: own,
+                    tags: $draft.tags, query: $query, usualFor: usualFor, usual: usual, own: own, meeting: meeting,
                     shownAbove: Set(reader.tags.map(\.path)), most: Self.maxTags
                 ) { step = .area($0) }
             }
@@ -219,12 +226,8 @@ struct NotePages: View {
             "How strong was the urge?", eyebrow: eyebrow, page: pages - 1, of: pages,
             back: { step = reader.question != nil ? .question : .tags }, leave: close, primary: next(nil)
         ) {
-            VStack(spacing: ChoiceRow.gap) {
-                ForEach(Array(UrgeLog.strengthWords.enumerated()), id: \.offset) { i, words in
-                    let level = Limits.minUrge + Int64(i)
-                    ChoiceRow(words, selected: draft.urge == level) { draft.urge = draft.urge == level ? nil : level }
-                        .accessibilityValue("\(level) of \(Limits.maxUrge)")
-                }
+            UrgeScale(from: Int(Limits.minUrge), chosen: draft.urge.map(Int.init)) { n in
+                draft.urge = draft.urge == Int64(n) ? nil : Int64(n)
             }
         }
     }
@@ -279,10 +282,12 @@ struct NotePages: View {
 // MARK: Pieces
 
 /// Words typed over a few lines.
-private struct WordsField: View {
+struct WordsField: View {
     let prompt: String
     @Binding var text: String
     let lines: Int
+    /// Opens with the keyboard up.
+    var types = true
     @Environment(\.look) private var look
 
     var body: some View {
@@ -290,12 +295,17 @@ private struct WordsField: View {
         TextField(prompt, text: $text, axis: .vertical)
             .font(look.font(TypeScale.bodyL))
             .lineLimit(lines...max(lines, 8))
-            .startsTyping()
+            .modifier(TypesAtOnce(on: types))
             .padding(Space.l)
             .background(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }
+}
+
+private struct TypesAtOnce: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.startsTyping() } else { content } }
 }
 
 /// The tags picked by hand, a search over the tree, the habit's usual tags, the person's own words, and the areas.
@@ -305,18 +315,23 @@ private struct TagChoices: View {
     let usualFor: String?
     let usual: [String]
     let own: [String]
+    /// A calendar event ended in the hour before.
+    let meeting: Bool
     /// Shown as read from the note, so not again here.
     let shownAbove: Set<String>
     let most: Int
     let open: (String) -> Void
     @Environment(\.look) private var look
 
+    static let meetingTag = "work/meeting"
+
     private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// Feelings are the mood wheel's, though an entry's own stay on it.
     private var roots: [TriggerTree.Node] { TriggerTree.roots.filter { $0.id != TriggerTree.feelings } }
 
     var body: some View {
-        let offered = usual.filter { !shownAbove.contains($0) }
+        let suggested = meeting && !shownAbove.contains(Self.meetingTag) && !usual.contains(Self.meetingTag) ? [Self.meetingTag] : []
+        let offered = suggested + usual.filter { !shownAbove.contains($0) }
         let mine = own.filter { !shownAbove.contains($0) && !offered.contains($0) }
         let hand = tags.filter { !shownAbove.contains($0) && !offered.contains($0) && !mine.contains($0) }
         VStack(alignment: .leading, spacing: Space.xl) {

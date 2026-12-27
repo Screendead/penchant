@@ -66,6 +66,17 @@ struct TrendsBody: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
+    /// The charted habit's urges in each bucket of the chart; they never join its totals.
+    private func urges(_ selection: TrendsSelection, _ chart: ChartFigures) -> [Int] {
+        guard selection.subject.kind == .habit else { return [] }
+        let days = journal.urges.filter { $0.viceID == selection.subject.id }.map { journal.days.lateDay(of: $0.createdAt.date) }
+        guard !days.isEmpty else { return [] }
+        return chart.starts.indices.map { i in
+            let from = chart.starts[i], to = chart.starts.indices.contains(i + 1) ? chart.starts[i + 1] : journal.today.adding(days: 1)
+            return days.filter { $0 >= from && $0 < to }.count
+        }
+    }
+
     var body: some View {
         let selection = data.selection
         let drawing = data.drawn ?? data.windowDrawn
@@ -91,6 +102,7 @@ struct TrendsBody: View {
                     CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
                     TrendsChart(
                         figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
+                        urges: loaded ? urges(selection, drawing.chart) : [],
                         readout: { loaded ? drawing.readout($0) : nil },
                         open: { day in
                             navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))

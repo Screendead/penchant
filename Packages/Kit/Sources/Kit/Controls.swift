@@ -103,6 +103,7 @@ public struct QuietButton: View {
         } else {
             Button(action: action) {
                 Text(title).buttonWords(ink).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SkinPress(.quietButton))
         }
@@ -557,6 +558,9 @@ public struct UndoBar: View {
         .frame(minHeight: Sizes.pillHeight)
         .background(colours.ground.color, in: shape)
         .skinned(.undoBar)
+        // It lies over a page: a touch beside Undo must not open the row underneath.
+        .contentShape(Rectangle())
+        .onTapGesture {}
         .accessibilityElement(children: .contain)
     }
 }

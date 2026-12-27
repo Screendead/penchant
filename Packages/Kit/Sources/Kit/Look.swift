@@ -68,14 +68,14 @@ extension EnvironmentValues {
 
 struct Themed: ViewModifier {
     let theme: Theme
-    let still: Bool
+    let still: Bool?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDimFlashingLights) private var dimFlashing
 
     func body(content: Content) -> some View {
         let look = Look(
-            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: reduceMotion || still,
+            theme: theme, brightness: Brightness(scheme), faces: theme.faces(), reduceMotion: still ?? reduceMotion,
             dimFlashingLights: dimFlashing)
         content
             .foregroundStyle(look.palette.text.color)
@@ -156,9 +156,9 @@ struct Felt<T: Equatable>: ViewModifier {
 }
 
 extension View {
-    /// Draws this view and everything in it in `theme`, light or dark as the system says. `still` reduces motion where
-    /// the system does not.
-    public func themed(_ theme: Theme = .paper, still: Bool = false) -> some View { modifier(Themed(theme: theme, still: still)) }
+    /// Draws this view and everything in it in `theme`, light or dark as the system says. `still` reduces motion or keeps
+    /// it whatever the system says; nil goes by the system.
+    public func themed(_ theme: Theme = .paper, still: Bool? = nil) -> some View { modifier(Themed(theme: theme, still: still)) }
 
     /// Sets `theme`'s colour, type and shape on this view without drawing a ground behind it.
     public func dressed(_ theme: Theme = .paper) -> some View { modifier(Dressed(theme: theme)) }
@@ -183,16 +183,8 @@ extension View {
 }
 
 extension Palette {
-    /// Past five the hues come round again, half-way to the text's colour, so a sixth habit is never the first's double;
-    /// past ten, half-way to the muted one's.
-    func habit(_ slot: Int, from tones: [RGBA]) -> RGBA {
-        let tone = tones[HabitMark.hue(slot: slot)]
-        return switch (max(slot, 0) / 5) % 3 {
-        case 1: tone.mixed(text)
-        case 2: tone.mixed(muted)
-        default: tone
-        }
-    }
+    /// Past five the hues come round again, told apart by the mark's shape (`HabitMark`).
+    func habit(_ slot: Int, from tones: [RGBA]) -> RGBA { tones[HabitMark.hue(slot: slot)] }
 }
 
 public enum HabitMark: Sendable {
