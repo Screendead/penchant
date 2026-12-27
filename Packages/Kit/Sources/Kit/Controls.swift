@@ -589,11 +589,13 @@ private struct UndoButton: View {
             .contentShape(shape)
         }
         .buttonStyle(SkinPress(.glyph))
-        .onAppear {
+        .onChange(of: since, initial: true) {
             guard fixed == nil else { return }
             let whole = Double(Durations.undoWindow) / 1000
             let remains = max(0, whole - (since.map { Date().timeIntervalSince($0) } ?? 0))
-            left = remains / whole
+            var plain = Transaction()
+            plain.disablesAnimations = true
+            withTransaction(plain) { left = remains / whole }
             withAnimation(.linear(duration: remains)) { left = 0 }
         }
     }

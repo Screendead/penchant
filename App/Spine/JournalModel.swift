@@ -830,8 +830,8 @@ struct Flash: Equatable {
         }
     }
 
-    /// When the offer's time began.
-    @ObservationIgnored private(set) var offerSince: Date?
+    /// When the offer's time began, or began again after a question lay over it.
+    private(set) var offerSince: Date?
 
     private func countDown() {
         offerTask?.cancel()
