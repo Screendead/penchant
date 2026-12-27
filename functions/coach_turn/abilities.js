@@ -328,7 +328,7 @@ const COACH_SYSTEM = [
   '  they had, log_meal it with its counts as ever, at the entry\'s time: the app gives the food to the tap and counts it once. Any',
   '  other entry there is counted, and you say it is in already.',
   '- Hearing of less than is logged ("a glass of wine last night", with two there) is no correction: change what is logged only',
-  '  when they say it is wrong.',
+  '  when they say it is wrong. One thing in a message being in already never keeps the rest of it from being logged.',
   '- An item in parts.meals with counts, and the entry each count names by entryId, are one thing. How many they had, or when:',
   '  entry_edit that entry alone, and its food follows. How big the one was, or what was in it: fix_meal alone, and the count',
   '  stays. Deleting either deletes both.',
