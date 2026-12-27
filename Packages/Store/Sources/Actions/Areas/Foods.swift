@@ -282,7 +282,21 @@ public enum FoodSave: Action {
     public static func words(_ code: RefusalCode) -> String? { FoodRules.words(code) }
 }
 
-/// `food.edit`: a saved food's name, brand, figures, serving or pack. Anything left out stays as stored, and no
+/// What one of a saved food counts as on a habit.
+public struct FoodCountInput: Codable, Sendable, Equatable {
+    public var habitId: String
+    public var quantity: Double
+
+    public init(habitId: String, quantity: Double) {
+        self.habitId = habitId
+        self.quantity = quantity
+    }
+
+    static let schema = Schema.object(
+        properties: [("habitId", HabitRules.idSchema), ("quantity", EntryRules.quantity)], required: ["habitId", "quantity"])
+}
+
+/// `food.edit`: a saved food's name, brand, figures, serving or pack, and what one of it counts as. Anything left out stays as stored, and no
 /// meal changes: meals hold their own figures.
 public enum FoodEdit: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -293,10 +307,12 @@ public enum FoodEdit: Action {
         public var figures: FoodFigures?
         public var serving: Patch<Double> = .keep
         public var pack: Patch<Double> = .keep
+        /// Empty: it counts as nothing.
+        public var counts: [FoodCountInput]?
 
         public init(food: String) { self.food = food }
 
-        enum CodingKeys: String, CodingKey { case food, name, brand, figures, serving, pack }
+        enum CodingKeys: String, CodingKey { case food, name, brand, figures, serving, pack, counts }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -306,11 +322,13 @@ public enum FoodEdit: Action {
             figures = try c.decodeIfPresent(FoodFigures.self, forKey: .figures)
             serving = try c.patch(.serving)
             pack = try c.patch(.pack)
+            counts = try c.decodeIfPresent([FoodCountInput].self, forKey: .counts)
         }
 
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(food, forKey: .food)
+            try c.encodeIfPresent(counts, forKey: .counts)
             try c.encodeIfPresent(name, forKey: .name)
             try c.patch(brand, .brand)
             try c.encodeIfPresent(figures, forKey: .figures)
@@ -326,7 +344,7 @@ public enum FoodEdit: Action {
         properties: [
             ("food", FoodRules.name), ("name", FoodRules.name), ("brand", .nullable(FoodRules.brand)),
             ("figures", FoodRules.figures), ("serving", .nullable(FoodRules.amount)),
-            ("pack", .nullable(FoodRules.amount)),
+            ("pack", .nullable(FoodRules.amount)), ("counts", .array(items: FoodCountInput.schema, maxItems: 4)),
         ], required: ["food"])
     public static let codes: [RefusalCode] = [.shape, .name, .sameName, .unit, .amount, .changed, .gone, .locked, .long]
 
@@ -337,6 +355,7 @@ public enum FoodEdit: Action {
         if FoodRules.readOnly(copy) { return [.locked] }
         let foods = copy?.state.foods ?? []
         guard let old = FoodRules.named(i.food, in: foods) else { return [.gone] }
+        for c in i.counts ?? [] where try await journal.habit(id: c.habitId) == nil { return [.gone] }
         if let name = i.name, !FoodRules.same(name, old.name), FoodRules.named(name, in: foods) != nil {
             return [.sameName]
         }
@@ -356,7 +375,12 @@ public enum FoodEdit: Action {
                 at: ctx.now)
         else { return nil }
         food.photo = old.photo
-        food.counts = old.counts
+        // One is its serving, a drink's pack where it has none, else 100 g or ml.
+        food.counts = i.counts.map { c in
+            CoachState.FoodCounts(
+                size: food.serving ?? (food.unit == .ml ? food.pack : nil) ?? 100,
+                habits: c.map { CoachState.HabitAmount(habit: $0.habitId, amount: $0.quantity) })
+        } ?? old.counts
         food.batch = old.batch
         return food
     }

@@ -109,6 +109,16 @@ private func meal(_ j: FoodJournal) async throws -> StoredDocument? {
     #expect(try await meal(j)?["sealed"] == before?["sealed"])
 }
 
+@Test func whatAFoodCountsAsIsSetByItsServing() async throws {
+    let j = FoodJournal(state: state)
+    var input = FoodEdit.Input(food: "Skyr")
+    input.counts = [.init(habitId: "h-nobody", quantity: 1)]
+    #expect(try await run(FoodEdit.self, input, j).outcome == .refused([.gone]))
+    input.counts = []
+    #expect(try await run(FoodEdit.self, input, j).outcome == .applied)
+    #expect(try #require(await j.copy).state.foods.last?.counts?.habits == [])
+}
+
 @Test func renamingCarriesTheUsualAndRefusesATakenName() async throws {
     let j = FoodJournal(state: state)
     var taken = FoodEdit.Input(food: "Rice")
