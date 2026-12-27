@@ -130,9 +130,12 @@ struct CallScoreCard: View {
                 Text(subject.name).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
             }
             if let latest { Text(latest).type(TypeScale.body) }
-            GuessChart(weeks: Array(weeks.suffix(12)), slot: subject.slot)
-            Text(CallItWords.weeks(weeks, journal)).type(TypeScale.bodyS, .muted)
-            Text(CallItWords.verdict(score, subject, journal)).type(TypeScale.body)
+            // Empty on the Sunday evening of a first guess: its week is not finished.
+            if !weeks.isEmpty {
+                GuessChart(weeks: Array(weeks.suffix(12)), slot: subject.slot)
+                Text(CallItWords.weeks(weeks, journal)).type(TypeScale.bodyS, .muted)
+                Text(CallItWords.verdict(score, subject, journal)).type(TypeScale.body)
+            }
             if score.late > 0 { Text("\(score.late) guessed after Wednesday").type(TypeScale.bodyS, .muted) }
         }
         .padding(Space.l)
