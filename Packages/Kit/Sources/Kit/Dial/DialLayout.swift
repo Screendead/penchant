@@ -40,8 +40,8 @@ public struct BeadPosition: Identifiable, Hashable, Sendable {
 }
 
 public enum DialLayout {
-    /// A bead's radius in dial units.
-    public static let beadRadius: CGFloat = 7.5
+    /// A usual entry's bead's radius in dial units: two of them just clear each other on neighbouring tracks, 16 apart.
+    public static let beadRadius: CGFloat = 7.25
     /// A bead's area grows with its amount.
     public static func radius(_ bead: DialBead) -> CGFloat { min(max(beadRadius * sqrt(max(bead.size, 0)), 5), 14) }
     /// The least space between two beads' edges.
@@ -74,8 +74,8 @@ public enum DialLayout {
     }
 
     /// Each bead sits at its minute's angle on the first of `DialGeometry.stackTracks` where it clears every bead
-    /// placed before it (earlier minutes first), so a crowd steps out, then in. When no track is clear it takes the
-    /// one with the most room. Positions come back in the order given.
+    /// placed before it (earlier minutes first), so a crowd steps out, then in. When no track is clear it moves
+    /// along to the nearest minute where one is, an hour at most. Positions come back in the order given.
     public static func positions(_ beads: [DialBead]) -> [BeadPosition] {
         let tracks = DialGeometry.stackTracks
         let ordered = beads.sorted { ($0.minute, $0.id) < ($1.minute, $1.id) }
@@ -85,14 +85,21 @@ public enum DialLayout {
         for bead in ordered {
             let minute = Double(min(max(bead.minute, 0), 1439)), own = radius(bead)
             var best: (track: Int, room: CGFloat, center: CGPoint)?
-            for (index, radius) in tracks.enumerated() {
-                let center = point(minute: minute, radius: radius)
-                let room = all.map { hypot($0.at.x - center.x, $0.at.y - center.y) - $0.radius }.min() ?? .infinity
-                if room >= own + beadGap {
-                    best = (index, room, center)
-                    break
+            func clear(_ minute: Double) -> Bool {
+                for (index, radius) in tracks.enumerated() {
+                    let center = point(minute: minute, radius: radius)
+                    let room = all.map { hypot($0.at.x - center.x, $0.at.y - center.y) - $0.radius }.min() ?? .infinity
+                    if best == nil || room > best!.room { best = (index, room, center) }
+                    if room >= own + beadGap - 0.01 {
+                        best = (index, room, center)
+                        return true
+                    }
                 }
-                if best == nil || room > best!.room { best = (index, room, center) }
+                return false
+            }
+            // Every track taken at its minute: the nearest place either side that clears.
+            if !clear(minute) {
+                for aside in stride(from: 2.0, through: 60, by: 2) where clear(minute - aside) || clear(minute + aside) { break }
             }
             guard let best else { continue }
             all.append((best.center, own))

@@ -312,7 +312,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard let model = journal else { return }
         let feed = accountFeed
         Task { [weak self] in
-            await Self.settled(model, feed)
+            await Self.settled(model, feed, checksIn: self?.settings.map { $0.checkInPace != .off } ?? false)
             guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
                 self.navigator.path.isEmpty, self.navigator.place == .today, self.navigator.coach == nil,
                 model.opensInWalkThrough, !model.answerable(model.walkThrough, feed).isEmpty
@@ -323,12 +323,14 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// Returns once the records and the feed have answered, or after `launchPatience`: offline, the key record
     /// never answers.
-    private static func settled(_ model: JournalModel, _ feed: AccountFeed?) async {
+    private static func settled(_ model: JournalModel, _ feed: AccountFeed?, checksIn: Bool) async {
         let deadline = ContinuousClock.now + launchPatience
         while ContinuousClock.now < deadline {
             let recordsIn = StoreCollection.allCases.allSatisfy { !$0.listened || model.records[$0] != nil }
             let accountIn = feed.map { $0.keyKnown && $0.refusedKnown } ?? true
-            if recordsIn && accountIn { return }
+            // A check-in waiting is the first question; its moments are read a moment after the shell appears.
+            let checksKnown = !checksIn || model.checkInFacts != nil
+            if recordsIn && accountIn && checksKnown { return }
             try? await Task.sleep(for: .milliseconds(50))
         }
     }

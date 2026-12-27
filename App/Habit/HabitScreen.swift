@@ -91,6 +91,7 @@ struct HabitScreen: View {
                 .trimmingCharacters(in: ["."]) : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
+            habit.line.flatMap { line in journal.lineTotal(habit, on: day).map { journal.lineWords(line, total: $0) } },
         ].compactMap { $0 }
         if !facts.isEmpty {
             WordFlow(spacing: Space.xs) { ForEach(facts, id: \.self) { Chip($0) } }
