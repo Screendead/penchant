@@ -132,6 +132,7 @@ const TRAINING = [
 const NOT_TALKED = {
   undo: 'needs the token its receipt holds',
   'note.followUp': 'answered on its own card',
+  'coach.shareTaps': 'what the coach may see is the person\'s to set, on What leaves the device',
   'household.setShares': 'changes what another person sees, so only its page does it',
   'child.save': 'a child\'s allergies, milk and checked labels are the parent\'s alone, on the child\'s page; the rest is child.draft',
   'child.setLadder': 'a milk ladder step is set by the parent on a clinician\'s word, on the child\'s page',
