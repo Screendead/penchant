@@ -7,6 +7,7 @@ struct ConversationScreen: View {
     let entry: CoachEntry
     @Environment(ConversationModel.self) private var conversation
     @Environment(Navigator.self) private var navigator
+    @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
     @State private var pulled: CGFloat = 0
@@ -63,14 +64,11 @@ struct ConversationScreen: View {
 
     private var header: some View {
         HStack(spacing: Space.s) {
-            Button { navigator.closeCoach() } label: {
-                AppIcon(.close)
-                    .foregroundStyle(look.palette.text.color)
-                    .frame(width: Sizes.hitTarget, height: Sizes.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
+            GlyphButton(says: "Close") {
+                navigator.closeCoach()
+            } mark: {
+                AppIcon(.close, size: Sizes.tabIcon - Space.xxs)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
             .accessibilityIdentifier("coach.close")
             Spacer(minLength: 0)
             if !conversation.shown.isEmpty {
@@ -112,6 +110,7 @@ struct ConversationScreen: View {
                             TryList().id(Self.trying).transition(.identity)
                         } else {
                             ForEach(shown) { message in
+                                if let day = newDay(message, in: shown) { TranscriptRule(day) }
                                 MessageView(message: message, last: message.id == shown.last?.id)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[message.id] = $0 }
                                     .id(message.id)
@@ -132,6 +131,7 @@ struct ConversationScreen: View {
                     .padding(.horizontal, Space.gutter)
                     .frame(minHeight: max(room, 0), alignment: .top)
                 }
+                .environment(\.inTranscript, true)
                 .contentMargins(.vertical, Space.m, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
                 .defaultScrollAnchor(.bottom)
@@ -154,6 +154,14 @@ struct ConversationScreen: View {
                 }
             }
         }
+    }
+
+    /// The day a message begins, for the first of it.
+    private func newDay(_ message: CoachMessage, in shown: [CoachMessage]) -> String? {
+        guard look.skin.session, let i = shown.firstIndex(where: { $0.id == message.id }) else { return nil }
+        let day = journal.days.day(containing: message.at)
+        guard i == 0 || journal.days.day(containing: shown[i - 1].at) != day else { return nil }
+        return journal.nearDayWords(day).capitalizedFirst
     }
 
     private struct Turn: Equatable {
@@ -197,6 +205,8 @@ struct MessageView: View {
     let last: Bool
     @Environment(\.look) private var look
 
+    @Environment(JournalModel.self) private var journal
+
     var body: some View {
         switch message.from {
         case .person:
@@ -204,8 +214,9 @@ struct MessageView: View {
                 if !message.photos.isEmpty { MessagePhotos(docs: message.photos) }
                 if !words.isEmpty || message.photos.isEmpty {
                     HStack {
-                        Spacer(minLength: Space.xxxl)
-                        TranscriptLine(words, role: .person)
+                        if !look.skin.session { Spacer(minLength: Space.xxxl) }
+                        TranscriptLine(words, role: .person, time: journal.timeWords(message.at))
+                        if look.skin.session { Spacer(minLength: 0) }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(message.spoken ? "You said: \(words)" : "You: \(words)")
@@ -217,6 +228,7 @@ struct MessageView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         case .coach:
             VStack(alignment: .leading, spacing: Space.m) {
+                TranscriptHeader(who: "coach", time: journal.timeWords(message.at)).padding(.bottom, -Space.xs)
                 ReplyView(blocks: standing)
                 if last {
                     // Only a Claude reply says what it read; a phone reply has no footer.
@@ -271,7 +283,8 @@ private struct TryList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("TRY").type(TrainType.eyebrow, .muted).padding(.bottom, Space.xs)
+            GroupLabel("Try")
+            RowCard {
             ForEach(suggestions, id: \.self) { words in
                 Button {
                     Task { await conversation.send(words) }
@@ -286,10 +299,9 @@ private struct TryList: View {
                     }
                     .padding(.vertical, Space.m)
                     .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { LineRule() }
+                .rowPress()
+            }
             }
         }
     }

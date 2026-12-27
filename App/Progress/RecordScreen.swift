@@ -80,7 +80,7 @@ struct RecordScreen: View {
             .frame(maxWidth: .infinity, minHeight: 132, alignment: .top)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.linkRow))
         .changes(on: open)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(tile.title), \(tile.award == nil ? "to earn" : "earned"). \(tile.rule)")

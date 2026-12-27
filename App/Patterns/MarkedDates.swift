@@ -29,12 +29,9 @@ struct MarkedDates: View {
             }
             AddButton("Mark a date") { navigator.start(.markDate(habitID: habitID)) }
         }
-        .confirmationDialog(
-            removing.map { "Remove \($0.name)?" } ?? "", isPresented: removingShown, titleVisibility: .visible,
-            presenting: removing
-        ) { marker in
-            Button("Remove", role: .destructive) { remove(marker) }
-        }
+        .asks(
+            removing.map { "Remove \($0.name)?" } ?? "", isPresented: removingShown,
+            AskAnswer("Remove", danger: true) { [removing] in if let removing { remove(removing) } })
         .task(id: Key(markers: patterns.markers, whole: journal.wholeRevision)) { compared = await compare() }
         .onAppear {
             if let id = removingAtStart { removing = patterns.markers.first { $0.id == id } }

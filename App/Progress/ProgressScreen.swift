@@ -240,7 +240,7 @@ struct ProgressScreen: View {
         let verdicts = journal.coachState.verdicts.sorted { $0.week < $1.week }.suffix(6)
         if !verdicts.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                Button { navigator.open(.medals) } label: { SectionHead("Weekly grades") }.buttonStyle(.plain)
+                Button { navigator.open(.medals) } label: { SectionHead("Weekly grades") }.buttonStyle(SkinPress(.linkRow))
                 HStack(spacing: 0) {
                     ForEach(verdicts, id: \.week) { v in
                         VStack(spacing: 0) {
@@ -390,6 +390,7 @@ struct SessionLogScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var deleting = false
     @State private var fixing: SetFix?
+    @State private var fixes = false
     @State private var older: SessionLog?
     @Environment(ConversationModel.self) private var conversation
     @Environment(CoachCenter.self) private var coach
@@ -408,30 +409,31 @@ struct SessionLogScreen: View {
                 older = await journal.everySessionLog().first { $0.id == logID }
             }
         }
-        .fullScreenCover(item: $fixing) { fix in
-            SetFixPage(
-                name: fix.name, number: fix.set + 1, set: fix.current, loads: fix.loads, pounds: journal.sessionPerson.inPounds,
-                canStrike: !fix.adds, back: { fixing = nil }
-            ) { set in
-                fixing = nil
-                Task {
-                    await journal.run(
-                        SessionFixSet.self,
-                        .init(
-                            logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), reps: set?.reps.map(Int64.init), kg: set?.kg,
-                            seconds: set?.seconds.map(Int64.init), notDone: set == nil ? true : nil))
+        .popup(isPresented: $fixes) {
+            if let fix = fixing {
+                SetFixPage(
+                    name: fix.name, number: fix.set + 1, set: fix.current, loads: fix.loads, pounds: journal.sessionPerson.inPounds,
+                    canStrike: !fix.adds, card: true, back: { fixes = false }
+                ) { set in
+                    fixes = false
+                    Task {
+                        await journal.run(
+                            SessionFixSet.self,
+                            .init(
+                                logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), reps: set?.reps.map(Int64.init), kg: set?.kg,
+                                seconds: set?.seconds.map(Int64.init), notDone: set == nil ? true : nil))
+                    }
                 }
             }
         }
-        .confirmationDialog("Delete this session?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .asks(
+            "Delete this session?", isPresented: $deleting,
+            AskAnswer("Delete", danger: true) {
                 Task {
                     let receipt = await journal.run(SessionDeleteLog.self, .init(logId: logID), confirmed: true)
                     if receipt?.outcome == .applied { navigator.back() }
                 }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+            })
     }
 
     @ViewBuilder private func content(_ log: SessionLog) -> some View {
@@ -569,6 +571,7 @@ struct SessionLogScreen: View {
         let person = journal.sessionPerson
         let block = log.served.map(planFromSnapshot).flatMap { plan in PlayerSteps.of(plan).first { $0.stepIndex == step }?.block }
         let kind = block?.load, loaded = kind != nil || now.kg != nil || !(block?.needs.isDisjoint(with: [.dumbbells, .kettlebell, .gym]) ?? true)
+        fixes = true
         fixing = SetFix(
             logID: log.id, step: step, set: set, name: title, current: now, adds: adds,
             loads: loaded && now.seconds == nil ? setLoads(kind.flatMap { person.loads[$0] } ?? [], now.kg, pounds: person.inPounds) : nil)
@@ -644,7 +647,7 @@ struct ProgressCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityHint("Opens Progress")
         .task { all = await journal.everySessionLog() }
     }
@@ -671,7 +674,7 @@ struct MedalCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(detail.map { "Medal: \(title), \($0)" } ?? "Medal: \(title)")

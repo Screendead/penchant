@@ -180,19 +180,7 @@ private struct AreaFilter: View {
     }
 
     private func pill(_ words: String, on: Bool, action: @escaping () -> Void) -> some View {
-        let fill: Color = on ? look.palette.accent.color : look.palette.surface.color
-        let edge: Color = on ? look.palette.accent.color : look.palette.line.color
-        return Button(action: action) {
-            Text(words)
-                .type(TypeScale.label, on ? .onAccent : .text)
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: Sizes.hitTarget)
-                .background(fill, in: Capsule())
-                .overlay(Capsule().strokeBorder(edge, lineWidth: 1.5))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        ChoiceChip(words, on: on, action: action)
     }
 }
 
@@ -215,7 +203,7 @@ private struct EventRow: View {
         }
         .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowRule()
         .accessibilityElement(children: .combine)
     }
 }
@@ -352,7 +340,7 @@ struct DebugBundleFlow: View {
                 primary: FlowAction("Make the full bundle") { make(.full) })
         case .making:
             FlowPage("Making the bundle", page: 1, of: 2, leave: close) {
-                ProgressView().padding(.top, Space.xl)
+                WaitMark().padding(.top, Space.xl)
             }
         case .failed(let scope):
             FlowPage(

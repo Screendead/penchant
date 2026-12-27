@@ -20,23 +20,25 @@ struct FoodScreen: View {
         VStack(spacing: 0) {
             PlaceHeader("Food")
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Button { navigator.open(.nutritionGoals) } label: {
-                        FoodToday(food: food, guide: guide, day: today).contentShape(Rectangle())
+                        FoodToday(food: food, guide: guide, day: today).padding(Space.l).frame(maxWidth: .infinity, alignment: .leading).card(.pane)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.card))
                     .accessibilityHint("Goals")
-                    if guide.aim.rough { QuietButton("Add your weight", ink: .text) { navigator.start(.weight) } }
+                    if guide.aim.rough { SecondButton("Add your weight") { navigator.start(.weight) } }
                     Button { navigator.open(.foodDay(today)) } label: {
                         FoodDayStrip(meals: food.meals, planned: dinner == nil ? nil : journal.dinnerTime, now: journal.days.clockMinutes(of: journal.clock()))
                             .frame(minHeight: Sizes.hitTarget)
-                            .contentShape(Rectangle())
+                            .padding(.horizontal, Space.l)
+                            .padding(.vertical, Space.s)
+                            .card(.pane)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.card))
                     .accessibilityHint("The day")
                     actions(dinner)
                     tiles
-                    QuietButton("Food settings", ink: .text) { navigator.open(.foodSettings) }
+                    RowCard { LinkRow("Food settings") { navigator.open(.foodSettings) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.gutter)

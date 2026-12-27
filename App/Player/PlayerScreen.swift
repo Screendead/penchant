@@ -38,10 +38,10 @@ struct PlayerScreen: View {
                 case .dropped: navigator.endFlow()
                 }
             }
-            .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
-                if host.run?.worthSaving(at: journal.clock()) == true { Button("Save it") { finish(save: true) } }
-                Button("Discard it", role: .destructive) { finish(save: false) }
-            }
+            .asks(
+                "End the session?", isPresented: $ending,
+                (host.run?.worthSaving(at: journal.clock()) == true ? [AskAnswer("Save it") { finish(save: true) }] : [])
+                    + [AskAnswer("Discard it", danger: true) { finish(save: false) }])
             .modifier(StaysAwake(on: host.run?.finished == false))
     }
 
@@ -281,32 +281,46 @@ struct SetFixPage: View {
     let loads: [Double]?
     let pounds: Bool
     let canStrike: Bool
+    /// On a card over the saved session; in the player it takes the window.
+    let card: Bool
     let back: () -> Void
     let save: (SetLog?) -> Void
     @State private var set: SetLog
 
     init(
-        name: String, number: Int, set: SetLog, loads: [Double]?, pounds: Bool, canStrike: Bool = true, back: @escaping () -> Void,
-        save: @escaping (SetLog?) -> Void
+        name: String, number: Int, set: SetLog, loads: [Double]?, pounds: Bool, canStrike: Bool = true, card: Bool = false,
+        back: @escaping () -> Void, save: @escaping (SetLog?) -> Void
     ) {
         self.name = name
         self.number = number
         self.loads = loads
         self.pounds = pounds
         self.canStrike = canStrike
+        self.card = card
         self.back = back
         self.save = save
         _set = State(initialValue: set)
     }
 
     var body: some View {
-        FlowPage(
-            name, eyebrow: "Set \(number)", back: back, primary: FlowAction("Save") { save(set) },
-            secondary: canStrike ? FlowAction("I didn’t do this set", ink: .danger) { save(nil) } : nil
-        ) {
-            SetTiles(reps: $set.reps, kg: $set.kg, seconds: $set.seconds, loads: loads, pounds: pounds).padding(.top, Space.xl)
+        if card {
+            VStack(spacing: Space.s) {
+                SectionHeading("Set \(number)")
+                Text(name).type(TypeScale.displayL).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                tiles.padding(.vertical, Space.m)
+                PrimaryButton("Save") { save(set) }
+                if canStrike { QuietButton("I didn’t do this set", ink: .danger) { save(nil) } }
+                QuietButton("Cancel", action: back)
+            }
+        } else {
+            FlowPage(
+                name, eyebrow: "Set \(number)", back: back, primary: FlowAction("Save") { save(set) },
+                secondary: canStrike ? FlowAction("I didn’t do this set", ink: .danger) { save(nil) } : nil
+            ) { tiles.padding(.top, Space.xl) }
         }
     }
+
+    private var tiles: some View { SetTiles(reps: $set.reps, kg: $set.kg, seconds: $set.seconds, loads: loads, pounds: pounds) }
 }
 
 /// A session started on the Watch opens the player here, at once or as soon as what is on the screen is done with.
@@ -352,7 +366,7 @@ struct RunningSessionBar: View {
                     .card(.tile)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityIdentifier("session.running")
             .accessibilityHint("Opens the session")
         }
@@ -364,7 +378,6 @@ struct SecondaryPill: View {
     let title: String
     let says: String
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, says: String, action: @escaping () -> Void) {
         self.title = title
@@ -372,21 +385,7 @@ struct SecondaryPill: View {
         self.action = action
     }
 
-    var body: some View {
-        Button(action: action) {
-            Text(title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, Space.s)
-                .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
-                .background(look.palette.surface.color, in: shape)
-                .overlay { if !look.skin.drawsEdge(.choiceRow) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
-        }
-        .buttonStyle(SkinPress(.choiceRow))
-        .accessibilityLabel(says)
-    }
-
-    /// A skin that draws the edge draws a choice row's, so the ground under it takes that corner.
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: look.corner(look.skin.drawsEdge(.choiceRow) ? Radius.tile : Radius.pill))
-    }
+    var body: some View { SecondButton(title, action: action).accessibilityLabel(says) }
 }
 
 /// Holds the screen on while a session runs and the player is up.

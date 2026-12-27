@@ -244,19 +244,12 @@ enum FlowRoute: Hashable, Identifiable {
     var place: Place = .today
     var path: [Route] = [] {
         didSet {
-            if path.count != oldValue.count { direction = path.count > oldValue.count ? .forward : .back }
             if !path.isEmpty { coach = nil }
         }
     }
-    var flow: FlowRoute? {
-        didSet {
-            if (flow == nil) != (oldValue == nil) { direction = flow == nil ? .back : .forward }
-        }
-    }
+    var flow: FlowRoute?
     /// The conversation, open over the place shown; nil while it is closed. A flow covers it and returns to it.
     private(set) var coach: CoachEntry?
-    /// Which way the last move went: the system's Back and edge swipe write `path` themselves, so it is read there.
-    private(set) var direction: NavDirection = .forward
     /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
     var trends: TrendsSelection?
     /// The Need the walk-through opens on; nil opens it on its first.
@@ -266,21 +259,33 @@ enum FlowRoute: Hashable, Identifiable {
 
     /// The bar: shows a place with nothing pushed on it.
     func show(_ place: Place) {
-        coach = nil
-        self.place = place
-        path = []
+        let change = {
+            self.coach = nil
+            self.place = place
+            self.path = []
+        }
+        if place != self.place { move(.placeSwitched, change) } else if !path.isEmpty, coach == nil { move(.pagePopped, change) } else { change() }
     }
 
-    func open(_ route: Route) { path.append(route) }
+    func open(_ route: Route) { move(.pagePushed) { self.path.append(route) } }
+
+    /// Pictures what is being left, for a theme that does away with it in its own way; true once it has.
+    @ObservationIgnored var leaving: ((SkinTransition) -> Bool)?
+
+    /// The change at once under the picture, or with the system's own movement where there is none.
+    private func move(_ transition: SkinTransition, _ change: @escaping () -> Void) {
+        guard flow == nil, leaving?(transition) == true else { return change() }
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain, change)
+    }
 
     /// Opens the conversation over wherever the person is.
     func openCoach(_ entry: CoachEntry = .reading) {
-        if coach == nil { direction = .forward }
         coach = entry
     }
 
     func closeCoach() {
-        if coach != nil { direction = .back }
         coach = nil
     }
 
@@ -292,7 +297,7 @@ enum FlowRoute: Hashable, Identifiable {
     }
 
     /// Back from a pushed page.
-    func back() { if !path.isEmpty { path.removeLast() } }
+    func back() { if !path.isEmpty { move(.pagePopped) { self.path.removeLast() } } }
 
     /// What a settings page says on its way back: Settings, or the place whose own row opened it.
     var settingsBack: String { path.count > 1 ? "Settings" : place.name }

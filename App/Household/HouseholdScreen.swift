@@ -16,11 +16,11 @@ struct HouseholdScreen: View {
             Text("Household").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             switch standing ?? HouseholdWords.standing(journal) {
             case .none:
+                EmptyPlace("You're not in a household", art: .house)
                 VStack(spacing: Space.s) {
                     PrimaryButton("Start a household") { navigator.start(.householdStart) }
-                    QuietButton("Join one") { navigator.start(.householdJoin) }
+                    SecondButton("Join one") { navigator.start(.householdJoin) }
                 }
-                .padding(.top, RowGroup<EmptyView>.gap)
             case .locked:
                 Text("This phone can't open the household.").type(TypeScale.bodyL, .muted).padding(.top, Space.s)
                 RowGroup {

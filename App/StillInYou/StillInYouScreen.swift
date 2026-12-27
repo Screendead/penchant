@@ -60,10 +60,7 @@ struct StillInYouScreen: View {
             AdaptiveRow {
                 Text("At").type(TypeScale.rowTitle)
                 Spacer(minLength: 0)
-                DatePicker("At", selection: time, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .tint(look.palette.accent.color)
-                    .environment(\.timeZone, journal.timeZone)
+                TimePill(label: "At", minutes: journal.minutes(of: time))
             }
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(journal.servings, id: \.id) { habit in

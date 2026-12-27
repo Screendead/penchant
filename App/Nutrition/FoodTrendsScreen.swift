@@ -23,30 +23,36 @@ struct FoodTrendsScreen: View {
         let figures = ChartFigures(trend, name: NutrientNames.name(nutrient), unit: unit)
         let whole = trend.whole.count
         Page("Food", back: { navigator.back() }) {
+            Text("Food trends").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             NutrientSwitch(choices: choices, selected: nutrient) { n in withAnimation(look.change()) { nutrient = n } }
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(trend.average.map { journal.number($0 >= 10 ? $0.rounded() : ($0 * 10).rounded() / 10) } ?? "–").type(TypeScale.countXL)
-                    .contentTransition(.numericText())
-                Text("\(unit) a day").type(TypeScale.bodyL, .muted)
+                .padding(.top, Space.m)
+            Pane {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text(trend.average.map { journal.number($0 >= 10 ? $0.rounded() : ($0 * 10).rounded() / 10) } ?? "–").type(TypeScale.countXL)
+                            .contentTransition(.numericText())
+                        Text("\(unit) a day").type(TypeScale.bodyL, .muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    if let goal, whole > 0 {
+                        Text("\(GoalWords.aim(goal, journal: journal).capitalizedFirst) on \(trend.met(goal)) of \(whole) days.")
+                            .type(TypeScale.bodyL).padding(.top, Space.xs)
+                    }
+                    TrendsChart(
+                        figures: figures, spec: ChartSpec(series: [ChartSpec.Series(.habit)], rangeDays: days),
+                        band: goal.map { ($0.low ?? 0)...($0.high ?? .infinity) },
+                        readout: { i in
+                            guard trend.starts.indices.contains(i) else { return nil }
+                            let day = trend.starts[i]
+                            return BucketReadout(
+                                when: day == journal.today ? "Today" : journal.dayWords(day),
+                                amount: trend.values[i].map { "\(journal.number($0.rounded())) \(unit)" } ?? "No figure", day: day, late: nil)
+                        },
+                        open: { navigator.open(.foodDay($0)) }
+                    )
+                    .padding(.top, Space.m)
+                }
             }
-            .accessibilityElement(children: .combine)
-            .padding(.top, Space.l)
-            if let goal, whole > 0 {
-                Text("\(GoalWords.aim(goal, journal: journal).capitalizedFirst) on \(trend.met(goal)) of \(whole) days.")
-                    .type(TypeScale.bodyL).padding(.top, Space.xs)
-            }
-            TrendsChart(
-                figures: figures, spec: ChartSpec(series: [ChartSpec.Series(.habit)], rangeDays: days),
-                band: goal.map { ($0.low ?? 0)...($0.high ?? .infinity) },
-                readout: { i in
-                    guard trend.starts.indices.contains(i) else { return nil }
-                    let day = trend.starts[i]
-                    return BucketReadout(
-                        when: day == journal.today ? "Today" : journal.dayWords(day),
-                        amount: trend.values[i].map { "\(journal.number($0.rounded())) \(unit)" } ?? "No figure", day: day, late: nil)
-                },
-                open: { navigator.open(.foodDay($0)) }
-            )
             .padding(.top, Space.m)
             Segments("Range", Self.ranges.map { .init($0, "\($0) days") }, selected: days) { n in
                 withAnimation(look.change()) { days = n }
@@ -126,15 +132,9 @@ private struct NutrientSwitch: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.l) {
+                HStack(spacing: Space.xs) {
                     ForEach(choices, id: \.self) { n in
-                        Button { choose(n) } label: {
-                            Text(NutrientNames.name(n)).type(TypeScale.displayM, n == selected ? .text : .muted)
-                                .frame(minHeight: Sizes.hitTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(n == selected ? .isSelected : [])
-                        .id(n)
+                        ChoiceChip(NutrientNames.name(n), on: n == selected) { choose(n) }.id(n)
                     }
                 }
             }

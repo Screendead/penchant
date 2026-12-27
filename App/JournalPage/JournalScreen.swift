@@ -7,7 +7,6 @@ import SwiftUI
 struct JournalScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @State private var index: JournalIndex?
     @State private var query: String
     @State private var results: SearchResults?
@@ -53,9 +52,9 @@ struct JournalScreen: View {
         let kinds = JournalItem.Kind.allCases.filter { k in index.items.contains { $0.kind == k } }
         if kinds.count > 1 {
             WordFlow(spacing: Space.xs) {
-                WordChip("All", selected: kind == nil) { kind = nil }
+                ChoiceChip("All", on: kind == nil) { kind = nil }
                 ForEach(kinds, id: \.self) { k in
-                    WordChip(Self.kindName(k), selected: kind == k) { kind = kind == k ? nil : k }
+                    ChoiceChip(Self.kindName(k), on: kind == k) { kind = kind == k ? nil : k }
                 }
             }
             .padding(.top, Space.m)
@@ -68,18 +67,12 @@ struct JournalScreen: View {
             found(results)
         }
         if days.isEmpty, results.map({ $0.habitIDs.isEmpty && $0.day == nil }) ?? true {
-            Text(results != nil ? "Nothing found" : "Nothing written yet")
-                .type(TypeScale.bodyL, .muted)
-                .padding(.top, RowGroup<EmptyView>.gap)
+            EmptyPlace(results != nil ? "Nothing found" : "Nothing written yet", art: .notebook)
         }
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(days, id: \.day) { day in
-                Text(dayHeading(day.day))
-                    .type(TypeScale.label, .muted)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Space.xl)
-                ForEach(day.hits, id: \.item.id) { hit in
-                    row(hit)
+                RowGroup(dayHeading(day.day)) {
+                    ForEach(day.hits, id: \.item.id) { hit in row(hit) }
                 }
             }
         }
@@ -92,7 +85,7 @@ struct JournalScreen: View {
 
     @ViewBuilder private func found(_ results: SearchResults) -> some View {
         if !results.habitIDs.isEmpty || results.day != nil {
-            VStack(spacing: 0) {
+            RowGroup {
                 ForEach(results.habitIDs, id: \.self) { id in
                     if let habit = journal.habit(id) { LinkRow(habit.name) { navigator.open(.habit(id: id)) } }
                 }
@@ -100,7 +93,6 @@ struct JournalScreen: View {
                     LinkRow(dayHeading(day)) { navigator.open(.historyDay(day, habitID: nil)) }
                 }
             }
-            .padding(.top, Space.l)
         }
     }
 
@@ -126,10 +118,8 @@ struct JournalScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
             .padding(.vertical, Space.s)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { Rectangle().fill(look.palette.line.color).frame(height: 1) }
+        .rowPress()
     }
 
     /// The line under a row: what it is and when.

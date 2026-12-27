@@ -48,7 +48,7 @@ struct RecoveryKeyScreen: View {
     /// The key can still arrive by iCloud Keychain while this page is open.
     private var waiting: some View {
         HStack(alignment: .center, spacing: Space.s) {
-            ProgressView().controlSize(.small).tint(look.palette.muted.color)
+            WaitMark(side: 20)
             Text(
                 otherKeyHere
                     ? "The key on this phone opens an older journal. Waiting for the current one from your other devices."

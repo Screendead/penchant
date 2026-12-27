@@ -12,9 +12,11 @@ enum ProgressRenders {
                 SessionLogScreen(logID: "seed-session-14")
             },
             RenderCase("training-set-fix", seed: .switchBuild, prepare: seed) { _ in
-                SetFixPage(
-                    name: "Goblet squat", number: 2, set: SetLog(step: 0, reps: 12, kg: 20), loads: [12, 16, 20, 24], pounds: false,
-                    back: {}, save: { _ in })
+                Color.clear.ground().popup(isPresented: .constant(true)) {
+                    SetFixPage(
+                        name: "Goblet squat", number: 2, set: SetLog(step: 0, reps: 12, kg: 20), loads: [12, 16, 20, 24], pounds: false,
+                        card: true, back: {}, save: { _ in })
+                }
             },
             RenderCase("training-lifts", seed: .switchBuild, prepare: seed) { _ in LiftsScreen() },
             RenderCase("training-lift", seed: .switchBuild, prepare: seed) { _ in LiftScreen(variant: "goblet-squat-db") },

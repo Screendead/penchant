@@ -27,7 +27,7 @@ struct AppLockTurnedOffLine: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.linkRow))
                     QuietButton(AppLockWords.turnedOffSeen) { lock.dismissTurnedOffLine() }
                 }
                 .padding(.vertical, Space.xs)

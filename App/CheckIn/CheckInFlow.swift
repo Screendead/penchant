@@ -180,7 +180,7 @@ private struct NumberCircle: View {
                 .overlay(shape.strokeBorder(on ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.linkRow))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

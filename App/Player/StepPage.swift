@@ -74,7 +74,7 @@ struct StepPage: View {
                 Text("End").type(TypeScale.label, .danger).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.glyph))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.top, Space.xxs)
@@ -84,7 +84,7 @@ struct StepPage: View {
         Button(action: action) {
             AppIcon(glyph).frame(width: Sizes.hitTarget, height: Sizes.hitTarget).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .foregroundStyle(look.color(.text))
         .accessibilityLabel(says)
         .accessibilityIdentifier(id)
