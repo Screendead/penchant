@@ -93,7 +93,7 @@ model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The c
 | Cut | What is lost | What still does the job |
 | --- | --- | --- |
 | 5 Write to Apple Health. **Back (Jack, 2026-12-25)** | A habit's entries copied into Apple Health | Entries stay in Penchant and its export; Health reads are untouched |
-| 7 Usual food or drink | A coffee logged as a habit also adding its nutrients to the day | Log the food too, or tell the coach "a latte", which logs both |
+| 7 Usual food or drink. **Back (Jack, 2026-12-27)** | A coffee logged as a habit also adding its nutrients to the day | Log the food too, or tell the coach "a latte", which logs both |
 | 22 "Last night" line | Today's line comparing last night's heart rate with the usual | Training's readiness reads the same Health data for anyone who trains; the coach can answer it |
 | 29 Heavy-day question | The evening prompt after an above-usual day asking what went on | Day notes, "What was going on?" on each entry, and the check-in; the heavy-day test stays in the engine |
 | 31 Night out | A Lock Screen Live Activity counting a night's drinks | One tap from the Watch, the Log widget or the Control |
