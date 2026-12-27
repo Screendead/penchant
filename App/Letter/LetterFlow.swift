@@ -126,6 +126,13 @@ struct LetterFlow: View {
                         Text(LetterWords.notes(payload.counts, notesTicked: coach.consent.ticked(.notes))).type(TypeScale.bodyL)
                         Text("Each entry's day, time, habit, amount and tags go with it.").type(TypeScale.body, .muted)
                     }
+                    let notes = payload.sentNotes
+                    if !notes.isEmpty {
+                        // Lazy: a year holds hundreds.
+                        LazyVStack(alignment: .leading, spacing: Space.l) {
+                            ForEach(notes.indices, id: \.self) { SentNoteRow(note: notes[$0]) }
+                        }
+                    }
                 }
             }
         }
@@ -204,6 +211,23 @@ struct LetterFlow: View {
             failedLines = LeftOut.lines(left)
             step = .failed(words)
         }
+    }
+}
+
+/// One note as the letter sends it: its day and habit, its words, and the question it was asked with the answer.
+private struct SentNoteRow: View {
+    let note: LetterPayload.SentNote
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text("\(journal.dayWords(note.day)) · \(note.habit ?? "Day note")").type(TypeScale.bodyS, .muted)
+            if !note.text.isEmpty { Text(note.text).type(TypeScale.body) }
+            if let question = note.question { Text(question).type(TypeScale.bodyS, .muted).padding(.top, Space.xxs) }
+            if let answer = note.answer { Text(answer).type(TypeScale.body) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 
