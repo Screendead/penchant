@@ -987,6 +987,28 @@
                 "type": "null"
               }
             ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "habitId": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 1500
+                },
+                "quantity": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 9007199254740991.0,
+                  "x-refusal": "amount"
+                }
+              },
+              "required": ["habitId","quantity"],
+              "additionalProperties": false
+            },
+            "maxItems": 4
           }
         },
         "required": ["food"],
