@@ -40,6 +40,7 @@ const GUIDES = {
   },
   food: { when: 'for advice on eating, weight, protein, energy or supplements', text: `${read('know', 'food.md')}\n\n${evidence(['6.3'])}` },
   about_them: { when: 'before intake_answer, for the questions\' ids', text: questions(['goals', 'health', 'body', 'schedule', 'kit', 'push', 'style', 'diet', 'activity']) },
+  kitchen: { when: 'before you plan a meal, set what is in a whole kitchen place or touch the shopping list', text: read('know', 'kitchen.md') },
   photos: { when: 'when they send a photo', text: read('know', 'photos.md'), album: read('know', 'album.md') },
   buying: { when: 'whenever they ask what to buy or what it costs, and before you suggest anything that costs money. It gives you a web search for shops and prices, so never say you can\'t look one up', text: read('know', 'buying.md'), searches: true },
 };

@@ -4,15 +4,14 @@ const { verifiedCaller } = require('../caller.js');
 const noteReader = require('../note_reader.js');
 const tagTidy = require('../tag_tidy.js');
 const allowance = require('./allowance.js');
-const entryReader = require('../entry_reader.js');
-const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, ROUTER, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
-const { logRows, logSpec } = require('./log_rows.js');
+const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
-const { localNow, logFromCard, validLogPart } = require('./log_part.js');
+const { comesTo, savedFoods, sizeRefusal } = require('./meals.js');
+const { localNow } = require('./clock.js');
 const {
-  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, MOVES_CAP, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
+  ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
   withoutImages,
 } = require('./wire.js');
 const { durationBucket, logFields } = require('./log.js');
@@ -22,7 +21,6 @@ const MAX_TEXT = 1500;
 const MAX_BLOCKS = 12;
 const MAX_QUERIES = 3;
 const MAX_REPLIES = 2;
-const SHORT_WORDS = 25;
 // Model calls inside one invocation, whatever the rounds.
 const MAX_CALLS = 9;
 const UNCHARGED_TRIGGERS = ['retry', 'notWhatIMeant'];
@@ -30,10 +28,9 @@ const MAX_ACTIONS = 12;
 const PLAN_TRIGGERS = ['weekStart', 'intakeDone'];
 // What a variant's turn has to end with: the call, and how it is asked for once.
 const ENDS_WITH = { plan: ['plan.setWeek', 'End with set_week.'], review: ['coach.weeklyVerdict', 'End with weekly_verdict.'] };
-// The phone asks for each further day of a meal plan with this trigger; the food variant answers it unrouted.
+// The phone asks for each further day of a meal plan with this trigger; the food variant answers it.
 const PLAN_DAY = 'planDay';
 const PHOTO_SEEN = '(the photo, seen in an earlier round)';
-const WHY_NONE = { not_about_journal_or_app: 'notAboutJournalOrApp', unsafe: 'unsafe', unclear: 'unclear' };
 
 class Stopped extends Error {}
 
@@ -72,6 +69,13 @@ const firstSentence = (s) => {
 function numeralsFromSent(text, sent) {
   const nums = text.match(/\d+(?:[.,]\d+)?/g) || [];
   return nums.every((n) => sent.includes(n));
+}
+
+// The sentences whose every figure is one of those in [given].
+function withFigures(text, given) {
+  const sent = new Set(given.flatMap((g) => g.match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
+  return (text.match(/\s*\S[^]*?(?:[.?!]+(?=\s|$)|$)/g) || [])
+    .filter((s) => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) ?? []).every((n) => sent.has(Number(n)))).join('').trim();
 }
 
 // Changes to what was done, not to the plan: like the journal's, they need no words.
@@ -176,7 +180,7 @@ function countQueries(stats, toolResults) {
   }
 }
 
-// The rounds' transcript as the phone carries it: a: ability, s: short, m: messages, v: variant, and what this turn has
+// The rounds' transcript as the phone carries it: a: ability, m: messages, v: variant, and what this turn has
 // already shown (b), proposed (p) and answered beside the reads it waits for (r).
 function decodeCarry(s) {
   try {
@@ -184,7 +188,7 @@ function decodeCarry(s) {
     if (c == null || typeof c !== 'object' || !Array.isArray(c.m) || c.m.length === 0) return null;
     if (!c.m.every((m) => m && (m.role === 'user' || m.role === 'assistant') && Array.isArray(m.content))) return null;
     const list = (v) => (Array.isArray(v) ? v.filter((x) => x != null && typeof x === 'object') : []);
-    return { a: c.a, s: c.s === true, m: c.m, v: Object.hasOwn(VARIANTS, c.v) ? c.v : 'general', b: list(c.b), p: list(c.p), r: list(c.r) };
+    return { a: c.a, m: c.m, v: Object.hasOwn(VARIANTS, c.v) ? c.v : 'general', b: list(c.b), p: list(c.p), r: list(c.r) };
   } catch {
     return null;
   }
@@ -234,8 +238,7 @@ function daysNamed(value, today) {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function firstMessage(req) {
-  // `log` is the logging step's own copy of the words, with what the phone made of them.
-  const { log: _, ...parts } = withoutImages(req.parts);
+  const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.
@@ -307,28 +310,16 @@ function partsSent(messages) {
   return parts;
 }
 
-// The variant a talk turn gets. 'breach', 'plan' and 'review' are the train variant's no-text turns; the phone is told 'train'.
-function variantFor(req, domain) {
+// The variant a talk turn gets: a message is always the coach's own. The rest are the turns with no words from them, and
+// the day of a meal plan the phone asks for.
+function variantFor(req) {
   if (req.trigger === 'breach') return 'breach';
   if (PLAN_TRIGGERS.includes(req.trigger)) return 'plan';
   if (req.trigger === 'weekReview') return 'review';
-  if (Object.hasOwn(OPENINGS, req.trigger)) return 'train';
-  if (req.trigger === PLAN_DAY) return 'food';
-  return domain === 'food' || domain === 'train' ? domain : 'general';
+  return req.trigger === PLAN_DAY ? 'food' : 'general';
 }
 
 const wireVariant = (v) => (v === 'breach' || v === 'plan' || v === 'review' ? 'train' : v);
-
-function routerMessage(req) {
-  const body = {
-    text: req.text,
-    recent: req.card.recent.slice(-3).map((r) => ({ who: r.who, ability: r.ability, firstLine: r.text.slice(0, 120) })),
-    has: req.card.has,
-    areas: req.card.areas,
-    hint: req.card.hint,
-  };
-  return [{ role: 'user', content: JSON.stringify(body) }];
-}
 
 // One model call; talk's prose is streamed as it comes.
 async function callModel(ctx, spec, messages, { stream = false } = {}) {
@@ -369,50 +360,16 @@ function parseJson(message) {
   }
 }
 
-async function route(ctx, req) {
-  ctx.status('routing');
-  const message = await callModel(ctx, ROUTER, routerMessage(req));
-  ctx.stats.routed = true;
-  // A router refusal falls through to talk.
-  if (!message || message.stop_reason === 'refusal') return { ability: 'talk', short: false, domain: 'general' };
-  const r = parseJson(message);
-  if (r == null || typeof r !== 'object') return { ability: 'talk', short: false, domain: 'general' };
-  ctx.stats.sure = r.sure;
-  ctx.stats.domain = r.domain;
-  ctx.stats.routedTo = r.ability;
-  if (r.ability === 'none') return { reason: WHY_NONE[r.why_none] ?? 'unclear' };
-  if (r.sure === 'no') {
-    const options = [...new Set((Array.isArray(r.clarify) ? r.clarify : []).filter((a) => a in SPECIALISTS))];
-    if (options.length < 2) options.push(...['talk', 'ask', 'log'].filter((a) => !options.includes(a)));
-    const question = typeof r.clarifyQuestion === 'string' && r.clarifyQuestion.trim() !== ''
-      ? plainText(r.clarifyQuestion).slice(0, 200)
-      : 'Did you mean one of these?';
-    return { reason: 'clarify', clarify: { question, options: options.slice(0, 2) } };
-  }
-  let ability = r.ability in SPECIALISTS ? r.ability : 'talk';
-  // Notes and tags need the parts their triggers attach; log needs the habit list.
-  if ((ability === 'notes' && !req.parts.note) || (ability === 'tags' && !req.parts.labels) || ability === 'label') ability = 'talk';
-  if (ability === 'log' && req.parts.log == null && logFromCard(req.card, req.text) == null) ability = 'talk';
-  return { ability, short: r.short === true, domain: r.domain };
-}
-
 // Structured specialists: one call, the reply built from checked output.
 async function runStructured(ctx, req, ability) {
-  let spec = SPECIALISTS[ability];
+  const spec = SPECIALISTS[ability];
   ctx.status('writing');
   let input;
   let note = null;
-  let logInput = null;
   if (ability === 'notes') {
     note = req.parts.note;
     if (note == null || typeof note !== 'object' || noteReader.validNote({ note: note.text }) == null) return { reason: 'invalid' };
     input = [{ role: 'user', content: note.text }];
-  } else if (ability === 'log') {
-    logInput = req.parts.log != null ? validLogPart(req.parts.log) : logFromCard(req.card, req.text);
-    if (logInput == null) return { reason: 'invalid' };
-    spec = logSpec(logInput, ctx);
-    // Never what the phone made of the words (`read`): its card shows this answer's rows alone, so every one is given here.
-    input = [{ role: 'user', content: entryReader.messageRequest(logInput).messages[0].content }];
   } else if (ability === 'tags') {
     if (tagTidy.validLabels({ labels: req.parts.labels }) == null) return { reason: 'invalid' };
     input = [{ role: 'user', content: JSON.stringify(req.parts.labels) }];
@@ -454,26 +411,10 @@ async function runStructured(ctx, req, ability) {
       actions.push({ tool: 'tags.merge', input: { from: s.from, to: s.path ?? s.label } });
     }
     text = suggestions.length > 0 ? `${suggestions.length} to tidy.` : 'Nothing to tidy.';
-  } else if (ability === 'label') {
+  } else {
     if (out.readable !== true) return { reason: 'unclear' };
     actions.push({ tool: 'label.read', input: labelFigures(out) });
     text = 'Read.';
-  } else {
-    // The review card is built on the phone from these actions.
-    const { rows, dropped, rest } = logRows(out, logInput, { ...ctx, view: checkView(req.parts, req.card, []) });
-    ctx.stats.dropped += dropped;
-    // What no row can hold, or words that record nothing ("my coffee is 95 mg a cup"), go to a desk, which does it all in one
-    // go. What the phone read whole stays here: it logs that itself when this finds nothing.
-    if (rows.length === 0 || rest != null) {
-      const moves = ctx.stats.routed || (logInput.read != null && req.caps.includes(MOVES_CAP));
-      if (moves && !ctx.handedOff) {
-        ctx.domain = rest ?? ctx.domain;
-        return { handOff: 'talk' };
-      }
-      if (rows.length === 0) return { reason: 'unclear' };
-    }
-    actions.push(...rows);
-    text = 'Is this right?';
   }
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
 }
@@ -602,6 +543,8 @@ const SUBJECT = {
 // What a photo shows is written on the photo's own page: no change to tell them of.
 const changesOf = (actions) => actions.filter((a) => a.tool !== 'photo.note');
 
+// These come back with what they come to, for the coach to speak from.
+const MEALS = new Set(['meal.log', 'meal.fix']);
 // These say only what changes, so a second one to the same thing adds to the first.
 const EDITS = new Set(['training.setProfile', 'training.setLoads', 'habit.edit', 'entry.edit', 'meal.fix', 'food.edit']);
 
@@ -614,7 +557,8 @@ function propose(turn, call, no) {
   if (act.id === 'session.decide' && actions.some((a) => a.tool === 'session.decide')) return no('one_decide');
   const view = turn.view();
   const input = readInput(act, call.input, view);
-  const why = refusal(act, input, view);
+  const foods = savedFoods(turn.parts, actions);
+  const why = refusal(act, input, view) ?? (MEALS.has(act.id) ? sizeRefusal(input, foods, req.text) : null);
   if (why != null) return no(`refused: ${why}`);
   if (act.id === 'mealPlan.editMeal') {
     const planned = actions.find((a) => a.tool === act.id)?.input.day;
@@ -632,29 +576,17 @@ function propose(turn, call, no) {
       if (/^meal\.(fix|delete)$/.test(actions[i].tool) && food.includes(actions[i].input.mealId)) actions.splice(i, 1);
     }
   }
-  actions.push({ tool: act.id, input: EDITS.has(act.id) ? { ...first, ...input } : input });
-  return { content: act.id === 'photo.note' ? 'noted' : proposed };
-}
-
-// What a desk can't advise without. The phone sends it when the words make the desk plain; when the router found the desk
-// instead, none of it came, and it is read from the phone before a word is written.
-const DESK_PARTS = {
-  train: ['plan', 'logs', 'outsideTraining', 'intake'],
-  food: ['meals', 'foods', 'aim', 'kitchen', 'household', 'shopping', 'intake'],
-};
-function unread(req, variant) {
-  // A message that came here from the logging step brought nothing else, and a habit is changed by its id.
-  const own = DESK_PARTS[variant] ?? (req.parts.log === undefined ? null : ['habits']);
-  if (own == null || req.trigger !== 'message' || own.some((p) => p in req.parts)) return [];
-  if (variant === 'train' && req.parts.trainingNow?.setUp === false) return [];
-  return own.filter((p) => !(p in req.parts) && req.card.areas.includes(PART_AREAS[p]));
+  const made = EDITS.has(act.id) ? { ...first, ...input } : input;
+  const came = MEALS.has(act.id) ? comesTo(made, { parts: turn.parts, foods, actions, today }) : '';
+  actions.push({ tool: act.id, input: made });
+  if (came !== '') turn.told.push(came);
+  return came === '' ? { content: act.id === 'photo.note' ? 'noted' : proposed } : { content: `logged, with Undo. ${came} Now your line on it.`, reads: true };
 }
 
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
-async function runTools(ctx, req, ability, short) {
+async function runTools(ctx, req, ability) {
   const today = localNow(req.card.now, req.card.timeZone).day;
   let messages;
-  let shortened = false;
   let nudged = false;
   let explained = false;
   const asked = ability === 'talk' && req.trigger === 'message' && asksSomething(req.text);
@@ -667,7 +599,6 @@ async function runTools(ctx, req, ability, short) {
     const carry = decodeCarry(req.carry);
     if (carry == null || carry.a !== ability) return { reason: 'invalid' };
     if (ability === 'talk') ctx.variant = carry.v;
-    short = carry.s;
     messages = photosBack(carry.m, req);
     blocks = carry.b;
     actions = carry.p;
@@ -698,7 +629,7 @@ async function runTools(ctx, req, ability, short) {
   const spec = specFor(ability, variant, req.caps);
   const parts = partsSent(messages);
   const turn = {
-    ctx, req, spec, blocks, actions, parts, ran: queriesRan(messages), today,
+    ctx, req, spec, blocks, actions, parts, told: [], ran: queriesRan(messages), today,
     view: () => ({ ...checkView(parts, req.card, actions), pages: pagesFound(messages) }),
   };
   const opens = Object.hasOwn(OPENINGS, req.trigger);
@@ -711,21 +642,9 @@ async function runTools(ctx, req, ability, short) {
   const said = () => blocks.some((b) => b.type !== 'replies' && (b.type !== 'link' || WHERE.test(req.text ?? '')));
   const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
-  const first = ability === 'talk' && req.round === 0 ? unread(req, variant) : [];
-  if (first.length > 0) {
-    const reads = first.map((part) => ({ type: 'tool_use', id: `read_${part}`, name: 'look_up', input: { part } }));
-    ctx.stats.phoneTools += reads.length;
-    messages.push({ role: 'assistant', content: reads });
-    return {
-      need: {
-        type: 'need', ability, tools: reads.map((c) => ({ id: c.id, tool: c.name, input: c.input })),
-        carry: encodeCarry({ a: ability, s: short, m: messages, v: variant, b: blocks, p: actions, r: [] }),
-      },
-    };
-  }
   for (;;) {
     if (++calls > MAX_CALLS) return changesOf(actions).length > 0 ? finish('') : { reason: 'other' };
-    const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams && !shortened });
+    const message = await callModel(ctx, toolsNow(spec, messages), messages, { stream: spec.streams });
     if (!message || message.stop_reason === 'refusal') return { reason: 'refusal' };
     if (message.stop_reason === 'max_tokens') return changesOf(actions).length > 0 ? finish('') : { reason: 'other' };
     const content = Array.isArray(message.content) ? message.content : [];
@@ -759,18 +678,18 @@ async function runTools(ctx, req, ability, short) {
             type: 'need',
             ability,
             tools: phone.map((c) => ({ id: c.id, tool: c.name, input: c.name === 'run_queries' ? capQueries(c.input) : c.name === 'see_photos' ? { photos: albumIds(c.input, news) } : c.input })),
-            carry: encodeCarry({ a: ability, s: short, m: messages, v: variant, b: blocks, p: actions, r: results }),
+            carry: encodeCarry({ a: ability, m: messages, v: variant, b: blocks, p: actions, r: results }),
           },
         };
       }
       messages.push({ role: 'user', content: results });
       // A change or a view the app shows needs no second call to say so. Training explains itself, so without words it
       // is asked for them. "Now next week." beside a call is not yet the message.
-      if (asked && !planned()) text = without(DONE, text);
+      if (asked && !planned() && turn.told.length === 0) text = without(DONE, text);
       const silent = variant !== 'breach' && (planned() ? words(text) < 8 : text === '' && (ability === 'ask' ? blocks.length === 0 : onlyNoted() || (asked && !said())));
       if (!ends || silent || missing() || (opens && must == null && text === '')) continue;
     }
-    if (asked && actions.length > 0 && !planned()) text = without(DONE, text);
+    if (asked && actions.length > 0 && !planned() && turn.told.length === 0) text = without(DONE, text);
     if (variant === 'breach') {
       const decide = actions.find((a) => a.tool === 'session.decide');
       return decide == null ? { reason: 'other' } : finish(plainText(decide.input.why).slice(0, 200));
@@ -789,16 +708,6 @@ async function runTools(ctx, req, ability, short) {
       if (content.length === 0) messages.pop();
       messages.push({ role: 'user', content: [{ type: 'text', text: blocks.length > 0 && blocks.every((b) => b.type === 'replies') ? 'Ask them, in one short line, what those replies answer.' : opens || onlyNoted() ? 'Say it to them.' : asked && !planned() ? 'Now answer what they asked.' : 'Say what you changed and why, in one or two short sentences.' }] });
       continue;
-    }
-    if (short && words(text) > SHORT_WORDS) {
-      if (!shortened) {
-        shortened = true;
-        ctx.stats.shortened = true;
-        messages.push({ role: 'user', content: [{ type: 'text', text: 'Shorter.' }] });
-        continue;
-      }
-      text = firstSentence(text);
-      ctx.stats.trimmed = true;
     }
     if (ability === 'ask') {
       const sent = JSON.stringify([req.text, req.toolResults.map((t) => t.output), messages.filter((m) => m.role === 'user')]);
@@ -827,8 +736,9 @@ async function runTools(ctx, req, ability, short) {
     const matters = /\?|\b(no|not|none|nothing|never|only|cannot|can't|couldn't|isn't|wasn't|didn't|don't|haven't)\b/i;
     if (ability === 'talk' && changesOf(actions).length > 0 && !opens) {
       if (CARD.test(text)) text = without(CARD, text);
-      const alone = ['general', 'train'].includes(variant) && !planned();
-      if (alone && blocks.length === 0 && !asked && !matters.test(text)) text = '';
+      // A line on a meal is its figures: a sentence with one that was not worked out here goes.
+      if (turn.told.length > 0 && !asked && !planned()) text = withFigures(text, [...turn.told, req.text ?? '']);
+      else if (variant === 'general' && !planned() && blocks.length === 0 && !asked && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
     if (text === '' && blocks.length === 0 && changesOf(actions).length === 0) return { reason: 'other' };
@@ -882,8 +792,8 @@ function linkTarget(input, req) {
   return { route, params: {} };
 }
 
-async function runAbility(ctx, req, ability, short) {
-  return SPECIALISTS[ability].tools ? runTools(ctx, req, ability, short) : runStructured(ctx, req, ability);
+async function runAbility(ctx, req, ability) {
+  return SPECIALISTS[ability].tools ? runTools(ctx, req, ability) : runStructured(ctx, req, ability);
 }
 
 // A stream quiet for this long says its last status again: a plan or a letter is a minute in the writing, and a phone's
@@ -903,7 +813,7 @@ async function invoke(request, response, deps, kind) {
   const now = deps.now ? deps.now() : Date.now();
   const stats = {
     modelCalls: 0, phoneTools: 0, serverTools: 0, refused: 0, dropped: 0, tokensIn: 0, tokensOut: 0, cacheRead: 0, cacheWrite: 0,
-    routed: false, charged: false, shortened: false, trimmed: false, streamed: false,
+    charged: false, streamed: false,
   };
   let quiet = null;
   let status = null;
@@ -1025,47 +935,26 @@ const TURN = {
     }
     return req;
   },
-  setup(ctx, req, ticked) {
-    ctx.variant = 'general';
-    if (req.round > 0 && req.ability === 'talk') ctx.variant = decodeCarry(req.carry)?.v ?? 'general';
-    else if (req.ability === 'talk') ctx.variant = variantFor(req, req.domain);
-    ctx.mealsOn = req.caps.includes('block.review') && req.caps.includes(ACTS_CAP) && ticked.includes('food');
-    ctx.moodsOn = req.caps.includes('block.review') && req.caps.includes(ACTS_CAP) && ticked.includes('mood');
+  setup(ctx, req) {
+    ctx.variant = req.round > 0 ? decodeCarry(req.carry)?.v ?? 'general' : variantFor(req);
   },
   // A turn with no words works on training itself. Any other desk answers with what is ticked: look_up refuses the rest.
   areas: (ctx, ability) => (ability === 'talk' && ['breach', 'plan'].includes(ctx.variant) ? ['training'] : []),
   // A breach turn answers within its limit, or the phone answers the breach alone.
   limitMs: (ctx, ability) => (ability === 'talk' ? VARIANTS[ctx.variant]?.limitMs : undefined),
-  async answer(ctx, req, { missing, admits, track }) {
-    let ability = req.ability;
-    let short = false;
-    // A photo is for food's desk or training's, whatever the words with it.
-    const photo = [...PHOTOS, ...NEW_PHOTOS].find((p) => req.parts[p] !== undefined);
-    if (ability == null && photo) {
-      ability = 'talk';
-      track(ability);
-      ctx.variant = PART_AREAS[photo] === 'training' ? 'train' : 'food';
-    } else if (ability == null) {
-      const routed = await route(ctx, req);
-      if (routed.reason) return { reason: routed.reason, extra: { clarify: routed.clarify } };
-      ability = routed.ability;
-      track(ability);
-      short = routed.short;
-      ctx.domain = routed.domain;
-      if (ability === 'talk') ctx.variant = variantFor(req, routed.domain);
-      if (missing(ability)) return { reason: 'areaMissing', extra: { ability } };
-      if (!admits(ability)) return { reason: 'enough', extra: { ability } };
-    }
-    let out = await runAbility(ctx, req, ability, short);
+  async answer(ctx, req, { missing, track }) {
+    // Whatever the words, the coach that knows them answers; it alone may hand a count of the journal on.
+    let ability = req.ability ?? 'talk';
+    track(ability);
+    let out = await runAbility(ctx, req, ability);
     if (out.handOff) {
       // One re-dispatch inside the turn, no second charge.
       ctx.stats.handOffTo = out.handOff;
       ctx.handedOff = true;
       ability = out.handOff;
       track(ability);
-      if (ability === 'talk' && req.round === 0) ctx.variant = variantFor(req, ctx.domain);
       if (missing(ability)) return { reason: 'areaMissing', extra: { ability } };
-      out = await runAbility(ctx, req, ability, short);
+      out = await runAbility(ctx, req, ability);
       if (out.handOff) return { reason: 'unclear', extra: { ability } };
     }
     return { out, ability };
