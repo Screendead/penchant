@@ -284,15 +284,19 @@ private struct QuickReplies: View {
         ScrollView(.horizontal) {
             HStack(spacing: Space.s) {
                 if journal.trainingProfile != nil {
-                    ForEach(Self.training, id: \.0) { label, words in Pill(label, filled: false) { say(words) } }
+                    ForEach(Self.training, id: \.0) { label, words in chip(label) { say(words) } }
                 }
-                Pill("Log a meal", filled: false) { fill("I ate ") }
+                chip("Log a meal") { fill("I ate ") }
             }
             .padding(.horizontal, Space.gutter)
         }
         .scrollIndicators(.hidden)
-        .padding(.top, Space.s)
+        .padding(.top, Space.xxs)
         .accessibilityIdentifier("coach.quick")
+    }
+
+    private func chip(_ label: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
 

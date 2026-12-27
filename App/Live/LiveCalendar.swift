@@ -1,13 +1,22 @@
 import Engine
 import EventKit
 import Foundation
+import os
 import Store
 
 /// The calendar through EventKit with full access: each day's busy minutes (overlaps counted once, all-day events
 /// left out), busy minutes from 17:00, how many events and how many people. Titles, notes, places and names are
 /// never read. Read on each run; nothing is kept.
 struct LiveCalendar: CalendarSource {
+    /// Allowed since launch: the system goes on giving the old answer until the app is opened again.
+    private static let granted = OSAllocatedUnfairLock(initialState: false)
+
     func access() -> CalendarAccess {
+        if Self.granted.withLock({ $0 }) { return .allowed }
+        return status()
+    }
+
+    private func status() -> CalendarAccess {
         switch EKEventStore.authorizationStatus(for: .event) {
         case .fullAccess: .allowed
         case .notDetermined: .notAsked
@@ -17,7 +26,9 @@ struct LiveCalendar: CalendarSource {
 
     func ask() async -> CalendarAccess {
         let granted = (try? await EKEventStore().requestFullAccessToEvents()) ?? false
-        return granted ? .allowed : access()
+        guard granted else { return status() }
+        Self.granted.withLock { $0 = true }
+        return .allowed
     }
 
     func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay] {

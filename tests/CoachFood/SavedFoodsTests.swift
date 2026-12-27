@@ -124,7 +124,7 @@ import XCTest
             return await TalkReply.blocks(Reply(text: "", actions: [ProposedAction(tool: "meal.log", input: .object(input))]), heard: heard, messageID: "m", context: context)
         }
         let told = await tell("had a Zorba Quill Mango")
-        await until { journal.meals.contains { $0.meal.text == "Zorba" } }
+        await until { journal.meals.contains { $0.meal.text == "Zorba Quill Mango" } }
         XCTAssertEqual(count(), 1, "counted once")
         guard case .confirm(.action(let apart))? = told.last?.kind else { return XCTFail("\(told)") }
         XCTAssertEqual(apart.button, "Log as another")
@@ -132,7 +132,7 @@ import XCTest
         await conversation.confirm(told.last!)
         await until { count() == 2 }
         XCTAssertEqual(count(), 2)
-        XCTAssertEqual(journal.meals.filter { $0.meal.text == "Zorba" }.count, 1, "the meal is logged once, with an entry of its own")
+        XCTAssertEqual(journal.meals.filter { $0.meal.text == "Zorba Quill Mango" }.count, 1, "the meal is logged once, with an entry of its own")
         _ = await tell("another Zorba Quill Mango")
         await until { count() == 3 }
         XCTAssertEqual(count(), 3)
