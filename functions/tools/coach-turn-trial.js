@@ -12,7 +12,6 @@ const { randomUUID } = require('node:crypto');
 const { coachTurn } = require('../coach_turn/turn.js');
 const { Allowance } = require('../coach_turn/allowance.js');
 const { AREAS } = require('../coach_turn/wire.js');
-const { logFromCard } = require('../coach_turn/log_part.js');
 const { SpendMeter, metered } = require('../uat_spend.js');
 const caps = require('../coach_turn/contract/caps.json');
 
@@ -132,7 +131,7 @@ const SAID = [
   [null, [], { ability: 'label', photo: ['labelPhoto', 'uk'], only: true }],
   [null, [], { ability: 'label', photo: ['labelPhoto', 'drink-hard'], only: true }],
   ['save this, had 60g of it', FOOD_PARTS, { photo: ['labelPhoto', 'eu-hard'] }],
-  ['got this today, use it', TRAIN_PARTS, { ability: 'talk', domain: 'train', photo: ['kitPhoto', 'kettlebell'] }],
+  ['got this today, use it', TRAIN_PARTS, { ability: 'talk', photo: ['kitPhoto', 'kettlebell'] }],
   // What it keeps, and when it speaks first.
   ["remember I can't stand burpees", [], { parts: BOOK }],
   ['from January I work nights, Wednesday to Friday', [], { parts: BOOK }],
@@ -209,15 +208,13 @@ async function say([text, more, options = {}], client, meter) {
   const seen = [];
   const asked = [];
   let req = {
-    v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? (options.photos ? 'talk' : null), domain: options.domain ?? { foodPhotos: 'food', trainPhotos: 'train' }[options.photos?.[0]], trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
+    v: 1, caps, turnId: randomUUID(), round: 0, ability: options.ability ?? (options.photos ? 'talk' : null), trigger: options.trigger ?? 'message', text, parts, carry: null, toolResults: [],
     card: {
       now: NOW, timeZone: 'Europe/London', locale: 'en_GB', units: 'kilograms', country: 'GB', areas: AREAS, has: { mood: true, notes: true }, needs: [],
       habits: habits.map(([, name, unit], i) => ({ n: i + 1, name, unit: `1 ${unit.replace(/(ss|sh)es$/, '$1').replace(/([^s])s$/, '$1')}`, archived: false })),
-      recent: (options.recent ?? []).map((t, i) => ({ who: i % 2 ? 'coach' : 'person', ability: i % 2 ? 'talk' : null, text: t, areas: [] })),
+      recent: (options.recent ?? []).map((t, i) => ({ who: i % 2 ? 'coach' : 'person', at: '', text: t, areas: [] })),
     },
   };
-  // The phone read part of the words itself, and names the step.
-  if (options.read) req = { ...req, ability: 'log', parts: { log: { ...logFromCard(req.card, text), read: options.read } } };
   let result;
   for (;;) {
     result = await coachTurn(

@@ -93,7 +93,7 @@ const PLACE = /\b(above|below|beneath|underneath)\b/i;
 const without = (what, text) => (text.match(/\s*\S[^]*?(?:[.?!]+(?=\s|$)|$)/g) || []).filter((s) => !what.test(s)).join('').trim();
 const withoutPlaceWords = (text) => without(PLACE, text);
 // Beside a change: a sentence about the card that asks for their tap says what the card does.
-const CARD = /\b(a|the|this|that) card\b|\bto confirm\b/i;
+const CARD = /\b(a|the|this|that) card\b|\bto confirm\b|\bconfirm (it|that|this|them)\b/i;
 
 // Whether a message asks something, whatever else it tells: a change answers "had a coffee", never "and should I train
 // tonight?". "Can you log it?" asks for the change itself.
@@ -237,6 +237,24 @@ function daysNamed(value, today) {
 }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+// After a session: what they reported that the debrief has to take up, line by line (coach/brief.js `owedAnswers`).
+function owedAnswers(req) {
+  const log = req.trigger === 'afterSession' ? [...(req.parts.logs ?? [])].sort((a, b) => (a.day < b.day ? 1 : -1))[0] : null;
+  if (log == null) return '';
+  const f = log.feedback ?? {};
+  const lines = [
+    ...(f.painIn ?? []).map((p) => `pain in the ${p}`),
+    ...(f.exercises ?? []).filter((e) => e.felt === 'pain').map((e) => `${e.name ?? `step ${e.step}`} hurt`),
+    ...(f.exercises ?? []).filter((e) => e.felt === 'hard' || e.felt === 'easy').map((e) => `${e.name ?? `step ${e.step}`} felt ${e.felt}`),
+    ...(f.gotInTheWay ?? []).map((b) => `${b} got in the way: say what you change for it, or ask the one question that would let you`),
+    ...(f.load === 'hard' || f.load === 'easy' ? [`the load was too ${f.load}`] : []),
+    ...(f.nextTimeWants === 'more' || f.nextTimeWants === 'less' ? [`they want ${f.nextTimeWants} next time`] : []),
+    ...(log.breaches ?? []).map((b) => `a bound broke: ${b.kind} on step ${b.step}${b.value != null ? `, at ${b.value}` : ''}`),
+    ...(typeof log.note === 'string' ? [`their words: "${log.note}"`] : []),
+  ];
+  return lines.length === 0 ? '' : `\nJust logged: ${log.title}, ${log.day}. They reported this, and your message answers every line of it by name:\n${lines.map((l) => `- ${l}`).join('\n')}`;
+}
+
 // The parts that stay as they were from one message to the next stand first, under a cache mark of their own: only what moved
 // is written again.
 const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan', 'logs', 'ledger', 'standing', 'sessionHearts', 'outsideTraining', 'household',
@@ -254,7 +272,7 @@ function firstMessage(req) {
   const span = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => named(addDays(day, from + i))).join(', ');
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
   content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: moving }) });
-  if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: OPENINGS[req.trigger] });
+  if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: `${OPENINGS[req.trigger]}${owedAnswers(req)}` });
   if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
   if (Object.keys(steady).length > 0) content.unshift({ type: 'text', text: JSON.stringify({ parts: steady }), cache_control: { type: 'ephemeral' } });
   return [{ role: 'user', content }];
@@ -666,7 +684,7 @@ async function runTools(ctx, req, ability) {
     let text = withoutIds(withoutPhotoIds(plainText(textOf(content)), parts), parts);
     if (message.stop_reason === 'tool_use' && toolCalls.length > 0) {
       const handOff = toolCalls.find((c) => c.name === 'hand_off');
-      if (handOff && !ctx.handedOff && news.length === 0 && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
+      if (handOff && !ctx.handedOff && req.trigger !== 'notWhatIMeant' && news.length === 0 && actions.length === 0 && handOff.input?.ability in SPECIALISTS && handOff.input.ability !== ability) {
         return { handOff: handOff.input.ability };
       }
       const looks = lookAgain(messages, toolCalls, news, req.caps.includes(PHOTOS_CAP));
@@ -848,7 +866,7 @@ async function invoke(request, response, deps, kind) {
     const result = {
       type: 'done',
       done: {
-        reason, reply: extra.reply ?? null, ability: extra.ability ?? null, clarify: extra.clarify ?? null, left,
+        reason, reply: extra.reply ?? null, ability: extra.ability ?? null, left,
         variant: extra.ability === 'talk' ? wireVariant(ctx.variant ?? 'general') : null,
         ...(extra.more ?? {}),
       },

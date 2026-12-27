@@ -42,7 +42,6 @@ const uses = (...calls) => ({
   stop_reason: 'tool_use',
   content: calls.map((c) => (typeof c === 'string' ? { type: 'text', text: c } : { type: 'tool_use', id: c[0], name: c[1], input: c[2] })),
 });
-const routed = (ability, domain) => text(JSON.stringify({ ability, domain, sure: 'yes', short: false, clarify: [], clarifyQuestion: '', why_none: '' }));
 
 const SQUATS = { kind: 'strength', title: 'Strength A', warmup: [], cooldown: [], groups: [{ rounds: 1, steps: [{ variant: 'goblet-squat-db', sets: 3, reps: '8-12', kg: 16 }] }] };
 const PARTS = {
@@ -525,6 +524,11 @@ test('after a session it speaks first, in words, whatever else it does', async (
   assert.match(r.reply.text, /^Twelve reps/);
   const mute = await run([uses(note), { stop_reason: 'end_turn', content: [] }, text('Twelve reps on every set.')], opening('checkInDue'));
   assert.equal(mute.reply.text, 'Twelve reps on every set.');
+  const log = { id: 'l1', day: '2026-12-19', title: 'Strength A', outcome: 'done', feedback: { load: 'hard', painIn: ['knee'], gotInTheWay: ['sleep'] } };
+  const asked = await run([text('Knee first.')], data({ trigger: 'afterSession', text: null, parts: { ...PARTS, logs: [{ id: 'l0', day: '2026-12-15', title: 'Old', note: 'long ago' }, log] } }));
+  const told = moving(asked)[1].text;
+  for (const line of ['pain in the knee', 'sleep got in the way', 'the load was too hard']) assert.ok(told.includes(line), line);
+  assert.doesNotMatch(told, /long ago/);
 });
 
 test('the web opens with the buying guide, and only a page it found can be suggested', async () => {
