@@ -9,7 +9,7 @@ extension JournalModel {
     static let matchWithin: TimeInterval = 2 * 3600
 
     static func isAnother(_ heard: String) -> Bool {
-        heard.range(of: #"\b(?:another|one more|a second|(?:one|two|three|\d+) more|same again|again|so far)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        heard.range(of: #"\b(?:another|one more|a (?:second|third|fourth)|(?:one|two|three|\d+) more|make (?:it|that) (?:two|three|four|five|\d+)|same again|again|so far)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private func isTap(_ e: Entry) -> Bool { e.content.loggedVia != .coach && e.content.loggedVia != .food }
