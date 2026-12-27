@@ -120,4 +120,17 @@ final class BreachDecisionTests: XCTestCase {
         XCTAssertEqual(host.run?.sets.first?.reps, 11)
         await host.end(save: false)
     }
+
+    /// A session owed from last week, done today: it is owed no longer, and the log counts against the day it was owed.
+    @MainActor func testMakingUpASessionClearsIt() async throws {
+        let journal = await PreviewJournal.model(.switchBuild)
+        await ProgressRenders.seed(journal)
+        for _ in 0..<40 where journal.owedFirst == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let ref = try XCTUnwrap(journal.owedFirst), owed = try XCTUnwrap(journal.closedSession(ref))
+        let id = await journal.logDone(owed.plan, day: journal.today, ref: nil, makesUp: ref, .done)
+        XCTAssertNotNil(id)
+        for _ in 0..<40 where journal.owedFirst == ref { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNotEqual(journal.owedFirst, ref)
+        XCTAssertEqual(journal.closedSession(ref)?.status, .madeUp)
+    }
 }
