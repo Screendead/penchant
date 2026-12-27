@@ -219,12 +219,8 @@ struct NotePages: View {
             "How strong was the urge?", eyebrow: eyebrow, page: pages - 1, of: pages,
             back: { step = reader.question != nil ? .question : .tags }, leave: close, primary: next(nil)
         ) {
-            VStack(spacing: ChoiceRow.gap) {
-                ForEach(Array(UrgeLog.strengthWords.enumerated()), id: \.offset) { i, words in
-                    let level = Limits.minUrge + Int64(i)
-                    ChoiceRow(words, selected: draft.urge == level) { draft.urge = draft.urge == level ? nil : level }
-                        .accessibilityValue("\(level) of \(Limits.maxUrge)")
-                }
+            UrgeScale(from: Int(Limits.minUrge), chosen: draft.urge.map(Int.init)) { n in
+                draft.urge = draft.urge == Int64(n) ? nil : Int64(n)
             }
         }
     }
@@ -279,10 +275,12 @@ struct NotePages: View {
 // MARK: Pieces
 
 /// Words typed over a few lines.
-private struct WordsField: View {
+struct WordsField: View {
     let prompt: String
     @Binding var text: String
     let lines: Int
+    /// Opens with the keyboard up.
+    var types = true
     @Environment(\.look) private var look
 
     var body: some View {
@@ -290,12 +288,17 @@ private struct WordsField: View {
         TextField(prompt, text: $text, axis: .vertical)
             .font(look.font(TypeScale.bodyL))
             .lineLimit(lines...max(lines, 8))
-            .startsTyping()
+            .modifier(TypesAtOnce(on: types))
             .padding(Space.l)
             .background(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }
+}
+
+private struct TypesAtOnce: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.startsTyping() } else { content } }
 }
 
 /// The tags picked by hand, a search over the tree, the habit's usual tags, the person's own words, and the areas.

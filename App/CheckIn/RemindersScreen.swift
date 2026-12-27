@@ -18,7 +18,7 @@ struct RemindersScreen: View {
 
     init(editing: Editing? = nil) { _editing = State(initialValue: editing) }
 
-    enum Editing: Equatable { case pace, window, bedtime, moodPrompts, weighIn }
+    enum Editing: Equatable { case pace, window, bedtime, moodPrompts, weighIn, weighInTime }
 
     var body: some View {
         Group {
@@ -46,6 +46,9 @@ struct RemindersScreen: View {
                 }
                 LinkRow("Bedtime", value: clock(settings.number(.bedtime))) { editing = .bedtime }
                 LinkRow("Weigh-in", value: weighInWords) { editing = .weighIn }
+                if settings.number(.weighInDay) != 0 {
+                    LinkRow("Weigh-in time", value: clock(settings.number(.weighInTime))) { editing = .weighInTime }
+                }
                 LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
             }
             if journal.trainingProfile != nil {
@@ -102,7 +105,7 @@ struct RemindersScreen: View {
     private var weighInWords: String {
         let day = settings.number(.weighInDay)
         guard (1...7).contains(day) else { return "Off" }
-        return "\(Self.weekdays[day - 1])s, 08:00"
+        return "\(Self.weekdays[day - 1])s, \(clock(settings.number(.weighInTime)))"
     }
 
     /// `weighInDay` 1 is Monday; 0 is none.
@@ -125,6 +128,10 @@ struct RemindersScreen: View {
             TimePage(title: "Bedtime", minutes: settings.number(.bedtime), close: { self.editing = nil }) {
                 change([.bedtime: .number($0)], "Bedtime \(clock($0)).")
             }
+        case .weighInTime:
+            TimePage(title: "Weigh-in time", minutes: settings.number(.weighInTime), close: { self.editing = nil }) {
+                change([.weighInTime: .number($0)], "Weigh-in at \(clock($0)).")
+            }
         case .moodPrompts:
             choices(
                 "Ask how you feel after a log",
@@ -146,17 +153,19 @@ struct RemindersScreen: View {
                 [("Off", settings.number(.weighInDay) == 0, { change([.weighInDay: .number(0)], "Weigh-in off.") })]
                     + Self.weekdays.enumerated().map { i, day in
                         (
-                            "\(day)s, 08:00", settings.number(.weighInDay) == i + 1,
-                            { change([.weighInDay: .number(i + 1)], "Weigh-in \(day)s, 08:00.") }
+                            "\(day)s", settings.number(.weighInDay) == i + 1,
+                            {
+                                change([.weighInDay: .number(i + 1)], "Weigh-in \(day)s, \(clock(settings.number(.weighInTime))).")
+                                askPermission()
+                            }
                         )
                     })
         }
     }
 
-    /// Off and once a day; a higher pace shows only once a pattern has asked for it and the person agreed.
     private var pacePage: some View {
         let current = settings.checkInPace
-        let offered = [CheckInPace.off, .once] + (current == .twice || current == .three ? [current] : [])
+        let offered = [CheckInPace.off, .once] + (current == .twice ? [current] : []) + [.three]
         return choices(
             "Check-ins on this iPhone",
             offered.map { pace in (paceWords(pace), current == pace, { setPace(pace) }) })
@@ -185,13 +194,17 @@ struct RemindersScreen: View {
     private func setPace(_ pace: CheckInPace) {
         let wasOff = settings.checkInPace == .off
         change([.checkInPace: .name(pace.rawValue)], pace == .off ? "Check-ins off." : "Check-ins \(paceWords(pace).lowercased()).")
-        // Permission is asked at the first yes, never at launch.
-        if wasOff && pace != .off && permission == .notAsked {
-            Task {
-                _ = await notifier.ask()
-                permission = await notifier.permission()
-                await CheckInSchedule(journal: journal, settings: settings, notifier: notifier).refresh()
-            }
+        if wasOff && pace != .off { askPermission() }
+    }
+
+    /// At the first yes, never at launch.
+    private func askPermission() {
+        guard permission == .notAsked else { return }
+        Task {
+            _ = await notifier.ask()
+            permission = await notifier.permission()
+            await CheckInSchedule(journal: journal, settings: settings, notifier: notifier).refresh()
+            await WeighInReminder(journal: journal, settings: settings, notifier: notifier).refresh()
         }
     }
 
@@ -207,6 +220,7 @@ struct RemindersScreen: View {
             Task {
                 await notifier.cancelAll(of: .checkIn)
                 await notifier.cancelAll(of: .stillThere)
+                await notifier.cancelAll(of: .weighIn)
             }
         } else {
             let kept =

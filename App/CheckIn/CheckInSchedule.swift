@@ -14,7 +14,8 @@ import SwiftUI
 
     /// 7 days at three a day keeps check-ins to 21 of iOS's 64 pending requests.
     static let daysAhead = 7
-    /// How long an answer counts as a check-in.
+    /// How long the question stands on Today, the widget and the Watch. Its notification can be answered whenever it is
+    /// read.
     static let counts: TimeInterval = 60 * 60
     /// The shortest window Settings allows, in minutes.
     static let shortestWindow = 180
@@ -46,6 +47,10 @@ import SwiftUI
                 file.moments += Self.draw(day: day, plan: plan, days: days).filter { $0.at > now }
                 file.drawn.insert(day.text)
             }
+        }
+        if journal.tracksMood {
+            let coming = file.moments.filter { !$0.withdrawn && $0.at > now }
+            MoodAsks.match(coming, odds: min(1, Double(plan.perDay) / Double(max(plan.end - plan.start, 1))), journal)
         }
         file.drawn = file.drawn.filter { (DayKey(parsing: $0) ?? today) >= today }
         save(file)

@@ -11,7 +11,7 @@ struct UndoOffer: Identifiable, Equatable {
     let id: String
     let words: String
     /// Nil for a refusal, or a change that keeps no undo.
-    let token: UndoToken?
+    var token: UndoToken?
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
@@ -87,7 +87,11 @@ struct Flash: Equatable {
     /// The check-in schedule, set by the check-in owner's scheduler; nil while check-ins are off.
     var checkInFacts: CheckInFacts?
     /// Urges whose "Ask me in 15 minutes?" was accepted on this phone.
-    var urgeFollowUps: Set<String> = []
+    /// Kept, since the app may be closed before the 15 minutes are up; urges are named by id alone.
+    var urgeFollowUps: Set<String> = [] {
+        didSet { if oldValue != urgeFollowUps { defaults?.set(urgeFollowUps.sorted(), forKey: Self.followUpsKey(uid)) } }
+    }
+    static func followUpsKey(_ uid: String) -> String { "urge.followUps.\(uid)" }
     /// Every day note, from its own listener.
     private(set) var dayNotes: [DayNote] = []
     /// The household this account is in, as last heard; nil before it is heard and where households are not read.
@@ -102,6 +106,8 @@ struct Flash: Equatable {
     @ObservationIgnored var flushingHeld = false
     /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
     var weighInWeekday: Int?
+    /// And its time, in minutes past midnight.
+    var weighInMinute = 8 * 60
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
     @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
@@ -131,6 +137,12 @@ struct Flash: Equatable {
     @ObservationIgnored private var intakeCopyStarted = false
     /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
     @ObservationIgnored private var launchWrites: Task<Void, Never>?
+    /// This phone's settings; nil in previews.
+    @ObservationIgnored var defaults: UserDefaults?
+    /// Mood switched on or off on this phone; nil while the person never touched it.
+    var moodSwitched: Bool?
+    /// The mood questions not yet settled, where no file is kept.
+    @ObservationIgnored var moodAsksHeld: [MoodAsk] = []
     /// What first run chose on this phone; nil for a person it never asked.
     var picked: Set<TrackArea>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
@@ -146,7 +158,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
-    @ObservationIgnored private var heldOffer: String?
+    @ObservationIgnored private var heldOffer: UndoOffer?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
     /// Every device file this journal hands out writes through it.
@@ -582,6 +594,7 @@ struct Flash: Equatable {
     /// The Need kinds with a page to show; the engine gives the walk-through's pages to these alone.
     static let builtKinds: Set<NeedKind> = Set([
         .checkIn, .stillThere, .yesterdaysGaps, .refusedChanges, .logFirstOne, .verifyEmail, .saveRecoveryKey,
+        .saveBackup,
     ]).union(TrainingNeeds.builtKinds).union(FoodNeeds.builtKinds)
 
     /// The walk-through's pages, in the engine's order.
@@ -815,14 +828,22 @@ struct Flash: Equatable {
     }
 
     /// Stops the bar's time while a question the app asks by itself lies over it, and gives it back once that has
-    /// gone, so asking never costs the person their Undo or "What was going on?".
+    /// gone, so asking never costs the person their Undo or "What was going on?". A mood given in between is part of the
+    /// same log, and goes with it when that is undone.
     func holdOffer(_ hold: Bool) {
         if hold {
             offerTask?.cancel()
-            heldOffer = offer?.id
+            heldOffer = offer
         } else if let held = heldOffer {
             heldOffer = nil
-            if offer?.id == held { countDown() }
+            if offer?.id == held.id {
+                countDown()
+            } else if held.entryID != nil, let mood = offer, !mood.refused, mood.entryID == nil {
+                var back = held
+                back.token = mood.token
+                back.before = held.token
+                show(back)
+            }
         }
     }
 

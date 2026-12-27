@@ -81,6 +81,8 @@ enum LogRenders {
         var input = HabitEdit.Input(habitId: id("Wine", journal))
         input.category = "alcohol"
         await journal.run(HabitEdit.self, input, confirmed: true)
+        // The words the readings are of, or the page would read them again.
+        await journal.run(EntrySetContext.self, .init(entryId: lastWine(journal), note: NoteTagsRenders.note))
         journal.dismissOffer()
         try? await Task.sleep(for: .milliseconds(200))
     }

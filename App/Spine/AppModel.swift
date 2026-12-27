@@ -494,8 +494,16 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
+        let old = OldApp(defaults: defaults)
+        old.takeSettings(uid)
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.picked = trackedAreas
+        model.defaults = defaults
+        model.moodSwitched = defaults.object(forKey: JournalModel.moodKey(uid)) as? Bool
+        model.urgeFollowUps = Set(defaults.stringArray(forKey: JournalModel.followUpsKey(uid)) ?? [])
+        model.readBackupDates()
+        old.takeHealth(model)
+        old.takeLetters(model)
         model.notifier = services.notifier
         model.habitHealth = HabitHealth(journal: model, writer: services.healthWriter, defaults: defaults)
         services.diagnostics.attach(model.deviceFile(.diagEvents))
@@ -526,7 +534,11 @@ enum TrackArea: String, CaseIterable, Sendable {
             model.habitHealth?.start()
             Task { await RecordKeeper.keep(model, conversation) }
             midnights = RecordKeeper.midnights(model, conversation)
-            Task { await SurfaceHost.shared.drainHandoff() }
+            Task {
+                await old.takeQueue(model, from: SurfaceHost.shared.files.directory)
+                await old.takeGuesses(model)
+                await SurfaceHost.shared.drainHandoff()
+            }
             Task {
                 await health.refresh(files)
                 await health.observe(files)

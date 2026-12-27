@@ -8,7 +8,7 @@ import Observation
 enum SettingKey: String, CaseIterable, Sendable {
     case units, theme, reduceMotion, bedtime
     case checkInPace, checkInWindowStart, checkInWindowEnd
-    case moodPrompts, stillThereReminders, weighInDay
+    case moodPrompts, stillThereReminders, weighInDay, weighInTime
     /// A notification at a session's time, and "How do you feel today?" the morning after one.
     case sessionReminders, morningChecks
     case crashReports
@@ -18,7 +18,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .units: .settingsYou
         case .theme, .reduceMotion: .settingsAppearance
         case .bedtime, .checkInPace, .checkInWindowStart, .checkInWindowEnd, .moodPrompts, .stillThereReminders,
-            .weighInDay, .sessionReminders, .morningChecks:
+            .weighInDay, .weighInTime, .sessionReminders, .morningChecks:
             .settingsReminders
         case .crashReports: .settingsPrivacy
         }
@@ -37,15 +37,18 @@ enum SettingKey: String, CaseIterable, Sendable {
         switch self {
         case .units: .name("kilograms")
         case .theme: .name("paper")
-        case .reduceMotion: .on(false)
+        case .reduceMotion: .name(MotionChoice.system.rawValue)
         case .bedtime: .number(23 * 60)
-        // Never on unasked: the Needs' "Start check-ins" turns them on (`logging-and-inputs.md` 7).
+        // Never on unasked: turning Mood on offers them.
         case .checkInPace: .name(CheckInPace.off.rawValue)
         case .checkInWindowStart: .number(9 * 60)
         case .checkInWindowEnd: .number(21 * 60)
         case .moodPrompts: .name(MoodPromptPace.oneInThree.rawValue)
-        case .stillThereReminders, .sessionReminders, .morningChecks: .on(true)
-        case .weighInDay: .number(0)
+        // Off until the person turns it on after an urge, when notifications are first asked for on its account.
+        case .stillThereReminders: .on(false)
+        case .sessionReminders, .morningChecks: .on(true)
+        case .weighInDay: .number(1)
+        case .weighInTime: .number(8 * 60)
         case .crashReports: .on(true)
         }
     }
@@ -63,6 +66,18 @@ enum SettingKey: String, CaseIterable, Sendable {
     }
 }
 
+/// How the app treats motion: as the phone does, always reduced, or full whatever the phone says.
+enum MotionChoice: String, CaseIterable, Sendable {
+    case system, reduce, full
+
+    func reduces(_ phone: Bool) -> Bool {
+        switch self {
+        case .system: phone
+        case .reduce: true
+        case .full: false
+        }
+    }
+}
 enum CheckInPace: String, CaseIterable, Sendable { case off, once, twice, three }
 enum MoodPromptPace: String, CaseIterable, Sendable { case never, oneInThree, always }
 
@@ -97,8 +112,28 @@ struct SettingChange: Equatable, Sendable {
             guard let data = defaults?.data(forKey: prefix + key.rawValue),
                 let value = try? JSONDecoder().decode(SettingValue.self, from: data)
             else { continue }
-            values[key] = value
+            values[key] = key == .reduceMotion ? Self.motion(value) : value
         }
+    }
+
+    /// Reduce motion was an on-or-off switch before it was three choices.
+    private static func motion(_ value: SettingValue) -> SettingValue {
+        guard case .on(let on) = value else { return value }
+        return .name((on ? MotionChoice.reduce : .system).rawValue)
+    }
+
+    /// Keeps `kept` as this person's settings where they have not chosen here already.
+    static func keep(_ kept: [SettingKey: SettingValue], for uid: String, in defaults: UserDefaults) {
+        for (key, value) in kept { keep(value, "setting.\(uid).\(key.rawValue)", in: defaults) }
+    }
+
+    static func keep(appearance: String, for uid: String, in defaults: UserDefaults) {
+        keep(.name(appearance), "setting.\(uid).appearance", in: defaults)
+    }
+
+    private static func keep(_ value: SettingValue, _ key: String, in defaults: UserDefaults) {
+        guard defaults.data(forKey: key) == nil, let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: key)
     }
 
     subscript(key: SettingKey) -> SettingValue { values[key] ?? key.initial }
@@ -118,6 +153,7 @@ struct SettingChange: Equatable, Sendable {
 
     var units: MassUnits { MassUnits(rawValue: name(.units)) ?? .kilograms }
     var theme: Theme { Theme.named(name(.theme)) }
+    var motion: MotionChoice { MotionChoice(rawValue: name(.reduceMotion)) ?? .system }
     var checkInPace: CheckInPace { CheckInPace(rawValue: name(.checkInPace)) ?? .off }
     var moodPrompts: MoodPromptPace { MoodPromptPace(rawValue: name(.moodPrompts)) ?? .oneInThree }
     var allRemindersOff: Bool { SettingKey.allCases.allSatisfy { $0.off == nil || self[$0] == $0.off } }

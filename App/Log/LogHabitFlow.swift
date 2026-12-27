@@ -307,8 +307,10 @@ extension Navigator {
         after receipt: ActionReceipt?, _ journal: JournalModel, _ settings: SettingsModel?
     ) -> FlowRoute? {
         guard let receipt, receipt.outcome == .applied, journal.tracksMood, let id = receipt.refs.first(where: { $0.collection == .activities })?.id,
-            (settings?.moodPrompts ?? .never).asks
+            let odds = settings?.moodPrompts.drawn
         else { return nil }
+        let now = journal.clock()
+        MoodAsks.add(MoodAsk(id: ActionContext.firestoreID(), kind: .entry, promptedAt: now, until: now, odds: odds, entryID: id), journal)
         return .mood(entryID: id)
     }
 }
@@ -324,11 +326,12 @@ extension Navigator {
 extension MoodPromptPace {
     /// Rolled once per log made in the app; logs from widgets, Siri, the Watch and the Lock Screen open no page, and
     /// the coach has its own way of asking.
-    var asks: Bool {
+    /// The chance it had when it asks, which patterns weigh the mood by; nil when this log is not followed by it.
+    var drawn: Double? {
         switch self {
-        case .never: false
-        case .oneInThree: Int.random(in: 0..<3) == 0
-        case .always: true
+        case .never: nil
+        case .oneInThree: Int.random(in: 0..<3) == 0 ? 1.0 / 3 : nil
+        case .always: 1
         }
     }
 }

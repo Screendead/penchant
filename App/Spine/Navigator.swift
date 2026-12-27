@@ -152,7 +152,11 @@ enum FlowRoute: Hashable, Identifiable {
     /// `habitID` nil: the flow asks which habit first.
     case urge(habitID: String?)
     case stillThere(urgeID: String)
+    /// An urge noted earlier, from the day that lists it.
+    case urgeEdit(id: String)
     case checkIn(promptID: String)
+    /// How they feel, after a check-in answered on its card, a widget or the Watch.
+    case checkInMood(promptID: String)
     case dayNote(day: DayKey)
     case weight
     case workout

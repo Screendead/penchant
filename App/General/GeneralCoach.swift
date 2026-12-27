@@ -117,12 +117,16 @@ import SwiftUI
             case .weighInDay: return (0...7).contains(value) ? .number(value) : nil
             default: return (0..<24 * 60).contains(value) ? .number(value) : nil
             }
+        // The coach's tool knows it as on or off.
+        case (.name, .bool(let on)?) where key == .reduceMotion:
+            return .name((on ? MotionChoice.reduce : .system).rawValue)
         case (.name, .string(let name)?):
             let allowed: [String]
             switch key {
             case .units: allowed = [MassUnits.kilograms.rawValue, MassUnits.pounds.rawValue]
             case .theme: allowed = Theme.all.map(\.id)
             case .checkInPace: allowed = CheckInPace.allCases.map(\.rawValue)
+            case .reduceMotion: allowed = MotionChoice.allCases.map(\.rawValue)
             case .moodPrompts: allowed = MoodPromptPace.allCases.map(\.rawValue)
             default: allowed = []
             }

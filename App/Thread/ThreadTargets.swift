@@ -162,7 +162,8 @@ extension ThreadCoding {
         case .moodEdit(let id): ("moodEdit", id, nil)
         case .urge(let id): ("urge", id, nil)
         case .stillThere(let id): ("stillThere", id, nil)
-        case .checkIn(let id): ("checkIn", id, nil)
+        case .urgeEdit(let id): ("urgeEdit", id, nil)
+        case .checkIn(let id), .checkInMood(let id): ("checkIn", id, nil)
         case .dayNote(let d): ("dayNote", nil, d)
         case .weight: ("weight", nil, nil)
         case .workout: ("workout", nil, nil)
@@ -224,6 +225,7 @@ extension ThreadCoding {
         case "moodEdit": return id.map { .moodEdit(id: $0) }
         case "urge": return .urge(habitID: id)
         case "stillThere": return id.map { .stillThere(urgeID: $0) }
+        case "urgeEdit": return id.map { .urgeEdit(id: $0) }
         case "checkIn": return id.map { .checkIn(promptID: $0) }
         case "dayNote": return day.map { .dayNote(day: $0) }
         case "weight": return .weight

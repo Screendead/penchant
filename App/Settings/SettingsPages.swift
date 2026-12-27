@@ -8,8 +8,34 @@ import SwiftUI
 struct AppearanceSettingsScreen: View {
     @Environment(SettingsModel.self) private var settings
     @Environment(JournalModel.self) private var journal
+    @State private var choosingMotion = false
 
     var body: some View {
+        ZStack { if choosingMotion { motionPage } else { list } }.changes(on: choosingMotion)
+    }
+
+    static func motion(_ choice: MotionChoice) -> String {
+        switch choice {
+        case .system: "Follow system"
+        case .reduce: "Reduce"
+        case .full: "Full"
+        }
+    }
+
+    private var motionPage: some View {
+        FlowPage("Reduce motion", back: { choosingMotion = false }) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(MotionChoice.allCases, id: \.self) { choice in
+                    ChoiceRow(Self.motion(choice), selected: settings.motion == choice) {
+                        settings.set([.reduceMotion: .name(choice.rawValue)], words: "Motion: \(Self.motion(choice).lowercased()).", offerIn: journal)
+                        choosingMotion = false
+                    }
+                }
+            }
+        }
+    }
+
+    private var list: some View {
         SettingsPage(title: "Appearance") {
             VStack(spacing: Space.m) {
                 ForEach(Theme.all) { theme in
@@ -20,9 +46,7 @@ struct AppearanceSettingsScreen: View {
             }
             .padding(.top, RowGroup<EmptyView>.gap)
             RowGroup {
-                SwitchRow(
-                    "Reduce motion",
-                    on: settings.binding(.reduceMotion, offerIn: journal) { $0 ? "Reduce motion on." : "Reduce motion off." })
+                LinkRow("Reduce motion", value: Self.motion(settings.motion)) { choosingMotion = true }
             }
         }
     }
@@ -129,7 +153,7 @@ struct DataSettingsScreen: View {
             }
             RowGroup {
                 if journal.backups != nil {
-                    LinkRow("Save a backup") { navigator.start(.backup) }
+                    LinkRow("Save a backup", value: journal.backupSavedAt.map { "Last saved \(journal.dayWords(journal.days.day(containing: $0)))" }) { navigator.start(.backup) }
                     LinkRow("Restore from a backup") { navigator.start(.restore) }
                 }
                 LinkRow("Export my data") { navigator.start(.export) }
@@ -231,13 +255,14 @@ extension View {
     /// of the system's. A theme with one brightness sets the system controls to it.
     func themed(following settings: SettingsModel?) -> some View {
         let theme = settings?.theme ?? .paper
-        let reduce = settings?.isOn(.reduceMotion) ?? false
+        let motion = settings?.motion ?? .system
         let only = theme.brightnesses.count == 1 ? theme.brightnesses.first : nil
         return
             self
             .transformEnvironment(\.look) { look in
-                if reduce && !look.reduceMotion {
-                    look = Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: true)
+                let reduced = motion.reduces(look.reduceMotion)
+                if reduced != look.reduceMotion {
+                    look = Look(theme: look.theme, brightness: look.brightness, faces: look.faces, reduceMotion: reduced)
                 }
             }
             .themed(theme)

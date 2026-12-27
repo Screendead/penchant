@@ -30,6 +30,37 @@ enum MoodRules {
     static func unknown(_ ids: [String?], ctx: ActionContext) -> Bool {
         ids.compactMap { $0 }.contains { !ctx.knownMoodID($0) }
     }
+
+    /// What a mood was about is a fixed tag or a habit, never a word of the wheel's.
+    static func unknownAbout(_ tags: [String]?) -> Bool {
+        (tags ?? []).contains { !MoodAbout.fixed.contains($0) && !$0.hasPrefix(MoodAbout.habitPrefix) }
+    }
+}
+
+/// What a mood can be about, as stored: one of six things, or `habit:<its id>`.
+public enum MoodAbout {
+    public static let fixed = ["work", "people", "body", "food", "sleep", "training"]
+    static let habitPrefix = "habit:"
+    public static func habit(_ id: String) -> String { habitPrefix + id }
+    public static func habitID(_ tag: String) -> String? { tag.hasPrefix(habitPrefix) ? String(tag.dropFirst(habitPrefix.count)) : nil }
+}
+
+/// What asked for a mood: a random check-in or a habit log, when, and the chance it was asked then. Moods asked for at
+/// random are the fair sample patterns rest on.
+public struct MoodPrompted: Codable, Sendable, Equatable {
+    /// A `MoodPromptKind` name.
+    public var kind: String
+    public var at: Date
+    public var odds: Double
+    public init(kind: MoodPromptKind, at: Date, odds: Double) {
+        self.kind = kind.rawValue
+        self.at = at
+        self.odds = odds
+    }
+
+    static let schema = Schema.object(
+        properties: [("kind", .string(values: MoodPromptKind.allCases.map(\.rawValue))), ("at", RecordRules.at), ("odds", .number(exclusiveMinimum: 0, maximum: 1))],
+        required: ["kind", "at", "odds"])
 }
 
 /// The second feeling of a mixed log ("+ Mixed"), stored as the second item of `feelings`.
@@ -64,12 +95,14 @@ public enum MoodNew: Action {
         public var at: Date?
         /// A second feeling; needs `family`.
         public var also: MoodAlso?
+        public var prompt: MoodPrompted?
 
         public init(
             family: String? = nil, word: String? = nil, strength: Int64? = nil, span: MoodSpan = .now,
             about: [String]? = nil, note: String? = nil, entryId: String? = nil, via: MoodVia = .wheel, at: Date? = nil,
-            also: MoodAlso? = nil
+            also: MoodAlso? = nil, prompt: MoodPrompted? = nil
         ) {
+            self.prompt = prompt
             self.family = family
             self.word = word
             self.strength = strength
@@ -92,13 +125,13 @@ public enum MoodNew: Action {
             ("span", .string(values: MoodSpan.allCases.map(\.rawValue))), ("about", MoodRules.about),
             ("note", MoodRules.note), ("entryId", RecordRules.id),
             ("via", .string(values: MoodVia.allCases.map(\.rawValue))), ("at", RecordRules.at),
-            ("also", MoodRules.also),
+            ("also", MoodRules.also), ("prompt", MoodPrompted.schema),
         ], required: [])
     public static let codes: [RefusalCode] = [.shape, .unknownWord, .future, .long]
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
         if i.family == nil && (i.word != nil || i.strength != nil || i.also != nil) { return [.shape] }
-        if MoodRules.unknown([i.family, i.word] + (i.also?.ids ?? []) + (i.about ?? []), ctx: ctx) {
+        if MoodRules.unknown([i.family, i.word] + (i.also?.ids ?? []), ctx: ctx) || MoodRules.unknownAbout(i.about) {
             return [.unknownWord]
         }
         if let at = i.at, at > ctx.now { return [.future] }
@@ -115,10 +148,18 @@ public enum MoodNew: Action {
             "kind": .string("log"), "feelings": .array([feeling, second].compactMap { $0 }), "cantSay": .bool(feeling == nil),
             "span": .string(i.span ?? MoodSpan.now.rawValue),
         ])
-        if i.span == MoodSpan.today.rawValue { c["day"] = .string(ctx.day(of: at).text) }
+        // An evening's "Today overall" written after midnight is about the day before, as a late use is.
+        if i.span == MoodSpan.today.rawValue {
+            c["day"] = .string(ctx.day(of: at).adding(days: ctx.calendar.component(.hour, from: at) < 5 ? -1 : 0).text)
+        }
         c["about"] = .array((i.about ?? []).map(JSONValue.string))
         c["via"] = .string(i.via ?? MoodVia.wheel.rawValue)
-        c["prompted"] = .bool(false)
+        c["prompted"] = .bool(i.prompt != nil)
+        if let p = i.prompt {
+            c["promptKind"] = .string(p.kind)
+            c["promptedAt"] = .int(RecordRules.ms(p.at))
+            c["odds"] = .double(p.odds)
+        }
         c["vocab"] = .int(ctx.moodVocabulary)
         if let entry = i.entryId { c["activity"] = .string(entry) }
         if let note = i.note, !note.isEmpty { c["note"] = .string(note) }
@@ -149,11 +190,14 @@ public enum MoodEdit: Action {
         public var note: Patch<String>
         /// Sets or clears the second feeling; setting one needs a first.
         public var also: Patch<MoodAlso>
+        /// "Can't say" in place of any feeling.
+        public var cantSay: Bool?
 
         public init(
             moodId: String, family: String? = nil, word: Patch<String> = .keep, strength: Patch<Int64> = .keep,
-            about: [String]? = nil, note: Patch<String> = .keep, also: Patch<MoodAlso> = .keep
+            about: [String]? = nil, note: Patch<String> = .keep, also: Patch<MoodAlso> = .keep, cantSay: Bool? = nil
         ) {
+            self.cantSay = cantSay
             self.moodId = moodId
             self.family = family
             self.word = word
@@ -163,7 +207,7 @@ public enum MoodEdit: Action {
             self.also = also
         }
 
-        enum CodingKeys: String, CodingKey { case moodId, family, word, strength, about, note, also }
+        enum CodingKeys: String, CodingKey { case moodId, family, word, strength, about, note, also, cantSay }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -174,6 +218,7 @@ public enum MoodEdit: Action {
             about = try c.decodeIfPresent([String].self, forKey: .about)
             note = try c.patch(.note)
             also = try c.patch(.also)
+            cantSay = try c.decodeIfPresent(Bool.self, forKey: .cantSay)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -185,6 +230,7 @@ public enum MoodEdit: Action {
             try c.encodeIfPresent(about, forKey: .about)
             try c.patch(note, .note)
             try c.patch(also, .also)
+            try c.encodeIfPresent(cantSay, forKey: .cantSay)
         }
     }
 
@@ -195,7 +241,7 @@ public enum MoodEdit: Action {
         properties: [
             ("moodId", RecordRules.id), ("family", MoodRules.vocabID), ("word", .nullable(MoodRules.vocabID)),
             ("strength", .nullable(MoodRules.strength)), ("about", MoodRules.about), ("note", .nullable(MoodRules.note)),
-            ("also", .nullable(MoodRules.also)),
+            ("also", .nullable(MoodRules.also)), ("cantSay", .boolean),
         ], required: ["moodId"])
     public static let codes: [RefusalCode] = [.shape, .gone, .locked, .unknownWord, .long]
 
@@ -204,8 +250,8 @@ public enum MoodEdit: Action {
         if !codes.isEmpty { return codes }
         guard case .log(let log)? = r?.mood?.content else { return [.gone] }
         if case .set = i.also, i.family == nil, log.cantSay || log.feelings.isEmpty { return [.shape] }
-        let ids = [i.family, i.word.value] + (i.also.value?.ids ?? []) + (i.about ?? [])
-        return MoodRules.unknown(ids, ctx: ctx) ? [.unknownWord] : []
+        let ids = [i.family, i.word.value] + (i.also.value?.ids ?? [])
+        return MoodRules.unknown(ids, ctx: ctx) || MoodRules.unknownAbout(i.about) ? [.unknownWord] : []
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
@@ -238,6 +284,11 @@ public enum MoodEdit: Action {
                 log.feelings = [feeling, second]
                 log.laterFeelings = []
             }
+        }
+        if i.cantSay == true {
+            log.cantSay = true
+            log.feelings = []
+            log.laterFeelings = []
         }
         if let about = i.about { log.about = about }
         log.note = i.note.applied(to: log.note)
@@ -281,6 +332,44 @@ public enum MoodDelete: Action {
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         "Deleted that mood."
     }
+
+    public static func words(_ code: RefusalCode) -> String? { MoodRules.words(code) }
+}
+
+/// `mood.missed`: a prompt that was asked and not answered, under the id its mood would have had. Patterns count it;
+/// nothing shows it as a mood.
+public enum MoodMissed: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        public var id: String
+        public var prompt: MoodPrompted
+        public init(id: String, prompt: MoodPrompted) {
+            self.id = id
+            self.prompt = prompt
+        }
+    }
+
+    public static let id = ActionID("mood.missed")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("launch")]
+    public static let schema = Schema.object(properties: [("id", RecordRules.id), ("prompt", MoodPrompted.schema)], required: ["id", "prompt"])
+    public static let codes: [RefusalCode] = [.shape]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] { [] }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        let ref = RecordRef(.moods, i.id)
+        guard try await journal.record(.moods, id: i.id) == nil else { return Change(writes: [], refs: [], undo: nil) }
+        let content = JSONObject([
+            "kind": .string("unanswered"), "promptKind": .string(i.prompt.kind), "promptedAt": .int(RecordRules.ms(i.prompt.at)),
+            "odds": .double(i.prompt.odds), "zone": .string(ctx.timeZone.identifier),
+        ])
+        let write = try Writes.createRecord(.moods, id: i.id, ownerID: ctx.person, createdAt: i.prompt.at, content: content, sealer: sealer)
+        return Change(writes: [write], refs: [ref], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "No mood given." }
 
     public static func words(_ code: RefusalCode) -> String? { MoodRules.words(code) }
 }

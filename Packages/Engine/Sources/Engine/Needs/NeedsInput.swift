@@ -166,8 +166,11 @@ public struct WeighInFacts: Hashable, Sendable {
     public let weekdayIndex: Int
     public let lastWeight: Double?
     public let weighedToday: Bool
+    /// When it is asked for, in minutes past midnight.
+    public let minute: Int
 
-    public init(weekdayIndex: Int, lastWeight: Double?, weighedToday: Bool) {
+    public init(weekdayIndex: Int, lastWeight: Double?, weighedToday: Bool, minute: Int = 0) {
+        self.minute = minute
         self.weekdayIndex = weekdayIndex
         self.lastWeight = lastWeight
         self.weighedToday = weighedToday

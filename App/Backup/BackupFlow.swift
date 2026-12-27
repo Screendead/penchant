@@ -110,7 +110,9 @@ struct BackupMaker: View {
                 defaultFilename: draft.fileName
             ) { result in
                 switch result {
-                case .success: self.step = .saved
+                case .success:
+                    journal.backupSaved()
+                    self.step = .saved
                 case .failure: saveFailed = true
                 }
             }

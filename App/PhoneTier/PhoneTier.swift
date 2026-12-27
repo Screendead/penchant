@@ -470,6 +470,7 @@ enum SettingWords {
         case .morningChecks: "Morning-after question"
         case .stillThereReminders: "“Still there?”"
         case .weighInDay: "Weigh-in"
+        case .weighInTime: "Weigh-in time"
         case .crashReports: "Crash reports"
         }
     }
@@ -484,6 +485,9 @@ enum SettingWords {
             return String(format: "%02d:%02d", n / 60, n % 60)
         case .name(let s):
             switch s {
+            case MotionChoice.system.rawValue where key == .reduceMotion: return "as the iPhone does"
+            case MotionChoice.reduce.rawValue where key == .reduceMotion: return "on"
+            case MotionChoice.full.rawValue where key == .reduceMotion: return "never"
             case CheckInPace.off.rawValue, MoodPromptPace.never.rawValue: return "off"
             case CheckInPace.once.rawValue: return "once a day"
             case CheckInPace.twice.rawValue: return "twice a day"

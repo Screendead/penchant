@@ -114,7 +114,10 @@ struct EntryIndex {
         }
 
         urges = Derived { (j.records[.urges] ?? []).compactMap(\.urge) }
-        moods = Derived { (j.records[.moods] ?? []).compactMap(\.mood) }
+        // A prompt nobody answered is kept as one for the patterns, and is no mood.
+        moods = Derived {
+            (j.records[.moods] ?? []).compactMap(\.mood).filter { if case .miss? = $0.content { false } else { true } }
+        }
         weighIns = Derived {
             let from = j.days.start(of: j.windowStart)
             let rows = j.weighInsBeforeWindow.filter { $0.createdAt.date < from } + (j.records[.weighIns] ?? [])
