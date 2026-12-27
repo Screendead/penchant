@@ -238,7 +238,7 @@ struct PlannedSessionFlow: View {
         let person = journal.sessionPerson
         let limit = person.hrMax.flatMap { Bounds.stopBpm(plan, hrMax: $0, pregnant: person.pregnant, hrMeds: person.hrMeds) }
         return VStack(alignment: .leading, spacing: Space.l) {
-            StepStrip(plan: plan)
+            SessionStrip(plan: plan)
             if let why = plan.why { Text(why).type(TypeScale.bodyL) }
             SessionGlance(plan: plan, person: person, whole: true)
             if stop, let limit { Text("Above \(limit) bpm the session pauses and your coach checks in.").type(TypeScale.body, .muted) }

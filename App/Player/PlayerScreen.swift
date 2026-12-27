@@ -108,7 +108,7 @@ private struct ReadyPage: View {
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
                 ExerciseFigure(figure: Fig.id(for: session.plan)).frame(maxWidth: .infinity).frame(height: 180)
-                StepStrip(plan: session.plan)
+                SessionStrip(plan: session.plan)
                 if let why = session.plan.why?.trimmingCharacters(in: .whitespacesAndNewlines), !why.isEmpty {
                     Text(why).type(TypeScale.bodyL)
                 }

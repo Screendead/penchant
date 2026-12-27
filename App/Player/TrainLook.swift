@@ -99,6 +99,49 @@ extension StepStrip {
     }
 }
 
+/// A session's strip with what each colour is, and how much it holds: "6 exercises, 16 sets".
+struct SessionStrip: View {
+    let plan: SessionPlan
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let steps = PlayerSteps.of(plan), sets = steps.count { $0.set != nil && $0.kind != .rest && ($0.side ?? 1) == 1 }
+        let phases = StepPhase.allCases.filter { p in steps.contains { $0.phase == p } }
+        VStack(alignment: .leading, spacing: Space.xs) {
+            if sets > 0 {
+                let exercises = Set(steps.filter { $0.set != nil }.map { $0.block.variant ?? $0.block.name }).count
+                Text("\(exercises) \(exercises == 1 ? "exercise" : "exercises"), \(sets) \(sets == 1 ? "set" : "sets")").type(TypeScale.label)
+            }
+            StepStrip(plan: plan)
+            if phases.count > 1 {
+                WordFlow(spacing: Space.m) { ForEach(phases, id: \.self) { PhaseKey(phase: $0, minutes: minutes($0, steps)) } }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The ends of a session say how long they are; the work is the rest.
+    private func minutes(_ phase: StepPhase, _ steps: [PlayerStep]) -> Int? {
+        guard phase == .warmUp || phase == .coolDown else { return nil }
+        let m = Int((steps.filter { $0.phase == phase }.reduce(0) { $0 + $1.length } / 60).rounded())
+        return m < 1 ? nil : m
+    }
+}
+
+/// What a colour of the strip or the heart-rate chart is.
+struct PhaseKey: View {
+    let phase: StepPhase
+    var minutes: Int? = nil
+    @Environment(\.look) private var look
+
+    var body: some View {
+        HStack(spacing: Space.xxs) {
+            look.dot.fill(look.hue(phase).fill.color).frame(width: 10, height: 10)
+            Text((phase == .rest ? "Rest" : phase.word) + (minutes.map { " \($0)" } ?? "")).type(TypeScale.bodyS, .muted)
+        }
+    }
+}
+
 /// One stretch of a heart-rate chart: the part of the session, with the range asked of it.
 struct HeartSpan: Equatable {
     var from: Double

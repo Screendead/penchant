@@ -41,17 +41,6 @@ struct SessionHeartGraph: View {
         }
     }
 
-    private struct PhaseKey: View {
-        let phase: StepPhase
-        @Environment(\.look) private var look
-        var body: some View {
-            HStack(spacing: Space.xxs) {
-                look.dot.fill(look.hue(phase).fill.color).frame(width: 10, height: 10)
-                Text(phase == .rest ? "Rest" : phase.word).type(TypeScale.bodyS, .muted)
-            }
-        }
-    }
-
     private var plan: SessionPlan? { log.served.map(planFromSnapshot) }
 
     private var stop: Double? {
