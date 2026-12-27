@@ -8,11 +8,13 @@ import 'package:tracker/data/dial_layout.dart';
 import 'package:tracker/design/page_transitions.dart';
 import 'package:tracker/design/skin_art/neon/neon_backdrop.dart';
 import 'package:tracker/design/skin_art/neon/neon_controls.dart';
+import 'package:tracker/design/skin_art/neon/neon_figure.dart';
 import 'package:tracker/design/skin_art/neon/neon_occasions.dart';
 import 'package:tracker/design/skin_art/neon/neon_palette.dart';
 import 'package:tracker/design/skin_art/neon/neon_press.dart';
 import 'package:tracker/design/skin_art/neon/neon_transitions.dart';
 import 'package:tracker/design/skin_art/neon/neon_tube.dart';
+import 'package:tracker/design/skins/figure_marks.dart';
 import 'package:tracker/design/skins/skin.dart';
 import 'package:tracker/design/tokens.dart';
 
@@ -57,6 +59,12 @@ class NeonSkin extends Skin {
 
   @override
   bool skins(SkinPart part) => _parts.contains(part);
+
+  @override
+  bool paintFigure(Canvas canvas, Size size, List<FigureMark> marks) {
+    paintNeonFigure(canvas, marks);
+    return true;
+  }
 
   // A Material button is clipped to its box, so its tube's halo is drawn
   // tight enough to fade out inside this room.
