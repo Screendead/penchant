@@ -125,8 +125,6 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
         case consent
         /// A gate or a failure with its own words and way forward.
         case gate(GateNotice)
-        /// The router's "Did you mean": each option sends the message again as that ability, uncharged.
-        case clarify(question: String, options: [Ability], messageID: String)
         /// The Trends chart of a spec, drawn from the engine's figures. No tap target until Trends exists.
         case chart(ChartSpec)
         /// Rows from a query the phone ran.
@@ -393,7 +391,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             left.blocks.removeAll { block in
                 switch block.kind {
                 case .consent: over || given
-                case .gate, .clarify, .review: over
+                case .gate, .review: over
                 default: false
                 }
             }
@@ -406,7 +404,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     // MARK: Claude
 
     /// Sends a person's message to Claude: the gates, then one turn. `ability` set skips the router ("Ask Claude
-    /// instead", a clarify option, "Not what I meant"). `fallback`: what the phone shows when Claude cannot be asked.
+    /// instead", "Not what I meant"). `fallback`: what the phone shows when Claude cannot be asked.
     /// One at a time: a message sent while another is being answered goes when that one is done.
     func askClaude(
         _ messageID: String, ability: Ability? = nil, trigger: Trigger = .message, hint: ParseHint? = nil,
@@ -534,9 +532,6 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
             let message = append(
                 .coach, blocks, answeredBy: .claude(outcome.ability), read: outcome.read, answers: messageID)
             if let landed = messages.first(where: { $0.id == message }) { replyLanded?(landed) }
-        case .clarify:
-            let clarify = outcome.clarify ?? Clarify(question: "", options: [])
-            reply([CoachBlock(.clarify(question: clarify.question, options: clarify.options, messageID: messageID))], to: messageID)
         case .offline:
             wait(messageID)
             if !fallback.isEmpty { reply(fallback, to: messageID) }

@@ -104,13 +104,13 @@ public struct WordsParser: Sendable {
     public var massUnit: MassUnits
 
     public init(
-        habits: [WordsHabit], model: DayModel, reachDays: Int = EntryLimits.dart.catchUpReach,
+        habits: [WordsHabit], model: DayModel, reachDays: Int = 14,
         moodWords: [String: MoodWord] = [:], massUnit: MassUnits = .kilograms,
         farAboveUsual: @escaping @Sendable (String, Double) -> Bool = { _, _ in false }
     ) {
         self.moodWords = Dictionary(moodWords.map { (Self.tokens($0.key).map(\.word).joined(separator: " "), $0.value) }) { a, _ in a }
         self.massUnit = massUnit
-        self.habits = habits.filter { !$0.archived && !$0.locked && !DartString.trim($0.name).isEmpty }
+        self.habits = habits.filter { !$0.archived && !$0.locked && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         self.model = model
         self.reachDays = reachDays
         self.farAboveUsual = farAboveUsual
@@ -368,7 +368,7 @@ public struct WordsParser: Sendable {
     /// two readings on an earlier day.
     func resolve(_ time: Time?, day: DayKey, today: DayKey, now: Date) -> Resolved? {
         let cal = model.timeZoneCalendar
-        func on(_ h: Int, _ m: Int) -> Date? { EntryChecks.local(day, h, m, calendar: cal) }
+        func on(_ h: Int, _ m: Int) -> Date? { LocalTime.at(day, h, m, calendar: cal) }
         let minute = cal.date(from: cal.dateComponents([.year, .month, .day, .hour, .minute], from: now))!
         func checked(_ d: Date?) -> Resolved? { d.map { $0 > minute ? .future : .at($0) } }
         guard let time else { return day == today ? .at(now) : checked(on(12, 0)) }

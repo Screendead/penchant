@@ -51,7 +51,7 @@ import XCTest
     private func isReceipt(_ kind: CoachBlock.Kind) -> Bool { if case .receipt(_, .some, false) = kind { true } else { false } }
     private func isCard(_ kind: CoachBlock.Kind) -> Bool {
         switch kind {
-        case .review, .gate, .consent, .clarify: true
+        case .review, .gate, .consent: true
         default: false
         }
     }

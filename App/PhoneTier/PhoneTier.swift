@@ -33,6 +33,9 @@ import Store
                 let had = journal.habit(read[0].input.habitId).map { journal.amountWords(journal.count(of: $0.id, on: read[0].day), of: $0) }
                 return PhoneReply([CoachBlock(.text("\(had ?? "That") already logged."))])
             }
+            // A day's total so far is far above one entry's usual; what it adds may not be.
+            let far = journal.farAboveUsual
+            let confirm = lines == read || lines.contains { far($0.input.habitId, $0.input.quantity) } ? confirm : confirm.subtracting([.unusualAmount])
             let alone: @MainActor @Sendable () async -> [CoachBlock] = {
                 guard confirm.isEmpty else {
                     return [CoachBlock(.review(heard: text, items: Self.items(lines, result, hint: nil, journal: journal)))] + wheels

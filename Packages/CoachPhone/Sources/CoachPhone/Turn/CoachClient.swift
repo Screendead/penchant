@@ -97,7 +97,6 @@ public struct TurnOutcome: Sendable, Equatable {
     public var reason: Reason
     public var reply: Reply?
     public var ability: Ability?
-    public var clarify: Clarify?
     public var read: ReadLine
     public var band: AllowanceBand
     /// A failed letter's withheld passages (`TurnDone.withheld`), whatever the reason.
@@ -168,7 +167,7 @@ public actor CoachClient {
                 .finished(
                     TurnOutcome(
                         reason: reason, reply: reason == .ok ? done?.reply : nil, ability: done?.ability ?? ability,
-                        clarify: done?.clarify, read: read, band: band, withheld: done?.withheld)))
+                        read: read, band: band, withheld: done?.withheld)))
             continuation.finish()
         }
 

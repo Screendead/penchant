@@ -39,7 +39,7 @@ enum WorkingWords {
     /// Words for every reason a turn can end on. `.other` is only for the truly unknown.
     static func failure(_ reason: Reason) -> String {
         switch reason {
-        case .ok, .clarify, .stopped: ""
+        case .ok, .stopped: ""
         case .unverified, .guest: "Claude needs a verified account."
         case .noConsent: "Your coach can't read your journal yet."
         case .areaMissing: "That needs something you haven't allowed."

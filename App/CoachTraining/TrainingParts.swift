@@ -75,10 +75,10 @@ import Store
         let table = upcoming(profile: profile, logs: logs, now: journal.clock(), count: planAheadDays + 1, days: journal.days)
         let train = trainState(profile: profile, logs: logs, now: journal.clock(), days: journal.days)
 
-        var days: [WireValue] = []
+        var days: [WireValue] = [], told: [(ref: String, spec: WireValue)] = []
         for i in 0...planAheadDays {
             let day = today.adding(days: i)
-            let sessions = served(day, state: state, table: table).prefix(sessionsPerDay)
+            let sessions = served(day, state: state, table: table).prefix(sessionsPerDay).map { once($0, "ref", &told) }
             days.append(
                 .object([
                     "date": .string(day.text), "weekday": .string(weekdayName(day, journal: journal)),
@@ -128,6 +128,18 @@ import Store
         }
         let planned = days.reduce(0) { n, d in n + (d["sessions"]?.arrayCount ?? 0) }
         return AttachedPart(.training, .object(o), count: planned == 1 ? "1 planned session" : "\(planned) planned sessions")
+    }
+
+    /// A session whose steps are those of one already told names that one in `sameAs` instead of saying them again.
+    static func once(_ session: WireValue, _ id: String, _ told: inout [(ref: String, spec: WireValue)]) -> WireValue {
+        guard case .object(var o) = session, let spec = o["spec"], let own = o[id]?.string else { return session }
+        guard let same = told.first(where: { $0.spec == spec }) else {
+            told.append((own, spec))
+            return session
+        }
+        o["spec"] = nil
+        o["sameAs"] = .string(same.ref)
+        return .object(o)
     }
 
     /// The loads a plan may set, by how the weight is held; a kind the person never set up takes any load.
@@ -185,6 +197,7 @@ import Store
         let shown = journal.sessionLogs.filter { $0.plannedFor >= from && $0.sessionKey != "snack" }
             .sorted { $0.plannedFor > $1.plannedFor }.prefix(maxLogs)
         guard !shown.isEmpty else { return nil }
+        var told: [(ref: String, spec: WireValue)] = []
         let rows: [WireValue] = shown.map { l in
             var o: [String: WireValue] = [
                 "id": .string(l.id), "day": .string(l.plannedFor), "title": .string(cut(l.served?.spec.title ?? "Session", 60)),
@@ -204,16 +217,34 @@ import Store
             if !l.results.isEmpty {
                 o["results"] = .array(l.results.prefix(maxSetResults).map { WireValue(.object($0.json)) })
             }
-            if let f = l.feedback, !f.isEmpty { o["feedback"] = WireValue(.object(f.stored)) }
+            if let f = l.feedback, !f.isEmpty { o["feedback"] = said(f, of: l.served?.spec) }
             if !l.breaches.isEmpty {
                 o["breaches"] = .array(
                     l.breaches.prefix(maxLogBreaches).map { b in
                         WireValue(.object(b.json(withValue: !b.kind.isHeart)))
                     })
             }
-            return .object(o)
+            return once(.object(o), "id", &told)
         }
         return AttachedPart(.training, .array(rows), count: rows.count == 1 ? "1 session" : "\(rows.count) sessions")
+    }
+
+    /// What they said of a session, in words: each exercise by its name (`SessionFeedback.toRequest`).
+    static func said(_ f: SessionFeedback, of spec: SessionSpec?) -> WireValue {
+        var o: [String: WireValue] = [:]
+        if let enjoy = f.enjoy { o["enjoyedOf5"] = .number(Double(enjoy)) }
+        if let load = f.load { o["load"] = .string(load.rawValue) }
+        if !f.steps.isEmpty {
+            o["exercises"] = .array(f.steps.map { s in
+                var row: [String: WireValue] = ["step": .number(Double(s.step)), "felt": .string(s.feel.rawValue)]
+                if let steps = spec?.steps, steps.indices.contains(s.step) { row["name"] = .string(StepWords.name(steps[s.step])) }
+                return .object(row)
+            })
+        }
+        if !f.pain.isEmpty { o["painIn"] = .array(f.pain.map { .string($0.rawValue) }) }
+        if !f.blockers.isEmpty { o["gotInTheWay"] = .array(f.blockers.map { .string($0.rawValue) }) }
+        if let next = f.next { o["nextTimeWants"] = .string(next.rawValue) }
+        return .object(o)
     }
 
     // MARK: ledger, intake, medals

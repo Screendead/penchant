@@ -266,8 +266,6 @@ public struct AllowanceBand: Codable, Equatable, Sendable {
 /// Why a turn ended. Every case has words in the app; a known reason never shows the generic failure.
 public enum Reason: String, Codable, CaseIterable, Sendable {
     case ok
-    /// The router was unsure; `clarify` holds the question. Not charged.
-    case clarify
     case stopped
     case unverified, guest, noConsent, areaMissing
     case offline, timeout, busy, full, noKey
@@ -276,16 +274,6 @@ public enum Reason: String, Codable, CaseIterable, Sendable {
     case refusal, notAboutJournalOrApp, unsafe, unclear
     case needsUpdate, invalid, apiError, appCheck
     case other
-}
-
-public struct Clarify: Codable, Equatable, Sendable {
-    public var question: String
-    public var options: [Ability]
-
-    public init(question: String, options: [Ability]) {
-        self.question = question
-        self.options = options
-    }
 }
 
 /// One block as the server sends it: `type`, `id`, `alt`, and the type's own fields.
@@ -365,19 +353,17 @@ public struct TurnDone: Codable, Equatable, Sendable {
     public var reply: Reply?
     /// The specialist that answered.
     public var ability: Ability?
-    public var clarify: Clarify?
     public var left: AllowanceBand
     /// A letter that failed its checks: each withheld passage's kind and check code, never its text.
     public var withheld: WireValue?
 
     public init(
-        reason: Reason = .ok, reply: Reply? = nil, ability: Ability? = nil, clarify: Clarify? = nil,
+        reason: Reason = .ok, reply: Reply? = nil, ability: Ability? = nil,
         left: AllowanceBand = .plenty, withheld: WireValue? = nil
     ) {
         self.reason = reason
         self.reply = reply
         self.ability = ability
-        self.clarify = clarify
         self.left = left
         self.withheld = withheld
     }

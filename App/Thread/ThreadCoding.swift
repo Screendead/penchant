@@ -133,11 +133,6 @@ enum ThreadCoding {
         case .gate(let g):
             (type, alt) = ("notice", "Claude didn't answer this one.")
             f["gate"] = gate(g)
-        case .clarify(let question, let options, let messageID):
-            (type, alt) = ("clarify", question)
-            f["question"] = .string(question)
-            f["options"] = .array(options.map { .string($0.rawValue) })
-            f["messageId"] = .string(messageID)
         case .chart(let spec):
             (type, alt) = ("chart", "A chart.")
             if let v = value(spec) { f["spec"] = v }
@@ -219,14 +214,6 @@ enum ThreadCoding {
             case "notice":
                 if let g = f["gate"] { gate(g).map { .gate($0) } } else { f["text"]?.string.map { .notice($0) } }
             case "consent": .consent
-            case "clarify":
-                f["question"]?.string.flatMap { q in
-                    f["messageId"]?.string.map {
-                        .clarify(
-                            question: q, options: (f["options"]?.array ?? []).compactMap { $0.string.flatMap(Ability.init) },
-                            messageID: $0)
-                    }
-                }
             case "chart": f["spec"].flatMap { decode(ChartSpec.self, $0) }.map { .chart($0) }
             case "table":
                 f["columns"]?.array.map { c in
