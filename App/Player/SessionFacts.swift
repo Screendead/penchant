@@ -59,8 +59,9 @@ struct SessionFacts {
         } ?? 0
         everySet = log.outcome == .done && planned > 0 && sets >= min(planned, SetLog.maxPerLog)
         endedAtLimit = log.breaches.contains { $0.verdict == .end || $0.kind == .hrStop }
-        let part = planned > 0 && sets > 0 ? Double(sets) / Double(planned)
-            : minutes.flatMap { m in plannedMinutes > 0 ? Double(m) / Double(plannedMinutes) : nil } ?? 0.5
+        let part = if planned > 0, sets > 0 { Double(sets) / Double(planned) } else if let m = minutes, plannedMinutes > 0 {
+            Double(m) / Double(plannedMinutes)
+        } else { 0.5 }
         share = early ? min(max(part, 0.08), 0.92) : 1
     }
 
