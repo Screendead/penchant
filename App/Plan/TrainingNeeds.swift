@@ -17,7 +17,8 @@ import Store
             SessionFact(id: $0.ref ?? $0.plan.key, title: $0.plan.title, minutes: $0.plan.minutes, day: today, at: $0.at)
         }
         for log in journal.sessionLogs where log.outcome != .skipped && !log.isSnack {
-            guard let ms = log.loggedAtMs, let day = DayKey(parsing: log.plannedFor) else { continue }
+            guard let ms = log.loggedAtMs else { continue }
+            let day = journal.doneOn(log)
             let doneAt = Date(timeIntervalSince1970: Double(ms) / 1000)
             guard now.timeIntervalSince(doneAt) < 48 * 3600 else { continue }
             out.append(
@@ -29,8 +30,7 @@ import Store
     }
 
     static func doneToday(_ journal: JournalModel) -> Bool {
-        let today = journal.today.text
-        return journal.sessionLogs.contains { $0.plannedFor == today && $0.outcome == .done && !$0.isSnack }
+        journal.sessionLogs.contains { journal.doneOn($0) == journal.today && $0.outcome == .done && !$0.isSnack }
     }
 
     static func next(_ journal: JournalModel) -> ScheduledMoment? {

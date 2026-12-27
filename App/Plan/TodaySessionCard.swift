@@ -13,9 +13,13 @@ enum TodaySession {
         if let next = journal.scheduled(count: 1).first, journal.days.day(containing: next.at) == journal.today {
             return .planned(next)
         }
-        let today = journal.today.text
-        return journal.sessionLogs.last { $0.plannedFor == today && $0.outcome != .skipped }.map(TodaySession.logged)
+        return journal.sessionLogs.last { journal.doneOn($0) == journal.today && $0.outcome != .skipped }.map(TodaySession.logged)
     }
+}
+
+extension JournalModel {
+    /// The day a session shows on: a make-up's log names the day it was owed, and it belongs to the day it was done.
+    func doneOn(_ log: SessionLog) -> DayKey { doneDay(log, days: days, today: today) }
 }
 
 /// Today's session as a tile: when, what, and Start or how long; a logged one says Done.

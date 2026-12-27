@@ -100,8 +100,8 @@ struct SessionHeartGraph: View {
     }
 
     static func due(_ journal: JournalModel) -> [SessionLog] {
-        let since = journal.today.adding(days: -2).text
-        return journal.sessionLogs.filter { $0.heart == nil && $0.outcome != .skipped && !$0.isSnack && $0.plannedFor >= since }
+        let since = journal.today.adding(days: -2)
+        return journal.sessionLogs.filter { $0.heart == nil && $0.outcome != .skipped && !$0.isSnack && journal.doneOn($0) >= since }
     }
 
     /// Also at each return to the app: Health has a workout a little after its session.
@@ -110,7 +110,8 @@ struct SessionHeartGraph: View {
         let now = journal.clock()
         for log in due(journal) where tried[log.id].map({ now.timeIntervalSince($0) > again }) ?? true {
             tried[log.id] = now
-            guard let plan = log.served.map(planFromSnapshot), let day = DayKey(parsing: log.plannedFor) else { continue }
+            guard let plan = log.served.map(planFromSnapshot) else { continue }
+            let day = journal.doneOn(log)
             let from = journal.days.start(of: day), to = journal.days.start(of: day.adding(days: 1))
             let found = await journal.healthWorkouts?(from).filter { $0.start < to } ?? []
             guard let span = match(found, log, planned: plan.minutes) else { continue }

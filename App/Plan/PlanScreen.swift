@@ -81,11 +81,13 @@ extension JournalModel {
         let shown = Set(days.filter { $0 >= began }.map(\.text))
         let when = { (day: DayKey) in day == self.today ? "Today" : self.dayWords(day) }
         var out: [PlanSession] = []
-        for log in sessionLogs where shown.contains(log.plannedFor) && log.outcome != .skipped {
+        for log in sessionLogs where log.outcome != .skipped {
+            let day = doneOn(log)
+            guard shown.contains(day.text) else { continue }
             out.append(
                 PlanSession(
-                    id: "log-\(log.id)", day: DayKey(parsing: log.plannedFor)!, title: sessionTitle(log),
-                    when: when(DayKey(parsing: log.plannedFor)!),
+                    id: "log-\(log.id)", day: day, title: sessionTitle(log),
+                    when: when(day),
                     detail: [log.outcome == .done ? "done" : "part done", minutesWords(countedMinutes(log))].joined(separator: ", "),
                     mark: .done, figure: log.served?.spec.groups.first?.steps.first.map { Fig.id(forMove: $0.variant) } ?? "generic",
                     opens: .log(log.id), plan: log.served.map(planFromSnapshot)))

@@ -127,10 +127,12 @@ final class BreachDecisionTests: XCTestCase {
         await ProgressRenders.seed(journal)
         for _ in 0..<40 where journal.owedFirst == nil { try await Task.sleep(for: .milliseconds(50)) }
         let ref = try XCTUnwrap(journal.owedFirst), owed = try XCTUnwrap(journal.closedSession(ref))
-        let id = await journal.logDone(owed.plan, day: journal.today, ref: nil, makesUp: ref, .done)
+        let id = await journal.logDone(owed.plan, day: owed.day, ref: nil, makesUp: ref, .done)
         XCTAssertNotNil(id)
         for _ in 0..<40 where journal.owedFirst == ref { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertNotEqual(journal.owedFirst, ref)
         XCTAssertEqual(journal.closedSession(ref)?.status, .madeUp)
+        XCTAssertTrue(journal.rimMarks(on: journal.today).contains { $0.id == "session-\(id ?? "")" }, "it shows on the day it was done")
+        XCTAssertFalse(journal.rimMarks(on: owed.day).contains { $0.id == "session-\(id ?? "")" })
     }
 }

@@ -70,7 +70,7 @@ struct TrainingHero: View {
                     .padding(.top, Space.xs)
                 }
             } else {
-                let done = journal.sessionLogs.last { $0.plannedFor == today.text && $0.outcome != .skipped }
+                let done = journal.sessionLogs.last { journal.doneOn($0) == today && $0.outcome != .skipped }
                 figure("hammock")
                 SectionHeading("Today").padding(.top, Space.l)
                 title(done.map { "\(journal.sessionTitle($0))\($0.outcome == .partial ? ", part" : "") done" } ?? "Rest day")
@@ -161,7 +161,7 @@ extension JournalModel {
         let status = ledgerStatus
         return (0..<7).map { i in
             let day = monday.adding(days: i)
-            let logs = sessionLogs.filter { $0.plannedFor == day.text && $0.outcome != .skipped }
+            let logs = sessionLogs.filter { doneOn($0) == day && $0.outcome != .skipped }
             let planned = scheduled.filter { days.day(containing: $0.at) == day }
             let missed = status.filter { $0.key.day == day.text && [.owed, .missed, .writtenOff].contains($0.value) }
             let mark: StripDay.Mark
