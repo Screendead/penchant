@@ -54,7 +54,7 @@ struct StepPage: View {
             .padding(.horizontal, Space.gutter)
             .padding(.bottom, Space.xs)
         }
-        .ground()
+        .ground(under: .words)
         .task { await LastTimeRun.shared.load(run, journal) }
     }
 

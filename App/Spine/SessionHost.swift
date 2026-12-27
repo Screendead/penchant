@@ -215,7 +215,7 @@ enum SessionClose: Equatable, Sendable {
     /// iOS's own questions, about Health and about the alerts a locked phone needs at each step, with the session's
     /// clock held while they are over the player.
     private func askFirst(_ run: SessionRun) async {
-        let health = await workouts.willAsk(), alerts = await runtime.notifier.permission() == .notAsked
+        let (health, alerts) = await unasked()
         guard health || alerts, self.run?.id == run.id else { return }
         let holds = self.run?.paused == false
         if holds { apply(.pause) }
@@ -223,6 +223,32 @@ enum SessionClose: Equatable, Sendable {
         if alerts { _ = await runtime.notifier.ask() }
         if holds, self.run?.id == run.id, self.run?.paused == true { apply(.resume) }
     }
+
+    /// Whether iOS has yet to ask about Health, and about alerts. A system service that never answers must not keep the
+    /// workout from being recorded, so each has `answerWait`.
+    private func unasked() async -> (health: Bool, alerts: Bool) {
+        let found = Unasked(), gate = WaitGate()
+        let asked = Task {
+            found.health = await workouts.willAsk()
+            found.alerts = await runtime.notifier.permission() == .notAsked
+            gate.open()
+        }
+        let late = Task {
+            try? await Task.sleep(for: answerWait)
+            gate.open()
+        }
+        await gate.wait()
+        asked.cancel()
+        late.cancel()
+        return (found.health, found.alerts)
+    }
+
+    private final class Unasked {
+        var health = false
+        var alerts = false
+    }
+
+    @ObservationIgnored var answerWait = Duration.seconds(3)
 
     /// Who made a change: the workout's own words are not sent back to it.
     private enum Source { case phone, wrist, workout }

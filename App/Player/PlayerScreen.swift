@@ -43,6 +43,7 @@ struct PlayerScreen: View {
                 (host.run?.worthSaving(at: journal.clock()) == true ? [AskAnswer("Save it") { finish(save: true) }] : [])
                     + [AskAnswer("Discard it", danger: true) { finish(save: false) }])
             .modifier(StaysAwake(on: host.run?.finished == false))
+            .environment(\.bareWords, true)
     }
 
     @ViewBuilder private var content: some View {

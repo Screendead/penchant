@@ -33,7 +33,7 @@ import Store
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }
-        let gate = Once()
+        let gate = WaitGate()
         Task { @MainActor in
             await work.value
             gate.open()
@@ -108,7 +108,8 @@ import Store
 }
 
 /// Opens once, for the first of two racing tasks.
-@MainActor private final class Once {
+/// Opened once, whichever of those it was given to comes first; `wait` returns then.
+@MainActor final class WaitGate {
     private var opened = false
     private var waiting: CheckedContinuation<Void, Never>?
 

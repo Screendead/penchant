@@ -279,7 +279,7 @@ struct AwardMoment: View {
                 PaperBurst(t: t, count: 30, origin: UnitPoint(x: 0.5, y: 0.36))
             }
         }
-        .ground()
+        .ground(under: .words)
         .onAppear { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
         .accessibilityAddTraits(.isModal)
     }

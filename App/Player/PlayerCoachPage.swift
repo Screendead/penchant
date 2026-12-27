@@ -57,7 +57,7 @@ struct PlayerCoachPage: View {
             }
             .padding(.vertical, Space.s)
         }
-        .ground()
+        .ground(under: .words)
         .onAppear { opened = opened ?? journal.clock() }
         .onChange(of: conversation.unseenReply) { conversation.unseenReply = false }
     }

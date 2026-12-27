@@ -39,7 +39,7 @@ struct BreachPanel: View {
         .padding(.horizontal, Space.gutter)
         .padding(.bottom, Space.m)
         .background { ground.ignoresSafeArea() }
-        .ground()
+        .ground(under: .words)
     }
 
     private var hue: TrainHue {

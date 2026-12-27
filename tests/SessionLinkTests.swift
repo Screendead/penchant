@@ -69,7 +69,14 @@ private final class PhoneStandIn: WorkoutRunning, @unchecked Sendable {
     var running: Bool { lock.withLock { sink != nil } }
     var ended: [Bool] { lock.withLock { ends } }
 
-    func willAsk() async -> Bool { lock.withLock { question } }
+    /// Health never says whether it has to ask.
+    private var mute = false
+    func silence() { lock.withLock { mute = true } }
+
+    func willAsk() async -> Bool {
+        while lock.withLock({ mute }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+        return lock.withLock { question }
+    }
     func connect() async -> Bool {
         while await willAsk() { try? await Task.sleep(for: .milliseconds(10)) }
         return true
@@ -492,6 +499,16 @@ private final class HandClock: @unchecked Sendable {
         XCTAssertTrue(wrist.told(.begin).isEmpty, "the Watch is asked only after it")
         phone.ask(false)
         try await until("the Watch records and the clock goes on") { host.recorder == .watch && host.run?.paused == false }
+        await host.end(save: false)
+    }
+
+    func testASystemServiceThatNeverAnswersDoesNotStopTheRecording() async throws {
+        let wrist = WristStandIn()
+        let (host, _) = await host(wrist)
+        host.answerWait = .milliseconds(50)
+        phone.silence()
+        try host.start(plan(), ref: nil, from: .phone)
+        try await until("the Watch records all the same") { host.recorder == .watch }
         await host.end(save: false)
     }
 

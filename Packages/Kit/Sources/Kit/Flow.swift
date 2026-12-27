@@ -104,11 +104,12 @@ public struct FlowPage<Content: View>: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
-        .ground(under: centered ? .words : .cards)
+        .ground(under: centered || bareWords ? .words : .cards)
         .edgeBack(back)
     }
 
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.bareWords) private var bareWords
 
     /// At the accessibility sizes a pinned foot would take much of the window, so it scrolls with the page.
     private var footScrolls: Bool { size.isAccessibilitySize }
@@ -231,4 +232,9 @@ struct EdgeBack: ViewModifier {
 extension View {
     /// Lets a drag in from the leading edge call `back`; nil adds nothing.
     public func edgeBack(_ back: (() -> Void)?) -> some View { modifier(EdgeBack(back: back)) }
+}
+
+extension EnvironmentValues {
+    /// Its flow pages set words straight on the ground, down to the foot, and so need it dark enough to read them on.
+    @Entry public var bareWords = false
 }
