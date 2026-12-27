@@ -80,7 +80,7 @@ struct TrainingHero: View {
                 if owed != nil || next != nil {
                     RowCard {
                         if let owed {
-                            QuietRow("Make up \(owed.session.plan.title), owed from \(journal.dayWords(owed.session.day))") {
+                            QuietRow("Make up \(owed.session.plan.title) from \(journal.dayWords(owed.session.day))") {
                                 navigator.start(.plannedSession(ref: owed.ref))
                             }
                         }
@@ -112,6 +112,7 @@ struct TrainingHero: View {
                 words().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 if s.ref != nil { Chevron() }
             }
+            .padding(.vertical, Space.s)
             .frame(minHeight: Sizes.hitTarget)
             .contentShape(Rectangle())
         }
@@ -330,10 +331,11 @@ struct QuietRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Text(title).type(TypeScale.bodyL)
+                Text(title).type(TypeScale.bodyL).multilineTextAlignment(.leading)
                 Spacer(minLength: Space.s)
                 Chevron()
             }
+            .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
