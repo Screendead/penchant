@@ -49,7 +49,8 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   - A thing is done when it has been used in a running app beside the old one, on the same journal. Code nothing calls is
     not done, however well tested.
   - A difference is a fault unless Jack has said he wants it. His own calls stand: Today first, the coach's field at the foot,
-    Log as a full page, one question a page, three themes, the approved cuts. The workout figures and the question pages are what
+    Log as a full page, one question a page, three themes, the approved cuts but for a habit's usual food or drink, which comes
+    back ("keep the habit's usual drink", 2026-12-27): one tap logs its calories and caffeine too. The workout figures and the question pages are what
     he likes best in the new app: keep them.
 - **Under way**, on branch `like-the-old-app` and one branch an area cut from it (`parity-coach`, `parity-look`,
   `parity-training`, `parity-today`; food, looking back and the rest of Settings follow). The cloud lead leaves all of it alone.

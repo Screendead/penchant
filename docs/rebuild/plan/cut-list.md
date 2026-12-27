@@ -1,5 +1,8 @@
 # The cut list
 
+**Taken back since:** a habit's usual food or drink, logged with each tap (Jack, 2026-12-27: "keep the habit's usual drink");
+habit entries written to Health, deleting an account in the app, and photos the coach can look back at (2026-12-25).
+
 **Approved by Jack with two changes (2026-12-18):** the label reader and nutrition goals stay. This page answers `build-order.md`'s collected question 25: which kept features
 make the first Swift build. It ranks every kept row of the feature map by evidence, draws a line, and says what each
 cut loses and what still does the job. A cut feature is left out of the build. Its data is not touched, and it can
