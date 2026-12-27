@@ -235,7 +235,7 @@ public enum FoodSave: Action {
     }
 
     public static let id = ActionID("food.save")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [
@@ -251,10 +251,14 @@ public enum FoodSave: Action {
         return made(i, ctx: ctx) == nil ? [.shape] : []
     }
 
-    static func made(_ i: Input, ctx: ActionContext) -> CoachState.Food? {
-        FoodRules.food(
+    static func made(_ i: Input, ctx: ActionContext) -> CoachState.Food? { food(i, at: ctx.now) }
+
+    /// The food `i` saves.
+    public static func food(_ i: Input, at: Date) -> CoachState.Food? {
+        guard i.figures.basis > 0 else { return nil }
+        return FoodRules.food(
             name: i.name, brand: i.brand, unit: i.figures.unit, per100: i.figures.per100, serving: i.serving,
-            pack: i.pack, source: i.source ?? "label", at: ctx.now)
+            pack: i.pack, source: i.source ?? "label", at: at)
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
@@ -316,7 +320,7 @@ public enum FoodEdit: Action {
     }
 
     public static let id = ActionID("food.edit")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [

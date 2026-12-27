@@ -100,12 +100,14 @@ import Store
         words(said).contains(where: changeWords.contains) || said.range(of: correction, options: .regularExpression) != nil
     }
 
+    /// A sentence that tells what happened.
+    static let told: Set<String> = ["had", "ate", "drank", "did", "ran", "walked", "was", "felt", "just", "done", "finished"]
     static let factWords: Set<String> = ["is", "are", "costs", "cost", "limit", "max", "maximum"]
 
     /// "My coffee is 95 mg a cup", "my limit is 4 coffees": a fact, with nothing had.
     static func describes(_ said: String) -> Bool {
         let words = Set(words(said))
-        return !words.isDisjoint(with: factWords) && words.isDisjoint(with: CoachRouter.told)
+        return !words.isDisjoint(with: factWords) && words.isDisjoint(with: told)
     }
 
     // MARK: Log by words
@@ -334,7 +336,7 @@ import Store
     }
 
     /// One row saved: its receipt, and what goes under it.
-    private static func saved(_ item: ReviewItem, via: LoggedVia, journal: JournalModel) async -> [CoachBlock] {
+    static func saved(_ item: ReviewItem, via: LoggedVia, journal: JournalModel) async -> [CoachBlock] {
         let receipt: ActionReceipt?
         switch item.kind {
         case .entry(let input): receipt = await journal.run(EntryLog.self, input, via: via)

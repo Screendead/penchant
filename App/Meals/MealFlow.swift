@@ -115,13 +115,12 @@ struct MealFlow: View {
         var out: [FoodMatcher.Draft] = []
         for m in journal.meals.reversed().map(\.meal) where !m.items.isEmpty {
             if out.contains(where: { FoodMatcher.same($0.text, m.text) }) { continue }
-            out.append(
-                FoodMatcher.Draft(id: out.count, text: m.text, time: nil, items: m.items.map(MealItemInput.init), unmatched: []))
+            let items = m.items.map { journal.savedFoods.again(MealItemInput($0)) }
+            out.append(FoodMatcher.Draft(id: out.count, text: m.text, time: nil, items: items, unmatched: []))
             if out.count == 5 { return out }
         }
         for k in matcher.known where k.saved && !out.contains(where: { FoodMatcher.same($0.text, k.name) }) {
-            let item = MealItemInput(name: k.name, amount: k.amount, unit: k.unit, nutrients: k.nutrients, food: true)
-            out.append(FoodMatcher.Draft(id: out.count, text: k.name, time: nil, items: [item], unmatched: []))
+            out.append(FoodMatcher.Draft(id: out.count, text: k.name, time: nil, items: [k.item(1)], unmatched: []))
             if out.count == 5 { break }
         }
         return out
@@ -203,16 +202,17 @@ struct MealFlow: View {
     private static func draft(_ result: LabelResult) -> FoodMatcher.Draft {
         let f = result.fields
         let name = String((f.name ?? "Label food").prefix(60))
+        let whole = f.whole
         let item =
-            f.perServing.isEmpty
-            ? MealItemInput(name: name, amount: 100, unit: "g", est: false, nutrients: f.per100)
-            : MealItemInput(name: name, amount: 1, unit: "serving", est: false, nutrients: f.perServing)
+            if let whole { MealItemInput(name: name, amount: whole.ml, unit: "ml", est: false, nutrients: whole.nutrients) }
+            else if f.perServing.isEmpty { MealItemInput(name: name, amount: 100, unit: f.volumeMl == nil ? "g" : "ml", est: false, nutrients: f.per100) }
+            else { MealItemInput(name: name, amount: 1, unit: "serving", est: false, nutrients: f.perServing) }
         return FoodMatcher.Draft(id: 0, text: name, time: nil, items: [item], unmatched: [])
     }
 
     /// One serving: of a panel with only per-100 figures, the grams it says a serving weighs, else 100 g.
     private static func first(_ result: LabelResult) -> Double {
-        result.fields.perServing.isEmpty ? (result.fields.servingAmount ?? 100) / 100 : 1
+        result.fields.whole == nil && result.fields.perServing.isEmpty ? (result.fields.servingAmount ?? 100) / 100 : 1
     }
 
     private func take(_ result: LabelResult) {
@@ -282,6 +282,7 @@ struct MealFlow: View {
         var out = i
         out.amount = Nutrients.figure(i.amount * n)
         out.nutrients = i.nutrients?.mapValues { Nutrients.figure($0 * n) }
+        out.counts = i.counts?.map { MealCountInput(habitId: $0.habitId, quantity: ($0.quantity * n * 100).rounded() / 100, tags: $0.tags, note: $0.note) }
         return out
     }
 
@@ -392,7 +393,7 @@ struct MealFlow: View {
                     VStack(spacing: ChoiceRow.gap) {
                         ForEach(matcher.known.prefix(6), id: \.name) { k in
                             ChoiceRow(k.name) {
-                                add([MealItemInput(name: k.name, amount: k.amount, unit: k.unit, nutrients: k.nutrients, food: k.saved ? true : nil)])
+                                add([k.item(1)])
                             }
                         }
                     }
@@ -527,17 +528,19 @@ enum MealWords {
         return "\(item.est != false ? "~" : "")\(journal.number(item.amount.rounded())) \(item.unit)"
     }
 
-    /// "520 kcal · 31 g protein", "~" before a figure with an estimate in it, or that the figures are not known. A drink's
-    /// "0 g protein" says nothing.
+    /// "520 kcal · 31 g protein", with the caffeine where there is any, "~" before a figure with an estimate in it, or that the
+    /// figures are not known. A drink's "0 g protein" says nothing.
     @MainActor static func figures(_ items: [MealItemInput], journal: JournalModel) -> String {
         func total(_ n: Nutrient) -> String? {
             let given = items.filter { $0.nutrients?[n.rawValue] != nil }
             guard !given.isEmpty else { return nil }
             let sum = given.reduce(0) { $0 + ($1.nutrients?[n.rawValue] ?? 0) }
-            if n == .proteinG, sum < 0.5 { return nil }
+            if n != .kcal, sum < 0.5 { return nil }
             return (given.contains { $0.est != false } ? "~" : "") + journal.number(sum.rounded())
         }
-        let parts = [total(.kcal).map { "\($0) kcal" }, total(.proteinG).map { "\($0) g protein" }].compactMap { $0 }
+        let parts = [
+            total(.kcal).map { "\($0) kcal" }, total(.proteinG).map { "\($0) g protein" }, total(.caffeineMg).map { "\($0) mg caffeine" },
+        ].compactMap(\.self)
         return parts.isEmpty ? "Figures not known" : parts.joined(separator: " · ")
     }
 }

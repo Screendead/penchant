@@ -306,7 +306,7 @@ public enum MealFix: Action {
     }
 
     public static let id = ActionID("meal.fix")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("food.day"), .coach]
     public static let schema = Schema.object(
         properties: [
@@ -410,7 +410,7 @@ public enum MealDelete: Action {
     }
 
     public static let id = ActionID("meal.delete")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("food.day"), .coach]
     public static let schema = Schema.object(properties: [("mealId", RecordRules.id)], required: ["mealId"])
     public static let codes: [RefusalCode] = [.shape, .gone]

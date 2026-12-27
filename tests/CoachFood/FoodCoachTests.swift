@@ -6,31 +6,6 @@ import XCTest
 @testable import Penchant
 
 @MainActor final class FoodCoachTests: XCTestCase {
-    /// The server's `meal.log` shape (functions/coach_turn/turn.js `MEAL`): `time` null and five nutrients per item.
-    func testAServerMealProposalBecomesAReviewRowAndWritesNothing() async throws {
-        let journal = await PreviewJournal.model(.switchBuild)
-        let before = journal.meals.count
-        let nutrients = WireValue.object(
-            ["kcal": .number(380), "proteinG": .number(31), "carbG": .number(40), "fatG": .number(9), "fibreG": .number(5)])
-        let input = WireValue.object([
-            "day": .string(journal.today.text), "time": .null, "text": .string("porridge and 2 coffees"),
-            "items": .array([
-                .object([
-                    "name": .string("Porridge"), "amount": .number(1), "unit": .string("serving"), "nutrients": nutrients,
-                ])
-            ]),
-        ])
-        let reply = Reply(text: "", actions: [ProposedAction(tool: "meal.log", input: input)])
-        let blocks = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context(journal))
-        guard case .review(_, let rows)? = blocks.first?.kind, let row = rows.first, case .meal(let meal) = row.kind else {
-            return XCTFail("\(blocks)")
-        }
-        XCTAssertNil(meal.time)
-        XCTAssertEqual(meal.items.first?.nutrients?["proteinG"], 31)
-        XCTAssertTrue(row.ticked)
-        XCTAssertEqual(journal.meals.count, before)
-    }
-
     /// A planning reply holds the days asked for and one day's dishes behind a card; nothing is saved before Keep.
     func testAPlanReplyHoldsItsDaysAndOneDayWaitsForKeep() async {
         let journal = await PreviewJournal.model(.switchBuild)

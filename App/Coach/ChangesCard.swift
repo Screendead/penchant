@@ -62,7 +62,7 @@ struct ChangeRow: Identifiable {
 
     // MARK: Words
 
-    static let undone = "Undone: "
+    nonisolated static let undone = "Undone: "
     var isUndone: Bool { if case .receipt(let words, _, _) = blocks[0].kind { words.hasPrefix(Self.undone) } else { false } }
 
     struct Words: Equatable {

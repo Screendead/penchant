@@ -61,7 +61,7 @@ struct FoodEditFlow: View {
     /// The figures asked for; any other a food holds is kept as it is.
     static let shown: [(Nutrient, String)] = [
         (.kcal, "Energy, kcal"), (.proteinG, "Protein, g"), (.carbG, "Carbohydrate, g"), (.sugarG, "of which sugars, g"),
-        (.fatG, "Fat, g"), (.satFatG, "of which saturates, g"), (.fibreG, "Fibre, g"), (.saltG, "Salt, g"),
+        (.fatG, "Fat, g"), (.satFatG, "of which saturates, g"), (.fibreG, "Fibre, g"), (.saltG, "Salt, g"), (.caffeineMg, "Caffeine, mg"),
     ]
 
     @State private var page: Int
@@ -240,8 +240,13 @@ struct FoodEditFlow: View {
         fromLabel = true
         if trimmed.isEmpty, let printed = f.name { name = String(printed.prefix(60)) }
         let ml = f.volumeMl != nil
-        let values: [String: Double]
-        if !f.per100.isEmpty {
+        var values: [String: Double]
+        if let whole = f.whole {
+            // The can is what they will log one of.
+            basis = .per100ml
+            values = whole.nutrients.mapValues { $0 * 100 / whole.ml }
+            servingText = journal.number(whole.ml)
+        } else if !f.per100.isEmpty {
             basis = ml ? .per100ml : .per100g
             values = f.per100
             servingText = f.servingAmount.map { journal.number($0) } ?? servingText
@@ -250,6 +255,7 @@ struct FoodEditFlow: View {
             servingUnit = ml ? .ml : .g
             values = f.perServing
             servingText = f.servingAmount.map { journal.number($0) } ?? ""
+            values[Nutrient.caffeineMg.rawValue] = values[Nutrient.caffeineMg.rawValue] ?? f.caffeineMg
         }
         for (k, _) in Self.shown { figures[k] = values[k.rawValue].map { journal.number(Self.tidy($0)) } }
         page = trimmed.isEmpty ? 0 : 2
