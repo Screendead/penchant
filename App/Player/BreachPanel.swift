@@ -18,7 +18,7 @@ struct BreachPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(run.plan.title).type(TypeScale.label)
+                Text(run.plan.title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 Text(playerClock(run.elapsed(at: now))).type(TypeScale.monoM, .muted)
             }
@@ -32,7 +32,8 @@ struct BreachPanel: View {
                 .padding(.vertical, Space.l)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .defaultScrollAnchor(.center)
+            // Centred when it fits; opened at the top, on the reading, when it does not.
+            .defaultScrollAnchor(.center, for: .alignment)
             buttons
         }
         .padding(.horizontal, Space.gutter)
@@ -100,7 +101,7 @@ struct BreachPanel: View {
         return VStack(alignment: .leading, spacing: Space.xs) {
             Text(eyebrow).type(TrainType.eyebrow, hue: stop ? look.color(.danger) : hue.ink.color).textCase(.uppercase)
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                Text(number(b.value)).type(TrainType.numeralXL, stop ? .danger : .text).monospacedDigit()
+                Text(number(b.value)).type(TrainType.numeralXL, stop ? .danger : .text).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
                 Text(unit).type(TypeScale.displayM, .muted)
             }
             RangeBar(
@@ -123,6 +124,7 @@ struct BreachPanel: View {
             ZStack {
                 SessionRing(face: .clock(share), hue: hue)
                 Text(playerClock(left)).type(TrainType.numeralXL).monospacedDigit().contentTransition(.numericText(countsDown: true))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
             .frame(height: 250)
         }

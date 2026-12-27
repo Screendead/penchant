@@ -374,7 +374,7 @@ struct SecondaryPill: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.8)
+            Text(title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, Space.s)
                 .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
                 .background(look.palette.surface.color, in: shape)
                 .overlay { if !look.skin.drawsEdge(.choiceRow) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
