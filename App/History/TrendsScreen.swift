@@ -66,6 +66,20 @@ struct TrendsBody: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
+    /// Every urge, the ones from before the live window too; nil until read.
+    @State private var allUrges: [Urge]?
+
+    /// The charted habit's urges in each bucket of the chart; they never join its totals.
+    private func urges(_ selection: TrendsSelection, _ chart: ChartFigures) -> [Int] {
+        guard selection.subject.kind == .habit else { return [] }
+        let days = (allUrges ?? journal.urges).filter { $0.viceID == selection.subject.id }.map { journal.days.lateDay(of: $0.createdAt.date) }
+        guard !days.isEmpty else { return [] }
+        return chart.starts.indices.map { i in
+            let from = chart.starts[i], to = chart.starts.indices.contains(i + 1) ? chart.starts[i + 1] : journal.today.adding(days: 1)
+            return days.filter { $0 >= from && $0 < to }.count
+        }
+    }
+
     var body: some View {
         let selection = data.selection
         let drawing = data.drawn ?? data.windowDrawn
@@ -91,6 +105,7 @@ struct TrendsBody: View {
                     CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
                     TrendsChart(
                         figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
+                        urges: loaded ? urges(selection, drawing.chart) : [],
                         readout: { loaded ? readout($0, drawing, data.under) : nil },
                         open: { day in
                             navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
@@ -124,6 +139,7 @@ struct TrendsBody: View {
                 }
             }
         }
+        .task(id: [journal.wholeRevision, journal.urges.count]) { allUrges = await journal.allRecords(.urges).compactMap(\.urge) }
     }
 
     /// The bucket's own words, with the Health measure and the habits drawn with it under them.

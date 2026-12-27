@@ -7,16 +7,26 @@ struct RowGroup<Content: View>: View {
     static var gap: CGFloat { Space.xl }
 
     let label: String?
+    let value: String?
     @ViewBuilder let content: Content
 
-    init(_ label: String? = nil, @ViewBuilder content: () -> Content) {
+    /// `value` stands at the heading's end: a day's total.
+    init(_ label: String? = nil, value: String? = nil, @ViewBuilder content: () -> Content) {
         self.label = label
+        self.value = value
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let label { GroupLabel(label) }
+            if let label {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    GroupLabel(label)
+                    if let value { Text(value).type(TypeScale.bodyS, .muted).padding(.trailing, Space.xxs + 2) }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
             RowCard { content }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

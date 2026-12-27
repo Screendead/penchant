@@ -143,7 +143,7 @@ const SHOW_REPLIES = {
 const SETTINGS = {
   units: ['kilograms', 'pounds'],
   theme: ['paper', 'terminal', 'neon'],
-  checkInPace: ['off', 'once', 'twice', 'three'],
+  checkInPace: ['off', 'once', 'twice', 'three', 'hourly'],
   moodPrompts: ['never', 'oneInThree', 'always'],
   reduceMotion: 'bool',
   stillThereReminders: 'bool',
@@ -160,7 +160,7 @@ const CHANGE_SETTING = {
   name: 'change_setting',
   description:
     'Change one setting. Values: units ' +
-    'kilograms|pounds; theme paper|terminal|neon; checkInPace off|once|twice|three; moodPrompts ' +
+    'kilograms|pounds; theme paper|terminal|neon; checkInPace off|once|twice|three|hourly; moodPrompts ' +
     'never|oneInThree|always; reduceMotion, stillThereReminders, sessionReminders, morningChecks (the morning-after ' +
     'question), crashReports true|false; bedtime, ' +
     'checkInWindowStart, checkInWindowEnd minutes after local midnight (0 to 1439); weighInDay 0 (none) or 1 ' +

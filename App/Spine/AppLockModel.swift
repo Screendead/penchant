@@ -19,7 +19,8 @@ struct DefaultsAppLockStore: AppLockStoring, @unchecked Sendable {
     let defaults: UserDefaults
     static let onKey = "appLock.on"
     static let turnedOffKey = "appLock.turnedItselfOff"
-    var on: Bool { defaults.bool(forKey: Self.onKey) }
+    /// Never chosen here: as the older app had it, so a journal locked there never opens unlocked.
+    var on: Bool { defaults.object(forKey: Self.onKey) as? Bool ?? defaults.bool(forKey: OldApp.lockKey) }
     func set(on: Bool) { defaults.set(on, forKey: Self.onKey) }
     var turnedItselfOff: Bool { defaults.bool(forKey: Self.turnedOffKey) }
     func set(turnedItselfOff: Bool) { defaults.set(turnedItselfOff, forKey: Self.turnedOffKey) }

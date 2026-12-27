@@ -2531,6 +2531,11 @@
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
           }
         },
         "required": ["day","text","items"],
@@ -2824,6 +2829,9 @@
                 "type": "null"
               }
             ]
+          },
+          "cantSay": {
+            "type": "boolean"
           }
         },
         "required": ["moodId"],
@@ -2907,6 +2915,26 @@
               }
             },
             "required": ["family"],
+            "additionalProperties": false
+          },
+          "prompt": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["entry","checkIn","coach"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "odds": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0
+              }
+            },
+            "required": ["kind","at","odds"],
             "additionalProperties": false
           }
         },
@@ -4473,6 +4501,47 @@
         "additionalProperties": false
       }
     },
+    "urge.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "urgeId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["urgeId"],
+        "additionalProperties": false
+      }
+    },
+    "urge.edit": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "urgeId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["passed","stillThere","hadOne"]
+          }
+        },
+        "required": ["urgeId"],
+        "additionalProperties": false
+      }
+    },
     "urge.log": {
       "policy": "now",
       "refusals": ["archived","future","shape","unknown_habit"],
@@ -4589,5 +4658,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
+  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
 }

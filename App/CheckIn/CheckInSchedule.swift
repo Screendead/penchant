@@ -12,10 +12,20 @@ import SwiftUI
     let settings: SettingsModel
     let notifier: any Notifying
 
-    /// 7 days at three a day keeps check-ins to 21 of iOS's 64 pending requests.
-    static let daysAhead = 7
-    /// How long an answer counts as a check-in.
+    /// Check-ins waiting at most, of the 64 notifications iOS keeps for the whole app. An hourly pace has fewer days drawn
+    /// ahead for it, though never under two, and at most half of these a day.
+    static let mostWaiting = 32
+    static let mostPerDay = mostWaiting / 2
+    static func daysAhead(_ plan: Plan) -> Int { min(max(mostWaiting / max(plan.perDay, 1), 2), 7) }
+    /// How long the question stands on Today, the widget and the Watch. Its notification can be answered whenever it is
+    /// read.
     static let counts: TimeInterval = 60 * 60
+    /// This app's prompts; the older app's ids are random letters.
+    static let idPrefix = "ci-"
+    /// An answer is taken however late, so a write never finds its check-in closed.
+    static func open(_ journal: JournalModel) -> Date { journal.clock().addingTimeInterval(counts) }
+    /// The chance a prompt came in the minute it did: each block of the window holds one, drawn evenly.
+    static func odds(_ plan: Plan) -> Double { min(1, max(Double(plan.perDay), 1) / Double(max(plan.end - plan.start, 1))) }
     /// The shortest window Settings allows, in minutes.
     static let shortestWindow = 180
 
@@ -40,12 +50,16 @@ import SwiftUI
         }
         file.moments.removeAll { $0.at < days.start(of: today.adding(days: -2)) }
         if plan.perDay > 0 {
-            for offset in 0..<Self.daysAhead {
+            for offset in 0..<Self.daysAhead(plan) {
                 let day = today.adding(days: offset)
                 guard !file.drawn.contains(day.text) else { continue }
                 file.moments += Self.draw(day: day, plan: plan, days: days).filter { $0.at > now }
                 file.drawn.insert(day.text)
             }
+        }
+        if journal.tracksMood {
+            let coming = file.moments.filter { !$0.withdrawn && $0.at > now }
+            MoodAsks.match(coming, odds: Self.odds(plan), journal)
         }
         file.drawn = file.drawn.filter { (DayKey(parsing: $0) ?? today) >= today }
         save(file)
@@ -57,11 +71,11 @@ import SwiftUI
         let stale = await notifier.pending().filter { $0.kind == .checkIn && !wanted.contains($0.id) }.map(\.id)
         if !stale.isEmpty { await notifier.cancel(ids: stale) }
         if allowed {
-            // One over the day's budget goes unsent; its Need still shows when the app opens.
             for moment in due {
-                _ = await notifier.scheduleWithinBudget(
-                    PlannedNotification(id: moment.id, kind: .checkIn, fireAt: moment.at, title: Self.title, body: Self.body),
-                    days: days)
+                let note = PlannedNotification(id: moment.id, kind: .checkIn, fireAt: moment.at, title: Self.title, body: Self.body)
+                // Every hour is past the day's budget by the person's own choice. Otherwise one over it goes unsent; its Need
+                // still shows when the app opens.
+                if settings.checkInPace == .hourly { await notifier.schedule(note) } else { await notifier.scheduleWithinBudget(note, days: days) }
             }
         }
 
@@ -84,20 +98,19 @@ import SwiftUI
         var end: Int
 
         @MainActor init(_ settings: SettingsModel) {
-            let pace =
+            start = settings.number(.checkInWindowStart)
+            let last = settings.number(.checkInWindowEnd)
+            // Bedtime clips the window while 3 hours are left.
+            let bedtime = settings.number(.bedtime)
+            end = bedtime >= start + CheckInSchedule.shortestWindow && bedtime < last ? bedtime : last
+            perDay =
                 switch settings.checkInPace {
                 case .off: 0
                 case .once: 1
                 case .twice: 2
                 case .three: 3
+                case .hourly: min(max((end - start) / 60, 1), CheckInSchedule.mostPerDay)
                 }
-            // Check-ins never take more than half the day's notifications.
-            perDay = min(pace, NotificationBudget.perDay / 2)
-            start = settings.number(.checkInWindowStart)
-            let end = settings.number(.checkInWindowEnd)
-            // Bedtime clips the window while 3 hours are left.
-            let bedtime = settings.number(.bedtime)
-            self.end = bedtime >= start + CheckInSchedule.shortestWindow && bedtime < end ? bedtime : end
         }
     }
 
@@ -117,7 +130,7 @@ import SwiftUI
                     bySettingHour: second / 3600, minute: second / 60 % 60, second: second % 60, of: midnight)
             else { return nil }
             let tag = String(UInt32.random(in: .min ... .max, using: &random), radix: 36)
-            return Moment(id: "ci-\(day.text.replacingOccurrences(of: "-", with: ""))-\(i)-\(tag)", at: at)
+            return Moment(id: "\(idPrefix)\(day.text.replacingOccurrences(of: "-", with: ""))-\(i)-\(tag)", at: at)
         }
     }
 

@@ -328,8 +328,23 @@ import Store
     /// Saves the rows ticked on a review card, as one "Logged." with a receipt each.
     static func save(_ items: [ReviewItem], spoken: Bool, journal: JournalModel) async -> [CoachBlock] {
         var blocks: [CoachBlock] = []
-        for item in items where item.ticked { blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal) }
+        var undo: [UndoToken] = [], entries = 0, all = 0
+        for item in items where item.ticked {
+            blocks += await saved(item, via: spoken ? .spoken : .coach, journal: journal)
+            guard let token = journal.offer?.token else { continue }
+            undo.append(token)
+            all += 1
+            if case .entry = item.kind { entries += 1 }
+            journal.dismissOffer()
+        }
         journal.dismissOffer()
+        // Several at once go back with one Undo, as well as each by its own receipt.
+        if undo.count > 1, let last = undo.popLast() {
+            journal.show(
+                UndoOffer(
+                    id: UUID().uuidString, words: "Logged \(all) \(entries == all ? "entries" : "things").", token: last, refused: false,
+                    before: undo.reversed()))
+        }
         return blocks.isEmpty ? [] : [CoachBlock(.text("Logged."))] + blocks
     }
 
@@ -471,7 +486,9 @@ enum SettingWords {
         case .morningChecks: "Morning-after question"
         case .stillThereReminders: "“Still there?”"
         case .weighInDay: "Weigh-in"
+        case .weighInTime: "Weigh-in time"
         case .crashReports: "Crash reports"
+        case .stillInYouOnToday: "What's still in you, on Today"
         }
     }
 
@@ -485,10 +502,14 @@ enum SettingWords {
             return String(format: "%02d:%02d", n / 60, n % 60)
         case .name(let s):
             switch s {
+            case MotionChoice.system.rawValue where key == .reduceMotion: return "as the iPhone does"
+            case MotionChoice.reduce.rawValue where key == .reduceMotion: return "on"
+            case MotionChoice.full.rawValue where key == .reduceMotion: return "never"
             case CheckInPace.off.rawValue, MoodPromptPace.never.rawValue: return "off"
             case CheckInPace.once.rawValue: return "once a day"
             case CheckInPace.twice.rawValue: return "twice a day"
             case CheckInPace.three.rawValue: return "3 times a day"
+            case CheckInPace.hourly.rawValue: return "every waking hour"
             case MoodPromptPace.oneInThree.rawValue: return "1 in 3 logs"
             case MoodPromptPace.always.rawValue: return "every log"
             case Appearance.system.rawValue: return Appearance.system.title.lowercased()

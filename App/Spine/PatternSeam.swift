@@ -55,6 +55,12 @@ protocol CalendarSource: Sendable {
     /// Raises the system's full-access sheet.
     func ask() async -> CalendarAccess
     func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay]
+    /// Whether an event of a quarter of an hour or more ended in the hour before `at`. Never asks for access; none is no.
+    func meetingEnded(before at: Date) async -> Bool
+}
+
+extension CalendarSource {
+    func meetingEnded(before at: Date) async -> Bool { false }
 }
 
 struct PreviewCalendar: CalendarSource {

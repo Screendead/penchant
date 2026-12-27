@@ -49,6 +49,7 @@ struct ReviewCard: View {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         ChoiceRow(said.title, detail: said.detail, selected: row.ticked) { row.ticked.toggle() }
                         if row.ticked, changing || row.asksHowMany { CountStepper(row: $row) }
+                        if row.ticked, changing { EntryChanges(row: $row) }
                     }
                 }
             }
@@ -56,8 +57,8 @@ struct ReviewCard: View {
                 saved = true
                 save(rows)
             }
-            if !saved, !changing, rows.contains(where: { $0.ticked && !$0.asksHowMany && $0.quantity != nil }) {
-                QuietButton("Change an amount") { changing = true }.frame(maxWidth: .infinity)
+            if !saved, !changing, rows.contains(where: { $0.ticked && $0.quantity != nil }) {
+                QuietButton("Change something") { changing = true }.frame(maxWidth: .infinity)
             }
         }
         .changes(on: changing)
@@ -75,6 +76,49 @@ struct ReviewCard: View {
         case (all, _): "Save all \(all)"
         default: "Save \(ticked)"
         }
+    }
+}
+
+/// Which habit an entry's row is, and when it was.
+private struct EntryChanges: View {
+    @Binding var row: ReviewItem
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    var body: some View {
+        if case .entry(let input) = row.kind {
+            AdaptiveRow(spacing: Space.s) {
+                Menu {
+                    ForEach(journal.activeHabits.filter { !$0.locked }, id: \.id) { habit in
+                        Button(habit.name) { set { $0.habitId = habit.id } }
+                    }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        HabitDot(slot: journal.slot(of: input.habitId))
+                        Text(journal.habit(input.habitId)?.name ?? "").type(TypeScale.label)
+                        Image(systemName: "chevron.up.chevron.down").type(TypeScale.bodyS, .muted)
+                    }
+                    .frame(minHeight: Sizes.hitTarget)
+                }
+                .accessibilityLabel("Habit, \(journal.habit(input.habitId)?.name ?? "")")
+                Spacer(minLength: 0)
+                DatePicker(
+                    "When", selection: Binding(get: { input.at ?? journal.clock() }, set: { at in set { $0.at = at } }),
+                    in: ...journal.clock(), displayedComponents: [.date, .hourAndMinute]
+                )
+                .labelsHidden()
+                .tint(look.palette.accent.color)
+                .environment(\.timeZone, journal.timeZone)
+            }
+        }
+    }
+
+    private func set(_ change: (inout EntryLog.Input) -> Void) {
+        guard case .entry(var input) = row.kind else { return }
+        change(&input)
+        row.kind = .entry(input)
+        // What was learned belonged to the habit it was read as.
+        row.learn = nil
     }
 }
 

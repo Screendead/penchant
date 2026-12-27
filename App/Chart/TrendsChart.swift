@@ -93,6 +93,8 @@ struct TrendsChart: View {
     var rule: Double?
     /// A Health measure per bucket, drawn dashed under the marks on its own scale.
     var under: [Double?] = []
+    /// The habit's urges per bucket, rings along the foot and named with the bucket.
+    var urges: [Int] = []
     /// A goal's range, drawn as a wash behind the marks; an infinite end runs to the chart's edge.
     var band: ClosedRange<Double>?
     var readout: (Int) -> BucketReadout? = { _ in nil }
@@ -103,17 +105,22 @@ struct TrendsChart: View {
     @State private var picked: Int?
     @Environment(JournalModel.self) private var journal
 
+    private var urgeWords: String {
+        guard let picked, urges.indices.contains(picked), urges[picked] > 0 else { return "" }
+        return urges[picked] == 1 ? ", 1 urge" : ", \(urges[picked]) urges"
+    }
+
     var body: some View {
         // The newest until a finger has chosen.
         let words = figures.view == .line && !figures.empty ? readout(picked ?? last) : picked.flatMap(readout)
         VStack(alignment: .leading, spacing: Space.xs) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(words.map { "\($0.when) · \($0.amount)" } ?? " ").type(TypeScale.bodyL)
+                Text(words.map { "\($0.when) · \($0.amount)" + urgeWords } ?? " ").type(TypeScale.bodyL)
                 if let late = words?.late { Text(late).type(TypeScale.bodyS, .muted) }
             }
             .accessibilityHidden(true)
             ChartMarks(
-                figures: figures, spec: spec, rule: rule, under: under, band: band, heldFrom: heldFrom, named: false,
+                figures: figures, spec: spec, rule: rule, under: under, urges: urges, band: band, heldFrom: heldFrom, named: false,
                 picked: figures.empty ? nil : $picked, tapped: { tap($0) }, height: 200)
         }
         .accessibilityElement(children: .ignore)
@@ -177,6 +184,8 @@ struct ChartMarks: View {
     let spec: ChartSpec
     var rule: Double?
     var under: [Double?] = []
+    /// The habit's urges per bucket, rings along the foot.
+    var urges: [Int] = []
     var band: ClosedRange<Double>?
     /// Buckets of a line view that start before this day are left out: the phone does not hold them.
     var heldFrom: DayKey?
@@ -260,6 +269,9 @@ struct ChartMarks: View {
                         dash: figures.series[i].previous ? [4, 3] : [], dots: scale(i) == .count ? 0 : i == 0 ? 6 : 4))
             }
         }
+        let foot = to.lowerBound + (to.upperBound - to.lowerBound) * 0.04
+        let rings = urges.enumerated().filter { $0.element > 0 }.map { ChartDrawing.Bar(x: $0.offset, y: foot) }
+        if !rings.isEmpty { out.lines.append(.init(points: rings, ink: ink(0), width: 0, dots: 6, hollow: true)) }
         return out
     }
 

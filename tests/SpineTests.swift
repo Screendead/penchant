@@ -236,6 +236,21 @@ import XCTest
             NotificationBudget.room(on: noon.addingTimeInterval(86400), pending: pending, delivered: delivered, days: days), 5)
     }
 
+    @MainActor func testAnHourlyPaceKeepsWithinWhatIOSHoldsAndLeavesRoomForTheRest() {
+        let settings = SettingsModel(uid: "u", defaults: nil)
+        settings.set([.checkInPace: .name("hourly"), .checkInWindowStart: .number(8 * 60), .checkInWindowEnd: .number(20 * 60)])
+        let plan = CheckInSchedule.Plan(settings)
+        XCTAssertEqual(plan.perDay, 12)
+        XCTAssertEqual(CheckInSchedule.daysAhead(plan), 2)
+        settings.set([.checkInWindowStart: .number(0), .checkInWindowEnd: .number(22 * 60)])
+        let long = CheckInSchedule.Plan(settings)
+        XCTAssertLessThanOrEqual(long.perDay * CheckInSchedule.daysAhead(long), CheckInSchedule.mostWaiting)
+
+        let noon = Date(timeIntervalSince1970: 1_797_000_000)
+        let hourly = (0..<12).map { PlannedNotification(id: "c\($0)", kind: .checkIn, fireAt: noon, title: "", body: "") }
+        XCTAssertEqual(NotificationBudget.room(on: noon, pending: hourly, delivered: [], days: DayModel(timeZone: .gmt)), 3)
+    }
+
     func testANewAccountHasCheckInsOff() {
         XCTAssertEqual(SettingsModel(uid: "u", defaults: nil).checkInPace, .off)
     }

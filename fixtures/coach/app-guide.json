@@ -963,6 +963,14 @@
     },
     {
       "asks" : [
+        "weigh-in time"
+      ],
+      "body" : "Weigh-in time is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Weigh-in time"
+    },
+    {
+      "asks" : [
         "session reminders"
       ],
       "body" : "Session reminders is in Settings › Reminders.",
@@ -985,6 +993,14 @@
       "body" : "Crash reports is in Settings › Privacy.",
       "route" : "settings.privacy",
       "title" : "Crash reports"
+    },
+    {
+      "asks" : [
+        "what's still in you, on today"
+      ],
+      "body" : "What's still in you, on Today is in Settings › What you track.",
+      "route" : "settings.tracking",
+      "title" : "What's still in you, on Today"
     }
   ]
 }

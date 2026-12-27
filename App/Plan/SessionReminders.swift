@@ -32,7 +32,7 @@ import SwiftUI
             }
         }
         guard let profile = journal.trainingProfile else { return out }
-        if settings.isOn(.sessionReminders), profile.notify {
+        if settings.isOn(.sessionReminders) {
             let coming = journal.scheduled().filter { $0.at > now && $0.plan.kind != .snack && $0.ref != nil }
             // Two sessions at one time are one reminder.
             for (at, sessions) in Dictionary(grouping: coming, by: \.at) {
@@ -73,6 +73,7 @@ private struct KeepsSessionsRemembered: ViewModifier {
         let reminders = SessionReminders(journal: journal, settings: settings, notifier: notifier)
         content.task(id: phase == .active ? reminders.planned() : []) {
             guard phase == .active, !(notifier is PreviewNotifier) else { return }
+            OldApp.takeTrainingNotices(journal, settings)
             await reminders.refresh()
         }
     }
