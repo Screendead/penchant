@@ -3,7 +3,9 @@ import Store
 
 extension ActionArea {
     /// Call it's weekly guesses (`calls/{uid}_{the week's Monday}`).
-    static var callIt: ActionArea { ActionArea(actions: [CallItGuess.self], what: [(CallItGuess.id, "A guess for the week")]) }
+    static var callIt: ActionArea { ActionArea(
+            actions: [CallItGuess.self, CallItTakeOver.self],
+            what: [(CallItGuess.id, "A guess for the week"), (CallItTakeOver.id, "Older guesses")]) }
 }
 
 /// `callIt.guess`: a range for one habit's week, open from its Monday to the end of its Sunday. A second guess for
@@ -79,4 +81,86 @@ public enum CallItGuess: Action {
         default: RecordRules.words(code, thing: "guess")
         }
     }
+}
+
+/// `callIt.takeOver`: the guesses the older app kept on this phone, into their weeks. A guess a week already holds for
+/// the same habit stays. Quiet, once: no Undo.
+public enum CallItTakeOver: Action {
+    public struct Guess: Codable, Sendable, Equatable {
+        public var habitId: String
+        public var low: Int64
+        public var high: Int64
+        public init(habitId: String, low: Int64, high: Int64) {
+            self.habitId = habitId
+            self.low = low
+            self.high = high
+        }
+    }
+
+    public struct Week: Codable, Sendable, Equatable {
+        public var week: String
+        public var madeOn: String
+        public var guesses: [Guess]
+        public init(week: String, madeOn: String, guesses: [Guess]) {
+            self.week = week
+            self.madeOn = madeOn
+            self.guesses = guesses
+        }
+    }
+
+    public struct Input: Codable, Sendable, Equatable {
+        public var weeks: [Week]
+        public init(weeks: [Week]) { self.weeks = weeks }
+    }
+
+    public static let id = ActionID("callIt.takeOver")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("launch")]
+    static let guess = Schema.object(
+        properties: [
+            ("habitId", RecordRules.id), ("low", .integer(minimum: 0, maximum: CallItGuess.most)),
+            ("high", .integer(minimum: 0, maximum: CallItGuess.most)),
+        ], required: ["habitId", "low", "high"])
+    static let week = Schema.object(
+        properties: [("week", RecordRules.day), ("madeOn", RecordRules.day), ("guesses", .array(items: guess, maxItems: 200))],
+        required: ["week", "madeOn", "guesses"])
+    public static let schema = Schema.object(properties: [("weeks", .array(items: week, maxItems: 600))], required: ["weeks"])
+    public static let codes: [RefusalCode] = [.shape]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        i.weeks.allSatisfy { w in
+            DayKey(parsing: w.week).map { PlanRules.monday(of: $0) == $0 } == true && DayKey(parsing: w.madeOn) != nil
+                && w.guesses.allSatisfy { $0.low <= $0.high }
+        } ? [] : [.shape]
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
+        -> Change
+    {
+        var writes: [DocumentWrite] = []
+        var refs: [RecordRef] = []
+        for w in i.weeks {
+            guard let monday = DayKey(parsing: w.week), let made = DayKey(parsing: w.madeOn) else { continue }
+            let id = WeekCalls.id(ownerID: ctx.person, week: monday)
+            let old = try await journal.record(.calls, id: id)
+            if old?.locked == true { continue }
+            var week = old?.weekCalls ?? WeekCalls(week: monday, guesses: [])
+            let held = Set(week.guesses.map(\.habitID))
+            let new = w.guesses.filter { !held.contains($0.habitId) }
+            if new.isEmpty { continue }
+            for g in new { week = week.setting(CallGuess(habitID: g.habitId, low: Int(g.low), high: Int(g.high), madeOn: made)) }
+            writes.append(
+                old == nil
+                    ? try Writes.createRecord(.calls, id: id, ownerID: ctx.person, createdAt: ctx.now, content: week.content, sealer: sealer)
+                    : try Writes.updateRecord(.calls, id: id, content: week.content, sealer: sealer))
+            refs.append(RecordRef(.calls, id))
+        }
+        return Change(writes: writes, refs: refs, undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        "Brought over your weekly guesses."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? { CallItGuess.words(code) }
 }

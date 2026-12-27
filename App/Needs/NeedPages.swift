@@ -44,7 +44,7 @@ struct YesterdaysGapsPage: View {
 
     private func log(_ habit: Habit) async {
         let receipt = await journal.run(
-            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: journal.defaultTime(on: yesterday)))
+            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: journal.defaultTime(on: yesterday)), via: .caughtUp)
         if receipt?.outcome == .applied { added += 1 }
     }
 

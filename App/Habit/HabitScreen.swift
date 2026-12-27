@@ -68,6 +68,7 @@ struct HabitScreen: View {
                 .trimmingCharacters(in: ["."]) : nil,
             weekWords(habit, on: day, book: book, coverage: coverage),
             urgeWords(habit, on: day),
+            habit.line.flatMap { line in journal.lineTotal(habit, on: day).map { journal.lineWords(line, total: $0) } },
         ].compactMap { $0 }
         Pane {
             VStack(alignment: .leading, spacing: 0) {
@@ -83,7 +84,7 @@ struct HabitScreen: View {
                     if !habit.archived && !habit.locked {
                         QuietButton("Log an urge") { navigator.start(.urge(habitID: habit.id)) }
                         TapOrHold {
-                            Task { navigator.askMoodInPassing(after: await journal.logOne(habit), in: journal, settings: settings) }
+                            Task { await navigator.askMoodInPassing(after: await journal.logOne(habit), of: habit.id, in: journal, settings: settings) }
                         } hold: {
                             navigator.start(.logHabit(id: habit.id, day: journal.day))
                         } label: { act in

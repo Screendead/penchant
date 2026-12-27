@@ -285,8 +285,11 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
     /// A Claude reply landed while the conversation was not on screen; Today shows a strip line until it is seen.
     var unseenReply = false
     /// How that reply begins, for Today's message bar.
-    var unseenWords: String? {
-        guard unseenReply, let last = messages.last(where: { $0.from == .coach }) else { return nil }
+    var unseenWords: String? { unseenReply ? lastWords : nil }
+
+    /// How the coach's last message begins.
+    var lastWords: String? {
+        guard let last = messages.last(where: { $0.from == .coach }) else { return nil }
         let said = last.blocks.compactMap { block -> String? in
             // The receipt's own words name the week first, and the bar has no room to reach the grade.
             if block.did?.tool == CoachGradeWeek.id.rawValue, let grade = block.did?.input["grade"]?.string { return "Your week: \(grade)" }

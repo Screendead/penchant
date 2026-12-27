@@ -212,7 +212,10 @@ public enum MealLog: Action {
         public var time: String?
         public var text: String
         public var items: [MealItemInput]
-        public init(day: String, time: String? = nil, text: String, items: [MealItemInput] = []) {
+        /// An entry already logged that this food is: one event, so nothing more is counted.
+        public var entryId: String?
+        public init(day: String, time: String? = nil, text: String, items: [MealItemInput] = [], entryId: String? = nil) {
+            self.entryId = entryId
             self.day = day
             self.time = time
             self.text = text
@@ -226,6 +229,7 @@ public enum MealLog: Action {
     public static let schema = Schema.object(
         properties: [
             ("day", RecordRules.day), ("time", MealRules.time), ("text", MealRules.text), ("items", MealRules.items),
+            ("entryId", RecordRules.id),
         ], required: ["day", "text", "items"])
     public static let codes: [RefusalCode] = [
         .shape, .future, .unit, .amount, .changed, .long, .unknownHabit, .archived, .locked, .tooManyTags,
@@ -258,8 +262,14 @@ public enum MealLog: Action {
     {
         var content = content(i, ctx: ctx)
         guard let meal = Meal.read(.object(content)) else { throw WriteRefusal.badShape }
-        let made = try await OneEvent.entries(
-            Array(i.items.enumerated()), at: MealCountAs.at(meal, ctx: ctx), in: journal, ctx: ctx, sealer: sealer)
+        var made = OneEvent.Made()
+        if let entryId = i.entryId {
+            guard let entry = try await journal.entry(id: entryId), !i.items.isEmpty else { throw UndoGone() }
+            made.links = [0: [ItemCount(habit: entry.viceID, amount: OneEvent.value(entry), entry: entry.id)]]
+        } else {
+            made = try await OneEvent.entries(
+                Array(i.items.enumerated()), at: MealCountAs.at(meal, ctx: ctx), in: journal, ctx: ctx, sealer: sealer)
+        }
         content = MealRules.linked(content, made.links)
         guard MealRules.readable(content) else { throw WriteRefusal.badShape }
         let id = made.first ?? ctx.newID()
