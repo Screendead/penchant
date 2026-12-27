@@ -82,7 +82,26 @@ function comesTo(input, { parts, foods, actions, today }) {
   return said.join(' ');
 }
 
+// An entry a meal counts says so: one without is a bare tap, whose food the coach may still be told.
+function withTheirFood(entries, meals) {
+  const fed = new Set(meals.flatMap((m) => m.items ?? []).flatMap((i) => i.counts ?? []).map((c) => c.entryId));
+  return entries.map((e) => (fed.has(e.id) ? { ...e, food: true } : e));
+}
+
+// The app gives a drink to a bare tap within two hours of it (`ToldTwice.swift`, whose words for another one these are).
+const ANOTHER = /\b(another|one more|a (second|third|fourth)|(one|two|three|\d+) more|make (it|that) (two|three|four|five|\d+)|same again|again|so far)\b/i;
+function takesATap(input, parts, req, now) {
+  if (ANOTHER.test(req.text ?? '') || (input.time == null && input.day !== now.day)) return '';
+  const minutes = (at) => Date.parse(`${at}:00Z`) / 60000;
+  const at = minutes(`${input.day}T${input.time ?? now.time}`);
+  const habits = new Set((input.items ?? []).flatMap((i) => i.counts ?? []).map((c) => c.habitId));
+  const mine = new Set((parts.habits?.habits ?? []).filter((h) => habits.has(h.id)).map((h) => h.n));
+  const tap = withTheirFood(parts.entries ?? [], parts.meals?.meals ?? [])
+    .find((e) => !e.food && mine.has(e.habit) && Math.abs(minutes(e.at) - at) <= 120);
+  return tap ? ` They had tapped it themselves at ${tap.at.slice(11, 16)}: the app joins the two and counts it once, so it is not one more today.` : '';
+}
+
 // A logged item's figures stand beside its name on the wire.
 const flat = ({ name: _n, amount: _a, unit: _u, est: _e, tap: _t, counts: _c, ...n }) => n;
 
-module.exports = { comesTo, savedFoods, sizeRefusal };
+module.exports = { comesTo, savedFoods, sizeRefusal, takesATap, withTheirFood };

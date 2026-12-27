@@ -8,7 +8,7 @@ const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, SPECIALIS
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
-const { comesTo, savedFoods, sizeRefusal } = require('./meals.js');
+const { comesTo, savedFoods, sizeRefusal, takesATap, withTheirFood } = require('./meals.js');
 const { localNow } = require('./clock.js');
 const {
   ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
@@ -256,12 +256,6 @@ function owedAnswers(req) {
   return lines.length === 0 ? which : `${which} They reported this, and your message answers every line of it by name:\n${lines.map((l) => `- ${l}`).join('\n')}`;
 }
 
-// An entry a meal counts says so: one without is a bare tap, whose food the coach may still be told.
-function withTheirFood(entries, meals) {
-  const fed = new Set(meals.flatMap((m) => m.items ?? []).flatMap((i) => i.counts ?? []).map((c) => c.entryId));
-  return entries.map((e) => (fed.has(e.id) ? { ...e, food: true } : e));
-}
-
 // The parts that stay as they were from one message to the next stand first, under a cache mark of their own: only what moved
 // is written again.
 const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan', 'logs', 'ledger', 'standing', 'sessionHearts', 'outsideTraining', 'household',
@@ -270,7 +264,7 @@ const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan',
 function firstMessage(req) {
   const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
-  if (Array.isArray(parts.entries) && Array.isArray(parts.meals)) parts.entries = withTheirFood(parts.entries, parts.meals);
+  if (Array.isArray(parts.entries)) parts.entries = withTheirFood(parts.entries, parts.meals?.meals ?? []);
   const told = dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, localNow(req.card.now, req.card.timeZone).day) } : parts);
   const [steady, moving] = [true, false].map((s) => Object.fromEntries(Object.entries(told).filter(([k]) => STEADY.has(k) === s)));
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
@@ -617,7 +611,7 @@ function propose(turn, call, no) {
   const came = MEALS.has(act.id) ? comesTo(made, { parts: turn.parts, foods, actions, today }) : '';
   actions.push({ tool: act.id, input: made });
   if (came !== '') turn.told.push(came);
-  return came === '' ? { content: act.id === 'photo.note' ? 'noted' : proposed } : { content: `logged, with Undo. ${came} Now your line on it.`, reads: true };
+  return came === '' ? { content: act.id === 'photo.note' ? 'noted' : proposed } : { content: `logged, with Undo. ${came}${act.id === 'meal.log' ? takesATap(made, turn.parts, req, localNow(req.card.now, req.card.timeZone)) : ''} Now your line on it.`, reads: true };
 }
 
 // Tool-using specialists (talk, ask): rounds through the phone, carried in `carry`.
@@ -676,7 +670,7 @@ async function runTools(ctx, req, ability) {
   const finish = (text) => ({ reason: 'ok', reply: { v: 1, text, blocks, actions } });
   // A photo looked at and noted has still to be answered, replies to tap answer nothing by themselves, and a page to open
   // answers only where something is.
-  const said = () => blocks.some((b) => b.type !== 'replies' && (b.type !== 'link' || WHERE.test(req.text ?? '')));
+  const said = () => blocks.some((b) => b.type !== 'replies' && b.type !== 'mealDays' && (b.type !== 'link' || WHERE.test(req.text ?? '')));
   const onlyNoted = () => actions.length + blocks.length > 0 && changesOf(actions).length === 0 && !said();
   const planned = () => actions.some((a) => /^(plan|session|training)\./.test(a.tool) && !ON_LOG.has(a.tool));
   for (;;) {
@@ -778,7 +772,7 @@ async function runTools(ctx, req, ability) {
       else if (variant === 'general' && !planned() && blocks.length === 0 && !asked && !matters.test(text)) text = '';
     }
     if (text === '' && actions.some((a) => a.tool === 'escalate')) text = 'That needs a longer look.';
-    if (text === '' && blocks.length === 0 && changesOf(actions).length === 0) return { reason: 'other' };
+    if (text === '' && blocks.every((b) => b.type === 'mealDays') && changesOf(actions).length === 0) return { reason: 'other' };
     return finish(text);
   }
 }
