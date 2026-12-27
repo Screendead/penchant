@@ -114,8 +114,8 @@ import Store
             if input.day == journal.today.text, let time = input.time, time > now { input.time = now }
             moved = moved || foods.moved(input.items, items)
             input.items = items
-            // One saved thing goes by its own name, not by how it was asked for ("same again").
-            if items.count == 1, items[0].food == true { input.text = items[0].name }
+            // One thing goes by its own name, not by how it was asked for ("same again").
+            if items.count == 1 { input.text = items[0].name }
             out[logs[n]].input = FoodCoach.wire(input) ?? actions[logs[n]].input
         }
         for i in actions.indices where actions[i].tool == MealFix.id.rawValue {

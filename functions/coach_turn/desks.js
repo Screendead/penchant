@@ -75,7 +75,7 @@ const FOOD = [
   ['meal.delete', 'meal_delete', 'Delete a logged meal by its id in parts.meals.'],
   ['meal.countAs', 'meal_count_as', 'Count a logged meal\'s drink or snack as a habit too, or stop with habitId left out.'],
   ['food.save', 'save_food', 'Keep a food with its figures so it can be logged by name.'],
-  ['food.edit', 'food_edit', 'Change a saved food, named by its exact name in parts.foods.'],
+  ['food.edit', 'food_edit', 'Change a saved food, named by its exact name in parts.foods. counts: what one of it is on their habits ("a can is one energy drink"), which then holds however it is logged; [] for nothing.'],
   ['food.delete', 'food_delete', 'Delete a saved food, named by its exact name in parts.foods.'],
   ['mealPlan.editMeal', 'plan_meal', 'Put one dish in one slot of one day of their meal plan: day, slot, and dish: name, servings (how many it feeds), per (one serving\'s kcal, proteinG, carbG, fatG, fibreG), minutes to cook, 1 to 15 ingredients for the whole dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.plans) only to replace a planned meal.'],
   ['mealPlan.had', 'meal_had', 'Mark a planned meal eaten: planID and mealID from parts.kitchen.plans.'],
@@ -244,6 +244,7 @@ function idRefusal(input, sent) {
     if (v == null) continue;
     for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
   }
+  for (const c of Array.isArray(input.counts) ? input.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
   for (const i of Array.isArray(input.items) ? input.items : []) {
     if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
     for (const c of Array.isArray(i?.counts) ? i.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
