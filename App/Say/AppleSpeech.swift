@@ -1,14 +1,31 @@
 import AVFoundation
 import Foundation
 import Speech
+import os
 
 /// On-device speech recognition (`SFSpeechRecognizer` with `requiresOnDeviceRecognition`). Nothing heard leaves the
 /// phone: where the locale has no on-device model, `available` is false and the bar shows no microphone.
 struct AppleSpeech: Dictating {
     private let session = SpeechSession()
 
+    /// By language.
+    private static let answers = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+
+    /// The system takes a fifth of a second to answer for a language, and the bar asks as it draws: it is asked once, off
+    /// the caller's thread, and until it answers the microphone shows.
     func available(for locale: Locale) -> Bool {
-        SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition ?? false
+        let language = locale.identifier
+        let known = Self.answers.withLock { answers in
+            let known = answers[language]
+            if known == nil { answers[language] = true }
+            return known
+        }
+        if let known { return known }
+        Task.detached(priority: .userInitiated) {
+            let supported = SFSpeechRecognizer(locale: locale)?.supportsOnDeviceRecognition ?? false
+            Self.answers.withLock { $0[language] = supported }
+        }
+        return true
     }
 
     func listen(locale: Locale) -> AsyncStream<DictationEvent> { session.listen(locale: locale) }

@@ -432,6 +432,8 @@ struct SkinChrome: ViewModifier {
             .accessibilityHidden(true)
             .animation(look.reduceMotion ? look.change() : nil, value: pressed)
         }
+        // The dress is drawn past the part's edge: a screen reader's box would take it in and overlap the next control.
+        .contentShape(.accessibility, Rectangle())
     }
 }
 
