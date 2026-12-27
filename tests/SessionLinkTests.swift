@@ -123,7 +123,7 @@ private final class HandClock: @unchecked Sendable {
 
     /// A real strength session: a warm-up of several moves, then sets with dumbbells.
     private func plan(_ kind: SessionKind = .strength) -> SessionPlan {
-        var plan = weekSessions(6, equipment: [.dumbbells], cardio: .running).first { $0.kind == kind }!
+        var plan = (6...16).lazy.flatMap { weekSessions($0, equipment: [.dumbbells], cardio: .running) }.first { $0.kind == kind }!
         plan.hrStop = 90
         return plan
     }
