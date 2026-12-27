@@ -67,6 +67,11 @@ import Store
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
             // Written on the photo's own page: no row in the conversation.
             case PhotoNote.id.rawValue: _ = await apply(action, journal: journal)
+            // Given along with something else to a week that has its grade: the grade that stands is no news.
+            case CoachGradeWeek.id.rawValue where actions.count > 1:
+                let block = await apply(action, journal: journal)
+                if case .receipt(_, _, true) = block.kind { break }
+                out.append(block)
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
             default: out.append(await apply(action, journal: journal))
@@ -87,11 +92,6 @@ import Store
                         target: .flow(.planDay(id: MealPlanning.hold(.day(day, inputs)))), button: true)))
         }
         if journal.offer?.id != theirs { journal.dismissOffer() }
-        // In a turn of the coach's own, what it tried and could not do is no news to anyone.
-        if heard.isEmpty {
-            let done = out.filter { if case .receipt(_, _, true) = $0.kind { false } else { true } }
-            if !done.isEmpty { out = done }
-        }
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
