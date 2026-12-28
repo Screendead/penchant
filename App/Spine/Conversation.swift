@@ -564,7 +564,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         turn?.cancel()
     }
 
-    /// "Send now" on a message kept for a connection, and the automatic send when one returns. A message kept for
+    /// "Try again" on a message kept for a connection, and the automatic send when one returns. A message kept for
     /// the allowance waits for its time.
     func sendWaiting(_ messageID: String) async {
         guard let message = messages.first(where: { $0.id == messageID && $0.waitingSince != nil }) else { return }

@@ -67,7 +67,7 @@ enum WorkingWords {
     }
 }
 
-/// A kept message's line, with "Send now" once a connection is back.
+/// A kept message's line, with "Try again" once a connection is back.
 struct WaitingLine: View {
     let message: CoachMessage
     @Environment(CoachCenter.self) private var coach

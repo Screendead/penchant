@@ -292,7 +292,7 @@ struct KeptMessage: Codable, Equatable, Sendable {
     @ObservationIgnored private let readFile: SealedDeviceFile?
     @ObservationIgnored private let keptFile: SealedDeviceFile?
 
-    /// A message under this age is sent by itself when the connection returns; an older one waits for "Send now".
+    /// A message under this age is sent by itself when the connection returns; an older one waits for "Try again".
     static let sendsAlone: TimeInterval = 10 * 60
     static let readLinesKept = 20
 
