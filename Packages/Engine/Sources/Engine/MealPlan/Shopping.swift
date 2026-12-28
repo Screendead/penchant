@@ -99,8 +99,8 @@ public struct ShoppingLine: Equatable, Sendable, Identifiable {
 /// `shopLineKey`: the name as `sameName` reads it and how it is counted.
 public func shopLineKey(_ name: String, _ measure: ShopMeasure) -> String { "\(sameName(name))|\(measure.rawValue)" }
 
-/// The shopping list: what the plan's cooked meals from today to Sunday need, less what the kitchen holds, then the
-/// lines added by hand. Derived, never stored; only ticks and hand-added lines are.
+/// The shopping list: what the plan's meals still to cook from today to Sunday need, less what the kitchen holds, then
+/// the lines added by hand. Derived, never stored; only ticks and hand-added lines are.
 public struct ShoppingList: Equatable, Sendable {
     public var buy: [ShoppingLine] = []
     /// Spoonfuls with nothing held, and names held only in another unit.
@@ -148,7 +148,7 @@ public struct ShoppingList: Equatable, Sendable {
         var order: [String] = []
         var needs: [String: (name: String, measure: ShopMeasure, need: Double)] = [:]
         for day in plan.days where day.day >= from.text && day.day <= sunday.text {
-            for meal in day.meals where meal.leftover == nil {
+            for meal in day.meals where meal.leftover == nil && meal.made == nil {
                 for i in meal.ingredients {
                     let measure = ShopMeasure.of(i.unit)
                     let amount = i.unit == .tbsp ? i.amount * 3 : i.amount

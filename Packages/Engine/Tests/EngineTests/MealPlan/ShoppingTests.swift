@@ -130,3 +130,25 @@ private func lineJSON(_ l: ShoppingLine) -> JSONValue {
     #expect(!list.shareText(from: list.from!, locale: gb).contains("Milk, 2"))
     #expect(list.shareText(from: list.from!, locale: gb).contains("Bin bags"))
 }
+
+/// The frozen app counts a dinner already cooked, whose food has left the kitchen, and asks for it again.
+@Test func aCookedMealNeedsNothingMore() throws {
+    var raw = try #require(shoppingFile?["plan"]?.object)
+    let monday = try #require(raw["weekStart"]?.string.flatMap { DayKey(parsing: $0) })
+    func list() throws -> ShoppingList {
+        ShoppingList.of(plan: try #require(MealPlan.read(.object(raw))), ticks: nil, kitchen: [], extras: nil, today: monday)
+    }
+    #expect(!(try list()).isEmpty)
+    raw["days"] = .array(
+        (raw["days"]?.array ?? []).compactMap(\.object).map { day in
+            var day = day
+            day["meals"] = .array(
+                (day["meals"]?.array ?? []).compactMap(\.object).map { meal in
+                    var meal = meal
+                    if meal["leftover"] == nil { meal["made"] = .object(JSONObject(["at": .int(77), "by": .string("uid-1")])) }
+                    return .object(meal)
+                })
+            return .object(day)
+        })
+    #expect((try list()).isEmpty)
+}
