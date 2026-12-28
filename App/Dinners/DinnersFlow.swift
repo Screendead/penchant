@@ -493,7 +493,7 @@ struct RecipeScreen: View {
 
     var body: some View {
         Page("Meals", back: { navigator.back() }) {
-            if let plan = journal.mealPlan(id: planID), let found = PlannedMealRef.find(mealID, in: plan.value) {
+            if let plan = journal.mealPlan(id: planID), let found = found(in: plan.value) {
                 let meal = found.meal, cooked = plan.value.cookedOf(meal)
                 SectionHeading("\(MealWeekWords.when(meal)) · \(journal.longDayWords(DayKey(parsing: found.ref.day) ?? journal.today))")
                     .padding(.top, Space.l)
@@ -525,6 +525,14 @@ struct RecipeScreen: View {
                 Text("This recipe is not shared with you").type(TypeScale.displayL).padding(.top, Space.l)
             }
         }
+    }
+
+    /// The meal opened, or the one now in its place: a meal's id holds its name, so "Change" gives it another.
+    private func found(in plan: MealPlan) -> (ref: PlannedMealRef, meal: PlannedMeal)? {
+        if let same = PlannedMealRef.find(mealID, in: plan) { return same }
+        let place = mealID.split(separator: ".").dropLast()
+        let there = PlannedMealRef.all(in: plan).filter { $0.ref.id.split(separator: ".").dropLast() == place }
+        return there.count == 1 ? there.first : nil
     }
 
     /// The meal the figures and grams are kept on, with this one's own portions.
