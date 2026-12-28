@@ -439,27 +439,38 @@ struct DishFigures {
 /// A dish's ingredients, each amount at the right as a session's exercises have theirs, then its steps.
 struct RecipeLines: View {
     let ingredients: [(name: String, amount: String)]
+    /// `sameName`s the kitchen holds, each ticked.
+    var held: Set<String> = []
     let steps: [String]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                ForEach(ingredients.indices, id: \.self) { i in
-                    AdaptiveRow(spacing: Space.s) {
-                        Text(ingredients[i].name.capitalizedFirst).type(TypeScale.bodyL)
-                        Spacer(minLength: 0)
-                        Text(ingredients[i].amount).type(TypeScale.bodyL, .muted)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Pane {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(ingredients.indices, id: \.self) { i in
+                        AdaptiveRow(spacing: Space.s) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(ingredients[i].name.capitalizedFirst).type(TypeScale.bodyL)
+                                if held.contains(sameName(ingredients[i].name)) {
+                                    Label("In your kitchen", systemImage: "checkmark").type(TypeScale.bodyS, .muted)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Text(ingredients[i].amount).type(TypeScale.bodyL, .muted)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
-            VStack(alignment: .leading, spacing: Space.s) {
-                ForEach(steps.indices, id: \.self) { n in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text("\(n + 1)").type(TypeScale.monoM, .muted)
-                        Text(steps[n]).type(TypeScale.bodyL)
+            Pane {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(steps.indices, id: \.self) { n in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            Text("\(n + 1)").type(TypeScale.monoM, .muted)
+                            Text(steps[n]).type(TypeScale.bodyL)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -470,28 +481,83 @@ struct RecipeLines: View {
     static func amount(_ number: String, _ unit: String) -> String { unit == "item" ? number : "\(number) \(unit)" }
 }
 
-/// One planned meal: its chips, figures and portions, the ingredients and the steps. A calendar block's link opens
-/// it; a phone that cannot open the plan says so.
+/// One planned meal: its chips, figures and portions, "I had this" on today's, the ingredients with what the kitchen
+/// holds ticked, and the steps; leftovers show the meal they were cooked as. A calendar block's link opens it; a phone
+/// that cannot open the plan says so.
 struct RecipeScreen: View {
     let planID: String
     let mealID: String
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(ConversationModel.self) private var conversation
 
     var body: some View {
-        Page("Week", back: { navigator.back() }) {
-            if let plan = journal.mealPlan(id: planID), let found = PlannedMealRef.find(mealID, in: plan.value) {
-                SectionHeading(journal.longDayWords(DayKey(parsing: found.ref.day) ?? journal.today)).padding(.top, Space.l)
-                Text(found.meal.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.s)
-                DishDetail(planID: planID, ref: found.ref, meal: found.meal).padding(.top, Space.l)
-                RecipeLines(
-                    ingredients: found.meal.ingredients.map { ($0.name, RecipeLines.amount(journal.number($0.amount), $0.unit.rawValue)) },
-                    steps: found.meal.steps
-                )
-                .padding(.top, Space.xxl)
+        Page("Meals", back: { navigator.back() }) {
+            if let plan = journal.mealPlan(id: planID), let found = found(in: plan.value) {
+                let meal = found.meal, cooked = plan.value.cookedOf(meal)
+                SectionHeading("\(MealWeekWords.when(meal)) · \(journal.longDayWords(DayKey(parsing: found.ref.day) ?? journal.today))")
+                    .padding(.top, Space.l)
+                Text(meal.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader).padding(.top, Space.s)
+                ForEach([MealWeekWords.leftover(meal, in: plan.value, journal: journal), MealWeekWords.children(meal, journal: journal)].compactMap { $0 }, id: \.self) {
+                    Text($0).type(TypeScale.body, .muted).padding(.top, Space.xs)
+                }
+                if let source = source(found, in: plan.value) {
+                    DishDetail(planID: planID, ref: source.ref, meal: source.meal).padding(.top, Space.l)
+                }
+                if HadThis.shows(meal, in: plan.value, day: found.ref.day, journal: journal) {
+                    HadThis(plan: plan.value, planID: planID, ref: found.ref, meal: meal, large: true).padding(.top, Space.xl)
+                }
+                if let cooked {
+                    let servings = cooked.servings ?? 1
+                    SectionHeading(servings == 1 ? "Ingredients" : "Ingredients for \(servings) servings").padding(.top, Space.xxl).padding(.bottom, Space.s)
+                    RecipeLines(
+                        ingredients: cooked.ingredients.map { ($0.name, RecipeLines.amount(journal.number($0.amount), $0.unit.rawValue)) },
+                        held: Set(journal.kitchen.map { sameName($0.item.name) }), steps: cooked.steps
+                    )
+                }
+                RowGroup {
+                    if let day = DayKey(parsing: found.ref.day), day >= journal.today, meal.leftover == nil, !meal.childOnly {
+                        LinkRow("Change") { navigator.start(.planSlot(day: day, slot: meal.slot.rawValue)) }
+                    }
+                    LinkRow("Tell my coach") { tellCoach(meal, in: plan.value, day: found.ref.day) }
+                }
             } else {
                 Text("This recipe is not shared with you").type(TypeScale.displayL).padding(.top, Space.l)
             }
         }
+    }
+
+    /// The meal opened, or the one now in its place: a meal's id holds its name, so "Change" gives it another.
+    private func found(in plan: MealPlan) -> (ref: PlannedMealRef, meal: PlannedMeal)? {
+        if let same = PlannedMealRef.find(mealID, in: plan) { return same }
+        let place = mealID.split(separator: ".").dropLast()
+        let there = PlannedMealRef.all(in: plan).filter { $0.ref.id.split(separator: ".").dropLast() == place }
+        return there.count == 1 ? there.first : nil
+    }
+
+    /// The meal the figures and grams are kept on, with this one's own portions.
+    private func source(_ found: (ref: PlannedMealRef, meal: PlannedMeal), in plan: MealPlan) -> (ref: PlannedMealRef, meal: PlannedMeal)? {
+        guard let from = found.meal.leftover else { return found }
+        guard var meal = plan.cookedOf(found.meal) else { return nil }
+        let ref = PlannedMealRef(week: plan.weekStart, day: from, slot: meal.slot, name: meal.name)
+        meal.portions = found.meal.portions
+        meal.children = found.meal.children
+        meal.childOnly = found.meal.childOnly
+        return (ref, meal)
+    }
+
+    /// The composer opened with it written out, saying what is logged and out of the kitchen so neither is done again.
+    private func tellCoach(_ meal: PlannedMeal, in plan: MealPlan, day: String) {
+        let logged = DayKey(parsing: day).flatMap { meal.had(on: $0, in: journal.meals) } != nil
+        let again = plan.cookedOf(meal)?.slot == meal.slot && (meal.slot == .breakfast || meal.slot == .snack)
+        let done =
+            switch (logged, meal.made != nil) {
+            case (true, true): " It’s logged and out of the kitchen already."
+            case (true, false): " It’s logged already."
+            case (false, true): " It’s out of the kitchen already."
+            case (false, false): ""
+            }
+        conversation.draft = "I had \(meal.name) for \(meal.slot.rawValue) from my plan\(meal.leftover == nil || again ? "" : " (leftovers)").\(done)"
+        navigator.openCoach(.typing)
     }
 }

@@ -102,7 +102,7 @@ enum AppGuide {
         case .planDay, .coachQuestions, .photo: nil
         case .report: HistoryGuide.entry(flow)
         case .kitchenItem, .planSlot, .dinners, .dinnerTime, .shop, .householdStart, .householdJoin, .householdLeave,
-            .childEdit, .ladderStep:
+            .childEdit, .ladderStep, .weighIn, .supermarket, .householdPair:
             MealPlanGuide.entry(flow)
         case .export, .deleteAccount, .changeEmail, .debugBundle: AccountGuide.entry(flow)
         // Your data's entry answers "recovery key".
@@ -380,12 +380,12 @@ enum AppGuide {
         case .markDate: "history.markDate"
         case .connectCalendar: nil
         case .deleteAccount, .changeEmail, .debugBundle, .recoveryKey: nil
-        case .kitchenItem, .planSlot, .dinnerTime, .householdLeave, .childEdit, .ladderStep: nil
+        case .kitchenItem, .planSlot, .dinnerTime, .supermarket, .householdPair, .householdLeave, .childEdit, .ladderStep: nil
         case .mealEdit, .foodEdit, .startWeek, .sessionPreview, .sessionFeedback, .morningCheck, .plannedSession,
             .addSession, .planDay, .coachQuestions, .photo:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
-            .urgeEdit, .checkIn, .checkInMood, .entryFood, .entryFoodChange, .foodCounts, .earlierDays, .dayNote, .weight, .workout, .label, .backup, .restore:
+            .urgeEdit, .checkIn, .checkInMood, .entryFood, .entryFoodChange, .foodCounts, .earlierDays, .dayNote, .weight, .weighIn, .workout, .label, .backup, .restore:
             nil
         }
     }

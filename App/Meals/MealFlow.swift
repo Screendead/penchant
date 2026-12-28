@@ -201,6 +201,12 @@ struct MealFlow: View {
         ) {
             VStack(alignment: .leading, spacing: Space.l) {
                 KitField("Search, or porridge at 8", text: $typed).submitLabel(.next).onSubmit { if !line.isEmpty { next() } }
+                if line.isEmpty {
+                    QuietButton("Send your coach a photo", ink: .text) {
+                        navigator.endFlow()
+                        navigator.openCoach(.photo)
+                    }
+                }
                 // An entry's food is picked on its own page, which this one follows.
                 if entryID == nil { FoodRows(choices: choices, search: line).disabled(saving) }
             }

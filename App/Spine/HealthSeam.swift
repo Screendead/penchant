@@ -69,6 +69,13 @@ final class PreviewHealthWriter: HealthWriting, @unchecked Sendable {
     func delete(habit id: String) async -> Bool { true }
 }
 
+/// A day's body from Health: its mass, and its fat as a share from 0.02 to 0.6.
+struct BodyDay: Equatable, Sendable {
+    var day: DayKey
+    var kg: Double?
+    var fat: Double?
+}
+
 /// Apple Health's readings behind one seam, `HealthSource`. Nothing read leaves the device but workouts, which join
 /// the coach's sealed record as the older app keeps them.
 protocol HealthReading: Sendable {
@@ -79,6 +86,9 @@ protocol HealthReading: Sendable {
     func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool
     /// The newest body mass Health holds, for the Weight page; nil unless body was connected.
     func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
+    /// Each day's mean body mass and body fat since `since`, oldest first, for the Weight page; none unless body was
+    /// connected.
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay]
     /// Workouts begun since `since`, oldest first; none unless workouts was connected.
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout]
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
@@ -96,6 +106,7 @@ extension HealthReading {
         return true
     }
     func observe(_ files: HealthFiles) async {}
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay] { [] }
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] { [] }
     func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] { [] }
 }

@@ -317,10 +317,10 @@ public struct ChoiceRow: View {
     }
 }
 
-/// A text field in the theme. `.password` and `.newPassword` hide what is typed; `.code` is the mono face, wrapping
+/// A text field in the theme. `.long` grows with what is typed; `.password` and `.newPassword` hide it; `.code` is the mono face, wrapping
 /// to three lines so a recovery key's eight groups stay in view.
 public struct KitField: View {
-    public enum Kind: Sendable { case text, password, newPassword, code }
+    public enum Kind: Sendable { case text, long, password, newPassword, code }
 
     let prompt: String
     let kind: Kind
@@ -334,10 +334,10 @@ public struct KitField: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code ? Radius.card : Radius.input))
+        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code || kind == .long ? Radius.card : Radius.input))
         field
             .padding(.horizontal, Space.l)
-            .padding(.vertical, kind == .code ? Space.s : 0)
+            .padding(.vertical, kind == .code || kind == .long ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
@@ -350,6 +350,8 @@ public struct KitField: View {
         switch kind {
         case .text:
             TextField(prompt, text: $text, prompt: asked).font(look.font(TypeScale.bodyL))
+        case .long:
+            TextField(prompt, text: $text, prompt: asked, axis: .vertical).font(look.font(TypeScale.bodyL)).lineLimit(3...8)
         case .password, .newPassword:
             SecureField(prompt, text: $text, prompt: asked)
                 .font(look.font(TypeScale.bodyL))
@@ -519,6 +521,8 @@ public struct UndoBar: View {
     let asks: [(title: String, action: () -> Void)]
     let undo: (() -> Void)?
     let since: Date?
+    /// More to say than the words and one step: the steps stand under both, with room to press each.
+    private var tall: Bool { detail != nil || asks.count > 1 }
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -546,22 +550,20 @@ public struct UndoBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
                     Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                        .lineLimit(asks.isEmpty || detail != nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                        .lineLimit(asks.isEmpty || tall || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                     if let detail {
                         Text(detail).font(look.font(TypeScale.bodyS)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        steps(ink)
                     }
+                    if !tall { steps(ink) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let undo { UndoButton(title: undoTitle, ink: ink, since: since, action: undo) }
             }
-            // Under both, with room to press each.
-            if detail != nil { steps(ink).padding(.vertical, Space.s) }
+            if tall { steps(ink).padding(.vertical, Space.s) }
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xxs)
+        .padding(.vertical, tall ? Space.xs : Space.xxs)
         .frame(minHeight: Sizes.pillHeight)
         .background(colours.ground.color, in: shape)
         .skinned(.undoBar)

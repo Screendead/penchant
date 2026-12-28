@@ -26,6 +26,8 @@ enum CoachEntry: Hashable, Sendable {
     case typing
     /// Listening at once: the coach row's microphone.
     case listening
+    /// Asking for a photo of a plate, a label or the shelves.
+    case photo
 }
 
 /// A page pushed inside the place shown; the bar stays.
@@ -168,6 +170,8 @@ enum FlowRoute: Hashable, Identifiable {
     case checkInMood(promptID: String)
     case dayNote(day: DayKey)
     case weight
+    /// One weigh-in, to change or delete.
+    case weighIn(id: String)
     case workout
     case label(LabelTarget)
     /// Make a backup file and save it somewhere other than this phone.
@@ -223,8 +227,12 @@ enum FlowRoute: Hashable, Identifiable {
     case dinnerTime
     /// "Log a shop": a total, typed or read from a receipt. `id` edits one.
     case shop(id: String?)
+    /// The supermarket the shopping list's lines search.
+    case supermarket
     /// What you share, then the code as a QR and as text.
     case householdStart
+    /// A code for the phone of someone already in the household that can no longer open it.
+    case householdPair
     /// Scan the code or type it.
     case householdJoin
     /// Copy the kitchen and plan to your own account first, or not; then leave.

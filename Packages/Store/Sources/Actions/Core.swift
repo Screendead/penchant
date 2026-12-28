@@ -188,6 +188,9 @@ public struct ActionContext: Sendable {
             -> [(id: String, amount: Double)])? = nil
     /// The saved foods, the usuals and what an entry's food may be; nil while they have not been heard.
     public var events: EventSource? = nil
+    /// Told by "I had this" whether the takes `recipeTakes` gave it were written: false when the shared kitchen could
+    /// not be reached. Not told for a leftover or a meal somebody marked cooked first.
+    public var kitchenAnswered: (@Sendable (Bool) -> Void)? = nil
     /// Set by the runner.
     var shelf: UndoShelf?
 

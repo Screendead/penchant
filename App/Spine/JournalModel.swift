@@ -1149,6 +1149,7 @@ struct Flash: Equatable {
             }
         }
         if patched { wholeRevision += 1 }
+        if refs.contains(where: { $0.collection == .weighIns }) { readWeighIns() }
     }
 
     private var floor: Date {

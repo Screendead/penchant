@@ -107,6 +107,22 @@ import Testing
         #expect(after["allergies"] == .array([.object(JSONObject(["name": .string("milk"), "kind": .string("ige")]))]))
     }
 
+    @Test func whatIsKnownOfAChildsMilkIsStoredAsTheFrozenAppReadsIt() async throws {
+        let (_, runner, shelves) = await Self.world([Self.kid(Self.child(Self.confirmed(1)))])
+        let clinical = ChildClinical(
+            allergies: [.init(name: "milk", kind: "non_ige", aliases: ["casein", " whey "]), .init(name: "Egg", kind: "unknown")],
+            mainMilk: .init(kind: "formula", formula: "Nutramigen", ml: 600), supplements: ["Vitamin D drops"])
+        #expect(try await runner.run(ChildSave.self, .init(childId: "c1", details: .init(notes: "Seen in May"), clinical: clinical), ctx: World.ctx()).outcome == .applied)
+        let body = try #require(await Self.stored(shelves))
+        let child = try #require(Dependent.read(.object(body)))
+        #expect(child.allergies == [ChildAllergyEntry(name: "milk", kind: .nonIge, aliases: ["casein", "whey"]), ChildAllergyEntry(name: "Egg", kind: .unknown)])
+        #expect(child.mainMilk?.kind == .formula && child.mainMilk?.formula == "Nutramigen" && child.mainMilk?.ml == 600)
+        #expect(child.supplements == ["Vitamin D drops"] && child.notes == "Seen in May")
+        _ = try await runner.run(ChildSave.self, .init(childId: "c1", details: .init(notes: ""), clinical: .init(mainMilk: .init(kind: "unset"), supplements: [])), ctx: World.ctx())
+        let cleared = try #require(await Self.stored(shelves))
+        #expect(cleared["mainMilk"] == nil && cleared["supplements"] == nil && cleared["notes"] == nil)
+    }
+
     @Test func theCoachCanNeverSetWhatKeepsAChildSafe() async throws {
         let props = Set(ChildDraft.schema.json.object!["properties"]!.object!.keys)
         #expect(props == ["childId", "name", "born", "texture", "dislikes", "notes", "snacks", "eats"])

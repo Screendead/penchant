@@ -40,7 +40,7 @@ struct ConversationScreen: View {
                 }
                 if !conversation.attached.isEmpty || conversation.attaching { AttachedPhotos { send(conversation.draft, spoken: false) } }
                 HStack(spacing: Space.xs) {
-                    AttachButton()
+                    AttachButton(asks: entry == .photo)
                     InputBar(text: $conversation.draft, opens: entry, focus: typing) { words, spoken in send(words, spoken: spoken) }
                 }
                 .padding(.horizontal, Space.gutter)
@@ -50,7 +50,7 @@ struct ConversationScreen: View {
             .changes(on: conversation.draft.isEmpty)
             .overlay(alignment: .top) { LineRule() }
         }
-        .ground()
+        .ground(under: .words)
         .offset(y: pulled)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { navigator.closeCoach() }

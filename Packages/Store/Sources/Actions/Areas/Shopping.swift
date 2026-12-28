@@ -7,11 +7,11 @@ extension ActionArea {
     /// with their server side; Undo is the page's own inverse action, since an undo step cannot name a shelf yet.
     static var shopping: ActionArea {
         ActionArea(
-            actions: [ShoppingAdd.self, ShoppingTick.self, ShoppingUntick.self, ShoppingRemove.self, SpendLog.self, SpendDelete.self],
+            actions: [ShoppingAdd.self, ShoppingTick.self, ShoppingUntick.self, ShoppingRemove.self, ShoppingSetShop.self, SpendLog.self, SpendDelete.self],
             what: [
                 (ShoppingAdd.id, "A shopping line"), (ShoppingTick.id, "A tick on the shopping list"),
                 (ShoppingUntick.id, "Unticking a shopping line"), (ShoppingRemove.id, "Removing a shopping line"),
-                (SpendLog.id, "A shop"), (SpendDelete.id, "Deleting a shop"),
+                (ShoppingSetShop.id, "Your supermarket"), (SpendLog.id, "A shop"), (SpendDelete.id, "Deleting a shop"),
             ])
     }
 }
@@ -431,6 +431,44 @@ public enum ShoppingUntick: Action {
     }
 
     public static func words(_ code: RefusalCode) -> String? { ShoppingRules.words(code) }
+}
+
+/// `shopping.setShop {shop?}`: the supermarket each line's search opens, kept on the training profile where the frozen
+/// app reads it, so there is one to choose only once there is a profile.
+public enum ShoppingSetShop: Action {
+    public struct Input: Codable, Sendable, Equatable {
+        /// A `Supermarket`; nil: none.
+        public var shop: String?
+        public init(shop: Supermarket?) { self.shop = shop?.rawValue }
+    }
+
+    public static let id = ActionID("shopping.setShop")
+    public static let policy = ApplyPolicy.uiOnly
+    public static let entryPoints: [EntryPoint] = [.route("food.shopping"), .route("food.settings")]
+    public static let schema = Schema.object(
+        properties: [("shop", .string(values: Supermarket.allCases.map(\.rawValue)))], required: [])
+    public static let codes: [RefusalCode] = [.shape, .gone, .locked]
+
+    public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
+        guard let record = try await journal.record(.trainingProfiles, id: ctx.person) else { return [.gone] }
+        return record.opened.flatMap { TrainingProfile.read($0, zone: ctx.timeZone) } == nil ? [.locked] : []
+    }
+
+    public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws -> Change {
+        guard let old = try await journal.record(.trainingProfiles, id: ctx.person), var o = old.opened else { throw UndoGone() }
+        o["supermarket"] = i.shop.map(JSONValue.string)
+        return Change(
+            writes: [try Writes.updateRecord(.trainingProfiles, id: old.id, content: o, sealer: sealer)],
+            refs: [RecordRef(.trainingProfiles, old.id)], undo: nil)
+    }
+
+    public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
+        i.shop.flatMap(Supermarket.init(rawValue:)).map { "Lines search \($0.label)." } ?? "No supermarket."
+    }
+
+    public static func words(_ code: RefusalCode) -> String? {
+        code == .gone ? "Set up Training first: your supermarket is kept with it." : ShoppingRules.words(code)
+    }
 }
 
 /// `spend.log {total, at, from}`: a shop's total in the person's own `foodSpend`, typed or read from a receipt on the
