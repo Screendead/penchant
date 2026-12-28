@@ -18,7 +18,7 @@ import Foundation
         guard let outcome else { return .failure(.reason(.stopped)) }
         coach.allowance.band = outcome.band
         coach.recordRead(outcome.read, at: journal.clock())
-        let rows = outcome.reply.map { rows($0, heard: line, journal: journal) } ?? []
+        let rows = outcome.reply.map { Self.rows($0, heard: line, journal: journal) } ?? []
         guard outcome.reason == .ok, rows.contains(where: { meal($0) != nil }) else {
             return .failure(.reason(outcome.reason == .ok ? .unclear : outcome.reason))
         }
