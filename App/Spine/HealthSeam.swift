@@ -44,7 +44,8 @@ enum HealthWritePermission: Equatable, Sendable { case notAsked, refused, allowe
 /// failure here never reaches the journal: each call answers false and is tried again at the next change.
 protocol HealthWriting: Sendable {
     var available: Bool { get }
-    func permission(_ kind: HealthWriteKind) -> HealthWritePermission
+    /// HealthKit answers in its own time and holds the caller until it does, so never asked on the main thread.
+    @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission
     /// Shows the system's sheet for that one type, if it was never answered. True when Penchant may write it.
     func request(_ kind: HealthWriteKind) async -> Bool
     /// Saves the entry's sample, replacing the one with its identifier.
@@ -62,7 +63,7 @@ final class PreviewHealthWriter: HealthWriting, @unchecked Sendable {
 
     init(_ answer: HealthWritePermission = .allowed) { self.answer = answer }
 
-    func permission(_ kind: HealthWriteKind) -> HealthWritePermission { answer }
+    @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission { answer }
     func request(_ kind: HealthWriteKind) async -> Bool { answer == .allowed }
     func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool { true }
     func delete(entry id: String) async -> Bool { true }

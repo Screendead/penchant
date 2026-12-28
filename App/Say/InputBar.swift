@@ -28,7 +28,6 @@ struct InputBar: View {
                 Text(trouble).type(TypeScale.bodyS, .muted).transition(look.transition(.opacity))
             }
             HStack(alignment: .bottom, spacing: Space.s) {
-                if look.skin.session { Text("$").type(TypeScale.monoM.weighing(700), .accent).accessibilityHidden(true) }
                 field
                 if !words.isEmpty && !listening {
                     if look.skin.session {
@@ -66,14 +65,19 @@ struct InputBar: View {
 
     private var field: some View {
         let shape = FieldShape(look)
-        return TextField(
-            "Ask or tell your coach", text: typed, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color), axis: .vertical
-        )
+        // A session's prompt stands in front of the first line.
+        return HStack(alignment: .top, spacing: Space.s) {
+            if look.skin.session { Text("$").type(TypeScale.bodyL.weighing(700), .accent).accessibilityHidden(true) }
+            TextField(
+                "Ask or tell your coach", text: typed, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color), axis: .vertical
+            )
             .lineLimit(1...5)
             .font(look.font(TypeScale.bodyL))
             .focused($typing)
             .submitLabel(.send)
             .onSubmit(submit)
+            .accessibilityIdentifier("coach.input")
+        }
             .padding(.horizontal, look.skin.session ? 0 : Space.l)
             .padding(.vertical, Space.xs)
             .frame(minHeight: Sizes.pillHeight)
@@ -85,7 +89,6 @@ struct InputBar: View {
                     Color.clear.skinned(.field)
                 }
             }
-            .accessibilityIdentifier("coach.input")
     }
 
     private func round<Mark: View>(

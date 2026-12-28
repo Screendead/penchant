@@ -187,7 +187,7 @@ struct HabitEditFlow: View {
         if let health = journal.habitHealth, health.available, !habit.locked, let kind = HealthWriteKind(habit.strength) {
             SwitchRow("Write to Apple Health", on: healthSwitch(habit, health))
                 // A strength that became the other kind needs the other type, asked here beside its switch.
-                .task(id: kind) {
+                .task(id: [AnyHashable(kind), health.permission(habit)]) {
                     guard health.chosen.contains(habit.id), health.permission(habit) == .notAsked else { return }
                     refused = !(await health.turnOn(habit))
                 }

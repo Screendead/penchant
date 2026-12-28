@@ -9,8 +9,8 @@ import UIKit
 @MainActor @Observable final class HabitHealth {
     /// The habits switched on, on this phone, for this person.
     private(set) var chosen: Set<String>
-    /// Moves when Health may have answered differently, so the switch is drawn again.
-    private var checks = 0
+    /// What Health last said of each type; none until it has answered.
+    private var permissions: [HealthWriteKind: HealthWritePermission] = [:]
 
     @ObservationIgnored private weak var journal: JournalModel?
     @ObservationIgnored private let writer: any HealthWriting
@@ -65,12 +65,22 @@ import UIKit
         return journal.habits.contains { chosen.contains($0.id) && HealthWriteKind($0.strength) != nil }
     }
 
-    func permission(_ habit: Habit) -> HealthWritePermission {
-        _ = checks
-        return HealthWriteKind(habit.strength).map(writer.permission) ?? .refused
+    /// Nil until Health has answered.
+    func permission(_ habit: Habit) -> HealthWritePermission? {
+        guard let kind = HealthWriteKind(habit.strength) else { return .refused }
+        return permissions[kind]
     }
 
-    func isOn(_ habit: Habit) -> Bool { chosen.contains(habit.id) && permission(habit) == .allowed }
+    func isOn(_ habit: Habit) -> Bool { chosen.contains(habit.id) && (permission(habit) ?? .allowed) == .allowed }
+
+    private func checkPermissions() {
+        Task { [weak self, writer] in
+            for kind in HealthWriteKind.allCases {
+                let now = await writer.permission(kind)
+                if let self, permissions[kind] != now { permissions[kind] = now }
+            }
+        }
+    }
 
     /// Asks Health for the habit's one type, then writes its last 30 days. False, and off, when Health says no.
     func turnOn(_ habit: Habit) async -> Bool {
@@ -78,7 +88,7 @@ import UIKit
         let allowed = await writer.request(kind)
         if allowed { chosen.insert(habit.id) } else { chosen.remove(habit.id) }
         keepChoice()
-        checks += 1
+        permissions[kind] = await writer.permission(kind)
         poke()
         return allowed
     }
@@ -107,6 +117,7 @@ import UIKit
         guard !running else { return }
         running = true
         generation += 1
+        checkPermissions()
         let mine = generation
         follow(settle: .milliseconds(200)) { [weak self] in
             guard let self, running, generation == mine, let journal else { return false }
@@ -120,7 +131,7 @@ import UIKit
                 .map({ _ in })
             {
                 guard let self else { return }
-                self.checks += 1
+                self.checkPermissions()
                 self.poke()
             }
         }
