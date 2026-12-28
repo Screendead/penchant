@@ -51,7 +51,7 @@ extension Figures {
         }
         for use in uses {
             let areas = TriggerShares.areas(of: use.triggers)
-            guard !areas.isEmpty, let b = range.bucket(of: dayModel.day(of: use, counting: counting)) else { continue }
+            guard !areas.isEmpty, let b = range.bucket(of: dayModel.day(containing: use.at)) else { continue }
             tagged[b] += 1
             for area in areas {
                 let w = 1 / Double(areas.count)

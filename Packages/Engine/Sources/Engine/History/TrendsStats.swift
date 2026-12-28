@@ -107,7 +107,7 @@ public struct TrendsStats: Hashable, Sendable {
                 asked: asked == .units)
             if habit != nil {
                 without = book.uses(subject).count {
-                    strength.of($0) == nil && range.bucket(of: book.days.dayModel.day(of: $0, counting: book.days.counting)) != nil
+                    strength.of($0) == nil && range.bucket(of: book.days.dayModel.day(containing: $0.at)) != nil
                 }
             }
         }

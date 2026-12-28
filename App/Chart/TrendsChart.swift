@@ -116,7 +116,7 @@ struct TrendsChart: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(words.map { "\($0.when) · \($0.amount)" + urgeWords } ?? " ").type(TypeScale.bodyL)
-                if let late = words?.late { Text(late).type(TypeScale.bodyS, .muted) }
+                if let also = words?.also, !also.isEmpty { Text(also.joined(separator: ", ")).type(TypeScale.bodyS, .muted) }
             }
             .accessibilityHidden(true)
             ChartMarks(
@@ -125,7 +125,7 @@ struct TrendsChart: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(figures.summary)
-        .accessibilityValue(words.map { "\($0.when), \($0.amount)" + ($0.late.map { ", \($0)" } ?? "") } ?? "")
+        .accessibilityValue(words.map { ([$0.when, $0.amount] + $0.also).joined(separator: ", ") } ?? "")
         .accessibilityAdjustableAction { direction in
             let count = figures.series.first?.values.count ?? 0
             guard count > 0 else { return }
@@ -205,7 +205,6 @@ struct ChartMarks: View {
         let x: Int
         let value: Double
         let average: Double?
-        var settled = true
     }
 
     var body: some View {
@@ -257,7 +256,7 @@ struct ChartMarks: View {
                 if curve {
                     out.lines.append(.init(points: smoothed(mine), ink: ink(0), width: chart.lineWidth, filled: true))
                 } else {
-                    let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
+                    let average = mine.compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
                     let pale = figures.series[0].pale
                     out.bars = mine.map { .init(x: $0.x, y: $0.value, pale: pale.indices.contains($0.x) && pale[$0.x]) }
                     out.barInk = ink(0).opacity(average.isEmpty ? 1 : 0.35)
@@ -266,7 +265,7 @@ struct ChartMarks: View {
             } else {
                 out.lines.append(
                     .init(
-                        points: mine.filter { $0.average == nil || $0.settled }.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
+                        points: mine.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
                         dash: figures.series[i].previous ? [4, 3] : [], dots: scale(i) == .count ? 0 : i == 0 ? 6 : 4))
             }
         }
@@ -308,10 +307,7 @@ struct ChartMarks: View {
                 return Mark(
                     series: i, x: x, value: fit(s.values[x], from: i),
                     // The trailing average would count the days the phone does not hold as zeros.
-                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i),
-                    // Its first few average fewer days than its window, and swing with each; a chart no longer than the window has
-                    // no others.
-                    settled: s.values.count <= figures.window || x + 1 >= figures.window)
+                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i))
             }
         }
     }

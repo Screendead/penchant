@@ -202,7 +202,7 @@ extension InsightsInput {
         func keep(_ at: Date) -> Bool { zone.lateDay(of: at) <= day }
         var out = self
         out.today = day
-        out.journal = JournalDays(dayModel: zone, habits: journal.habits, uses: journal.uses.filter { zone.day(of: $0) <= day }, counting: journal.counting)
+        out.journal = JournalDays(dayModel: zone, habits: journal.habits, uses: journal.uses.filter { zone.day(of: $0) <= day })
         out.moods = moods.filter { keep($0.at) }
         out.meals = meals.filter { keep($0.at) }
         out.sessions = sessions.filter { $0.day <= day }

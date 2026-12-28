@@ -87,15 +87,14 @@ import Store
 
     static func counted(_ n: Int, _ one: String, _ many: String) -> String { PatternParts.counted(n, one, many) }
 
-    /// Each habit's daily totals, oldest day first, with its id, category and line; habits by their card number. A day
-    /// is an evening's day, as on History, so a figure the coach works out from these agrees with the chart.
+    /// Each habit's daily totals, oldest day first, with its id, category and line; habits by their card number.
     static func habits(days: Int, _ journal: JournalModel) -> AttachedPart? {
         guard !journal.habits.isEmpty else { return nil }
         let model = journal.days
         let first = journal.today.adding(days: -(days - 1))
         var totals: [String: [Double]] = [:]
         for entry in journal.entries {
-            let offset = first.days(to: model.day(of: HabitUse(entry: entry), counting: .evening))
+            let offset = first.days(to: model.day(containing: entry.createdAt.date))
             guard offset >= 0, offset < days else { continue }
             totals[entry.viceID, default: Array(repeating: 0, count: days)][offset] += journal.amount(of: entry)
         }

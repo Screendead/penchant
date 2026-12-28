@@ -239,8 +239,7 @@ public struct WeeklyCard: Hashable, Sendable {
     /// One habit's triggers in the week, counted as `WeeklyReview` counts every habit's.
     static func triggers(_ habit: String, week: DayKey, journal: JournalDays) -> [WeeklyReview.TriggerCount] {
         let one = JournalDays(
-            dayModel: journal.dayModel, habits: journal.habits.filter { $0.id == habit }, uses: journal.uses(of: habit),
-            counting: journal.counting)
+            dayModel: journal.dayModel, habits: journal.habits.filter { $0.id == habit }, uses: journal.uses(of: habit))
         return WeeklyReview(today: week.adding(days: 7), journal: one).triggers
     }
 }

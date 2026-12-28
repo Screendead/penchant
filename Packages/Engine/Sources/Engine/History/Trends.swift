@@ -114,7 +114,7 @@ public struct TrendsFigures: Hashable, Sendable {
         self.summary = summary
     }
 
-    /// From the book's figure functions only; `book.days` must count evenings (`DayCounting.evening`). The figure,
+    /// From the book's figure functions only. The figure,
     /// the usual and the readout read the chart's own buckets, so a 30-day weekly chart (28 days) and its figure agree.
     /// `chart`: the selection's own, when it is already made.
     public static func make(
@@ -171,7 +171,7 @@ public struct TrendsFigures: Hashable, Sendable {
         -> [String]
     {
         guard subject.kind == .category, subject.measure != .count, let first = chart.starts.first else { return [] }
-        let logged = Set(book.days.uses.filter { book.days.dayModel.day(of: $0, counting: book.days.counting) >= first }
+        let logged = Set(book.days.uses.filter { book.days.dayModel.day(containing: $0.at) >= first }
             .map(\.habitID))
         return members.filter { !$0.info.archived || logged.contains($0.id) }.compactMap { habit in
             switch subject.measure {
@@ -219,16 +219,12 @@ public struct TrendsFigures: Hashable, Sendable {
         let start = chart.starts[index]
         let words = ChartFigures.words(selection.subject, book)
         let amount = ChartFigures.amount(values[index], words, locale: locale)
-        guard chart.stepDays == 1 else {
-            return BucketReadout(when: when(start, stepDays: chart.stepDays, today: book.today), amount: amount, day: nil, late: nil)
-        }
-        let late = book.figures.afterMidnight(on: start, book.uses(selection.subject))
-        let lateWords = words?.currency == true
-            ? late.formatted(.currency(code: words!.one).locale(locale)) : Comparison.number(late)
+        let line = chart.series[0].average, money = words?.currency == true ? words : nil
+        let average = line.indices.contains(index)
+            ? "\(chart.window)-\(chart.stepDays == 1 ? "day" : "week") average \(ChartFigures.amount(line[index], money, locale: locale))" : nil
         return BucketReadout(
-            when: when(start, stepDays: 1, today: book.today),
-            amount: amount, day: start,
-            late: late > 0 ? "\(lateWords) after midnight counted to this evening" : nil)
+            when: when(start, stepDays: chart.stepDays, today: book.today), amount: amount,
+            day: chart.stepDays == 1 ? start : nil, also: average.map { [$0] } ?? [])
     }
 
     /// "Today", "Tue 8 Dec", "This week", "Week of 1 Dec".
@@ -256,14 +252,15 @@ public struct BucketReadout: Hashable, Sendable {
     public let amount: String
     /// A day bucket's day, which a tap opens; nil for a week.
     public let day: DayKey?
-    /// "1 after midnight counted to this evening"; nil when none was.
-    public let late: String?
+    /// What else is drawn there: the average's own value, named in full so it is not taken for the range's average
+    /// ("7-day average 2.6"), a compared habit's amount, a Health measure.
+    public let also: [String]
 
-    public init(when: String, amount: String, day: DayKey?, late: String?) {
+    public init(when: String, amount: String, day: DayKey?, also: [String]) {
         self.when = when
         self.amount = amount
         self.day = day
-        self.late = late
+        self.also = also
     }
 }
 
@@ -311,7 +308,7 @@ public struct TriggerBreakdown: Hashable, Sendable {
             spec.rangeDays(today: book.today), spec.series + (spec.compare.map { [$0] } ?? []), bucket: spec.bucket)
         var counts: [(String, Int)] = []
         var tagged: [[String]] = []
-        for use in book.uses(subject) where range.bucket(of: book.days.dayModel.day(of: use, counting: book.days.counting)) != nil {
+        for use in book.uses(subject) where range.bucket(of: book.days.dayModel.day(containing: use.at)) != nil {
             let areas = TriggerShares.areas(of: use.triggers)
             guard !areas.isEmpty else { continue }
             tagged.append(areas)

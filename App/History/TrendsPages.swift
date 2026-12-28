@@ -153,9 +153,8 @@ struct TrendsTriggersScreen: View {
     }
 }
 
-/// One day opened from a chart: that evening's entries on the dial, every habit's total, the entries of the habit charted
+/// One day opened from a chart: its entries on the dial, every habit's total, the entries of the habit charted
 /// and the day's urges, each opening to read or change, with "Open on Today".
-/// An entry before 05:00 belongs to the evening before, as it does on the chart.
 struct HistoryDayScreen: View {
     let day: DayKey
     let habitID: String?
@@ -235,9 +234,9 @@ struct HistoryDayScreen: View {
             let read = await journal.rangeRead(from: day)
             let model = journal.days
             urges = await journal.allRecords(.urges).compactMap(\.urge)
-                .filter { model.lateDay(of: $0.createdAt.date) == day && journal.habit($0.viceID) != nil }.sorted { $0.createdAt.date < $1.createdAt.date }
+                .filter { model.day(containing: $0.createdAt.date) == day && journal.habit($0.viceID) != nil }.sorted { $0.createdAt.date < $1.createdAt.date }
             entries = read.history.entries
-                .filter { model.lateDay(of: $0.createdAt.date) == day }
+                .filter { model.day(containing: $0.createdAt.date) == day }
                 .sorted { $0.createdAt.date < $1.createdAt.date }
         }
     }

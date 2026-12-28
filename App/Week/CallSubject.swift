@@ -109,7 +109,7 @@ struct ThisWeeksGuess: View {
     /// Counted in evenings, as the week's card counts it.
     private func soFar(_ subject: CallSubject, _ monday: DayKey) -> Double {
         subject.id == CallGuess.sessions
-            ? Double(sessions) : CallIt.total(subject.id, week: monday, journal: journal.derived.eveningDays.value)
+            ? Double(sessions) : CallIt.total(subject.id, week: monday, journal: journal.derived.calendarDays.value)
     }
 }
 

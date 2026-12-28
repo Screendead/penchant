@@ -54,19 +54,19 @@ private let cider = FigureHabit(
     info: HabitInfo(id: "cider", createdAt: created, archived: false), name: "Cider", category: "alcohol",
     unitLabel: "pints", unitSingular: "pint")
 
-/// Two glasses every evening for 60 days, one of them at 01:00 the morning after; a pint of cider on each of the
+/// Two glasses every evening for 60 days; a pint of cider on each of the
 /// last 10 days.
 private let uses: [HabitUse] = (1...60).flatMap { back -> [HabitUse] in
     let day = today.adding(days: -back)
     return [
         HabitUse(habitID: "wine", at: at(day, 21), measure: 1, triggers: back <= 5 ? ["social/friends", "feeling"] : []),
-        HabitUse(habitID: "wine", at: at(day.adding(days: 1), 1), measure: 1, triggers: back <= 3 ? ["body"] : []),
+        HabitUse(habitID: "wine", at: at(day, 23), measure: 1, triggers: back <= 3 ? ["body"] : []),
     ]
 } + (0..<10).map { HabitUse(habitID: "cider", at: at(today.adding(days: -$0), 18), measure: 1) }
 
 private let book = FigureBook(
     days: JournalDays(
-        dayModel: model, habits: [wine.info, cider.info], uses: uses.sorted { $0.at < $1.at }, counting: .evening),
+        dayModel: model, habits: [wine.info, cider.info], uses: uses.sorted { $0.at < $1.at }),
     habits: [wine, cider], today: today)
 
 @Test func theFigureIsTheChartsDailyAverageNamedOnce() {
@@ -89,7 +89,7 @@ private let book = FigureBook(
     let whole = FigureBook(
         days: JournalDays(dayModel: model, habits: [habit.info], uses: (0...100).map {
             HabitUse(habitID: "tea", at: at(first.adding(days: $0), 18), measure: 1)
-        }, counting: .evening), habits: [habit], today: today)
+        }), habits: [habit], today: today)
     var all = TrendsSelection(habit: "tea")
     all.range = .all
     let chart = ChartFigures(all.spec, book: whole)
@@ -116,12 +116,12 @@ private let book = FigureBook(
     #expect(TrendsFigures.make(TrendsSelection(subject: .init(.category, id: "alcohol")), book: book).figure == "")
 }
 
-@Test func theReadoutNamesABucketAndTheLateDrinksInIt() throws {
+@Test func theReadoutNamesABucket() throws {
     let yesterday = try #require(TrendsFigures.readout(TrendsSelection(habit: "wine"), bucket: 28, book: book))
     #expect(yesterday.when == "Sat 19 Dec" && yesterday.amount == "2 glasses" && yesterday.day == today.adding(days: -1))
-    #expect(yesterday.late == "1 after midnight counted to this evening")
+    #expect(yesterday.also == ["7-day average 2"])
     let now = try #require(TrendsFigures.readout(TrendsSelection(habit: "wine"), bucket: 29, book: book))
-    #expect(now.when == "Today" && now.amount == "0 glasses" && now.late == nil)
+    #expect(now.when == "Today" && now.amount == "0 glasses")
 
     var weekly = TrendsSelection(habit: "wine")
     weekly.bucket = .week
@@ -141,7 +141,7 @@ private let book = FigureBook(
 
 @Test func theHourRingCoversTheWholeRangePicked() {
     let year = ChartFigures(ChartSpec(series: [.init(.habit, id: "wine")], rangeDays: 365, view: .hours), book: book)
-    #expect(year.series[0].values[21] == 60 && year.series[0].values[1] == 60)
+    #expect(year.series[0].values[21] == 60 && year.series[0].values[23] == 60)
 }
 
 // The figures over the chart, against the frozen app's own arithmetic (`usage_series.dart`, `trends_sheet.dart`).
@@ -191,8 +191,7 @@ private func drawnChart(_ selection: TrendsSelection) -> ChartFigures {
     ChartFigures(selection.spec, book: book, window: selection.window)
 }
 
-@Test func causesCountTheEveningAsTheChartDoes() {
+@Test func causesCountTheDayAsTheChartDoes() {
     let shares = TriggerBreakdown.shares(TrendsSelection(habit: "wine"), book: book)
-    // Yesterday's 01:00 glass is the evening before's: two tagged that evening, none on today.
     #expect(shares.tagged.suffix(2) == [2, 0])
 }

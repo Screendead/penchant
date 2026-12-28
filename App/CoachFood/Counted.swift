@@ -98,10 +98,14 @@ extension JournalModel {
         return item
     }
 
-    /// "Booze, 1 drink", for each habit `items` count to.
+    /// "Booze, 1 drink", for each habit `items` count to; "1 cup" under a coffee that is named after its habit.
     func countWords(_ items: [MealItemInput]) -> String? {
+        let only = items.count == 1 ? items[0].name : nil
         let said = items.flatMap { $0.counts ?? [] }.compactMap { count in
-            habit(count.habitId).map { "\($0.name), \(amountWords(count.quantity, of: $0))" }
+            habit(count.habitId).map { habit in
+                let amount = amountWords(count.quantity, of: habit)
+                return only.map { FoodMatcher.same($0, habit.name) } == true ? amount : "\(habit.name), \(amount)"
+            }
         }
         return said.isEmpty ? nil : said.joined(separator: " · ")
     }

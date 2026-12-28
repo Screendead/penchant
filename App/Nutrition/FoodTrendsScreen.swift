@@ -47,7 +47,7 @@ struct FoodTrendsScreen: View {
                             let day = trend.starts[i]
                             return BucketReadout(
                                 when: day == journal.today ? "Today" : journal.dayWords(day),
-                                amount: trend.values[i].map { "\(journal.number($0.rounded())) \(unit)" } ?? "No figure", day: day, late: nil)
+                                amount: trend.values[i].map { "\(journal.number($0.rounded())) \(unit)" } ?? "No figure", day: day, also: [])
                         },
                         open: { navigator.open(.foodDay($0)) }
                     )

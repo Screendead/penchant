@@ -239,7 +239,7 @@ public struct ReportData: Hashable, Sendable {
         let total = amount(.rangeTotal)
         let unitless = strength.map { s in
             book.uses(series).filter { use in
-                daily.bucket(of: book.days.dayModel.day(of: use, counting: book.days.counting)) != nil && s.of(use) == nil
+                daily.bucket(of: book.days.dayModel.day(containing: use.at)) != nil && s.of(use) == nil
             }.count
         } ?? 0
         let unitsTotal = strength == nil ? nil : amount(.unitsTotal)
@@ -247,7 +247,7 @@ public struct ReportData: Hashable, Sendable {
         let dayTotals = book.figures.bucketTotals(daily, book.uses(series))
         let scores = scores(dayTotals)
         let days = dayTotals.indices.map { Day(day: daily.bucketStart($0), count: dayTotals[$0], score: scores[$0]) }
-        let logged = book.uses(series).filter { daily.bucket(of: book.days.dayModel.day(of: $0, counting: book.days.counting)) != nil }
+        let logged = book.uses(series).filter { daily.bucket(of: book.days.dayModel.day(containing: $0.at)) != nil }
         let (tags, tagged) = tags(logged, ownWords: options.notes)
 
         let weekly = book.range(n, [series], bucket: .week)

@@ -87,9 +87,8 @@ struct EntryIndex {
     let appState: Derived<AppState>
     let chosen: Derived<Set<Area>>
 
-    /// The window's day model counting calendar days, for the line and the Needs, and evenings, for the strip.
+    /// The window's day model.
     let calendarDays: Derived<JournalDays>
-    let eveningDays: Derived<JournalDays>
     let figureHabits: Derived<[FigureHabit]>
     let windowBook: Derived<Memo<MassUnits, FigureBook>>
 
@@ -184,14 +183,9 @@ struct EntryIndex {
         calendarDays = Derived {
             JournalDays(dayModel: j.days, habits: j.habits.map(HabitInfo.init(habit:)), uses: j.derived.index.value.uses)
         }
-        eveningDays = Derived {
-            JournalDays(
-                dayModel: j.days, habits: j.habits.map(HabitInfo.init(habit:)), uses: j.derived.index.value.uses,
-                counting: .evening)
-        }
         figureHabits = Derived { j.habits.map(FigureHabit.init(habit:)) }
         windowBook = Derived(clock: clock) { now in
-            let days = j.derived.eveningDays.value, habits = j.derived.figureHabits.value, today = j.today
+            let days = j.derived.calendarDays.value, habits = j.derived.figureHabits.value, today = j.today
             let moods = j.records[.moods] ?? [], weights = j.records[.weighIns] ?? []
             let books = Memo { units in
                 FigureBook(

@@ -4,8 +4,7 @@ import Testing
 @testable import Engine
 import Store
 
-// fixtures/known-answers/34-eating-clock.json against master's `eating_clock.dart`. No meal there falls from 04:00
-// to 04:59, where the rebuild's 05:00 and master's 04:00 differ. The weekend interval is a bootstrap the rebuild
+// fixtures/known-answers/34-eating-clock.json against master's `eating_clock.dart`. The weekend interval is a bootstrap the rebuild
 // cannot replay, so its value and counts are exact and the interval is checked by its properties.
 
 private let url = URL(fileURLWithPath: #filePath)
@@ -100,11 +99,11 @@ private func meal(day: String, time: String?, atMs: Int64, via: String? = nil, i
         #expect(clock("late-nights-gaps-and-one-meal-days") == clock("late-nights-gaps-and-one-meal-days"))
     }
 
-    @Test func aMealBeforeFiveBelongsToTheEveningBefore() {
+    @Test func aMealBeforeFourBelongsToTheEveningBefore() {
         let clock = EatingClock.of(
-            [meal(day: "2026-01-11", time: "04:30", atMs: 0), meal(day: "2026-01-10", time: "19:00", atMs: 0)],
+            [meal(day: "2026-01-11", time: "03:30", atMs: 0), meal(day: "2026-01-10", time: "19:00", atMs: 0)],
             today: DayKey(parsing: "2026-01-12")!, zone: zone)
-        #expect(clock.days.first { $0.day.text == "2026-01-10" }?.minutes == [19 * 60, 28 * 60 + 30])
+        #expect(clock.days.first { $0.day.text == "2026-01-10" }?.minutes == [19 * 60, 27 * 60 + 30])
         #expect(clock.days.first { $0.day.text == "2026-01-11" }?.minutes == [])
     }
 

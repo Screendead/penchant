@@ -102,7 +102,7 @@ struct ReportPage: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(data.madeLine) Days end at 05:00: anything logged after midnight counts to the evening before.")
+            Text(data.madeLine)
             Text(data.notesIncluded ? "Notes included." : "Notes left out.")
             if let locked = data.lockedLine { Text(locked) }
         }

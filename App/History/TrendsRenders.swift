@@ -86,7 +86,6 @@ enum TrendsRenders {
         journal.habits.first { $0.name == name }?.id ?? ""
     }
 
-    /// The seed's Saturday wine runs past midnight, so its evening holds an entry after 00:00.
     @MainActor private static func lastSaturday(_ journal: JournalModel) -> DayKey {
         var day = journal.today.adding(days: -1)
         var calendar = Calendar(identifier: .gregorian)
@@ -149,7 +148,7 @@ private struct Loading: View {
         for n in 0..<count { uses.append(HabitUse(habitID: id, at: start.addingTimeInterval(Double(9 + n) * 3600), measure: 1)) }
     }
     let book = FigureBook(
-        days: JournalDays(dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: uses, counting: .evening),
+        days: JournalDays(dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: uses),
         habits: journal.derived.figureHabits.value, today: journal.today)
     let drawing = TrendsDrawing.make(selection, book: book, locale: journal.locale)
     allTime = TrendsData(selection: selection, coverage: .complete, drawn: drawing, windowDrawn: drawing, windowFrom: journal.today)

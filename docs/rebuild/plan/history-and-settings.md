@@ -40,7 +40,7 @@ the three most logged and "More"), over the last 30 days. The page shows five th
    2026-12-17); the words and bands come from one function, `plainComparison` (`insights-and-models.md` section 4b),
    so this line, the strip and the Monday card agree.
 3. **One chart**: the habit's line, its moving average, the personal line dashed (trends 11). Drag readout, VoiceOver
-   adjust and a spoken summary (trends 12, Keep); the readout calls a bucket "this week", never "avg" (trends 10, UAT
+   adjust and a spoken summary (trends 12, Keep); the readout calls a bucket "this week" and names the line's value in full ("7-day average 2.6"), never "avg" (trends 10, UAT
    sue, priya-2). A tap on a bucket opens that day read-only, with "Open on Today" (trends 13).
 4. **One description**, tagged "description, not a finding" (`insights-and-models.md` section 4a).
 5. **Rows leading on**: the habit's page (section 3), Patterns, Journal, and Look back, report and export. The
@@ -68,16 +68,9 @@ UAT gareth major).
   the weekday grid and trigger shares are functions in the insights engine package, called by Trends, the habit
   page, the report and the coach's `stat` and `chart` blocks alike (rule 1; `insights-and-models.md` section 2).
   The grep test there covers Trends: no view computes a bucket total.
-- **Which day an entry counts on.** The engine's `DayModel` counts an entry before 05:00 to the evening before (spine
-  3a.4). `insights-and-models.md` section 13 already has Trends' charts read the day model; extending the rule to
-  the habit page and the report is this section's choice. All three use it, so a chart on Trends and the coach's "1.8 a day" are one
-  figure. The hour ring and weekday grid stay on wall-clock time, as they plot when things happen. A day opened from
-  the chart shows the dial of that evening's day, and its readout names late entries: "4 glasses, 1 after midnight
-  counted to this evening". **Named parity difference:** the Flutter app's Trends and report count by calendar day
-  (`bucketTotals` in `lib/data/usage_series.dart` uses no late-day rule; `lateDayOf` is used only under
-  `lib/insights/` and `lib/mood/`), so during coexistence the Mac's daily figures can differ by late entries. Today's
-  habit rows count the dial's calendar day, so a late drink also reads on different days on Today and Trends. Question 1
-  asks Jack whether he wants this.
+- **Which day an entry counts on.** Its calendar day, on Trends, the habit page, the report, the week and the coach's
+  daily totals, as on Today and in the older app. Only Patterns and "last night" read an entry before 05:00 as the
+  evening before (the engine's `DayModel`, spine 3a.4), as the older app's Insights does.
 - **Complete or loading.** Trends asks the store for a range read and draws only when the store reports the range
   `complete`. The store owns the signal (seam): a range is complete once a snapshot of its query arrives with
   `metadata.isFromCache == false`, or once the store's own persisted "synced through" mark for that query shape
@@ -460,18 +453,10 @@ device installs can carry that flag; the build-order owner confirms how installs
 
 ## Questions for Jack
 
-None open. These two were not put to Jack on their own and stand on the lean with the plan's approval (2026-12-18);
-he can change either:
+None open. This one was not put to Jack on its own and stands on the lean with the plan's approval (2026-12-18); he can
+change it:
 
-1. **Should a drink at 01:00 count to the evening before on Trends and the report?** Today Trends and the report count
-   by calendar day, while Patterns counts anything before 05:00 to the evening before, so the same night can read
-   differently on two screens, and the coach's "1.8 a day" may not match the chart. Option A: Trends, the habit page,
-   the report and the coach count late drinks to the evening (one figure on every chart; Today's habit rows still follow
-   the dial's calendar day, and the Flutter app on the Mac shows slightly different daily totals for late nights
-   until it is retired). Option B: Trends and the report keep calendar days (matches Today's habit rows and the Flutter
-   app; the coach's figures and Patterns can disagree with the charts by late entries). Lean: A. If you do nothing:
-   A.
-2. **While App lock is on, should widgets and the Watch keep showing habit names and tallies?** Today they do, and the
+1. **While App lock is on, should widgets and the Watch keep showing habit names and tallies?** Today they do, and the
    lock covers only the app. Option A: keep them, and say so plainly under the switch (no extra work; anyone holding
    the phone sees tallies on the Lock Screen). Option B: with App lock on, widgets and the Watch show neutral counts
    with no habit names (more private; logging from the wrist gets harder to read). Lean: A for the first build, with

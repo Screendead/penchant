@@ -145,14 +145,14 @@ struct TrendsBody: View {
     /// The bucket's own words, with the Health measure and the habits drawn with it under them.
     private func readout(_ i: Int, _ drawing: TrendsDrawing, _ under: [Double?]) -> BucketReadout? {
         guard let read = drawing.readout(i) else { return nil }
-        var also = [read.late].compactMap { $0 }
+        var also = read.also
         for series in drawing.chart.series.dropFirst() where series.habitID != nil && series.values.indices.contains(i) {
             if let habit = series.habitID.flatMap(journal.habit) { also.append("\(habit.name) \(journal.amountWords(series.values[i], of: habit))") }
         }
         if let measure = drawing.selection.health.flatMap(TrendsHealth.init(rawValue:)), under.indices.contains(i) {
             also.append("\(measure.name) \(under[i].map(measure.words) ?? "none")")
         }
-        return BucketReadout(when: read.when, amount: read.amount, day: read.day, late: also.isEmpty ? nil : also.joined(separator: ", "))
+        return BucketReadout(when: read.when, amount: read.amount, day: read.day, also: also)
     }
 
     /// The habit's own line, over the bars of its own period.
@@ -337,8 +337,7 @@ struct TrendsReading<Content: View>: View {
             let made = await Task.detached(priority: .userInitiated) {
                 let book = FigureBook(
                     days: JournalDays(
-                        dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:)),
-                        counting: .evening),
+                        dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:))),
                     habits: figureHabits, today: today, moods: history.moods, weights: history.weights)
                 return (TrendsDrawing.make(selection, book: book, locale: locale), TrendsData.under(selection, health, book: book))
             }.value

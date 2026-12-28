@@ -24,8 +24,7 @@ import Store
         return JournalDays(
             dayModel: model,
             habits: days.habits + [HabitInfo(id: CallGuess.sessions, createdAt: done.min().map(model.start(of:)) ?? .distantPast, archived: false)],
-            uses: days.uses + done.map { HabitUse(habitID: CallGuess.sessions, at: model.instant($0, minute: 12 * 60), measure: 1) },
-            counting: days.counting)
+            uses: days.uses + done.map { HabitUse(habitID: CallGuess.sessions, at: model.instant($0, minute: 12 * 60), measure: 1) })
     }
 
     /// The day each session done was planned for; a movement snack is none.
@@ -49,7 +48,7 @@ import Store
     static func days(_ entries: [Entry], journal: JournalModel) -> JournalDays {
         JournalDays(
             dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)),
-            uses: entries.map(HabitUse.init(entry:)), counting: .evening)
+            uses: entries.map(HabitUse.init(entry:)))
     }
 
     static func urges(_ urges: [Urge]) -> [UrgeMoment] {

@@ -450,8 +450,8 @@ the ten section files edited in the consistency pass follow it.
 3. **A withdrawn prompt** (a new "withdrawn" value, or nothing written). Settled by the spine, decision 3: nothing
    reaches the server; the phone's sealed prompt file keeps moment, odds and state.
 4. **When a day turns** (05:00, or food's 04:00 from a day function no section defined). Settled by the spine,
-   decision 4: local-midnight day keys; one 05:00 late-night rule in the engine's DayModel; 04:00 a named parity
-   difference.
+   decision 4: local-midnight day keys; one 05:00 late-night rule in the engine's DayModel; food's "When you eat"
+   keeps the older app's 04:00.
 5. **Where the conversation is stored** (a new collection, or keys on `coachMessages`). Settled by the spine,
    decision 5, revised in the review pass: a new collection, `coachThread`, because the frozen app sends every
    `coachMessages` text turn to Claude.
