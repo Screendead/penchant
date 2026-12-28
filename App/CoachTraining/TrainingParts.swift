@@ -222,7 +222,10 @@ import Store
             if let note = l.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
                 o["note"] = .string(cut(note, 500))
             }
-            if let m = l.served?.minutes { o["minutes"] = .number(Double(min(max(m, 0), 600))) }
+            // What it took, and the plan's length beside it where that differs.
+            let took = countedMinutes(l)
+            if took > 0 { o["minutes"] = .number(Double(took)) }
+            if let m = l.served?.minutes, m != took { o["plannedMinutes"] = .number(Double(min(max(m, 0), 600))) }
             if let up = l.makesUp { o["makesUp"] = .string(up) }
             if let spec = l.served?.spec { o["spec"] = WireValue(.object(spec.json)) }
             if !l.results.isEmpty {

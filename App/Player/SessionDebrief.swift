@@ -98,7 +98,8 @@ struct DebriefPage: View {
                 if stage == .reply, let next { NextSession(session: next) }
             }
         }
-        .onAppear { conversation.unseenReply = false }
+        // The reply lands while this page waits for it.
+        .onChange(of: conversation.unseenReply, initial: true) { conversation.unseenReply = false }
     }
 
     private func title(_ stage: SessionDebrief.Stage, _ facts: SessionFacts) -> String {

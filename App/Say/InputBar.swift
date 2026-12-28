@@ -73,6 +73,7 @@ struct InputBar: View {
             .font(look.font(TypeScale.bodyL))
             .focused($typing)
             .submitLabel(.send)
+            .onSubmit(submit)
             .padding(.horizontal, look.skin.session ? 0 : Space.l)
             .padding(.vertical, Space.xs)
             .frame(minHeight: Sizes.pillHeight)
@@ -101,7 +102,7 @@ struct InputBar: View {
         .accessibilityLabel(says)
     }
 
-    /// A field that grows takes Return as a new line, where here it sends.
+    /// A field that grows can take Return as a new line instead of submitting; here it always sends.
     private var typed: Binding<String> {
         Binding(get: { text }, set: { new in
             guard new.count == text.count + 1, new.last == "\n", new.dropLast() == text else { return text = new }
