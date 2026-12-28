@@ -297,7 +297,7 @@ struct WordsField: View {
             .lineLimit(lines...max(lines, 8))
             .modifier(TypesAtOnce(on: types))
             .padding(Space.l)
-            .background(look.palette.surface.color, in: shape)
+            .fieldGround(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }

@@ -339,7 +339,7 @@ public struct KitField: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, kind == .code || kind == .long ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
-            .background(look.palette.surface.color, in: shape)
+            .fieldGround(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)
     }
@@ -368,6 +368,26 @@ public struct KitField: View {
                 #endif
         }
     }
+}
+
+private struct FieldGround: ViewModifier {
+    let fill: Color
+    let shape: RoundedRectangle
+    @FocusState private var typing: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($typing)
+            .background {
+                shape.fill(fill).contentShape(shape).onTapGesture { typing = true }.accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    /// The filled box behind a padded text field. A tap anywhere in it starts the typing: the system's field answers
+    /// only on its own line of text.
+    public func fieldGround(_ fill: Color, in shape: RoundedRectangle) -> some View { modifier(FieldGround(fill: fill, shape: shape)) }
 }
 
 /// A short figure or fact in an outlined capsule.

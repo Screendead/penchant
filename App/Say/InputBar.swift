@@ -74,7 +74,7 @@ struct InputBar: View {
             .padding(.horizontal, look.skin.session ? 0 : Space.l)
             .padding(.vertical, Space.xs)
             .frame(minHeight: Sizes.pillHeight)
-            .background(look.skin.session ? .clear : look.palette.surface.color, in: shape)
+            .fieldGround(look.skin.session ? .clear : look.palette.surface.color, in: shape)
             .overlay {
                 if !look.skin.drawsEdge(.field) {
                     shape.strokeBorder(listening ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5)

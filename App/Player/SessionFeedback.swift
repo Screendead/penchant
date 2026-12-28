@@ -131,7 +131,7 @@ private struct SessionQuestions: View {
                 primary: FlowAction(changing || !coach.consent.given ? "Save" : "Send to your coach", enabled: said && !saving) { send() }
             ) {
                 TextField("In your own words", text: $note, axis: .vertical).lineLimit(4...8).font(look.font(TypeScale.bodyL))
-                    .padding(Space.l).background(look.palette.surface.color, in: tile)
+                    .padding(Space.l).fieldGround(look.palette.surface.color, in: tile)
                     .overlay(tile.strokeBorder(look.palette.outline.color, lineWidth: 1))
                     .onChange(of: note) { if note.count > 300 { note = String(note.prefix(300)) } }
             }

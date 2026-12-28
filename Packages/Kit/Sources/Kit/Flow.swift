@@ -99,6 +99,8 @@ public struct FlowPage<Content: View>: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
+                    // iOS brings the line being typed into view, not the box drawn round it.
+                    .contentMargins(.bottom, typing ? Space.m : 0, for: .scrollContent)
                     // The edge blur would reach up over the head, which sits in the top inset.
                     .scrollEdgeEffectHidden(true, for: .top)
                 }

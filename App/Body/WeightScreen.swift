@@ -47,7 +47,7 @@ struct WeightScreen: View {
             Text("Weight").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if let last = series.last, let now = trend.last {
                 Segments("Range", WeightRange.allCases.map { .init($0, $0.title) }, selected: range) { range = $0 }.padding(.top, Space.l)
-                CardGroup {
+                CardGroup("Trend") {
                     Text(BodyWords.mass(now, settings.units, journal)).type(TrainType.numeralL)
                         .accessibilityLabel("Trend \(BodyWords.mass(now, settings.units, journal))")
                     Text(latestWords(last)).type(TypeScale.body, .muted).padding(.top, Space.xxs)
