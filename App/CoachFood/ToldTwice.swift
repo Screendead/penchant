@@ -15,11 +15,13 @@ extension JournalModel {
     private func isTap(_ e: Entry) -> Bool { e.content.loggedVia != .coach && e.content.loggedVia != .food }
 
     /// The entries `quantity` of a habit at `at` already is, nearest first, each with what it then counts: as many as make it
-    /// up, or the nearest alone. Empty when it is new. One with food of its own is another thing.
+    /// up, or the nearest alone. Empty when it is new. One with food of its own is another thing, unless that is only the guess of
+    /// what its habit usually goes with; an entry that came with a tap's food goes with that tap.
     func already(_ habitID: String, _ quantity: Double, at: Date, tapsOnly: Bool, but taken: Set<String> = []) -> [(entry: Entry, quantity: Double)] {
         func apart(_ e: Entry) -> TimeInterval { abs(e.createdAt.date.timeIntervalSince(at)) }
-        let near = entries.filter {
-            $0.viceID == habitID && !$0.locked && !taken.contains($0.id) && (!tapsOnly || isTap($0)) && apart($0) <= Self.matchWithin && food(of: $0.id) == nil
+        let near = entries.filter { e in
+            guard e.viceID == habitID, !e.locked, !taken.contains(e.id), !tapsOnly || isTap(e), apart(e) <= Self.matchWithin else { return false }
+            return entryItem(e.id).map { $0.item.guess && $0.mealID == e.id } ?? true
         }.sorted { apart($0) < apart($1) }
         guard let first = near.first else { return [] }
         var out: [(entry: Entry, quantity: Double)] = [], left = quantity
