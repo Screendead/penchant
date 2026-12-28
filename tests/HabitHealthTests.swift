@@ -15,7 +15,7 @@ import XCTest
         private func add(_ s: String) { lock.withLock { calls.append(s) } }
 
         let available = true
-        func permission(_ kind: HealthWriteKind) -> HealthWritePermission { .allowed }
+        @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission { .allowed }
         func request(_ kind: HealthWriteKind) async -> Bool { true }
         func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool {
             add("write \(id) \(sample.value)")
