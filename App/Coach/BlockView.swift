@@ -109,8 +109,6 @@ struct BlockView: View {
             case .spent(let returns, let messageID): AllowanceCard(returns: returns, messageID: messageID)
             case .failed(let reason, let messageID): FailureCard(reason: reason, messageID: messageID)
             }
-        case .clarify(let question, let options, let messageID):
-            ClarifyCard(question: question, options: options, messageID: messageID)
         case .chart(let spec):
             ChartBlock(spec: spec)
         case .table(let table):
@@ -132,6 +130,11 @@ struct BlockView: View {
             let input = FoodCoach.decode(PlanSetBlock.Input.self, p.action.input)
         {
             BlockPlanCard(input: input, busy: busy, use: run)
+        } else if case .action(let p) = proposal, p.button == ActionProposal.another {
+            AdaptiveRow(spacing: Space.m) {
+                Text(p.line).type(TypeScale.bodyS, .muted)
+                QuietButton(p.button, action: run).disabled(busy)
+            }
         } else {
             asked(proposal, busy: busy)
         }

@@ -45,7 +45,6 @@ import XCTest
             .gate(.area([.mood, .habits], messageID: "m1")),
             .gate(.spent(returns: at, messageID: "m1")),
             .gate(.failed(Reason.allCases[0], messageID: "m1")),
-            .clarify(question: "Did you mean", options: [Ability.allCases[0]], messageID: "m1"),
             .chart(ChartSpec(series: [.init(.habit, id: "h1")], rangeDays: 28)),
             .table(AnswerTable(columns: ["Day", "Drinks"], rows: [["Mon", "2"]], opens: [.day(day)])),
             .note(NoteRef(day: day, entryID: nil, quote: "A long day.")),
@@ -70,7 +69,7 @@ import XCTest
         for kind in every {
             switch kind {
             case .text, .receipt, .review, .moodWheel, .confirm, .link, .stat, .replies, .flow, .checkIn, .day, .needs,
-                .guide, .notice, .consent, .gate, .clarify, .chart, .table, .note, .question, .meal, .aim, .planPreview,
+                .guide, .notice, .consent, .gate, .chart, .table, .note, .question, .meal, .aim, .planPreview,
                 .sessionPreview, .progress, .medal, .pattern:
                 break
             }

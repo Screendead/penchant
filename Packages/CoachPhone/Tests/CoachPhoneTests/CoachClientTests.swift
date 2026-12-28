@@ -152,15 +152,15 @@ private final class Token: @unchecked Sendable {
     #expect(result?.reason == (verified ? .ok : .unverified))
 }
 
-/// "My coffee is 95 mg a cup" goes to the logging step, which has nothing to log and passes it on.
+/// A question that needs the whole journal counted is handed on inside the turn.
 @Test func aTurnFollowsTheAbilityThatTakesItOver() async {
     let sample = ScriptedCoachTransport.sample
-    let transport = ScriptedCoachTransport(scripts: [.log: { sample[.ask]!($0) }, .ask: sample[.ask]!])
+    let transport = ScriptedCoachTransport(scripts: [.talk: { sample[.ask]!($0) }, .ask: sample[.ask]!])
     let tools = Seen()
-    let input = TurnInput(ability: .log, text: "my coffee is 95 mg a cup", card: card())
+    let input = TurnInput(ability: .talk, text: "which month had the most coffees?", card: card())
     let result = await outcome(
         CoachClient(transport: transport).run(input, consent: ConsentRecord(areas: [.habits], at: now), tools: tools))
-    #expect(transport.requests.map(\.ability) == [.log, .ask])
+    #expect(transport.requests.map(\.ability) == [.talk, .ask])
     #expect(tools.abilities == [.ask])
     #expect(result?.ability == .ask)
 }
@@ -241,7 +241,7 @@ private final class Token: @unchecked Sendable {
 
 @Test func aLongDoneEventKeepsItsCheckedFieldsAndWithheld() throws {
     let ok = """
-        {"type":"done","done":{"reason":"ok","ability":"letter","clarify":null,"left":{"level":"plenty"},"variant":null,
+        {"type":"done","done":{"reason":"ok","ability":"letter","left":{"level":"plenty"},"variant":null,
         "reply":{"v":1,"text":"A\\nb\\n\\nC\\nd","blocks":[],"actions":[],
         "letter":{"sections":[{"heading":"A","body":"b"}],"toTest":[],"quotes":[],"withheld":1,
         "left":[{"kind":"toTest","reason":"quote"}]}}}}
@@ -249,7 +249,7 @@ private final class Token: @unchecked Sendable {
     let reply = try #require(JSONDecoder().decode(WireEvent.self, from: Data(ok.utf8)).done?.reply)
     #expect(reply.letter?["left"]?.array?.first?["kind"]?.string == "toTest")
     let failed = """
-        {"type":"done","done":{"reason":"other","reply":null,"ability":"letter","clarify":null,"left":{"level":"plenty"},
+        {"type":"done","done":{"reason":"other","reply":null,"ability":"letter","left":{"level":"plenty"},
         "variant":null,"withheld":[{"kind":"section","reason":"digits"}]}}
         """
     let done = try #require(JSONDecoder().decode(WireEvent.self, from: Data(failed.utf8)).done)

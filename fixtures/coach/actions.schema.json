@@ -711,7 +711,7 @@
       }
     },
     "food.edit": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","gone","locked","long","name","same_name","shape","unit"],
       "input": {
         "type": "object",
@@ -993,6 +993,28 @@
                 "type": "null"
               }
             ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "habitId": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 1500
+                },
+                "quantity": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 9007199254740991.0,
+                  "x-refusal": "amount"
+                }
+              },
+              "required": ["habitId","quantity"],
+              "additionalProperties": false
+            },
+            "maxItems": 4
           }
         },
         "required": ["food"],
@@ -1000,7 +1022,7 @@
       }
     },
     "food.save": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","locked","long","name","shape","unit"],
       "input": {
         "type": "object",
@@ -1901,7 +1923,7 @@
       }
     },
     "meal.delete": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["gone","shape"],
       "input": {
         "type": "object",
@@ -1917,7 +1939,7 @@
       }
     },
     "meal.fix": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","archived","changed","future","gone","locked","long","shape","too_many_tags","unit","unknown_habit"],
       "input": {
         "type": "object",
@@ -2211,12 +2233,17 @@
                         "pattern": "^[^\\r\\n]*$",
                         "x-maxUtf16": 500,
                         "x-refusal": "long"
+                      },
+                      "entry": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
                       }
                     },
                     "required": ["habitId","quantity"],
                     "additionalProperties": false
                   },
-                  "maxItems": 4
+                  "maxItems": 12
                 }
               },
               "required": ["name","amount","unit"],
@@ -2519,12 +2546,17 @@
                         "pattern": "^[^\\r\\n]*$",
                         "x-maxUtf16": 500,
                         "x-refusal": "long"
+                      },
+                      "entry": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
                       }
                     },
                     "required": ["habitId","quantity"],
                     "additionalProperties": false
                   },
-                  "maxItems": 4
+                  "maxItems": 12
                 }
               },
               "required": ["name","amount","unit"],
@@ -4784,5 +4816,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","shopping.setShop","thread.add","thread.change","weight.delete","weight.fix"]
+  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","coach.shareTaps","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","shopping.setShop","thread.add","thread.change","weight.delete","weight.fix"]
 }

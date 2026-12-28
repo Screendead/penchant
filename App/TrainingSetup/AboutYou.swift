@@ -59,6 +59,10 @@ struct IntakeItem: Identifiable {
         IntakeItem(
             id: "style.skip", title: "A skipped session", kind: .choice, text: "You skip a session for no good reason. The coach should\u{2026}",
             choices: [skipLetGo, "Ask what happened first", "Let it go once, never twice", "Call it out and move on", skipOwe]),
+        IntakeItem(
+            id: "style.tone", title: "How your coach talks", kind: .choice, text: "How should the coach talk to you?",
+            choices: ["Warm: encouraging and kind", "Plain: calm and matter-of-fact", "Dry: deadpan, a bit of wit", "Blunt: tell it straight", "Drill sergeant: loud and relentless"]),
+        IntakeItem(id: "push.overall", title: "How hard it pushes", kind: .scale, text: "Overall, how hard should the coach push you?", low: 1, high: 10),
     ]
 
     /// Whether it is worth asking, by the answers before it.

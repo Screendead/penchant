@@ -24,7 +24,7 @@ import Store
         let today = journal.today.text
         let shown = journal.meals.filter { entry in
             let m = entry.meal
-            return m.day >= first && m.day <= today && !(m.via == .tap && m.items.isEmpty)
+            return m.day >= first && m.day <= today && !(m.via == .tap && m.items.isEmpty) && !keptBack(m, journal)
         }
         let sorted = shown.enumerated().sorted { a, b in
             let x = "\(a.element.meal.day) \(a.element.meal.time ?? "~")"
@@ -36,6 +36,21 @@ import Store
         return Array(sorted.suffix(maxMeals))
     }
 
+    /// They did not tell it to the coach, and it counts as a habit whose taps they keep to themselves (`keptBack`).
+    static func keptBack(_ m: Meal, _ journal: JournalModel) -> Bool {
+        let kept = journal.coachState.unshared
+        return m.via != nil && !kept.isEmpty && m.items.contains { ($0.counts ?? []).contains { kept.contains($0.habit) } }
+    }
+
+    /// A day's totals over what the coach is shown, and whether that leaves something out.
+    private static func shownDay(_ day: DayKey, keep: [Nutrient], _ journal: JournalModel) -> WireValue {
+        let all = journal.meals.map(\.meal).filter { $0.day == day.text }
+        let shown = all.filter { !keptBack($0, journal) }
+        guard shown.count < all.count, case .object(var o) = dayFigures(FoodDay.of(shown, day: day), keep: keep) else { return dayFigures(journal.foodDay(day), keep: keep) }
+        o["leavesSomethingOut"] = .bool(true)
+        return .object(o)
+    }
+
     /// `{today, days, meals}`: totals from `FoodDay`, the one sum; a nutrient nobody gave is left out.
     static func meals(_ journal: JournalModel) -> AttachedPart? {
         let shown = recent(journal)
@@ -45,10 +60,10 @@ import Store
         for back in stride(from: mealDays - 1, through: 1, by: -1) {
             let day = today.adding(days: -back)
             guard shown.contains(where: { $0.meal.day == day.text }) else { continue }
-            days.append(dayFigures(journal.foodDay(day), keep: onLabel))
+            days.append(shownDay(day, keep: ofFood, journal))
         }
         let value = WireValue.object([
-            "today": dayFigures(journal.foodDay(today), keep: Nutrient.allCases),
+            "today": shownDay(today, keep: Nutrient.allCases, journal),
             "days": .array(days),
             "meals": .array(shown.map { meal($0.id, $0.meal) }),
         ])
@@ -59,7 +74,7 @@ import Store
     /// Today at a glance: the totals so far, the aim and how many meals.
     static func today(_ journal: JournalModel) -> AttachedPart? {
         let day = journal.foodDay(journal.today)
-        guard case .object(var o) = dayFigures(day, keep: onLabel) else { return nil }
+        guard case .object(var o) = shownDay(journal.today, keep: ofFood, journal) else { return nil }
         o["meals"] = .number(Double(day.meals.count))
         if let aim = aim(journal) { o["aim"] = aim.value }
         return AttachedPart(.food, .object(o), count: "today's food")
@@ -120,13 +135,16 @@ import Store
         return .object(o)
     }
 
-    /// `{foods}`: the eighty most recently saved, newest first.
+    /// A saved food's own figures, as a label prints them, with what a drink or a supplement is logged for.
+    static let ofFood = onLabel + extraNutrients
+
+    /// `{foods}`: the eighty most recently saved, newest first, each with what one of it counts as.
     static func foods(_ journal: JournalModel) -> AttachedPart? {
         let saved = Array(journal.coachState.foods.reversed().prefix(maxFoods))
         guard !saved.isEmpty else { return nil }
         let list = saved.map { f -> WireValue in
             var per100: [String: WireValue] = [:]
-            for n in onLabel { if let v = f.per100.values[n] { per100[n.rawValue] = number(v) } }
+            for n in ofFood { if let v = f.per100.values[n], onLabel.contains(n) || v > 0 { per100[n.rawValue] = .number((v * 100).rounded() / 100) } }
             var o: [String: WireValue] = [
                 "name": .string(String(f.name.prefix(maxName))), "unit": .string(f.unit.rawValue),
                 "per100": .object(per100), "source": .string(f.source.rawValue),
@@ -134,6 +152,9 @@ import Store
             if let brand = f.brand { o["brand"] = .string(String(brand.prefix(maxBrand))) }
             if let v = f.serving { o["serving"] = number(v) }
             if let v = f.pack { o["pack"] = number(v) }
+            if let c = f.counts, !c.habits.isEmpty {
+                o["counts"] = .object(["size": number(c.size), "habits": .array(c.habits.map { .object(["habitId": .string($0.habit), "quantity": number($0.amount)]) })])
+            }
             return .object(o)
         }
         let count = saved.count == 1 ? "1 saved food" : "\(saved.count) saved foods"

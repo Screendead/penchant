@@ -4,6 +4,24 @@ import Store
 /// Six and a half weeks of made-up meals with their figures, a few days left empty and today only begun, for renders of
 /// the food pages.
 public enum FoodSeed {
+    /// A made-up can kept from its label, 37 mg of caffeine per 100 ml, that one of `habitID` counts.
+    public static func drink(_ runner: ActionRunner, ctx: ActionContext, habitID: String?) async throws {
+        var o = JSONObject([
+            "name": .string("Zorba Quill Mango"), "brand": .string("Zorba"), "unit": .string("ml"), "serving": .int(500), "pack": .int(500),
+            "source": .string("label"), "at": .int(RecordRules.ms(ctx.now) - 9 * 86_400_000),
+            "per100": .object(JSONObject([
+                "kcal": .int(22), "proteinG": .int(0), "carbG": .double(5.2), "sugarG": .double(5.2), "fatG": .int(0), "caffeineMg": .int(37),
+            ])),
+        ])
+        if let habitID {
+            o["counts"] = .object(JSONObject([
+                "size": .int(500), "habits": .array([.object(JSONObject(["habit": .string(habitID), "amount": .int(1)]))]),
+            ]))
+        }
+        guard let food = CoachState.read(.object(JSONObject(["foods": .array([.object(o)])]))).foods.first else { return }
+        try await FoodRules.commit(ActionID("seed"), in: runner.journal, ctx: ctx, sealer: runner.sealer) { $0.foods = FoodRules.with(food, in: $0.foods) }
+    }
+
     private typealias Food = (name: String, kcal: Double, protein: Double, carb: Double, fat: Double, fibre: Double, sugar: Double, salt: Double)
 
     private static let breakfasts: [Food] = [

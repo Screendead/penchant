@@ -11,6 +11,8 @@ struct ConversationScreen: View {
     @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
     @State private var pulled: CGFloat = 0
+    /// Advances to put the keyboard up under words begun for the person.
+    @State private var typing = 0
     /// Each message's height, and the working row's under `working`.
     @State private var heights: [String: CGFloat] = [:]
     /// The thread keeps the newest turn in place until it has settled or the person scrolls.
@@ -30,15 +32,22 @@ struct ConversationScreen: View {
             UndoSlot(gap: Space.xs)
             AllowanceLine()
             VStack(spacing: 0) {
+                if conversation.draft.isEmpty, conversation.attached.isEmpty, !conversation.attaching {
+                    QuickReplies { send($0, spoken: false) } fill: { words in
+                        conversation.draft = words
+                        typing += 1
+                    }
+                }
                 if !conversation.attached.isEmpty || conversation.attaching { AttachedPhotos { send(conversation.draft, spoken: false) } }
                 HStack(spacing: Space.xs) {
                     AttachButton(asks: entry == .photo)
-                    InputBar(text: $conversation.draft, opens: entry) { words, spoken in send(words, spoken: spoken) }
+                    InputBar(text: $conversation.draft, opens: entry, focus: typing) { words, spoken in send(words, spoken: spoken) }
                 }
                 .padding(.horizontal, Space.gutter)
                 .padding(.vertical, Space.s)
             }
             .changes(on: conversation.attached)
+            .changes(on: conversation.draft.isEmpty)
             .overlay(alignment: .top) { LineRule() }
         }
         .ground()
@@ -271,6 +280,36 @@ private struct KeptLine: View {
 
     var body: some View {
         Text("Sends at \(journal.timeWords(until))").type(TypeScale.bodyS, .muted)
+    }
+}
+
+/// What a person most often wants to say, a tap away while nothing is typed (`CoachChatPage.quickReplies`). "Log a meal" begins
+/// the words; the rest are sent.
+private struct QuickReplies: View {
+    let say: (String) -> Void
+    let fill: (String) -> Void
+    @Environment(JournalModel.self) private var journal
+
+    static let training = [("Skipping today", "Skipping today."), ("Too easy", "That was too easy."), ("Too hard", "That was too hard.")]
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.s) {
+                if journal.trainingProfile != nil {
+                    ForEach(Self.training, id: \.0) { label, words in chip(label) { say(words) } }
+                }
+                chip("Log a meal") { fill("I ate ") }
+            }
+            .padding(.horizontal, Space.gutter)
+        }
+        .scrollIndicators(.hidden)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.top, Space.xxs)
+        .accessibilityIdentifier("coach.quick")
+    }
+
+    private func chip(_ label: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(SkinPress(.chip))
     }
 }
 
