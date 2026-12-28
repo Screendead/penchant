@@ -56,6 +56,7 @@ struct BlockView: View {
             }
         case .stat(let words):
             CoachCard { split(words) }
+            if let sql = block.query { ShownQuery(sql: sql) }
         case .replies(let options):
             AdaptiveRow(spacing: Space.l) {
                 if let first = options.first {
@@ -83,7 +84,7 @@ struct BlockView: View {
                     DayDial(beads: journal.beads(on: day), diameter: 180).frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityLabel("Open \(journal.dayWords(day))")
         case .needs:
             if journal.walkThrough.isEmpty {
@@ -108,12 +109,11 @@ struct BlockView: View {
             case .spent(let returns, let messageID): AllowanceCard(returns: returns, messageID: messageID)
             case .failed(let reason, let messageID): FailureCard(reason: reason, messageID: messageID)
             }
-        case .clarify(let question, let options, let messageID):
-            ClarifyCard(question: question, options: options, messageID: messageID)
         case .chart(let spec):
             ChartBlock(spec: spec)
         case .table(let table):
-            AnswerTableView(table: table)
+            if let chart = table.chart { AnswerChartView(chart: chart) } else { AnswerTableView(table: table) }
+            if let sql = block.query { ShownQuery(sql: sql) }
         case .note(let note):
             NoteQuote(note: note)
         case .question(let followUp):
@@ -130,6 +130,11 @@ struct BlockView: View {
             let input = FoodCoach.decode(PlanSetBlock.Input.self, p.action.input)
         {
             BlockPlanCard(input: input, busy: busy, use: run)
+        } else if case .action(let p) = proposal, p.button == ActionProposal.another {
+            AdaptiveRow(spacing: Space.m) {
+                Text(p.line).type(TypeScale.bodyS, .muted)
+                QuietButton(p.button, action: run).disabled(busy)
+            }
         } else {
             asked(proposal, busy: busy)
         }
@@ -200,7 +205,6 @@ struct MoodWheelCard: View {
     let near: MoodVocabulary.Side
     let pick: (MoodVocabulary.Word) async -> Void
     @State private var family: String?
-    @State private var feeling: String?
     @State private var find = ""
     @State private var saving = false
 
@@ -208,7 +212,7 @@ struct MoodWheelCard: View {
         CoachCard {
             Text("How do you feel?").type(TypeScale.rowTitle)
             MoodPicker(
-                family: $family, feeling: $feeling, find: $find, chosen: [], near: near, findField: false
+                family: $family, find: $find, chosen: [], near: near, findField: false
             ) { word in
                 guard !saving else { return }
                 saving = true
@@ -241,7 +245,6 @@ struct Pill: View {
     let filled: Bool
     let wide: Bool
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, filled: Bool, wide: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -251,18 +254,6 @@ struct Pill: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            Text(title)
-                .type(TypeScale.rowTitle, filled ? .onAccent : .text)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Space.xl)
-                .padding(.vertical, Space.s)
-                .frame(maxWidth: wide ? .infinity : nil, minHeight: Sizes.hitTarget)
-                .background(filled ? look.palette.accent.color : .clear, in: shape)
-                .overlay(shape.strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5))
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
+        if filled { PrimaryButton(title, action: action).fixedSize(horizontal: !wide, vertical: false) } else { SecondButton(title, wide: wide, action: action) }
     }
 }

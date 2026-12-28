@@ -52,6 +52,29 @@ extension FirestoreStore {
         return try await !read(q, .activities, onMiss: .server) { d, _ in d.id }.isEmpty
     }
 
+    /// The entries and meals made since, as the server has them with what this phone is still sending; nil when it does not
+    /// answer. This phone's copy may be behind a change another device made.
+    public nonisolated func confirmed(entriesFrom: Date, mealsFrom: Date) async -> (entries: [Entry], meals: [SealedRecord])? {
+        let meals = db.query(.since(.meals), uid)
+            .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: mealsFrom)).ordered(.since(.meals))
+        guard !streams.isClosed, auth.currentUser?.uid == uid,
+            let entries = try? await entriesQuery(from: entriesFrom, to: .distantFuture).getDocuments(source: .server).documents,
+            let logged = try? await meals.getDocuments(source: .server).documents, auth.currentUser?.uid == uid
+        else { return nil }
+        return (
+            entries.map { doc in
+                let stored = FirestoreCoding.document(doc)
+                return Entry(id: doc.documentID, document: stored, opened: DocumentContent.open(stored, collection: StoreCollection.activities.rawValue, sealer: sealer))
+            },
+            logged.map { SealedRecord(.meals, document: FirestoreCoding.document($0), sealer: sealer) }
+        )
+    }
+
+    public nonisolated func isGone(entry id: String) async -> Bool {
+        guard !streams.isClosed, auth.currentUser?.uid == uid else { return false }
+        return (try? await one(.activities, id).getDocuments(source: .server).documents.isEmpty) ?? false
+    }
+
     /// The owner query bounded to one id: a `get` of a missing document is denied.
     nonisolated func one(_ c: StoreCollection, _ id: String) -> Query {
         db.collection(c.rawValue).whereField("ownerID", isEqualTo: uid)

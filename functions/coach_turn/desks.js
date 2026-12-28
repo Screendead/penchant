@@ -1,6 +1,6 @@
 'use strict';
 
-// Talk's three desks, the journal's, food's and training's: the action tools each holds, and the check every proposal
+// The coach's action tools by area, the journal's, food's and training's, and the check every proposal
 // passes before it reaches a reply. Each action's schema is the phone's own (contract/actions.schema.json); the plan
 // and its sessions also pass the frozen coachTalk's checks of the same name, against the menu, kit and loads.
 
@@ -9,7 +9,7 @@ const path = require('node:path');
 const coachTalk = require('../coach_talk.js');
 const { checkNutrients } = require('../coach/food.js');
 const catalogue = require('./catalogue.js');
-const { localNow } = require('./log_part.js');
+const { localNow } = require('./clock.js');
 
 const contract = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'contract', name), 'utf8'));
 const MENU = contract('menu.json');
@@ -25,7 +25,7 @@ const WHEN = 'yyyy-MM-ddTHH:mm on their clock, left out for now';
 
 // [action id, the model's name for it, what it is for]. A frozen name is kept where the frozen checks read it.
 const ENTRY = ['entry.log', 'entry_log', `Log something they had or did now or earlier: habitId, quantity in the habit's unit, at (${WHEN}).`];
-const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any; none for a saved food. counts on an item logs it on the habits that count it as well.'];
+const MEAL = ['meal.log', 'log_meal', 'Log a meal or a drink they had: day, time (HH:mm) when they say, text their words, items. Each item\'s nutrients are your estimate for its whole amount: kcal, proteinG, carbG, fatG and fibreG, and alcoholG (grams) or caffeineMg when it has any. A saved food goes by its exact name in parts.foods, with unit serving and amount 1 unless they say a size or a count, and no nutrients: the app has them. counts on an item logs it on the habits that count it as well.'];
 const JOURNAL = [
   ['habit.create', 'habit_create', 'Make a habit to count. unit item (with unitLabel plural and unitSingular, "coffees", "coffee"), time, puff, drink, minute or hour; category; costPerUnit with currency when they say what one costs.'],
   ['habit.edit', 'habit_edit', 'Change a habit: only the fields that change. Renaming is name. aliases replaces its other names. What they say of the habit itself is set here: "my coffee is 95 mg a cup", "a glass is 175 ml at 13%" (strength: caffeineMg in unit mg; abv and servingMl in unit ukUnit, or the one parts.habits gives it), "it costs me 3.50".'],
@@ -40,6 +40,8 @@ const JOURNAL = [
   ['day.markClean', 'day_clean', 'Mark a day as one with none of the habits named, or of any when habitIds is left out.'],
   ['urge.log', 'urge_log', 'Log an urge for a habit they did not act on yet: level 1 to 5.'],
   ['urge.resolve', 'urge_resolve', 'Say how an urge in parts.urges went.'],
+  ['urge.edit', 'urge_edit', 'Correct an urge by its id in parts.urges: level 1 to 5, or outcome.'],
+  ['urge.delete', 'urge_delete', 'Delete an urge by its id in parts.urges.'],
   ['checkIn.answer', 'check_in_answer', 'Answer the open check-in in parts.checkIns with their urge now, copying its ids and times.'],
   ['mood.log', 'mood_log', `Log how they feel: family, then word when one fits, strength 1 to 5 when they say; at (${WHEN}).`],
   ['mood.edit', 'mood_edit', 'Correct a logged mood by its id in parts.mood.'],
@@ -71,11 +73,11 @@ const ANSWER = ['intake.answer', 'intake_answer', 'Write down what they told you
 
 const FOOD = [
   MEAL,
-  ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list.'],
+  ['meal.fix', 'fix_meal', 'Correct a logged meal by its id in parts.meals: only what changes; items replaces the whole list. A saved food in it as in log_meal.'],
   ['meal.delete', 'meal_delete', 'Delete a logged meal by its id in parts.meals.'],
   ['meal.countAs', 'meal_count_as', 'Count a logged meal\'s drink or snack as a habit too, or stop with habitId left out.'],
   ['food.save', 'save_food', 'Keep a food with its figures so it can be logged by name.'],
-  ['food.edit', 'food_edit', 'Change a saved food, named by its exact name in parts.foods.'],
+  ['food.edit', 'food_edit', 'Change a saved food, named by its exact name in parts.foods. counts: what one of it is on their habits ("a can is one energy drink"), which then holds however it is logged; [] for nothing.'],
   ['food.delete', 'food_delete', 'Delete a saved food, named by its exact name in parts.foods.'],
   ['mealPlan.editMeal', 'plan_meal', 'Put one dish in one slot of one day of their meal plan: day, slot, and dish: name, servings (how many it feeds), per (one serving\'s kcal, proteinG, carbG, fatG, fibreG), minutes to cook, 1 to 15 ingredients for the whole dish (unit g, ml, item, tsp or tbsp) and 3 to 6 short steps. mealID (parts.kitchen.plans) only to replace a planned meal.'],
   ['mealPlan.had', 'meal_had', 'Mark a planned meal eaten: planID and mealID from parts.kitchen.plans.'],
@@ -132,15 +134,26 @@ const TRAINING = [
 const NOT_TALKED = {
   undo: 'needs the token its receipt holds',
   'note.followUp': 'answered on its own card',
+  'entry.food': 'picked from the saved foods, on the entry\'s page; what is told in words is meal.log',
+  'entry.finish': 'the phone\'s own, giving a tap from the widget or the Watch its usual food',
+  'food.countsAs': 'asked of the person after they log a food; told in words it is food.edit',
+  'food.usual': 'what goes with every tap of a habit is set on the habit\'s page',
+  'coach.shareTaps': 'what the coach may see is the person\'s to set, on What leaves the device',
   'household.setShares': 'changes what another person sees, so only its page does it',
   'child.save': 'a child\'s allergies, milk and checked labels are the parent\'s alone, on the child\'s page; the rest is child.draft',
   'child.setLadder': 'a milk ladder step is set by the parent on a clinician\'s word, on the child\'s page',
   'dinners.save': 'the calendar\'s blocks and each plate in grams, worked out by its page; who cooks is mealPlan.setCook',
+  'shopping.setShop': 'which supermarket their list searches is picked from the shops the app can search, on its page',
+  'weight.fix': 'a past weigh-in is corrected on its own page, where its weight, tape and time stand together',
+  'weight.delete': 'a past weigh-in is deleted on its own page',
   'session.end': 'the player saves the session it ran',
   'session.fillHeart': 'the Watch\'s own figures, added to the log they belong to',
+  'training.saveRack': 'handles, plates and dials are set on their own page; a list of weights is training.setLoads',
   'areas.firstChoice': 'the phone\'s own, on first run',
   'household.eveningSpans': 'the phone\'s own, from the calendar',
   'intake.copyOnce': 'the phone\'s own, moving old answers',
+  'callIt.takeOver': 'the phone\'s own, bringing over the older app\'s guesses',
+  'mood.missed': 'the phone\'s own, for a mood asked and not given',
   'intake.markStale': 'the phone\'s own, when an answer ages',
   'screenTime.keepDay': 'the phone\'s own, from Screen Time',
   'thread.add': 'this conversation, as it is kept',
@@ -156,7 +169,15 @@ function strip({ name, description, input_schema }) {
   return { name, description, input_schema };
 }
 
+// Which entry a drink already is, the phone finds for itself.
+const withoutEntry = (s) => {
+  const out = structuredClone(s);
+  delete out.properties.items.items.properties.counts.items.properties.entry;
+  return out;
+};
 const EXTRA = {
+  'meal.log': withoutEntry,
+  'meal.fix': withoutEntry,
   'mood.log': (s) => withMoods(s),
   'mood.edit': (s) => withMoods(s),
   'session.add': (s) => withEnum(s, 'activity', MENU.map((m) => m.id)),
@@ -191,6 +212,15 @@ const DESKS = {
   food: FOOD.map(resolve),
   train: TRAINING.map(resolve),
 };
+// What a message needs most days, from every area: held at once, so the coach answers without fetching a tool.
+const EVERYDAY = [
+  'habit_create', 'habit_edit', 'habit_set_line', 'entry_log', 'entry_edit', 'entry_delete', 'entry_context', 'urge_log', 'mood_log',
+  'log_meal', 'fix_meal', 'meal_delete', 'save_food', 'food_edit', 'kitchen_add', 'kitchen_use', 'shopping_add', 'weight_log',
+  'move_session', 'skip_session', 'swap_exercise', 'adjust_dose', 'do_today', 'add_session', 'log_session', 'session_feedback', 'morning_check',
+  'remember', 'forget', 'check_in_later', 'cancel_check_in', 'ask_question', 'intake_answer', 'commit', 'note_photo', 'delete_photo',
+];
+const byName = new Map(Object.values(DESKS).flat().map((t) => [t.name, t]));
+const DAILY = EVERYDAY.map((name) => byName.get(name));
 const BREACH_ACTIONS = [DECIDE, ...DESKS.train.filter((t) => ['swap_exercise', 'adjust_dose'].includes(t.name))];
 
 // ------------------------------------------------------------- the checks
@@ -225,6 +255,7 @@ function idRefusal(input, sent) {
     if (v == null) continue;
     for (const id of Array.isArray(v) ? v : [v]) if (typeof id === 'string' && !sent.has(id)) return why;
   }
+  for (const c of Array.isArray(input.counts) ? input.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
   for (const i of Array.isArray(input.items) ? input.items : []) {
     if (typeof i?.id === 'string' && !sent.has(i.id)) return 'no_item';
     for (const c of Array.isArray(i?.counts) ? i.counts : []) if (!sent.has(c?.habitId)) return ID_FIELDS.habitId;
@@ -253,7 +284,8 @@ function checkView(parts, card, actions) {
     if (input.kettlebells) loads.kb = input.kettlebells;
   }
   const specs = new Map();
-  for (const d of plan.days ?? []) for (const s of d?.sessions ?? []) if (s?.spec && typeof s.ref === 'string') specs.set(s.ref, s.spec);
+  // A session with the steps of one before it names that one (`sameAs`).
+  for (const d of plan.days ?? []) for (const s of d?.sessions ?? []) if (typeof s?.ref === 'string' && (s.spec ?? specs.get(s.sameAs))) specs.set(s.ref, s.spec ?? specs.get(s.sameAs));
   let live = plan.live ?? null;
   if (parts.breach != null) live = { ...(live ?? {}), breach: parts.breach };
   const at = { date: now.day, time: now.time };
@@ -326,6 +358,8 @@ const READ = ['text', 'why', 'note', 'what', 'basis'];
 const readable = (input) => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, READ.includes(k) && typeof v === 'string' ? inWords(v) : v]));
 function readInput(tool, raw, view) {
   const input = raw == null || typeof raw !== 'object' || Array.isArray(raw) ? raw : readable(raw);
+  // "For lunch", said at noon: what they had is never later than now.
+  if (tool.id === 'meal.log' && input?.day === view.now.date && typeof input.time === 'string' && input.time > view.now.time) return { ...input, time: view.now.time };
   if (tool.id === 'plan.setWeek') return untimed(input);
   // The letter stands above the paragraph, so a paragraph that opens with it again loses it.
   if (tool.id === 'coach.weeklyVerdict' && typeof input?.text === 'string') return { ...input, text: input.text.replace(/^[A-F][+-]?\s*[.:,–—]\s+/, '') };
@@ -557,5 +591,5 @@ const HINTS = {
 };
 
 module.exports = {
-  ACTS_CAP, BREACH_ACTIONS, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, PHOTO_TOOLS, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
+  ACTS_CAP, BREACH_ACTIONS, DAILY, DESKS, INTAKE, MENU, MOODS, NOT_TALKED, PHOTO_TOOLS, addDays, checkView, mondayOf, planDayRefusal, readInput, realDay, refusal, zoned,
 };

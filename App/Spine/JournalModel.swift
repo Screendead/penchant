@@ -1,4 +1,5 @@
 import Actions
+import CoachPhone
 import Engine
 import Foundation
 import Kit
@@ -11,12 +12,20 @@ struct UndoOffer: Identifiable, Equatable {
     let id: String
     let words: String
     /// Nil for a refusal, or a change that keeps no undo.
-    let token: UndoToken?
+    var token: UndoToken?
     let refused: Bool
     /// A settings change, taken back by the Undo bar as an action's token is.
     var setting: SettingChange? = nil
-    /// The entry just logged, which "Add a note" opens.
+    /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// What the entry's habit usually goes with, when that was logged with it.
+    var detail: String? = nil
+    /// What the bar offers on it.
+    var steps: [OfferStep] = []
+    /// When the coach logged one of the same habit shortly before: Undo is then "Same one".
+    var coachHas: Date? = nil
+    /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
+    var before: [UndoToken] = []
 
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
@@ -48,11 +57,17 @@ struct Flash: Equatable {
     private(set) var entries: [Entry] = []
     /// `SessionHost` holds a session, so nothing asks to start one.
     var inSession = false
+    /// That session, or the one about to start, for the coach's training part; `SessionHost` sets it.
+    @ObservationIgnored var live: (() -> WireValue?)?
     /// Ids of entries written on this phone and not yet on the server.
     private(set) var pending: Set<String> = []
     private(set) var loaded = false
     private(set) var offer: UndoOffer?
     private(set) var flash: Flash?
+    /// The bead that last set off for the dial.
+    private(set) var arrival: BeadArrival?
+    /// Where the Log button is in the window.
+    @ObservationIgnored var logButton = CGPoint.zero
     /// Counts Undo taps and refusals, for their haptics.
     private(set) var undone = 0
     private(set) var refusals = 0
@@ -70,6 +85,8 @@ struct Flash: Equatable {
     @ObservationIgnored private var todayHeld: (day: DayKey, from: Date, to: Date)?
     /// Health's workouts since a time, for the record of training outside the plan; nil in previews.
     @ObservationIgnored var healthWorkouts: ((Date) async -> [HealthWorkout])?
+    /// Health's heart rate between two moments, a mean every so many seconds.
+    @ObservationIgnored var healthHeart: ((Date, Date, Int) async -> [HeartPoint])?
     /// What this phone writes to Apple Health from the journal; nil where nothing is written (renders, previews).
     var habitHealth: HabitHealth?
     /// Whether any habit on this phone writes to Health. What is there stays when an account is deleted.
@@ -85,7 +102,11 @@ struct Flash: Equatable {
     /// The check-in schedule, set by the check-in owner's scheduler; nil while check-ins are off.
     var checkInFacts: CheckInFacts?
     /// Urges whose "Ask me in 15 minutes?" was accepted on this phone.
-    var urgeFollowUps: Set<String> = []
+    /// Kept, since the app may be closed before the 15 minutes are up; urges are named by id alone.
+    var urgeFollowUps: Set<String> = [] {
+        didSet { if oldValue != urgeFollowUps { defaults?.set(urgeFollowUps.sorted(), forKey: Self.followUpsKey(uid)) } }
+    }
+    static func followUpsKey(_ uid: String) -> String { "urge.followUps.\(uid)" }
     /// Every day note, from its own listener.
     private(set) var dayNotes: [DayNote] = []
     /// The household this account is in, as last heard; nil before it is heard and where households are not read.
@@ -100,15 +121,19 @@ struct Flash: Equatable {
     @ObservationIgnored var flushingHeld = false
     /// The weigh-in day from Settings, 0 for Monday through 6; nil with none chosen. Kept by `keepsFoodNeeds()`.
     var weighInWeekday: Int?
+    /// And its time, in minutes past midnight.
+    var weighInMinute = 8 * 60
     /// Cancels an urge's "Still there?" when the urge is taken back; `AppModel` sets the live one.
     @ObservationIgnored var notifier: any Notifying = PreviewNotifier()
     /// Reads the mood vocabulary for `mood.log`'s check; the mood owner sets it once the resource is loaded.
     @ObservationIgnored var knownMoodID: @Sendable (String) -> Bool = { _ in true }
     /// The shipped vocabulary's version, stamped on each new mood; the mood owner sets it with `knownMoodID`.
     @ObservationIgnored var moodVocabulary: Int64 = 1
-    /// Whether one entry's amount is far above the habit's usual, for `entry.log`'s confirm. Set by whoever owns the
-    /// usual single entry; until then nothing is far above.
-    @ObservationIgnored var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool = { _, _ in false }
+    /// Whether one entry's amount is over three times the habit's usual one, for `entry.log`'s confirm.
+    var farAboveUsual: @Sendable (_ habitID: String, _ amount: Double) -> Bool {
+        let typical = derived.typical.value
+        return { id, amount in typical[id].map { amount > 3 * $0 } ?? false }
+    }
     /// The `coachThread` messages of the last `windowDays` and their paging, for the stored conversation's owner.
     func thread(from: Date) -> AsyncStream<Snapshot<SealedRecord>> { source.records(.coachThread, from: from) }
     /// The day Today shows. The Log flow starts on it.
@@ -129,6 +154,12 @@ struct Flash: Equatable {
     @ObservationIgnored private var intakeCopyStarted = false
     /// The launch's one-off app state writes, one after another: each makes the document from the same snapshot.
     @ObservationIgnored private var launchWrites: Task<Void, Never>?
+    /// This phone's settings; nil in previews.
+    @ObservationIgnored var defaults: UserDefaults?
+    /// Mood switched on or off on this phone; nil while the person never touched it.
+    var moodSwitched: Bool?
+    /// The mood questions not yet settled, where no file is kept.
+    @ObservationIgnored var moodAsksHeld: [MoodAsk] = []
     /// What first run chose on this phone; nil for a person it never asked.
     var picked: Set<TrackArea>?
     /// Food switched on or off here, shown until the app state says the same or the write is refused.
@@ -140,10 +171,11 @@ struct Flash: Equatable {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var entriesTask: Task<Void, Never>?
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored private var habitsConfirmed = false
+    @ObservationIgnored private(set) var habitsConfirmed = false
     @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
+    @ObservationIgnored private var heldOffer: UndoOffer?
     @ObservationIgnored private var recordWaiters: [StoreCollection: [CheckedContinuation<Void, Never>]] = [:]
     @ObservationIgnored private let needStateFile: SealedDeviceFile?
     /// Every device file this journal hands out writes through it.
@@ -288,9 +320,10 @@ struct Flash: Equatable {
                         if collection == .appState { self.heardFoodSwitch() }
                         if collection == .weighIns, first { self.readWeighIns() }
                         if collection == .coachState, self.logsBeforeWindow == nil { self.readLedgerLogs() }
+                        if first, collection == .coachState || collection == .meals { self.finishTaps() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
                         if !snapshot.fromCache {
-                            self.heardFromServer.insert(collection)
+                            if self.heardFromServer.insert(collection).inserted, collection == .coachState || collection == .meals { self.finishTaps() }
                             self.recordAreasOnce()
                             self.copyIntakeOnce()
                         }
@@ -470,7 +503,7 @@ struct Flash: Equatable {
         return entries(on: day).map {
             DialBead(
                 id: $0.id, minute: model.clockMinutes(of: $0.createdAt.date), slot: slot(of: $0.viceID),
-                pending: pending.contains($0.id), label: beadLabel($0))
+                pending: pending.contains($0.id), size: amount(of: $0) / (derived.usualEntry.value[$0.viceID] ?? 1), label: beadLabel($0))
         }
     }
 
@@ -507,8 +540,9 @@ struct Flash: Equatable {
     }
 
     /// "Thu 10 Dec": a day.
-    func dayWords(_ day: DayKey) -> String {
-        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated)
+    func dayWords(_ day: DayKey, weekday: Bool = true) -> String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated)
+        if weekday { style = style.weekday(.abbreviated) }
         style.calendar = Calendar(identifier: .gregorian)
         return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style).replacingOccurrences(of: ",", with: "")
     }
@@ -579,6 +613,7 @@ struct Flash: Equatable {
     /// The Need kinds with a page to show; the engine gives the walk-through's pages to these alone.
     static let builtKinds: Set<NeedKind> = Set([
         .checkIn, .stillThere, .yesterdaysGaps, .refusedChanges, .logFirstOne, .verifyEmail, .saveRecoveryKey,
+        .saveBackup,
     ]).union(TrainingNeeds.builtKinds).union(FoodNeeds.builtKinds)
 
     /// The walk-through's pages, in the engine's order.
@@ -610,6 +645,7 @@ struct Flash: Equatable {
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary
         ctx.farAboveUsual = farAboveUsual
+        ctx.events = eventSource
         planContext(&ctx)
         foodContext(&ctx)
         return ctx
@@ -642,8 +678,15 @@ struct Flash: Equatable {
             {
                 urgeOfToken[token.id] = urge.id
             }
+            if via == .sheet, [MealLog.id, WeightLog.id, WorkoutLog.id].contains(receipt.action) { savedByHand += 1 }
             let logged = receipt.action == EntryLog.id ? receipt.refs.first { $0.collection == .activities }?.id : nil
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: receipt.undo, refused: false, entryID: logged))
+            let coachs = [.coach, .spoken, .food].contains(via) ? nil : (input as? EntryLog.Input).flatMap { coachHas($0.habitId, at: $0.at ?? ctx.now, tap: logged) }
+            // As the older app says it, in place of what was logged: that it is safe here is the news.
+            let words = offline && !receipt.refs.isEmpty ? "Saved on this device. It will sync when you are back online." : receipt.words
+            let entry = logged == nil ? nil : input as? EntryLog.Input
+            show(UndoOffer(
+                id: receipt.id, words: words, token: receipt.undo, refused: false, entryID: logged, detail: entry.flatMap { usualWords($0, receipt) },
+                steps: via == .coach ? [] : coachs == nil ? offerSteps(input, receipt) : logged.map { [.wentOn(entry: $0)] } ?? [], coachHas: coachs))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -671,14 +714,40 @@ struct Flash: Equatable {
             })
     }
 
-    /// The row's +1: one of `habit` on the day shown.
+    /// The row's +1: one of `habit` now, whichever day was showing, so Today comes back to today to show it. `from`: where
+    /// it was tapped, in the window.
     @discardableResult
-    func logOne(_ habit: Habit) async -> ActionReceipt? {
-        let receipt = await run(
-            EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+    func logOne(_ habit: Habit, from place: CGPoint? = nil) async -> ActionReceipt? {
+        let id = ActionContext.firestoreID()
+        if day != today { showToday() }
+        arrives(id, from: place)
+        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flash = Flash(habitID: habit.id, tick: (flash?.tick ?? 0) + 1) }
         return receipt
     }
+
+    /// The entry on its way to the dial, until it has landed.
+    func arrives(_ id: String, from place: CGPoint?) {
+        arrival = BeadArrival(id: id, from: place ?? logButton)
+        Task { [weak self] in
+            // Longer than a mood asked on the way.
+            try? await Task.sleep(for: .seconds(120))
+            if self?.arrival?.id == id { self?.arrival = nil }
+        }
+    }
+
+    /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
+    private(set) var savedByHand = 0
+
+    /// Taps made outside the app are being given what they usually go with; `finishAgain` when asked meanwhile.
+    @ObservationIgnored var finishing: Task<Void, Never>?
+    @ObservationIgnored var finishAgain = false
+
+    /// The server's own word on the last days, for `finishTaps`; nil when it does not answer.
+    func lately(entriesFrom: Date, mealsFrom: Date) async -> Lately? { await source.lately(entriesFrom: entriesFrom, mealsFrom: mealsFrom) }
+
+    /// Whether the server says entry `id` is not there.
+    func isGone(_ id: String) async -> Bool { await source.isGone(entry: id) }
 
     /// Marks a row as just changed, for a flow that logged through `run`.
     func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
@@ -696,9 +765,11 @@ struct Flash: Equatable {
         guard let token = current.token else { return }
         offer = nil
         undone += 1
-        guard let receipt = await undo(token, via: .sheet) else { return }
-        if case .refused = receipt.outcome {
-            show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+        for token in [token] + current.before {
+            guard let receipt = await undo(token, via: .sheet) else { return }
+            if case .refused = receipt.outcome {
+                return show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
+            }
         }
     }
 
@@ -726,6 +797,20 @@ struct Flash: Equatable {
         if case .refused = receipt.outcome {
             show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         }
+    }
+
+    /// The bar's Undo takes `token`'s change back as well.
+    func alsoUndoes(_ token: UndoToken?) {
+        guard let token, let shown = offer, shown.token != nil else { return }
+        offer?.before.append(token)
+    }
+
+    /// Says the change now in the bar in better words.
+    func reword(_ words: String) {
+        guard let now = offer, !now.refused else { return }
+        offer = UndoOffer(
+            id: now.id, words: words, token: now.token, refused: false, setting: now.setting, entryID: now.entryID, detail: now.detail,
+            steps: now.steps, before: now.before)
     }
 
     /// Words with nothing to undo, where the Undo bar shows.
@@ -772,6 +857,12 @@ struct Flash: Equatable {
                     source.reopened()
                 }
             })
+        tasks.append(
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map({ _ in }) {
+                    self?.finishTaps()
+                }
+            })
         for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
             tasks.append(
                 Task { [weak self] in
@@ -804,14 +895,43 @@ struct Flash: Equatable {
     // MARK: Listening
 
     func show(_ next: UndoOffer) {
-        offerTask?.cancel()
         offer = next
         if next.refused { refusals += 1 }
+        countDown()
+    }
+
+    /// Stops the bar's time while a question the app asks by itself lies over it, and gives it back once that has
+    /// gone, so asking never costs the person their Undo or "What was going on?". A mood given in between is part of the
+    /// same log, and goes with it when that is undone.
+    func holdOffer(_ hold: Bool) {
+        if hold {
+            offerTask?.cancel()
+            heldOffer = offer
+        } else if let held = heldOffer {
+            heldOffer = nil
+            if offer?.id == held.id {
+                countDown()
+            } else if held.entryID != nil, let mood = offer, !mood.refused, mood.entryID == nil {
+                var back = held
+                back.token = mood.token
+                back.before = [held.token].compactMap { $0 } + held.before
+                show(back)
+            }
+        }
+    }
+
+    /// When the offer's time began, or began again after a question lay over it.
+    private(set) var offerSince: Date?
+
+    private func countDown() {
+        offerTask?.cancel()
+        offerSince = Date()
+        guard let shown = offer else { return }
         // The bar stands where the coach is asked: with nothing to take back it is only read, and goes.
-        let stays = next.undoable || next.refused ? Durations.undoWindow : Durations.noticeWindow
+        let stays = shown.undoable || shown.refused ? Durations.undoWindow : Durations.noticeWindow
         offerTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(stays))
-            guard !Task.isCancelled, let self, self.offer?.id == next.id else { return }
+            guard !Task.isCancelled, let self, self.offer?.id == shown.id else { return }
             self.offer = nil
         }
     }
@@ -1030,6 +1150,7 @@ struct Flash: Equatable {
             }
         }
         if patched { wholeRevision += 1 }
+        if refs.contains(where: { $0.collection == .weighIns }) { readWeighIns() }
     }
 
     private var floor: Date {
@@ -1137,7 +1258,11 @@ struct Flash: Equatable {
                 if self.pending != snapshot.pending { self.pending = snapshot.pending }
                 let confirmedNow = !snapshot.fromCache && !self.windowConfirmed
                 if self.windowConfirmed == snapshot.fromCache { self.windowConfirmed = !snapshot.fromCache }
-                if confirmedNow { self.wholeRevision += 1 }
+                if confirmedNow {
+                    self.wholeRevision += 1
+                    // What was tapped elsewhere while this was closed is known only now.
+                    self.finishTaps()
+                }
                 if self.windowConfirmed { self.retryUnconfirmedWhole() }
                 self.keepOffline()
                 self.entriesLoaded = true
@@ -1152,6 +1277,7 @@ struct Flash: Equatable {
         habitsConfirmed = true
         confirmWaiters.forEach { $0.resume() }
         confirmWaiters = []
+        finishTaps()
     }
 
     private func settle() {
@@ -1159,6 +1285,7 @@ struct Flash: Equatable {
         loaded = true
         waiters.forEach { $0.resume() }
         waiters = []
+        finishTaps()
     }
 }
 

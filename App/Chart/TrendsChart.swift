@@ -93,6 +93,8 @@ struct TrendsChart: View {
     var rule: Double?
     /// A Health measure per bucket, drawn dashed under the marks on its own scale.
     var under: [Double?] = []
+    /// The habit's urges per bucket, rings along the foot and named with the bucket.
+    var urges: [Int] = []
     /// A goal's range, drawn as a wash behind the marks; an infinite end runs to the chart's edge.
     var band: ClosedRange<Double>?
     var readout: (Int) -> BucketReadout? = { _ in nil }
@@ -103,34 +105,42 @@ struct TrendsChart: View {
     @State private var picked: Int?
     @Environment(JournalModel.self) private var journal
 
+    private var urgeWords: String {
+        guard let picked, urges.indices.contains(picked), urges[picked] > 0 else { return "" }
+        return urges[picked] == 1 ? ", 1 urge" : ", \(urges[picked]) urges"
+    }
+
     var body: some View {
-        let words = picked.flatMap(readout)
+        // The newest until a finger has chosen.
+        let words = figures.view == .line && !figures.empty ? readout(picked ?? last) : picked.flatMap(readout)
         VStack(alignment: .leading, spacing: Space.xs) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(words.map { "\($0.when) · \($0.amount)" } ?? " ").type(TypeScale.bodyL)
-                if let late = words?.late { Text(late).type(TypeScale.bodyS, .muted) }
+                Text(words.map { "\($0.when) · \($0.amount)" + urgeWords } ?? " ").type(TypeScale.bodyL)
+                if let also = words?.also, !also.isEmpty { Text(also.joined(separator: ", ")).type(TypeScale.bodyS, .muted) }
             }
             .accessibilityHidden(true)
             ChartMarks(
-                figures: figures, spec: spec, rule: rule, under: under, band: band, heldFrom: heldFrom, named: false,
+                figures: figures, spec: spec, rule: rule, under: under, urges: urges, band: band, heldFrom: heldFrom, named: false,
                 picked: figures.empty ? nil : $picked, tapped: { tap($0) }, height: 200)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(figures.summary)
-        .accessibilityValue(words.map { "\($0.when), \($0.amount)" + ($0.late.map { ", \($0)" } ?? "") } ?? "")
+        .accessibilityValue(words.map { ([$0.when, $0.amount] + $0.also).joined(separator: ", ") } ?? "")
         .accessibilityAdjustableAction { direction in
             let count = figures.series.first?.values.count ?? 0
             guard count > 0 else { return }
             switch direction {
-            case .increment: picked = min(count - 1, (picked ?? -1) + 1)
-            case .decrement: picked = max(0, (picked ?? count) - 1)
+            case .increment: picked = min(count - 1, (picked ?? last) + 1)
+            case .decrement: picked = max(0, (picked ?? last) - 1)
             @unknown default: break
             }
         }
-        .accessibilityAction(named: "Open this day") { if let picked { tap(picked) } }
+        .accessibilityAction(named: "Open this day") { tap(picked ?? last) }
         .accessibilityChartDescriptor(
             TrendsAudioGraph(figures: figures, labels: figures.starts.map(journal.chartDay)))
     }
+
+    private var last: Int { max((figures.series.first?.values.count ?? 1) - 1, 0) }
 
     private func tap(_ bucket: Int) {
         picked = bucket
@@ -174,6 +184,8 @@ struct ChartMarks: View {
     let spec: ChartSpec
     var rule: Double?
     var under: [Double?] = []
+    /// The habit's urges per bucket, rings along the foot.
+    var urges: [Int] = []
     var band: ClosedRange<Double>?
     /// Buckets of a line view that start before this day are left out: the phone does not hold them.
     var heldFrom: DayKey?
@@ -193,7 +205,6 @@ struct ChartMarks: View {
         let x: Int
         let value: Double
         let average: Double?
-        var settled = true
     }
 
     var body: some View {
@@ -219,9 +230,6 @@ struct ChartMarks: View {
         }
     }
 
-    /// Past this many buckets bars would touch, so the first series is its average as a curve.
-    private static var mostBars: Int { 100 }
-
     private func chartView(_ chart: ChartLook) -> some View {
         ChartCanvas(
             drawing: drawing(chart), height: height, dragged: picked.map { p in { p.wrappedValue = min($0, last) } },
@@ -231,7 +239,7 @@ struct ChartMarks: View {
     private var last: Int { max((figures.series.first?.values.count ?? 1) - 1, 0) }
 
     private func drawing(_ chart: ChartLook) -> ChartDrawing {
-        let marks = marks, counted = scale(0) == .count, curve = xCount > Self.mostBars
+        let marks = marks, counted = scale(0) == .count, curve = xCount > UsageRange.mostBars
         let to = domain(0)
         var out = ChartDrawing(buckets: max(xCount, 1), top: to.upperBound, foot: to.lowerBound)
         out.xTicks = xTicks.map { .init(at: $0, words: xLabel($0)) }
@@ -248,26 +256,28 @@ struct ChartMarks: View {
                 if curve {
                     out.lines.append(.init(points: smoothed(mine), ink: ink(0), width: chart.lineWidth, filled: true))
                 } else {
-                    let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
-                    out.bars = mine.map { .init(x: $0.x, y: $0.value) }
+                    let average = mine.compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
+                    let pale = figures.series[0].pale
+                    out.bars = mine.map { .init(x: $0.x, y: $0.value, pale: pale.indices.contains($0.x) && pale[$0.x]) }
                     out.barInk = ink(0).opacity(average.isEmpty ? 1 : 0.35)
                     if !average.isEmpty { out.lines.append(.init(points: average, ink: ink(0), width: chart.lineWidth)) }
                 }
             } else {
                 out.lines.append(
                     .init(
-                        points: mine.filter { $0.average == nil || $0.settled }.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
+                        points: mine.map { .init(x: $0.x, y: $0.average ?? $0.value) }, ink: ink(i), width: chart.lineWidth,
                         dash: figures.series[i].previous ? [4, 3] : [], dots: scale(i) == .count ? 0 : i == 0 ? 6 : 4))
             }
         }
+        let foot = to.lowerBound + (to.upperBound - to.lowerBound) * 0.04
+        let rings = urges.enumerated().filter { $0.element > 0 }.map { ChartDrawing.Bar(x: $0.offset, y: foot) }
+        if !rings.isEmpty { out.lines.append(.init(points: rings, ink: ink(0), width: 0, dots: 6, hollow: true)) }
         return out
     }
 
-    /// The buckets as a curve that rises and falls some two dozen times at most across the chart: averaged over whole
-    /// weeks where a bucket is a day, so no weekday shows as a tooth.
+    /// The buckets as a curve of their average.
     private func smoothed(_ marks: [Mark]) -> [ChartDrawing.Bar] {
-        let unit = figures.stepDays == 1 ? 7 : 1
-        let window = max(4, Int((Double(marks.count) / 26 / Double(unit)).rounded(.up)) * unit)
+        let window = figures.window
         let average = Figures.movingAverage(marks.map(\.value), window: window)
         return zip(marks, average).dropFirst(marks.count > 2 * window ? window - 1 : 0).map { ChartDrawing.Bar(x: $0.x, y: $1) }
     }
@@ -297,10 +307,7 @@ struct ChartMarks: View {
                 return Mark(
                     series: i, x: x, value: fit(s.values[x], from: i),
                     // The trailing average would count the days the phone does not hold as zeros.
-                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i),
-                    // Its first few average fewer days than its window, and swing with each.
-                    settled: x + 1 >= UsageRange.effectiveWindow(
-                        UsageRange.defaultWindow(stepDays: figures.stepDays), bucketCount: s.values.count))
+                    average: s.average.isEmpty || heldFrom != nil ? nil : fit(s.average[x], from: i))
             }
         }
     }
@@ -333,7 +340,7 @@ struct ChartMarks: View {
             return (lo - pad).rounded(.down)...(hi + pad).rounded(.up)
         case .count:
             // A curve is an average alone, so the days it smooths do not set its height.
-            let curve = xCount > Self.mostBars
+            let curve = xCount > UsageRange.mostBars
             let top = figures.series.indices.filter { scale($0) == .count }.flatMap {
                 let s = figures.series[$0]
                 return curve && !s.average.isEmpty ? s.average : s.values + s.average

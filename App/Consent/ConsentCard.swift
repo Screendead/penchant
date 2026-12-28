@@ -37,6 +37,8 @@ struct AreaGateCard: View {
     let messageID: String
     @Environment(CoachCenter.self) private var coach
     @Environment(ConversationModel.self) private var conversation
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.health) private var health
     @State private var declined = false
 
     private var missing: Set<CoachArea> { areas.filter { !coach.consent.ticked($0) } }
@@ -51,8 +53,12 @@ struct AreaGateCard: View {
                 Text("That needs your \(ConsentWords.list(missing)).").type(TypeScale.rowTitle)
                 AdaptiveRow(spacing: Space.l) {
                     Pill("Allow \(ConsentWords.list(missing))", filled: true) {
+                        let asked = missing
                         coach.consent.allow(missing)
-                        Task { await conversation.askClaude(messageID, trigger: .retry) }
+                        Task {
+                            await SharedReads.ask(asked, journal, health)
+                            await conversation.askClaude(messageID, trigger: .retry)
+                        }
                     }
                     QuietButton("Not now") { declined = true }
                 }

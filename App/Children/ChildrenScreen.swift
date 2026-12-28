@@ -26,14 +26,13 @@ struct ChildrenScreen: View {
         ) {
             Text("Children").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if children.isEmpty {
-                PrimaryButton("Add a child") { navigator.start(.childEdit(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("No children yet", art: .child, action: ("Add a child", { navigator.start(.childEdit(id: nil)) }))
             } else {
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup {
                     ForEach(children, id: \.id) { child in
                         LinkRow(child.value.name, value: ChildWords.age(child.value, journal)) { navigator.open(.child(id: child.id)) }
                     }
                 }
-                .padding(.top, Space.xl)
             }
         }
     }
@@ -82,6 +81,36 @@ enum ChildWords {
         }
     }
 
+    static func kind(_ kind: AllergyKind) -> String {
+        switch kind {
+        case .ige: "Quick (IgE)"
+        case .nonIge: "Delayed (non-IgE)"
+        case .unknown: "Not sure"
+        }
+    }
+
+    static func milk(_ kind: MilkKind) -> String {
+        switch kind {
+        case .breast: "Breast milk"
+        case .formula: "Formula"
+        case .plant: "Plant drink"
+        case .cows: "Cow’s milk"
+        case .none: "None"
+        }
+    }
+
+    static func plant(_ drink: PlantDrink) -> String { drink.rawValue.capitalizedFirst }
+
+    /// "Formula, Nutramigen, about 600 ml a day".
+    static func milk(_ milk: MainMilk) -> String {
+        [Self.milk(milk.kind), milk.formula, milk.plant.map(plant), milk.ml.map { "about \($0) ml a day" }].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The milk allergy among a child's.
+    static func milkAllergy(_ child: Dependent) -> ChildAllergyEntry? {
+        child.allergies.first { ChildFood.canonicalAllergen($0.name) == "milk" }
+    }
+
     static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     /// "Tue 8", "Sat 12".
@@ -103,12 +132,18 @@ struct ChildScreen: View {
         Page("Children", back: { navigator.back() }) {
             if let child = journal.children.first(where: { $0.id == childID })?.value {
                 Text(child.name).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 0) {
+                RowGroup {
                     LinkRow("Born", value: ChildWords.age(child, journal)) { navigator.start(.childEdit(id: childID, at: .born)) }
                     LinkRow("Allergies", value: child.allergies.isEmpty ? "None" : child.allergies.map(\.name).joined(separator: ", ")) {
                         navigator.start(.childEdit(id: childID, at: .allergies))
                     }
-                    if ChildWords.allergic(child) {
+                    if let milk = ChildWords.milkAllergy(child) {
+                        LinkRow("How the milk allergy shows", value: ChildWords.kind(milk.kind)) {
+                            navigator.start(.childEdit(id: childID, at: .milkKind))
+                        }
+                        LinkRow("Other words for milk", value: milk.aliases.isEmpty ? "None" : milk.aliases.joined(separator: ", ")) {
+                            navigator.start(.childEdit(id: childID, at: .milkWords))
+                        }
                         LinkRow("Milk ladder", value: ChildWords.ladder(child, table: table, gate: journal.ladderGate)) {
                             navigator.start(.ladderStep(childID: childID))
                         }
@@ -116,33 +151,44 @@ struct ChildScreen: View {
                     LinkRow("Food and texture", value: child.texture.map(ChildEditFlow.textureWords)) {
                         navigator.start(.childEdit(id: childID, at: .texture))
                     }
+                    LinkRow("Main milk", value: child.mainMilk.map(ChildWords.milk) ?? "Not said") {
+                        navigator.start(.childEdit(id: childID, at: .mainMilk))
+                    }
+                    LinkRow("Supplements", value: child.supplements.isEmpty ? "None" : child.supplements.joined(separator: ", ")) {
+                        navigator.start(.childEdit(id: childID, at: .supplements))
+                    }
+                    LinkRow("What their clinician said", value: child.notes ?? "Nothing yet") {
+                        navigator.start(.childEdit(id: childID, at: .notes))
+                    }
                 }
-                .padding(.top, Space.xl)
-                LinkRow("Remove \(child.name)", ink: .danger, chevron: false) { removing = true }
-                    .padding(.top, Space.xxl)
-                    .confirmationDialog("Remove \(child.name)?", isPresented: $removing, titleVisibility: .visible) {
-                        Button("Remove", role: .destructive) {
+                RowGroup { LinkRow("Remove \(child.name)", ink: .danger, chevron: false) { removing = true } }
+                    .asks(
+                        "Remove \(child.name)?", isPresented: $removing,
+                        AskAnswer("Remove", danger: true) {
                             Task {
                                 let receipt = await journal.run(ChildRemove.self, .init(childId: childID), confirmed: true)
                                 if receipt?.outcome == .applied { navigator.back() }
                             }
-                        }
-                    }
+                        })
             }
         }
     }
 }
 
 /// A child as a form, a page a question: who they are, what keeps them safe, how they eat. `childID` nil adds one;
-/// editing, every page can save.
+/// editing, every page can save. Their milk, supplements and clinician's words are each opened from the child's page.
 struct ChildEditFlow: View {
     let childID: String?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
-    enum Step: Hashable { case name, born, eats, snacks, allergies, mayContain, soya, bakedMilk, checked, texture, dislikes, nameToCoach }
+    enum Step: Hashable {
+        case name, born, eats, snacks, allergies, milkKind, milkWords, mayContain, soya, bakedMilk, checked, texture, dislikes, nameToCoach
+        case mainMilk, formula, plant, milkAmount, supplements, notes
+    }
 
+    private let opened: Step
     @State private var step: Step
     @State private var name = ""
     @State private var born = Date(timeIntervalSince1970: 0)
@@ -158,11 +204,19 @@ struct ChildEditFlow: View {
     @State private var checkedInput = ""
     @State private var dislikes = ""
     @State private var nameToCoach = false
+    @State private var mainMilk: MilkKind?
+    @State private var formula = ""
+    @State private var plant: PlantDrink?
+    @State private var ml = ""
+    @State private var milkWords = ""
+    @State private var supplements = ""
+    @State private var notes = ""
     @State private var filled = false
     @State private var saving = false
 
     init(childID: String?, step: Step = .name) {
         self.childID = childID
+        opened = step
         _step = State(initialValue: step)
     }
 
@@ -181,7 +235,19 @@ struct ChildEditFlow: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var milk: Bool { allergies.contains { ChildFood.canonicalAllergen($0.name) == "milk" } }
     private var steps: [Step] {
-        [.name, .born, .eats] + (eats == false ? [] : [.snacks]) + [.allergies] + (milk ? [.mayContain, .soya, .bakedMilk, .checked] : [])
+        switch opened {
+        case .supplements: [.supplements]
+        case .notes: [.notes]
+        case .milkWords: [.milkWords]
+        case .mainMilk, .formula, .plant, .milkAmount:
+            [.mainMilk] + (mainMilk == .formula ? [.formula] : mainMilk == .plant ? [.plant] : [])
+                + ([.formula, .plant, .cows].contains(mainMilk) ? [.milkAmount] : [])
+        default: whole
+        }
+    }
+
+    private var whole: [Step] {
+        [.name, .born, .eats] + (eats == false ? [] : [.snacks]) + [.allergies] + (milk ? [.milkKind, .mayContain, .soya, .bakedMilk, .checked] : [])
             + [.texture, .dislikes, .nameToCoach]
     }
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
@@ -203,6 +269,16 @@ struct ChildEditFlow: View {
             case .name: namePage
             case .born: bornPage
             case .allergies: allergyPage
+            case .milkKind: milkKindPage
+            case .milkWords:
+                listPage("Other words for milk to watch for?", "Casein, whey", $milkWords, longest: DependentBounds.allergyName, most: DependentBounds.aliases)
+            case .mainMilk: mainMilkPage
+            case .formula: formulaPage
+            case .plant: plantPage
+            case .milkAmount: milkAmountPage
+            case .supplements:
+                listPage("Any supplements?", "Vitamin D drops", $supplements, longest: DependentBounds.supplement, most: DependentBounds.supplements)
+            case .notes: notesPage
             case .mayContain: mayContainPage
             case .texture: texturePage
             case .eats: eatsPage
@@ -231,10 +307,7 @@ struct ChildEditFlow: View {
             "When were they born?", page: index, of: steps.count, back: back, leave: leave,
             primary: FlowAction("Next", action: next), secondary: saveNow
         ) {
-            DatePicker("Born", selection: $born, in: ...journal.clock(), displayedComponents: .date)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
+            MonthGridPicker(day: journal.day(of: $born), through: journal.today, years: true)
         }
     }
 
@@ -350,6 +423,91 @@ struct ChildEditFlow: View {
         }
     }
 
+    private var milkKindPage: some View {
+        let at = allergies.firstIndex { ChildFood.canonicalAllergen($0.name) == "milk" }
+        return choices(
+            "How does the milk allergy show?", [AllergyKind.ige, .nonIge, .unknown].map { ($0, ChildWords.kind($0)) },
+            selected: at.flatMap { AllergyKind(rawValue: allergies[$0].kind) }
+        ) { kind in if let at { allergies[at].kind = kind.rawValue } }
+    }
+
+    private var mainMilkPage: some View {
+        FlowPage("What's their main milk?", page: index, of: steps.count, back: back, leave: leave) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach([MilkKind.breast, .formula, .plant, .cows, .none].filter { $0 != .cows || !milk }, id: \.self) { kind in
+                    ChoiceRow(ChildWords.milk(kind), selected: mainMilk == kind) {
+                        mainMilk = kind
+                        next()
+                    }
+                }
+                ChoiceRow("Not said", selected: mainMilk == nil) {
+                    mainMilk = nil
+                    next()
+                }
+            }
+            .disabled(saving)
+        }
+    }
+
+    private var plantPage: some View {
+        choices(
+            "Which drink?", [PlantDrink.oat, .soya, .pea, .coconut, .almond, .hemp, .other].filter { $0 != .soya || soya != "no" }.map { ($0, ChildWords.plant($0)) },
+            selected: plant
+        ) { plant = $0 }
+    }
+
+    private var formulaPage: some View {
+        FlowPage(
+            "Which formula?", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction("Next", enabled: trimmedUnder(formula, DependentBounds.formula), action: next), secondary: saveNow
+        ) {
+            KitField("Its name", text: $formula).startsTyping().submitLabel(.next).onSubmit(next)
+        }
+    }
+
+    private var amount: Int64? { Int64(ml.trimmingCharacters(in: .whitespaces)) }
+
+    private var milkAmountPage: some View {
+        let blank = ml.trimmingCharacters(in: .whitespaces).isEmpty
+        return FlowPage(
+            "About how much a day?", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction("Save", enabled: !saving && (blank || amount.map { (0...DependentBounds.maxMl).contains($0) } == true)) { Task { await save() } }
+        ) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                KitField("600", text: $ml).startsTyping().keyboardType(.numberPad)
+                Text("ml").type(TypeScale.body, .muted)
+            }
+        }
+    }
+
+    private var notesPage: some View {
+        FlowPage(
+            "What did their clinician say?", page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction("Save", enabled: !saving && trimmedUnder(notes, DependentBounds.notes)) { Task { await save() } }
+        ) {
+            KitField("Start with baked milk in May", text: $notes, kind: .long).startsTyping()
+        }
+    }
+
+    /// Several things in a line, a comma between them.
+    private func listPage(_ title: String, _ prompt: String, _ text: Binding<String>, longest: Int, most: Int) -> some View {
+        let items = Self.list(text.wrappedValue)
+        return FlowPage(
+            title, page: index, of: steps.count, back: back, leave: leave,
+            primary: FlowAction("Save", enabled: !saving && items.count <= most && items.allSatisfy { $0.utf16.count <= longest }) { Task { await save() } }
+        ) {
+            KitField(prompt, text: text).startsTyping().submitLabel(.done).onSubmit { Task { await save() } }
+        }
+    }
+
+    private static func list(_ text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    private func trimmedUnder(_ text: String, _ longest: Int) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count <= longest
+    }
+
     private var dislikesPage: some View {
         FlowPage(
             "Anything they won't eat?", page: index, of: steps.count, back: back, leave: leave,
@@ -389,17 +547,31 @@ struct ChildEditFlow: View {
         checked = child.checked
         dislikes = child.dislikes ?? ""
         nameToCoach = child.nameToCoach
+        mainMilk = child.mainMilk?.kind
+        formula = child.mainMilk?.formula ?? ""
+        plant = child.mainMilk?.plant
+        ml = child.mainMilk?.ml.map(String.init) ?? ""
+        milkWords = ChildWords.milkAllergy(child)?.aliases.joined(separator: ", ") ?? ""
+        supplements = child.supplements.joined(separator: ", ")
+        notes = child.notes ?? ""
     }
 
     private func save() async {
         saving = true
         defer { saving = false }
         let details = ChildDetails(
-            name: trimmed, born: journal.days.day(containing: born).text, texture: texture?.rawValue, dislikes: dislikes,
+            name: trimmed, born: journal.days.day(containing: born).text, texture: texture?.rawValue, dislikes: dislikes, notes: notes,
             snacks: snacks, eats: eats ?? true)
+        var allergies = allergies
+        if let at = allergies.firstIndex(where: { ChildFood.canonicalAllergen($0.name) == "milk" }) { allergies[at].aliases = Self.list(milkWords) }
+        let amounts = [.formula, .plant, .cows].contains(mainMilk) ? amount : nil
         let clinical = ChildClinical(
             allergies: allergies, mayContain: milk ? mayContain?.rawValue : nil, soya: milk ? soya : nil,
-            bakedMilk: milk ? bakedMilk : nil, checked: milk ? checked : nil, nameToCoach: nameToCoach)
+            bakedMilk: milk ? bakedMilk : nil, checked: milk ? checked : nil, nameToCoach: nameToCoach,
+            mainMilk: .init(
+                kind: mainMilk?.rawValue ?? "unset", formula: mainMilk == .formula ? formula : nil, plant: mainMilk == .plant ? plant?.rawValue : nil,
+                ml: amounts),
+            supplements: Self.list(supplements))
         let receipt = await journal.run(ChildSave.self, .init(childId: childID, details: details, clinical: clinical))
         if receipt?.outcome == .applied { navigator.endFlow() }
     }
@@ -517,7 +689,7 @@ struct LadderStepFlow: View {
                 : reached ? nil : "Plan not changed. No connection.",
             leave: FlowAction("Close") { navigator.endFlow() }, primary: FlowAction("Done") { navigator.endFlow() }
         ) {
-            VStack(alignment: .leading, spacing: 0) {
+            RowCard {
                 ForEach(swaps, id: \.self) { ref in
                     LinkRow(ref.name, value: ChildWords.day(ref.day)) {
                         if let day = DayKey(parsing: ref.day) { navigator.start(.planSlot(day: day, slot: ref.slot.rawValue)) }

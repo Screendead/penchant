@@ -50,7 +50,7 @@
         "what i spent",
         "all alcohol"
       ],
-      "body" : "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
+      "body" : "History opens on Trends: one habit over the last 30 days, its total, its average and its peak, or how often it went over your line, and what it cost or came to in units over the last 7 days and the range. Under the chart: a shorter or longer average, 7, 30 or 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, groups such as all alcohol, and archived habits last. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
       "route" : "history",
       "title" : "History"
     },
@@ -60,7 +60,7 @@
         "a habit",
         "habit history"
       ],
-      "body" : "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit.",
+      "body" : "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit, where the food or drink that goes in with each tap is set.",
       "route" : "today",
       "title" : "A habit's page"
     },
@@ -196,7 +196,7 @@
         "change a food",
         "delete a food"
       ],
-      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
+      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one for all its figures, what it counts as and whether it is a habit's usual, or to correct or delete it.",
       "route" : "foods",
       "title" : "Saved foods"
     },
@@ -235,7 +235,7 @@
         "by hour",
         "the hour ring"
       ],
-      "body" : "History, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+      "body" : "History, then When it happens: the hours of the day a habit is logged on, and an average week by day and hour.",
       "route" : "history.when",
       "title" : "When it happens"
     },
@@ -247,7 +247,7 @@
         "my tags",
         "why do i"
       ],
-      "body" : "History, then What set it off: your tagged entries by area, counted in entries.",
+      "body" : "History, then What set it off: your tagged entries by area, over the whole range and day by day or week by week along it.",
       "route" : "history.triggers",
       "title" : "What set it off"
     },
@@ -313,7 +313,7 @@
         "plan dinners",
         "i had this"
       ],
-      "body" : "Food, then Dinners this week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
+      "body" : "Food, then Meals this week: every planned meal, each day against its energy and protein, this week or next. Tap a meal for its recipe; I had this logs your portion now and takes it out of the kitchen. Add a dinner chooses a dish. Ask me to plan meals for any days.",
       "route" : "food.week",
       "title" : "The week's meals"
     },
@@ -323,9 +323,11 @@
         "shopping list",
         "what to buy",
         "add to the shopping list",
-        "the shop"
+        "the shop",
+        "my supermarket",
+        "next week's shopping"
       ],
-      "body" : "Food, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
+      "body" : "Food, then Shopping: what this week's or next week's meals need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen. Choose Your supermarket there and each line gets a button that searches that shop for it.",
       "route" : "food.shopping",
       "title" : "Shopping list"
     },
@@ -337,7 +339,7 @@
         "weight trend",
         "body fat"
       ],
-      "body" : "Food, then Weight: your weigh-ins and the trend. Log one from Log, then Weight. Choose a weigh-in day in Settings, then Reminders.",
+      "body" : "Food, then Weight: your weigh-ins and the trend over 1 month, 3 months, 1 year or all. Tap a weigh-in to correct its weight, tape or date, or delete it. Log one from Log, then Weight. Choose a weigh-in day in Settings, then Reminders.",
       "route" : "food.weight",
       "title" : "Weight"
     },
@@ -360,7 +362,7 @@
         "dinner time",
         "food setup"
       ],
-      "body" : "Settings, then What you track, then Food settings: about you, the dinner time, your household and children.",
+      "body" : "Settings, then What you track, then Food settings: about you, the dinner time, your supermarket, your household and children.",
       "route" : "food.settings",
       "title" : "Food settings"
     },
@@ -507,7 +509,7 @@
         "nutrients",
         "vitamins"
       ],
-      "body" : "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it.",
+      "body" : "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it, or an arrow or the date for another day.",
       "route" : "food.day",
       "title" : "The day's food"
     },
@@ -748,7 +750,7 @@
         "prep time",
         "save me a portion"
       ],
-      "body" : "Food, then Dinners this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
+      "body" : "Food, then Meals this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
       "route" : "food.dinners",
       "title" : "Who cooks and when"
     },
@@ -963,6 +965,14 @@
     },
     {
       "asks" : [
+        "weigh-in time"
+      ],
+      "body" : "Weigh-in time is in Settings › Reminders.",
+      "route" : "settings.reminders",
+      "title" : "Weigh-in time"
+    },
+    {
+      "asks" : [
         "session reminders"
       ],
       "body" : "Session reminders is in Settings › Reminders.",
@@ -985,6 +995,14 @@
       "body" : "Crash reports is in Settings › Privacy.",
       "route" : "settings.privacy",
       "title" : "Crash reports"
+    },
+    {
+      "asks" : [
+        "what's still in you, on today"
+      ],
+      "body" : "What's still in you, on Today is in Settings › What you track.",
+      "route" : "settings.tracking",
+      "title" : "What's still in you, on Today"
     }
   ]
 }

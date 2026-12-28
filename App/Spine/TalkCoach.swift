@@ -1,17 +1,22 @@
 import CoachPhone
 import Foundation
 
-/// `talk` on the phone, whichever of its coaches answers: the parts it carries, the reads it answers and what its reply
-/// becomes. The words, and the coach the router named, choose what goes beyond the glance.
+/// `talk` on the phone: the parts it carries, the reads it answers and what its reply becomes.
 struct TalkCoach: AbilityHandling {
+    /// What the older app sent with every message, whatever its words; `CoachClient` drops each part whose area is not ticked.
+    static let always: [String] = [
+        "habits", "entries", "checkIns", "meals", "foods", "aim", "mealGuide", "kitchen", "household", "person", "trainingNow", "intake", "plan", "logs",
+        "ledger", "standing", "sessionHearts", "outsideTraining", "remembered", "coachBook", "health", "body", "moodDays", "calendar",
+    ]
+
     func parts(_ ask: CoachAsk, attach: [String], context: PhoneTierContext) async -> [String: AttachedPart] {
         let journal = context.journal
         // One day of the meal plan is asked for by the phone itself, and reads food only.
-        guard ask.trigger != .planDay else { return await TalkParts.parts(TalkParts.food + ["intake", "remembered"], journal: journal) }
-        var names = Set(["habits", "foodToday", "trainingNow", "checkIns", "remembered", "coachBook"]).union(attach)
+        guard ask.trigger != .planDay else {
+            return await TalkParts.parts(TalkParts.food + ["mealGuide", "person", "intake", "remembered"], journal: journal)
+        }
+        var names = Set(Self.always).union(attach)
         if Self.speaksOfOne(ask.text) { names.formUnion(TalkParts.records) }
-        if ask.domain == .food || FoodCoach.aboutFood(ask.text, journal: journal) { names.formUnion(TalkParts.food + ["intake"]) }
-        if ask.domain == .train || TrainingCoach.aboutTraining(ask.text) { names.formUnion(["plan", "logs", "intake", "outsideTraining"]) }
         if ask.photos > 0 || PhotoWords.about(ask.text) { names.insert("album") }
         let named = await TalkParts.parts(names, journal: journal)
         return named.merging(await PatternParts.all(journal)) { a, _ in a }
@@ -28,7 +33,7 @@ struct TalkCoach: AbilityHandling {
 
     static let one: Set<String> = ["last", "latest", "that", "those", "one", "urge", "craving"]
 
-    /// The words change something, or speak of one thing already logged: the turn carries the recent records' ids.
+    /// The words change something, or speak of one thing already logged: the turn carries the urges and moods with their ids too.
     static func speaksOfOne(_ text: String) -> Bool {
         let said = PhoneTier.plain(text)
         return PhoneTier.asksForAChange(said) || PhoneTier.words(said).contains(where: one.contains)

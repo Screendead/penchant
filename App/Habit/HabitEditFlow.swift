@@ -6,7 +6,7 @@ import SwiftUI
 /// A new habit's name and unit, one after the other; or everything an existing habit is set up with on one page, each
 /// changed and saved on a page of its own.
 struct HabitEditFlow: View {
-    enum Step: Hashable { case all, name, unit, strength, line, names, takeOut }
+    enum Step: Hashable { case all, name, unit, strength, line, names, takeOut, price, kind, usual }
 
     let habitID: String?
     @Environment(JournalModel.self) private var journal
@@ -22,6 +22,9 @@ struct HabitEditFlow: View {
     /// A new habit's strength, saved with it.
     @State private var strength: StrengthInput?
     @State private var saving = false
+    @State private var price = ""
+    @State private var currency = ""
+    @State private var foodSearch = ""
     /// Health's sheet is up: the switch stays where it was put until it is answered.
     @State private var asking = false
     /// Health said no to the last try.
@@ -62,6 +65,9 @@ struct HabitEditFlow: View {
                     })
             case .line: HabitLineFlow(habitID: habitID ?? "", back: { self.step = .all })
             case .names: namesPage
+            case .price: pricePage
+            case .kind: kindPage
+            case .usual: usualPage
             case .takeOut: takeOutPage
             }
         }
@@ -78,11 +84,16 @@ struct HabitEditFlow: View {
                     ? FlowAction("Bring it back", enabled: !saving) { Task { await archive(false, habit) } }
                     : FlowAction("Archive", enabled: !saving, ink: .danger) { Task { await archive(true, habit) } }
             ) {
-                VStack(spacing: 0) {
+                RowCard {
                     LinkRow("Name", value: habit.name) { step = .name }
                     LinkRow("Counted in", value: journal.unitWord(2, of: habit)) { step = .unit }
                     LinkRow("Your line", value: lineWords(habit)) { step = .line }
                     LinkRow("Strength", value: strengthWords) { step = .strength }
+                    LinkRow("Price", value: priceWords(habit)) { openPrice(habit) }
+                    LinkRow("Kind", value: habit.category.title) { step = .kind }
+                    if !habit.locked, journal.isEaten(habit.id) || journal.usual(of: habit.id) != nil {
+                        LinkRow("Usual food or drink", value: journal.usual(of: habit.id).map(journal.title) ?? "None") { step = .usual }
+                    }
                     if let names = habit.aliases, !names.isEmpty {
                         LinkRow("Other names", value: names.joined(separator: ", ")) { step = .names }
                     }
@@ -94,13 +105,89 @@ struct HabitEditFlow: View {
         }
     }
 
+    // MARK: What goes with it
+
+    /// The food that goes in with every tap.
+    @ViewBuilder private var usualPage: some View {
+        if let habit {
+            let now = journal.usual(of: habit.id)
+            let choices = journal.savedChoices(picked: now?.food.name) { a in Task { await setUsual(a) } }
+            FlowPage(
+                "Usual food or drink", eyebrow: habit.name, back: { step = .all }, leave: leave,
+                primary: choices.isEmpty ? FlowAction("Add a food") { navigator.start(.foodEdit(id: nil)) } : nil,
+                secondary: now == nil ? nil : FlowAction("Clear the usual", enabled: !saving) { Task { await setUsual(nil) } }
+            ) {
+                VStack(spacing: Space.l) {
+                    if choices.count > 8 { KitField("Search your foods", text: $foodSearch) }
+                    FoodRows(choices: choices, search: foodSearch).disabled(saving)
+                }
+            }
+        }
+    }
+
+    private func setUsual(_ a: FoodAmount?) async {
+        guard let habitID else { return }
+        saving = true
+        defer { saving = false }
+        let input = FoodUsual.Input(habitId: habitID, food: a?.food.name, amount: a?.amount, unit: a?.unit)
+        if await journal.run(FoodUsual.self, input)?.outcome == .applied { step = .all }
+    }
+
+    // MARK: Price and kind
+
+    private func priceWords(_ habit: Habit) -> String {
+        guard let cost = habit.costPerUnit, let currency = habit.currency else { return "None" }
+        return "\(cost.formatted(.currency(code: currency).locale(journal.locale))) a \(journal.unitWord(1, of: habit))"
+    }
+
+    /// In the habit's own currency, else another habit's, else the phone's.
+    private func openPrice(_ habit: Habit) {
+        price = habit.costPerUnit.map { journal.number($0) } ?? ""
+        currency = habit.currency ?? journal.habits.lazy.compactMap(\.currency).first ?? journal.locale.currency?.identifier ?? "GBP"
+        step = .price
+    }
+
+    private var typedPrice: Double? { Double(price.replacing(",", with: ".").trimmingCharacters(in: .whitespaces)) }
+
+    @ViewBuilder private var pricePage: some View {
+        if let habit {
+            let empty = price.trimmingCharacters(in: .whitespaces).isEmpty
+            FlowPage(
+                "What does one \(journal.unitWord(1, of: habit)) cost?", back: { step = .all }, leave: leave,
+                primary: FlowAction("Save", enabled: !saving && (empty || (typedPrice ?? 0) > 0) && currency.count == 3) {
+                    Task {
+                        await change { input in
+                            input.costPerUnit = empty ? .clear : typedPrice.map { .set($0) } ?? .keep
+                            input.currency = empty ? .clear : .set(currency.uppercased())
+                        }
+                    }
+                }
+            ) {
+                AdaptiveRow(spacing: Space.s) {
+                    KitField("3.50", text: $price).keyboardType(.decimalPad).startsTyping()
+                    KitField("GBP", text: $currency).textInputAutocapitalization(.characters).autocorrectionDisabled().frame(width: 110)
+                }
+            }
+        }
+    }
+
+    private var kindPage: some View {
+        FlowPage("What kind of habit?", back: { step = .all }, leave: leave) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(HabitCategory.allCases, id: \.self) { kind in
+                    ChoiceRow(kind.title, selected: habit?.category == kind) { Task { await change { $0.category = kind.rawValue } } }
+                }
+            }
+        }
+    }
+
     // MARK: Apple Health
 
     @ViewBuilder private func healthRow(_ habit: Habit) -> some View {
         if let health = journal.habitHealth, health.available, !habit.locked, let kind = HealthWriteKind(habit.strength) {
             SwitchRow("Write to Apple Health", on: healthSwitch(habit, health))
                 // A strength that became the other kind needs the other type, asked here beside its switch.
-                .task(id: kind) {
+                .task(id: [AnyHashable(kind), health.permission(habit)]) {
                     guard health.chosen.contains(habit.id), health.permission(habit) == .notAsked else { return }
                     refused = !(await health.turnOn(habit))
                 }
@@ -305,6 +392,7 @@ struct HabitEditFlow: View {
             HabitCreate.self,
             .init(
                 name: trimmed, unit: stored.unit.rawValue, unitLabel: stored.plural, unitSingular: stored.singular,
+                category: BackupRestore.guessCategory(trimmed).rawValue,
                 strength: strength),
             confirmed: true)
         if receipt?.outcome == .applied { navigator.endFlow() }
@@ -353,4 +441,8 @@ private enum UnitChoice: String, Identifiable, CaseIterable {
                 && ($0.plural == nil || $0.singular == habit.unitSingular)
         } ?? .own
     }
+}
+
+extension HabitCategory {
+    var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }

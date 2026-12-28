@@ -84,11 +84,14 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.clock = clock
         self.timeZone = timeZone
         self.defaults = defaults
+        // The first screens wear the look of whoever is signed in here, before Firebase says who that is.
+        settings = defaults.string(forKey: Self.lastPersonKey).map { SettingsModel(uid: $0, defaults: defaults) }
     }
 
     /// A session held in one phase, for previews and renders.
     convenience init(preview phase: Phase, journal: JournalModel?) {
         self.init(backend: PreviewBackend())
+        settings = nil
         self.phase = phase
         self.journal = journal
         if let journal {
@@ -296,7 +299,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// The bar's Today: closes every page and flow and shows today.
     func home() {
-        navigator.home()
+        navigator.flow = nil
         navigator.show(.today)
         journal?.showToday()
     }
@@ -312,7 +315,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         guard let model = journal else { return }
         let feed = accountFeed
         Task { [weak self] in
-            await Self.settled(model, feed)
+            await Self.settled(model, feed, checksIn: self?.settings.map { $0.checkInPace != .off } ?? false)
             guard let self, self.journal === model, self.phase == .ready, self.navigator.flow == nil,
                 self.navigator.path.isEmpty, self.navigator.place == .today, self.navigator.coach == nil,
                 model.opensInWalkThrough, !model.answerable(model.walkThrough, feed).isEmpty
@@ -323,12 +326,14 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     /// Returns once the records and the feed have answered, or after `launchPatience`: offline, the key record
     /// never answers.
-    private static func settled(_ model: JournalModel, _ feed: AccountFeed?) async {
+    private static func settled(_ model: JournalModel, _ feed: AccountFeed?, checksIn: Bool) async {
         let deadline = ContinuousClock.now + launchPatience
         while ContinuousClock.now < deadline {
             let recordsIn = StoreCollection.allCases.allSatisfy { !$0.listened || model.records[$0] != nil }
             let accountIn = feed.map { $0.keyKnown && $0.refusedKnown } ?? true
-            if recordsIn && accountIn { return }
+            // A check-in waiting is the first question; its moments are read a moment after the shell appears.
+            let checksKnown = !checksIn || model.checkInFacts != nil
+            if recordsIn && accountIn && checksKnown { return }
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -349,6 +354,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     // MARK: State
 
+    private static let lastPersonKey = "lastPerson"
     private static func firstRunKey(_ uid: String) -> String { "firstRunDone.\(uid)" }
     private static func areasKey(_ uid: String) -> String { "trackedAreas.\(uid)" }
 
@@ -369,6 +375,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             // A running erase clears the phone itself and ends the phase with `eraseFinished`; only a launch that
             // finds the account already gone finishes the wipe here.
             if erasingUID != nil { return }
+            defaults.removeObject(forKey: Self.lastPersonKey)
             phase = .signedOut
             finishWipe()
             return
@@ -381,6 +388,9 @@ enum TrackArea: String, CaseIterable, Sendable {
             phase = .erasing
             return
         }
+        OldApp(defaults: defaults).takeSettings(next.uid)
+        settings = SettingsModel(uid: next.uid, defaults: defaults)
+        defaults.set(next.uid, forKey: Self.lastPersonKey)
         phase = .waitingForKey
         watchKey(uid: next.uid, confirmed: false)
     }
@@ -494,8 +504,15 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
+        let old = OldApp(defaults: defaults)
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.picked = trackedAreas
+        model.defaults = defaults
+        model.moodSwitched = defaults.object(forKey: JournalModel.moodKey(uid)) as? Bool
+        model.urgeFollowUps = Set(defaults.stringArray(forKey: JournalModel.followUpsKey(uid)) ?? [])
+        model.readBackupDates()
+        old.takeHealth(model)
+        old.takeLetters(model)
         model.notifier = services.notifier
         model.habitHealth = HabitHealth(journal: model, writer: services.healthWriter, defaults: defaults)
         services.diagnostics.attach(model.deviceFile(.diagEvents))
@@ -505,17 +522,20 @@ enum TrackArea: String, CaseIterable, Sendable {
         patterns = PatternsModel(records: JournalLookBackRecords(journal: model), calendar: LiveCalendar())
         accountFeed = AccountFeed(source: source, journal: model)
         model.account.emailVerified = person?.emailVerified ?? true
-        let settings = SettingsModel(uid: uid, defaults: defaults)
+        let settings = settings ?? SettingsModel(uid: uid, defaults: defaults)
         self.settings = settings
         let conversation = talk(model, source, settings, uid: uid)
         ScreenTimeSealing.attach(model, services.screenTime)
         let link = services.watch
         sessionHost.attach(
             model, workouts: services.workouts, watch: services.watchWorkouts, notifier: services.notifier,
-            watchPresent: { await link.status().present })
+            watchStatus: { await link.status() })
         services.crash.setEnabled(settings.isOn(.crashReports))
         let health = services.health, files = model.healthFiles
         model.healthWorkouts = { since in await health.workouts(since: since, in: files) }
+        model.healthHeart = { from, to, seconds in await health.heart(from: from, to: to, every: seconds, in: files) }
+        SessionHeartFill.attach(model)
+        TrainingPrefs.attach(model, settings, defaults: defaults)
         let feed = SurfaceFeed(journal: model, settings: settings, watch: services.watch)
         surfaces = feed
         phase = .starting
@@ -526,7 +546,11 @@ enum TrackArea: String, CaseIterable, Sendable {
             model.habitHealth?.start()
             Task { await RecordKeeper.keep(model, conversation) }
             midnights = RecordKeeper.midnights(model, conversation)
-            Task { await SurfaceHost.shared.drainHandoff() }
+            Task {
+                await old.takeQueue(model, from: SurfaceHost.shared.files.directory)
+                await old.takeGuesses(model)
+                await SurfaceHost.shared.drainHandoff()
+            }
             Task {
                 await health.refresh(files)
                 await health.observe(files)

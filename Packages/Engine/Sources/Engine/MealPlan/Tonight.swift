@@ -10,19 +10,27 @@ public struct Tonight: Equatable, Sendable {
     public var useFirst: [KitchenEntry]
     /// In a household: the stored cooks, as uids.
     public var cooks: [String]
+    /// The person has logged it, whoever marked it cooked.
+    public var eaten: Bool
+    /// Some of it is theirs, with figures to log.
+    public var theirs: Bool
 
-    public var eaten: Bool { meal.made != nil }
+    /// "I had this" is still to say.
+    public var waits: Bool { theirs && !eaten }
 
     /// `tonightOf` on master, for anyone with a plan: the newest plan's first dinner on `today` that is not a
-    /// child's alone.
-    public static func of(plans: [(id: String, plan: MealPlan)], kitchen: [KitchenEntry], today: DayKey) -> Tonight? {
+    /// child's alone. `log` is the person's meals, `uid` theirs.
+    public static func of(
+        plans: [(id: String, plan: MealPlan)], kitchen: [KitchenEntry], log: [(id: String, meal: Meal)] = [], uid: String = "", today: DayKey
+    ) -> Tonight? {
         for (id, plan) in plans.sorted(by: { ($0.plan.weekStart, $0.plan.atMs) > ($1.plan.weekStart, $1.plan.atMs) }) {
             guard let day = plan.days.first(where: { $0.day == today.text }),
                 let meal = day.meals.first(where: { $0.slot == .dinner && !$0.childOnly })
             else { continue }
             return Tonight(
                 ref: PlannedMealRef(week: plan.weekStart, day: day.day, slot: .dinner, name: meal.name), meal: meal, planID: id,
-                useFirst: KitchenTake.useFirst(kitchen, today: today), cooks: meal.cooks)
+                useFirst: KitchenTake.useFirst(kitchen, today: today), cooks: meal.cooks,
+                eaten: meal.had(on: today, in: log) != nil, theirs: meal.servings(for: uid) != nil && plan.cookedOf(meal)?.per != nil)
         }
         return nil
     }

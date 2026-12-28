@@ -124,7 +124,16 @@ struct LetterFlow: View {
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(LetterWords.notes(payload.counts, notesTicked: coach.consent.ticked(.notes))).type(TypeScale.bodyL)
-                        Text("Each entry's day, time, habit, amount and tags go with it.").type(TypeScale.body, .muted)
+                        Text("Each entry's day, time, habit\(coach.consent.ticked(.notes) ? ", amount and tags" : " and amount") go with it.").type(TypeScale.body, .muted)
+                    }
+                    let notes = payload.sentNotes
+                    if !notes.isEmpty {
+                        // Lazy: a year holds hundreds.
+                        LazyVStack(alignment: .leading, spacing: Space.l) {
+                            ForEach(notes.indices, id: \.self) { SentNoteRow(note: notes[$0]) }
+                        }
+                        .padding(Space.l)
+                        .card(.pane)
                     }
                 }
             }
@@ -207,6 +216,23 @@ struct LetterFlow: View {
     }
 }
 
+/// One note as the letter sends it: its day and habit, its words, and the question it was asked with the answer.
+private struct SentNoteRow: View {
+    let note: LetterPayload.SentNote
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            Text("\(journal.dayWords(note.day)) · \(note.habit ?? "Day note")").type(TypeScale.bodyS, .muted)
+            if !note.text.isEmpty { Text(note.text).type(TypeScale.body) }
+            if let question = note.question { Text(question).type(TypeScale.bodyS, .muted).padding(.top, Space.xxs) }
+            if let answer = note.answer { Text(answer).type(TypeScale.body) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A long turn at work: the lens and its last line.
 struct LongWorking: View {
     let turn: LongTurn
@@ -273,9 +299,9 @@ struct LetterScreen: View {
             }
             .padding(.top, Space.xxl)
         }
-        .confirmationDialog("Delete this letter?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { patterns.deleteLetter(id: letter.id, journal: journal) }
-        }
+        .asks(
+            "Delete this letter?", isPresented: $deleting,
+            AskAnswer("Delete", danger: true) { patterns.deleteLetter(id: letter.id, journal: journal) })
     }
 }
 

@@ -235,7 +235,7 @@ public enum FoodSave: Action {
     }
 
     public static let id = ActionID("food.save")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [
@@ -251,10 +251,14 @@ public enum FoodSave: Action {
         return made(i, ctx: ctx) == nil ? [.shape] : []
     }
 
-    static func made(_ i: Input, ctx: ActionContext) -> CoachState.Food? {
-        FoodRules.food(
+    static func made(_ i: Input, ctx: ActionContext) -> CoachState.Food? { food(i, at: ctx.now) }
+
+    /// The food `i` saves.
+    public static func food(_ i: Input, at: Date) -> CoachState.Food? {
+        guard i.figures.basis > 0 else { return nil }
+        return FoodRules.food(
             name: i.name, brand: i.brand, unit: i.figures.unit, per100: i.figures.per100, serving: i.serving,
-            pack: i.pack, source: i.source ?? "label", at: ctx.now)
+            pack: i.pack, source: i.source ?? "label", at: at)
     }
 
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
@@ -266,7 +270,11 @@ public enum FoodSave: Action {
             before = FoodRules.restore(s)
             var food = made
             food.counts = FoodRules.named(made.name, in: s.foods)?.counts
-            s.foods = FoodRules.with(food, in: s.foods)
+            let next = FoodRules.with(food, in: s.foods)
+            // Full, the one had longest ago goes, not the one saved longest ago.
+            let had = ctx.events?.had ?? { _ in nil }
+            s.foods = next.count > s.foods.count || FoodRules.named(made.name, in: s.foods) != nil
+                ? next : FoodRules.with(food, in: s.foods.enumerated().sorted { (had($0.element.name) ?? $0.element.atMs, $0.offset) < (had($1.element.name) ?? $1.element.atMs, $1.offset) }.map(\.element))
         }
         return Change(writes: [], refs: [RecordRef(.coachState, ctx.person)], undo: before.map { [$0] })
     }
@@ -278,7 +286,21 @@ public enum FoodSave: Action {
     public static func words(_ code: RefusalCode) -> String? { FoodRules.words(code) }
 }
 
-/// `food.edit`: a saved food's name, brand, figures, serving or pack. Anything left out stays as stored, and no
+/// What one of a saved food counts as on a habit.
+public struct FoodCountInput: Codable, Sendable, Equatable {
+    public var habitId: String
+    public var quantity: Double
+
+    public init(habitId: String, quantity: Double) {
+        self.habitId = habitId
+        self.quantity = quantity
+    }
+
+    static let schema = Schema.object(
+        properties: [("habitId", HabitRules.idSchema), ("quantity", EntryRules.quantity)], required: ["habitId", "quantity"])
+}
+
+/// `food.edit`: a saved food's name, brand, figures, serving or pack, and what one of it counts as. Anything left out stays as stored, and no
 /// meal changes: meals hold their own figures.
 public enum FoodEdit: Action {
     public struct Input: Codable, Sendable, Equatable {
@@ -289,10 +311,14 @@ public enum FoodEdit: Action {
         public var figures: FoodFigures?
         public var serving: Patch<Double> = .keep
         public var pack: Patch<Double> = .keep
+        /// Empty: it counts as nothing.
+        public var counts: [FoodCountInput]?
+        /// `label` or `estimate`; nil: a label's where the figures change.
+        public var source: String?
 
         public init(food: String) { self.food = food }
 
-        enum CodingKeys: String, CodingKey { case food, name, brand, figures, serving, pack }
+        enum CodingKeys: String, CodingKey { case food, name, brand, figures, serving, pack, counts, source }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -302,11 +328,15 @@ public enum FoodEdit: Action {
             figures = try c.decodeIfPresent(FoodFigures.self, forKey: .figures)
             serving = try c.patch(.serving)
             pack = try c.patch(.pack)
+            counts = try c.decodeIfPresent([FoodCountInput].self, forKey: .counts)
+            source = try c.decodeIfPresent(String.self, forKey: .source)
         }
 
         public func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(food, forKey: .food)
+            try c.encodeIfPresent(counts, forKey: .counts)
+            try c.encodeIfPresent(source, forKey: .source)
             try c.encodeIfPresent(name, forKey: .name)
             try c.patch(brand, .brand)
             try c.encodeIfPresent(figures, forKey: .figures)
@@ -316,13 +346,14 @@ public enum FoodEdit: Action {
     }
 
     public static let id = ActionID("food.edit")
-    public static let policy = ApplyPolicy.confirm(undo: ApplyPolicy.week)
+    public static let policy = ApplyPolicy.now(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("foods"), .coach]
     public static let schema = Schema.object(
         properties: [
             ("food", FoodRules.name), ("name", FoodRules.name), ("brand", .nullable(FoodRules.brand)),
             ("figures", FoodRules.figures), ("serving", .nullable(FoodRules.amount)),
-            ("pack", .nullable(FoodRules.amount)),
+            ("pack", .nullable(FoodRules.amount)), ("counts", .array(items: FoodCountInput.schema, maxItems: 4)),
+            ("source", FoodRules.source),
         ], required: ["food"])
     public static let codes: [RefusalCode] = [.shape, .name, .sameName, .unit, .amount, .changed, .gone, .locked, .long]
 
@@ -333,6 +364,7 @@ public enum FoodEdit: Action {
         if FoodRules.readOnly(copy) { return [.locked] }
         let foods = copy?.state.foods ?? []
         guard let old = FoodRules.named(i.food, in: foods) else { return [.gone] }
+        for c in i.counts ?? [] where try await journal.habit(id: c.habitId) == nil { return [.gone] }
         if let name = i.name, !FoodRules.same(name, old.name), FoodRules.named(name, in: foods) != nil {
             return [.sameName]
         }
@@ -348,11 +380,16 @@ public enum FoodEdit: Action {
             var food = FoodRules.food(
                 name: i.name ?? old.name, brand: i.brand.applied(to: old.brand),
                 unit: i.figures?.unit ?? old.unit.rawValue, per100: per100, serving: i.serving.applied(to: old.serving),
-                pack: i.pack.applied(to: old.pack), source: i.figures == nil ? old.source.rawValue : "label",
+                pack: i.pack.applied(to: old.pack), source: i.source ?? (i.figures == nil ? old.source.rawValue : "label"),
                 at: ctx.now)
         else { return nil }
         food.photo = old.photo
-        food.counts = old.counts
+        // One is its serving, a drink's pack where it has none, else 100 g or ml.
+        food.counts = i.counts.map { c in
+            CoachState.FoodCounts(
+                size: food.serving ?? (food.unit == .ml ? food.pack : nil) ?? 100,
+                habits: c.map { CoachState.HabitAmount(habit: $0.habitId, amount: $0.quantity) })
+        } ?? old.counts
         food.batch = old.batch
         return food
     }

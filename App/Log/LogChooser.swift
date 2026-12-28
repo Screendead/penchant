@@ -10,6 +10,7 @@ struct LogChooser: View {
     @State private var more: Bool
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(SettingsModel.self) private var settings: SettingsModel?
     @State private var logging = false
 
     /// `more` opens on the second page, for renders.
@@ -21,7 +22,7 @@ struct LogChooser: View {
     /// A locked habit takes no entries, so it is not offered.
     private var habits: [Habit] { journal.activeHabits.filter { !$0.locked } }
     private var eats: Bool { journal.chosen.contains(.food) }
-    private var feels: Bool { journal.picked?.contains(.mood) != false || !journal.moods.isEmpty }
+    private var feels: Bool { journal.tracksMood }
     private var close: FlowAction { FlowAction("Close") { navigator.endFlow() } }
 
     var body: some View {
@@ -61,7 +62,8 @@ struct LogChooser: View {
                 if !eats { ChoiceRow("A meal") { navigator.start(.meal(day: day)) } }
                 if !feels { ChoiceRow("A mood") { navigator.start(.mood(entryID: nil)) } }
                 // A household's shelves keep no shops yet; the spine routes them to the person's own.
-                if !journal.shelfHome.shared { ChoiceRow("A shop") { navigator.start(.shop(id: nil)) } }
+                ChoiceRow("A shop") { navigator.start(.shop(id: nil)) }
+                if !habits.isEmpty { ChoiceRow("Earlier days") { navigator.start(.earlierDays) } }
                 ChoiceRow("An urge") { navigator.start(.urge(habitID: nil)) }
                 ChoiceRow("A note") { navigator.start(.dayNote(day: day)) }
                 ChoiceRow("A workout") { navigator.start(.workout) }
@@ -74,8 +76,9 @@ struct LogChooser: View {
         LogRow(habit: habit) {
             logging = true
             Task {
-                switch await journal.logOne(habit, on: day)?.outcome {
-                case .applied: navigator.endFlow()
+                guard let receipt = await journal.logOne(habit, on: day) else { return logging = false }
+                switch receipt.outcome {
+                case .applied: navigator.askMood(after: receipt, of: habit.id, in: journal, settings: settings)
                 case .needsConfirm: navigator.start(.logHabit(id: habit.id, day: day))
                 default: logging = false
                 }
@@ -109,7 +112,7 @@ private struct LogRow: View {
                     .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SkinPress(.linkRow))
                 .accessibilityHint("Logs \(journal.amountWords(1, of: habit))")
             }
             Button(action: amount) {
@@ -123,7 +126,7 @@ private struct LogRow: View {
                 .padding(.bottom, size.isAccessibilitySize ? Space.s : 0)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityLabel("\(habit.name), amount and time")
         }
         .card(.tile)
@@ -182,7 +185,7 @@ private struct LogTile<Mark: View>: View {
             .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
             .card(.tile)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
     }
 }
 
@@ -212,7 +215,12 @@ extension JournalModel {
     /// One of `habit` on `day`, in one tap.
     @discardableResult
     func logOne(_ habit: Habit, on day: DayKey) async -> ActionReceipt? {
-        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap)
+        let id = ActionContext.firestoreID()
+        if day == today {
+            showToday()
+            arrives(id, from: nil)
+        }
+        let receipt = await run(EntryLog.self, .init(habitId: habit.id, quantity: 1, at: defaultTime(on: day)), via: .oneTap, id: id)
         if receipt?.outcome == .applied { flashRow(habit.id) }
         return receipt
     }

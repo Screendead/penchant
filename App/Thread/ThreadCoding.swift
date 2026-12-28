@@ -94,6 +94,7 @@ enum ThreadCoding {
                 f["tool"] = .string(p.action.tool)
                 f["input"] = value(p.action.input)
                 f["button"] = .string(p.button)
+                if let instead = p.instead { f["instead"] = .string(instead) }
             }
         case .link(let label, let target, let button):
             (type, alt) = ("link", label)
@@ -132,11 +133,6 @@ enum ThreadCoding {
         case .gate(let g):
             (type, alt) = ("notice", "Claude didn't answer this one.")
             f["gate"] = gate(g)
-        case .clarify(let question, let options, let messageID):
-            (type, alt) = ("clarify", question)
-            f["question"] = .string(question)
-            f["options"] = .array(options.map { .string($0.rawValue) })
-            f["messageId"] = .string(messageID)
         case .chart(let spec):
             (type, alt) = ("chart", "A chart.")
             if let v = value(spec) { f["spec"] = v }
@@ -145,6 +141,7 @@ enum ThreadCoding {
             f["columns"] = .array(t.columns.map(JSONValue.string))
             f["rows"] = .array(t.rows.map { .array($0.map(JSONValue.string)) })
             if !t.opens.isEmpty { f["opens"] = .array(t.opens.map { $0.flatMap(self.target) ?? .null }) }
+            if let chart = t.chart.flatMap(value) { f["chart"] = chart }
         case .note(let n):
             (type, alt) = ("note", n.quote)
             f["note"] = note(n)
@@ -178,6 +175,7 @@ enum ThreadCoding {
         if let change = b.change.flatMap(target) { f["change"] = change }
         if let did = b.did, let input = value(did.input) { f["did"] = .object(JSONObject(["tool": .string(did.tool), "input": input])) }
         if let plan = b.plan.flatMap(value) { f["plan"] = plan }
+        if let query = b.query { f["query"] = .string(query) }
         return ThreadMessage.Block(type: type, id: b.id, alt: alt, fields: f)
     }
 
@@ -190,7 +188,7 @@ enum ThreadCoding {
             }
         }
         let plan = f["plan"].flatMap { decode(PlanChange.self, $0) }
-        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change, did: did, plan: plan) }
+        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change, did: did, plan: plan, query: f["query"]?.string) }
         let kind: CoachBlock.Kind? =
             switch b.type {
             case "text": .text(f["text"]?.string ?? b.alt)
@@ -218,14 +216,6 @@ enum ThreadCoding {
             case "notice":
                 if let g = f["gate"] { gate(g).map { .gate($0) } } else { f["text"]?.string.map { .notice($0) } }
             case "consent": .consent
-            case "clarify":
-                f["question"]?.string.flatMap { q in
-                    f["messageId"]?.string.map {
-                        .clarify(
-                            question: q, options: (f["options"]?.array ?? []).compactMap { $0.string.flatMap(Ability.init) },
-                            messageID: $0)
-                    }
-                }
             case "chart": f["spec"].flatMap { decode(ChartSpec.self, $0) }.map { .chart($0) }
             case "table":
                 f["columns"]?.array.map { c in
@@ -233,7 +223,7 @@ enum ThreadCoding {
                         AnswerTable(
                             columns: c.compactMap(\.string),
                             rows: (f["rows"]?.array ?? []).map { ($0.array ?? []).compactMap(\.string) },
-                            opens: (f["opens"]?.array ?? []).map(target)))
+                            opens: (f["opens"]?.array ?? []).map(target), chart: f["chart"].flatMap { decode(AnswerChart.self, $0) }))
                 }
             case "note": f["note"].flatMap(note).map { .note($0) }
             case "question":
@@ -299,7 +289,8 @@ enum ThreadCoding {
             guard let input = f["input"].flatMap({ decode(WireValue.self, $0) }), let button = f["button"]?.string else {
                 return nil
             }
-            return .confirm(.action(ActionProposal(action: ProposedAction(tool: tool, input: input), line: line, button: button)))
+            return .confirm(.action(ActionProposal(
+                action: ProposedAction(tool: tool, input: input), line: line, button: button, instead: f["instead"]?.string)))
         }
         var changes: [SettingKey: SettingValue] = [:]
         for c in f["changes"]?.array ?? [] {

@@ -464,8 +464,8 @@ other block falls back to its `alt`. The snippet's design is owned by `watch-and
 1. **Phone tier.** It is a count and a comparison. "Drinking" maps to the habits whose category is alcohol. An unclear
    mapping becomes a `question` card: one-tap choices of the person's habits.
 2. The reply:
-   - one chart card: the label, one large figure per the engine's one function on the day model (insights row 3:
-     entries before 05:00 count to the evening before), its comparison in words, and a `chart` with spec
+   - one chart card: the label, one large figure per the engine's one function on the day model (calendar
+     days, as on Today), its comparison in words, and a `chart` with spec
      `{series: [wine, beer], range: "this month", compare: "previous month"}` whose tap opens Trends;
    - `replies`: "Why?" and "Show by weekday".
 3. "Why?" goes to the **Claude tier** under the consent. It sends the daily totals and findings the consent allows,

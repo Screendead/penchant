@@ -14,7 +14,6 @@ enum MealWeekRenders {
             RenderCase("plan-slot-child", seed: .mealWeek) { _ in PlanSlotFlow(day: PreviewJournal.today, slot: MealSlot.dinner.rawValue) },
             RenderCase("need-tonight", seed: .mealWeek) { _ in TonightPage(done: {}) },
             RenderCase("need-tonight-alone", seed: .mealWeekAlone) { _ in TonightPage(done: {}) },
-            RenderCase("need-tonight-offline", seed: .mealWeek) { _ in TonightPage(done: {}, line: MealWeekWords.kitchenLeft) },
             RenderCase("food-place-plan", seed: .mealWeek) { _ in Placed(.food) { Shell() } },
         ]
     }

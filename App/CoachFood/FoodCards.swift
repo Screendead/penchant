@@ -18,7 +18,7 @@ struct MealCard: View {
             } label: {
                 VStack(alignment: .leading, spacing: Space.m) {
                     VStack(alignment: .leading, spacing: Space.xxs) {
-                        if !when.isEmpty { Text(when).type(TrainType.eyebrow, .muted).textCase(.uppercase) }
+                        if !when.isEmpty { SectionHeading(when) }
                         Text(meal.text).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
                     }
                     MealFigures(kcal: total(meal, .kcal), protein: total(meal, .proteinG))
@@ -29,7 +29,7 @@ struct MealCard: View {
                 .card()
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityHint("Opens the meal")
         }
     }
@@ -81,8 +81,7 @@ struct PlanDayCard: View {
                         navigator.start(.planDay(id: id))
                     } label: {
                         VStack(alignment: .leading, spacing: Space.s) {
-                            Text("\(input.slot == "dinner" ? "" : input.slot + ", ")\(journal.longDayWords(day))").type(TrainType.eyebrow, .muted)
-                                .textCase(.uppercase)
+                            SectionHeading("\(input.slot == "dinner" ? "" : input.slot + ", ")\(journal.longDayWords(day))")
                             Text(dish.name).type(TypeScale.displayM).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: Space.s) {
                                 Chip("\(dish.minutes) min")

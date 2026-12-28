@@ -357,6 +357,11 @@ extension CoachState {
         public var habit: String
         public var amount: Double
 
+        public init(habit: String, amount: Double) {
+            self.habit = habit
+            self.amount = amount
+        }
+
         static func read(_ v: JSONValue) -> HabitAmount? {
             let m = CoachRead.map(v)
             guard let habit = CoachRead.text(m["habit"], 128), let amount = countIn(m["amount"]) else { return nil }
@@ -370,6 +375,11 @@ extension CoachState {
     public struct FoodCounts: Equatable, Sendable {
         public var size: Double
         public var habits: [HabitAmount]
+
+        public init(size: Double, habits: [HabitAmount]) {
+            self.size = size
+            self.habits = habits
+        }
 
         static func read(_ v: JSONValue?) -> FoodCounts? {
             let m = CoachRead.map(v)
@@ -494,7 +504,15 @@ extension CoachState {
         public var food: String
         public var amount: Double
         public var unit: AmountUnit
+        /// When it was set: an entry made before has none.
         public var atMs: Int64
+
+        public init(food: String, amount: Double, unit: AmountUnit, atMs: Int64) {
+            self.food = food
+            self.amount = amount
+            self.unit = unit
+            self.atMs = atMs
+        }
 
         static func read(_ v: JSONValue) -> Usual? {
             let m = CoachRead.map(v)
@@ -513,6 +531,11 @@ extension CoachState {
         /// The habit's document id.
         public var habit: String
         public var usual: Usual
+
+        public init(habit: String, usual: Usual) {
+            self.habit = habit
+            self.usual = usual
+        }
     }
 }
 

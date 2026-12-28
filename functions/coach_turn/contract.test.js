@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DESKS, NOT_TALKED } = require('./desks.js');
-const { GUIDES: GUIDES_NAMED, OPENINGS, SEARCH_TOOL } = require('./guides.js');
+const { GUIDES: GUIDES_NAMED, LIVE, OPENINGS, SEARCH_TOOL } = require('./guides.js');
 const { SETTINGS, VARIANTS } = require('./abilities.js');
 const { LOOK_UP_PARTS, MAX_CAPS, PART_AREAS } = require('./wire.js');
 const catalogue = require('./catalogue.js');
@@ -38,15 +38,15 @@ test('the schema gives each shared case its recorded outcome', () => {
 test('the phone\'s capabilities open every desk and draw every block', () => {
   assert.ok(caps.length <= MAX_CAPS);
   for (const c of ['coach1', 'acts1', 'tables2', 'block.confirm', 'block.review', 'route.training', 'route.food']) assert.ok(caps.includes(c), c);
-  const show = VARIANTS.train.tools.find((t) => t.name === 'show_block').input_schema.properties.kind.enum;
+  const show = VARIANTS.general.tools.find((t) => t.name === 'show_block').input_schema.properties.kind.enum;
   for (const kind of show) assert.ok(caps.includes(`block.${kind}`), kind);
   const routes = JSON.parse(fs.readFileSync(path.join(copies, 'app-guide.json'), 'utf8')).entries.map((e) => e.route).filter(Boolean);
   for (const r of routes) assert.ok(caps.includes(`route.${r}`), r);
 });
 
 test('the coach\'s words name only tools and parts it has', () => {
-  const tools = new Set([...VARIANTS.train.tools, ...VARIANTS.breach.tools, SEARCH_TOOL].map((t) => t.name));
-  const words = [...Object.values(VARIANTS).flatMap((v) => v.system), ...Object.values(GUIDES_NAMED).map((g) => g.text), ...Object.values(OPENINGS)].join('\n');
+  const tools = new Set([...VARIANTS.general.tools, ...VARIANTS.breach.tools, SEARCH_TOOL].map((t) => t.name));
+  const words = [...Object.values(VARIANTS).flatMap((v) => v.system), ...Object.values(GUIDES_NAMED).map((g) => g.text), ...Object.values(OPENINGS), LIVE].join('\n');
   // Evidence is prose about people and programmes; anything snake_cased in it is a field, checked by eye.
   const named = new Set(words.match(/\b[a-z]+(?:_[a-z]+)+\b/g));
   const fields = new Set(['about_them', 'hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low', 'carry_on']);

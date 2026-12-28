@@ -16,11 +16,11 @@ struct HouseholdScreen: View {
             Text("Household").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             switch standing ?? HouseholdWords.standing(journal) {
             case .none:
+                EmptyPlace("You're not in a household", art: .house)
                 VStack(spacing: Space.s) {
                     PrimaryButton("Start a household") { navigator.start(.householdStart) }
-                    QuietButton("Join one") { navigator.start(.householdJoin) }
+                    SecondButton("Join one") { navigator.start(.householdJoin) }
                 }
-                .padding(.top, RowGroup<EmptyView>.gap)
             case .locked:
                 Text("This phone can't open the household.").type(TypeScale.bodyL, .muted).padding(.top, Space.s)
                 RowGroup {
@@ -34,6 +34,7 @@ struct HouseholdScreen: View {
                 if members.count < 2 { AddButton("Invite someone") { navigator.start(.householdStart) } }
                 RowGroup {
                     LinkRow("What you share") { navigator.open(.householdShare) }
+                    LinkRow("Pair a device again") { navigator.start(.householdPair) }
                     LinkRow("Dinner time", value: DinnerWords.clock(journal.dinnerMinute ?? DinnerSettings.defaultMinute)) {
                         navigator.start(.dinnerTime)
                     }
@@ -74,12 +75,13 @@ enum HouseholdWords {
     /// What the switches show: off until turned on, so nothing agreed to under older words shows as on.
     @MainActor static func chosen(_ journal: JournalModel) -> Chosen {
         let s = journal.householdSharing
-        return Chosen(shares: s.seen >= HouseholdSummary.shareWords ? Set(s.shares) : [], evenings: s.evenings)
+        return Chosen(shares: s.seen >= HouseholdSummary.shareWords ? Set(s.shares) : [], evenings: s.evenings, name: s.name ?? "")
     }
 
     struct Chosen: Equatable {
         var shares: Set<HouseholdShare>
         var evenings: Bool
+        var name: String
 
         func on(_ share: HouseholdShare?) -> Bool { share.map(shares.contains) ?? evenings }
 
@@ -89,7 +91,9 @@ enum HouseholdWords {
         }
 
         var input: HouseholdSetShares.Input {
-            HouseholdSetShares.Input(shares: HouseholdShare.allCases.filter(shares.contains), evenings: evenings)
+            HouseholdSetShares.Input(
+                shares: HouseholdShare.allCases.filter(shares.contains), evenings: evenings,
+                name: String(name.prefix(TrainingProfile.householdNameMax)))
         }
     }
 
@@ -107,13 +111,16 @@ enum HouseholdWords {
     }
 }
 
-/// The four switches as rows, each off until turned on.
+/// The name the other member sees, then the four switches as rows, each off until turned on.
 struct HouseholdShareRows: View {
     @Binding var chosen: HouseholdWords.Chosen
     var changed: (HouseholdWords.Chosen) -> Void = { _ in }
 
     var body: some View {
-        VStack(spacing: ChoiceRow.gap) {
+        VStack(alignment: .leading, spacing: ChoiceRow.gap) {
+            Text("Your name, as they see it").type(TypeScale.body, .muted)
+            KitField("First name or nickname", text: $chosen.name).submitLabel(.done).onSubmit { changed(chosen) }
+                .padding(.bottom, Space.l)
             ForEach(HouseholdWords.shares, id: \.1) { share, name in
                 ChoiceRow(name, selected: chosen.on(share)) {
                     chosen.flip(share)
@@ -124,7 +131,7 @@ struct HouseholdShareRows: View {
     }
 }
 
-/// Household › What you share: the four switches, saved as each is turned.
+/// Household › What you share: your name and the four switches, saved as each is changed.
 struct HouseholdShareScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -137,6 +144,10 @@ struct HouseholdShareScreen: View {
                 Task { _ = await journal.run(HouseholdSetShares.self, now.input) }
             }
             .padding(.top, RowGroup<EmptyView>.gap)
+        }
+        .onDisappear {
+            guard let chosen, chosen != HouseholdWords.chosen(journal) else { return }
+            Task { _ = await journal.run(HouseholdSetShares.self, chosen.input) }
         }
     }
 }

@@ -230,7 +230,7 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let fid = try #require(fine.refs.first?.id)
     let f = try #require(try await j.entry(id: fid))
     #expect(f.quantity == 2 && f.amount == 1.5)
-    #expect(fine.words == "Logged 1.5 drinks of Wine at 12:00.")
+    #expect(fine.words == "Logged 1.5 drinks of Wine.", "now needs no time")
 
     applied(try await run.undo(try #require(r.undo), ctx: World.ctx()))
     #expect(try await j.entry(id: e.id) == nil)
@@ -455,6 +455,28 @@ func applied(_ r: ActionReceipt, _ note: Comment? = nil) {
     let sessionID = try #require(s.refs.first?.id)
     let log = try #require(try await j.record(.trainingSessions, id: sessionID)?.sessionLog)
     #expect(log.outcome == .done && log.plannedFor == "2026-12-18" && log.served?.minutes == 30 && log.served?.key == "outside-run")
+}
+
+@Test func aWeighInIsCorrectedMovedAndDeletedAndEachComesBack() async throws {
+    let (j, run) = try await World.journal()
+    let logged = try await run.run(
+        WeightLog.self, .init(value: 82.4, unit: .kilograms, waistCm: 90, neckCm: 38, at: World.now.addingTimeInterval(-3600)), ctx: World.ctx())
+    let id = try #require(logged.refs.first?.id)
+    let before = try await j.record(.weighIns, id: id)?.weighIn
+    let earlier = World.now.addingTimeInterval(-9 * 86400)
+    // The weight left as it was, read in pounds: the stored figure stays to the hundredth.
+    let fix = try await run.run(WeightFix.self, .init(weighInId: id, unit: .pounds, waistCm: 89.5, at: earlier), ctx: World.ctx())
+    #expect(fix.outcome == .applied)
+    let after = try #require(try await j.record(.weighIns, id: id)?.weighIn)
+    #expect(after.kg == 82.4 && after.waistCm == 89.5 && after.neckCm == nil && after.via == .sheet)
+    #expect(after.atMs == Int64(earlier.timeIntervalSince1970 * 1000))
+    #expect(try await run.run(WeightFix.self, .init(weighInId: id, unit: .kilograms, waistCm: 12, at: earlier), ctx: World.ctx()).outcome == .refused([.amount]))
+    #expect(try await run.undo(try #require(fix.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await j.record(.weighIns, id: id)?.weighIn == before)
+    let gone = try await run.run(WeightDelete.self, .init(weighInId: id), ctx: World.ctx())
+    #expect(try await j.record(.weighIns, id: id) == nil)
+    #expect(try await run.undo(try #require(gone.undo), ctx: World.ctx()).outcome == .applied)
+    #expect(try await j.record(.weighIns, id: id)?.weighIn == before)
 }
 
 @Test func aCleanDayReadsAnExistingMarkFromTheListenedSet() async throws {

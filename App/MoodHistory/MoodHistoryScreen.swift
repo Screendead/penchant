@@ -15,6 +15,8 @@ struct MoodHistoryScreen: View {
     @State private var older: [SealedRecord]?
     @State private var named: String?
     @State private var shownMonth: DayKey?
+    /// The day the page goes to, its moods named under its date.
+    @State private var picked: DayKey?
 
     /// The map's span; the last `fullDays` of it filled.
     static let mapDays = 30
@@ -30,14 +32,16 @@ struct MoodHistoryScreen: View {
                 empty
             } else if !records.isEmpty {
                 if let summary = MoodSummary.make(points, today: journal.today, dayModel: journal.days) {
-                    Text(summary.sentence).type(TypeScale.bodyL).padding(.top, Space.xl)
+                    CardGroup { Text(summary.sentence).type(TypeScale.bodyL) }
                 }
+                week(records).padding(.top, RowGroup<EmptyView>.gap)
                 let mapped = points.filter { $0.day > journal.today.adding(days: -Self.mapDays) }
                 if !mapped.isEmpty {
-                    MoodMap(points: mapped, today: journal.today, named: $named).padding(.top, RowGroup<EmptyView>.gap)
+                    CardGroup { MoodMap(points: mapped, today: journal.today, named: $named) }
                 }
-                calendar(points, records: records).padding(.top, RowGroup<EmptyView>.gap)
-                logs(records, points: points).padding(.top, RowGroup<EmptyView>.gap)
+                CardGroup { calendar(points, records: records) }
+                logs(records)
+                BeforeHabits(moods: records.compactMap(\.mood))
             }
         }
         .task(id: journal.wholeRevision) {
@@ -56,12 +60,51 @@ struct MoodHistoryScreen: View {
         return ((older ?? []).filter { !ids.contains($0.id) } + live).sorted { $0.createdAt.date < $1.createdAt.date }
     }
 
-    private var empty: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            Text("No moods logged yet.").type(TypeScale.bodyL, .muted)
-            PrimaryButton("Log a mood") { navigator.start(.mood(entryID: nil)) }
+    /// The day a mood is about: its own for "Today overall", else the one it was given on.
+    private func day(of mood: Mood, _ log: MoodLog) -> DayKey {
+        (log.span == .today ? log.day.flatMap(DayKey.init(parsing:)) : nil) ?? journal.days.day(containing: mood.createdAt.date)
+    }
+
+    private func logged(_ records: [SealedRecord]) -> [(mood: Mood, log: MoodLog)] {
+        records.compactMap { record in
+            guard let mood = record.mood, case .log(let log)? = mood.content else { return nil }
+            return (mood, log)
         }
-        .padding(.top, Space.xl)
+    }
+
+    /// The last seven days, each with its feelings as petals; a tap goes to that day's moods.
+    private func week(_ records: [SealedRecord]) -> some View {
+        let byDay = Dictionary(grouping: logged(records)) { day(of: $0.mood, $0.log) }
+        return HStack(spacing: Space.xxs) {
+            ForEach((0..<7).reversed(), id: \.self) { back in
+                let d = journal.today.adding(days: -back), moods = byDay[d] ?? []
+                Button { picked = d } label: {
+                    VStack(spacing: Space.xs) {
+                        Text(["M", "T", "W", "T", "F", "S", "S"][d.weekdayIndex]).type(TypeScale.label, .muted)
+                        WordFlow(spacing: 1) {
+                            ForEach(Array(moods.flatMap(\.log.feelings).prefix(6).enumerated()), id: \.offset) { _, f in
+                                PetalMark(hue: look.palette.mood.family(f.family))
+                            }
+                        }
+                        .frame(height: 30, alignment: .top)
+                        Text("\(d.day)").type(TypeScale.monoS, d == journal.today ? .text : .muted)
+                    }
+                    .padding(.vertical, Space.xs)
+                    .padding(.horizontal, 3)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SkinPress(.card))
+                .card(.tile)
+                .disabled(moods.isEmpty)
+                .accessibilityLabel("\(journal.dayWords(d)), \(moods.count == 1 ? "1 mood" : "\(moods.count) moods")")
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private var empty: some View {
+        EmptyPlace("No moods logged yet", art: .bloom, action: ("Log a mood", { navigator.start(.mood(entryID: nil)) }))
     }
 
     /// The point with its about tags as words: "work", a habit's name.
@@ -93,10 +136,10 @@ struct MoodHistoryScreen: View {
             HStack(spacing: Space.s) {
                 Text(monthWords(month)).type(TypeScale.rowTitle).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                RoundButton("\u{2039}", says: "Month before") { shownMonth = previousMonth(month) }
-                    .disabled(!canGoBack).opacity(canGoBack ? 1 : 0.3)
-                RoundButton("\u{203A}", says: "Month after") { shownMonth = nextMonth(month) }
-                    .disabled(!canGoOn).opacity(canGoOn ? 1 : 0.3)
+                GlyphButton(says: "Month before") { shownMonth = previousMonth(month) } mark: { AppIcon(.back, size: 20) }
+                    .disabled(!canGoBack)
+                GlyphButton(says: "Month after") { shownMonth = nextMonth(month) } mark: { AppIcon(.back, size: 20).scaleEffect(x: -1) }
+                    .disabled(!canGoOn)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.xxs), count: 7), spacing: Space.xxs) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
@@ -105,11 +148,11 @@ struct MoodHistoryScreen: View {
                 ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: Sizes.hitTarget) }
                 ForEach(days) { day in
                     Button {
-                        navigator.open(.historyDay(day.day, habitID: nil))
+                        picked = day.day
                     } label: {
                         cell(day, today: today)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SkinPress(.glyph))
                     .accessibilityLabel(cellWords(day))
                 }
             }
@@ -165,42 +208,144 @@ struct MoodHistoryScreen: View {
 
     // MARK: Each day's logs
 
-    private struct Row: Identifiable {
-        let id: String
-        let day: DayKey
-        let at: Date
-        let title: String
-        let overall: Bool
-    }
-
-    /// The shown month's logs, newest day first, "Can't say" included.
-    private func logs(_ records: [SealedRecord], points: [MoodPoint]) -> some View {
+    /// The shown month's moods, newest day first, "Can't say" included; with a day picked, that day's alone.
+    private func logs(_ records: [SealedRecord]) -> some View {
         let month = shownMonth ?? journal.today
-        let byID = Dictionary(points.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let rows: [Row] = records.compactMap { record in
-            guard let mood = record.mood, case .log(let log)? = mood.content else { return nil }
-            let at = mood.createdAt.date
-            let point = byID[mood.id]
-            let described = log.span == .today ? log.day.flatMap(DayKey.init(parsing:)) : nil
-            let day = point?.day ?? described ?? journal.days.day(containing: at)
-            let title = log.cantSay ? "Can\u{2019}t say" : point.map { $0.name.prefix(1).uppercased() + $0.name.dropFirst() }
-            guard let title else { return nil }
-            return Row(id: mood.id, day: day, at: at, title: title, overall: log.span == .today)
-        }
-        .filter { $0.day.year == month.year && $0.day.month == month.month }
+        let rows = logged(records).map { (day: day(of: $0.mood, $0.log), mood: $0.mood, log: $0.log) }
+            .filter { picked == nil ? $0.day.year == month.year && $0.day.month == month.month : $0.day == picked }
         let days = Dictionary(grouping: rows, by: \.day).sorted { $0.key > $1.key }
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        // Not lazy: what stands under it would sit at a guessed height.
+        return VStack(alignment: .leading, spacing: 0) {
+            if let picked {
+                HStack {
+                    if rows.isEmpty { Text("\(journal.dayWords(picked)): no moods.").type(TypeScale.body, .muted) }
+                    Spacer(minLength: 0)
+                    QuietButton("The whole month") { self.picked = nil }
+                }
+                .padding(.top, Space.m)
+            }
             ForEach(days, id: \.key) { day, rows in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(journal.dayWords(day)).type(TypeScale.label, .muted).accessibilityAddTraits(.isHeader)
-                    ForEach(rows.sorted { $0.at > $1.at }) { row in
-                        LinkRow(row.title, lead: row.overall ? "Overall" : journal.timeWords(row.at)) {
-                            navigator.start(.moodEdit(id: row.id))
-                        }
-                    }
+                RowGroup(journal.dayWords(day)) {
+                    ForEach(rows.sorted { $0.mood.createdAt.date > $1.mood.createdAt.date }, id: \.mood.id) { MoodRow(mood: $0.mood, log: $0.log) }
                 }
             }
         }
+        .changes(on: picked)
+    }
+}
+
+/// One mood: when, each feeling with its colour and how strong, what it was about, what asked for it, and its note.
+struct MoodRow: View {
+    let mood: Mood
+    let log: MoodLog
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    private var details: String {
+        let about = log.about.compactMap { MoodPages.aboutWords($0, journal) }.joined(separator: ", ")
+        let asked = log.promptKind == .checkIn || log.via == .checkIn ? "Check-in" : log.promptKind == .entry || log.activityID != nil ? "After a log" : nil
+        return [about.isEmpty ? nil : about, asked].compactMap { $0 }.joined(separator: " \u{00B7} ")
+    }
+
+    var body: some View {
+        Button { navigator.start(.moodEdit(id: mood.id)) } label: {
+            HStack(alignment: .top, spacing: Space.m) {
+                Text(log.span == .today ? "Overall" : journal.timeWords(mood.createdAt.date)).type(TypeScale.monoM, .muted)
+                    .frame(minWidth: 52, alignment: .leading)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    WordFlow(spacing: Space.s) {
+                        if log.cantSay || log.feelings.isEmpty {
+                            Text("Can\u{2019}t say").type(TypeScale.rowTitle)
+                        }
+                        ForEach(Array(log.feelings.enumerated()), id: \.offset) { _, f in
+                            HStack(spacing: Space.xxs) {
+                                PetalMark(hue: look.palette.mood.family(f.family))
+                                Text(MoodStrength.says(.init(family: f.family, word: f.word, strength: f.strength.map(Int.init)))).type(TypeScale.rowTitle)
+                            }
+                        }
+                    }
+                    if !details.isEmpty { Text(details).type(TypeScale.bodyS, .muted) }
+                    if let note = log.note { Text(note).type(TypeScale.body).lineLimit(3).multilineTextAlignment(.leading) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").type(TypeScale.bodyS, .muted).accessibilityHidden(true)
+            }
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .rowPress()
+        .rowRule()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// For each habit, how many of its last 30 days' entries had a feeling given in the two hours before or with it, and
+/// which. Counted as they are.
+private struct BeforeHabits: View {
+    let moods: [Mood]
+    @State private var entries: [Entry] = []
+    @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    private struct Found: Identifiable {
+        let id: String
+        let had: Int
+        let of: Int
+        let feelings: [(family: String, word: String?, count: Int)]
+    }
+
+    private var found: [Found] {
+        let timed = moods.compactMap { mood -> (at: Date, entry: String?, feelings: [MoodFeeling])? in
+            guard case .log(let log)? = mood.content, log.span == .now, !log.cantSay, !log.feelings.isEmpty else { return nil }
+            return (mood.createdAt.date, log.activityID, log.feelings)
+        }
+        return journal.activeHabits.compactMap { habit in
+            let own = entries.filter { $0.viceID == habit.id }
+            func before(_ t: (at: Date, entry: String?, feelings: [MoodFeeling]), _ e: Entry) -> Bool {
+                let gap = e.createdAt.date.timeIntervalSince(t.at)
+                return t.entry == e.id || (gap >= 0 && gap <= 2 * 3600)
+            }
+            var counts: [String: (family: String, word: String?, count: Int)] = [:]
+            for t in timed where own.contains(where: { before(t, $0) }) {
+                for f in t.feelings { counts["\(f.family)/\(f.word ?? "")", default: (f.family, f.word, 0)].count += 1 }
+            }
+            guard !counts.isEmpty else { return nil }
+            return Found(
+                id: habit.id, had: own.filter { e in timed.contains { before($0, e) } }.count, of: own.count,
+                feelings: counts.sorted { (-$0.value.count, $0.key) < (-$1.value.count, $1.key) }.map(\.value))
+        }
+    }
+
+    var body: some View {
+        let found = found
+        RowGroup("Before your habits") {
+            if found.isEmpty { Text("Nothing logged in the two hours before a habit entry yet.").type(TypeScale.body, .muted).padding(.vertical, Space.s) }
+            ForEach(found) { row in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(spacing: Space.xs) {
+                        HabitDot(slot: journal.slot(of: row.id), diameter: 10)
+                        Text(journal.habit(row.id)?.name ?? "").type(TypeScale.rowTitle)
+                    }
+                    Text("Before \(row.had) of \(row.of) \(row.of == 1 ? "entry" : "entries")").type(TypeScale.bodyS, .muted)
+                    WordFlow(spacing: Space.m) {
+                        ForEach(Array(row.feelings.prefix(8).enumerated()), id: \.offset) { _, f in
+                            HStack(spacing: Space.xxs) {
+                                PetalMark(hue: look.palette.mood.family(f.family))
+                                Text(MoodVocabulary.shared.label(word: f.word, family: f.family)).type(TypeScale.body)
+                                Text("\(f.count)").type(TypeScale.monoS, .muted)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, Space.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .rowRule()
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .task(id: journal.wholeRevision) { entries = await journal.entries(from: journal.today.adding(days: -29)) }
     }
 }
 

@@ -43,16 +43,14 @@ extension JournalModel {
         ChartFigures(spec, book: figureBook(history: history, units: units), locale: locale)
     }
 
-    /// The one book every History page, the report and the coach's charts read. It counts evenings
-    /// (`DayCounting.evening`), so a drink at 01:00 is on the same day in each of them; Today's tally does not read it.
+    /// The one book every History page, the report and the coach's charts read.
     func figureBook(history: ChartHistory? = nil, units: MassUnits = .kilograms) -> FigureBook {
         guard let history else { return derived.windowBook.value[units] }
         let habits = derived.figureHabits.value, today = self.today
         return history.made.book(habits: habits, today: today) {
             FigureBook(
                 days: JournalDays(
-                    dayModel: days, habits: self.habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:)),
-                    counting: .evening),
+                    dayModel: days, habits: self.habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:))),
                 habits: habits, today: today, moods: history.moods, weights: history.weights)
         }
     }

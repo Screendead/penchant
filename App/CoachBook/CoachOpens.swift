@@ -63,11 +63,11 @@ import Store
         let now = journal.clock(), state = journal.coachState
         let plan = state.runsPlan && journal.trainingProfile != nil
         // A turn before the person has said how it went would answer the session unheard.
-        let waiting = journal.needs.needs.contains { $0.kind == .sessionFeedback }
+        let waiting = journal.needs.needs.contains { $0.kind == .sessionFeedback && !SessionDebrief.passedOver($0.id.subject, journal) }
         var due: [Due] = []
         if plan, !waiting {
             let since = Int64((now.timeIntervalSince1970 - fresh) * 1000)
-            let newest = journal.sessionLogs.filter { !$0.isSnack && $0.outcome != .skipped && ($0.loggedAtMs ?? 0) >= since }
+            let newest = journal.sessionLogs.filter { !$0.isSnack && ($0.loggedAtMs ?? 0) >= since }
                 .max { ($0.loggedAtMs ?? 0) < ($1.loggedAtMs ?? 0) }
             if let newest { due.append(.session(logID: newest.id)) }
         }
@@ -110,7 +110,7 @@ import Store
         let tried = defaults.dictionary(forKey: key)?[today] as? Int ?? 0
         // This phone's own list too: the thread may not be back yet, or may have been cleared.
         let saidKey = "coach.said.\(journal.uid)", said = defaults.stringArray(forKey: saidKey) ?? []
-        guard !speaking, !busy(), conversation.working == nil, tried < perDay, coach.allowance.band.level == .plenty,
+        guard !speaking, !conversation.opening, !busy(), conversation.working == nil, tried < perDay, coach.allowance.band.level == .plenty,
             coach.consent.ticked(.training), let due = due(journal, said: Set(conversation.messages.map(\.id) + said))
         else { return }
         if case .week = due, waitsForAnAnswer(conversation) { return }
@@ -135,8 +135,8 @@ import Store
     private static func speak(_ due: Due, _ conversation: ConversationModel, _ coach: CoachCenter) async -> [CoachBlock]? {
         let context = conversation.context, journal = context.journal
         await RecordKeeper.beforeTurn(journal, conversation)
-        let parts = await TalkParts.parts(
-            ["habits", "foodToday", "trainingNow", "plan", "intake", "logs", "ledger", "remembered", "coachBook", "outsideTraining"], journal: journal)
+        var parts = await TalkParts.parts(TalkCoach.always, journal: journal)
+        if case .session(let logID) = due { parts = TrainingParts.debriefing(logID, parts) }
         guard let outcome = await coach.own(due.trigger, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return [] }
         return await TalkReply.blocks(reply, heard: "", messageID: due.id, context: context)

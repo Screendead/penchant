@@ -9,16 +9,20 @@ extension ActionArea {
     }
 }
 
-/// `household.setShares`: the four switches of "What you share", agreed to at the current words. The frozen app's
+/// `household.setShares`: the four switches of "What you share" and the name the other member sees, agreed to at the
+/// current words. The frozen app's
 /// three live on the training profile, where it reads them (`householdShareOff`, `householdShareSeen`); a person with
 /// no profile keeps them in the app state. The fourth, evening busy times, is the app state's either way.
 public enum HouseholdSetShares: Action {
     public struct Input: Codable, Sendable, Equatable {
         public var shares: [String]
         public var evenings: Bool
-        public init(shares: [HouseholdShare], evenings: Bool) {
+        /// Nil leaves the name as it is; blank takes it off.
+        public var name: String?
+        public init(shares: [HouseholdShare], evenings: Bool, name: String? = nil) {
             self.shares = shares.map(\.rawValue)
             self.evenings = evenings
+            self.name = name
         }
     }
 
@@ -28,7 +32,7 @@ public enum HouseholdSetShares: Action {
     public static let schema = Schema.object(
         properties: [
             ("shares", .array(items: .string(values: HouseholdShare.allCases.map(\.rawValue)), maxItems: 3)),
-            ("evenings", .boolean),
+            ("evenings", .boolean), ("name", .string(maxUTF16: TrainingProfile.householdNameMax)),
         ],
         required: ["shares", "evenings"])
     public static let codes: [RefusalCode] = [.shape, .locked]
@@ -42,6 +46,7 @@ public enum HouseholdSetShares: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
+        let name = i.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let shares = HouseholdShare.allCases.filter { i.shares.contains($0.rawValue) }
         var writes: [DocumentWrite] = []
         var refs = [RecordRef(.appState, ctx.person)]
@@ -50,6 +55,7 @@ public enum HouseholdSetShares: Action {
         if let profile {
             var next = profile
             next.householdShares = shares
+            if let name { next.householdName = name.isEmpty ? nil : name }
             next.householdShareSeen = max(profile.householdShareSeen, HouseholdSummary.shareWords)
             var o = next.json
             for (k, v) in profile.rest where o[k] == nil { o[k] = v }
@@ -61,6 +67,7 @@ public enum HouseholdSetShares: Action {
                 var h = doc["household"]?.object ?? JSONObject()
                 h["evenings"] = .bool(i.evenings)
                 if profile == nil {
+                    if let name { h["name"] = name.isEmpty ? nil : .string(name) }
                     h["shares"] = .array(shares.map { .string($0.rawValue) })
                     h["seen"] = .int(max(AppState.read(.object(doc)).householdShareSeen, HouseholdSummary.shareWords))
                 }

@@ -25,31 +25,42 @@ struct FoodMatcher {
         var amount: Double
         var nutrients: [String: Double]
         var saved: Bool
+        /// Its figures are an estimate, not a label's.
+        var est = true
         /// The saved food itself, whose amounts come from its own figures.
         var food: CoachState.Food? = nil
+
+        /// `count` of it.
+        func item(_ count: Double) -> MealItemInput {
+            if let food { return SavedFoods.item(food, amount: amount * count) }
+            return MealItemInput(
+                name: name, amount: Nutrients.figure(amount * count), unit: unit, est: est, nutrients: nutrients.mapValues { Nutrients.figure($0 * count) },
+                food: saved ? true : nil)
+        }
     }
 
     var known: [Known]
+    private var saved = SavedFoods([])
 
-    init(foods: [CoachState.Food], meals: [Meal]) {
+    /// `had`: how much of a food with no size of its own goes in, in its unit.
+    init(foods: [CoachState.Food], meals: [Meal], had: (CoachState.Food) -> Double = { $0.pack ?? 100 }) {
         var out: [Known] = []
         for f in foods {
-            // A food with no serving has no "one" to count, so "two" of it cannot be matched without a guess.
-            guard let serving = f.serving else { continue }
-            let per = f.nutrientsFor(1, .serving)?.values ?? [:]
+            let one = SavedFoods.one(f) ?? had(f)
             out.append(Known(
-                name: f.name, unit: f.unit.rawValue, amount: serving,
-                nutrients: Dictionary(uniqueKeysWithValues: per.map { ($0.key.rawValue, $0.value) }), saved: true, food: f))
+                name: f.name, unit: f.unit.rawValue, amount: one,
+                nutrients: Dictionary(uniqueKeysWithValues: f.per100.scaled(one / 100).values.map { ($0.key.rawValue, $0.value) }), saved: true, food: f))
         }
         for m in meals.reversed() {
             for i in m.items where !i.nutrients.values.isEmpty && !out.contains(where: { Self.same($0.name, i.name) }) {
                 out.append(Known(
                     name: i.name, unit: i.unit.rawValue, amount: i.amount,
                     nutrients: Dictionary(uniqueKeysWithValues: i.nutrients.values.map { ($0.key.rawValue, $0.value) }),
-                    saved: i.saved))
+                    saved: i.saved, est: i.est))
             }
         }
         known = out
+        saved = SavedFoods(foods)
     }
 
     init(known: [Known]) { self.known = known }
@@ -161,15 +172,7 @@ struct FoodMatcher {
                 unmatched.append(piece)
                 continue
             }
-            if let f = k.food, let amount = f.amountOf(count, .serving), let n = f.nutrientsFor(count, .serving) {
-                items.append(MealItemInput(
-                    name: k.name, amount: Nutrients.figure(amount), unit: k.unit, est: f.source == .estimate,
-                    nutrients: Dictionary(uniqueKeysWithValues: n.values.map { ($0.key.rawValue, $0.value) }), food: true))
-            } else {
-                items.append(MealItemInput(
-                    name: k.name, amount: Nutrients.figure(k.amount * count), unit: k.unit,
-                    nutrients: k.nutrients.mapValues { Nutrients.figure($0 * count) }, food: k.saved ? true : nil))
-            }
+            items.append(k.item(count))
         }
         return (items, unmatched)
     }
@@ -199,7 +202,9 @@ struct FoodMatcher {
         }
         if words.first == "of" { words.removeFirst() }
         let name = words.joined(separator: " ")
-        let hits = known.filter { Self.same($0.name, name) }
+        var hits = known.filter { Self.same($0.name, name) }
+        // Its brand left out, or the word "can" with it, a saved food is still the one meant.
+        if hits.isEmpty, let food = saved.named(name) { hits = known.filter { $0.food?.name == food.name } }
         guard hits.count == 1, let k = hits.first, count > 0, count <= 20 else { return nil }
         return (count, k)
     }

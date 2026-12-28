@@ -4,6 +4,19 @@ import Foundation
 import Store
 import Testing
 
+enum Vectors {
+    static let london = DayModel(timeZone: TimeZone(identifier: "Europe/London")!)
+
+    static func local(_ s: String) -> Date {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = london.timeZone
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return f.date(from: s)!
+    }
+}
+
 @testable import CoachPhone
 
 // One test per row of "Where the plan differs from the Dart" in fixtures/known-answers/README.md, then the grammar's

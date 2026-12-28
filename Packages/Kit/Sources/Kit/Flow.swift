@@ -8,7 +8,7 @@ public struct FlowAction {
     public let action: () -> Void
 
     /// `ink` colours a quiet secondary or way out: `.danger` for one that deletes.
-    public init(_ title: String, enabled: Bool = true, ink: Ink = .muted, action: @escaping () -> Void) {
+    public init(_ title: String, enabled: Bool = true, ink: Ink = .text, action: @escaping () -> Void) {
         self.title = title
         self.enabled = enabled
         self.ink = ink
@@ -21,6 +21,7 @@ public struct FlowAction {
 /// accessibility text sizes. A page whose answer is a choice passes no primary: tapping the answer advances.
 public struct FlowPage<Content: View>: View {
     let title: String
+    let titleStyle: TypeStyle
     let eyebrow: String?
     let lead: String?
     let page: Int
@@ -37,13 +38,15 @@ public struct FlowPage<Content: View>: View {
 
     /// `page` counts from 0; `pages` under 2 hides the progress mark. `lead` only where the page cannot be answered
     /// without it. `centered` is for a cover: the title in the middle of the window. `eyebrow` is a short context
-    /// line above the title, such as a date or what the page is about; it is drawn in capitals.
+    /// line above the title, such as a date or what the page is about; it is drawn in capitals. `titleStyle` is smaller for
+    /// a question written for the moment, which can run to four lines.
     public init(
-        _ title: String, eyebrow: String? = nil, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
+        _ title: String, titleStyle: TypeStyle = TypeScale.displayXL, eyebrow: String? = nil, lead: String? = nil, page: Int = 0, of pages: Int = 1, centered: Bool = false,
         back: (() -> Void)? = nil, leave: FlowAction? = nil, primary: FlowAction? = nil, secondary: FlowAction? = nil,
         @ViewBuilder content: () -> Content = { EmptyView() }
     ) {
         self.title = title
+        self.titleStyle = titleStyle
         self.eyebrow = eyebrow
         self.lead = lead
         self.page = page
@@ -59,6 +62,7 @@ public struct FlowPage<Content: View>: View {
     public var body: some View {
         GeometryReader { screen in
             let inset = screen.safeAreaInsets.top
+            let typing = screen.safeAreaInsets.bottom > 120
             VStack(spacing: 0) {
                 head(inset: inset)
                 GeometryReader { window in
@@ -66,14 +70,12 @@ public struct FlowPage<Content: View>: View {
                         VStack(alignment: centered ? .center : .leading, spacing: 0) {
                             if centered { Spacer(minLength: Space.xxxl) }
                             if let eyebrow {
-                                Text(eyebrow)
-                                    .type(TrainType.eyebrow, .muted)
-                                    .textCase(.uppercase)
+                                Eyebrow(words: eyebrow)
                                     .multilineTextAlignment(centered ? .center : .leading)
                                     .padding(.bottom, Space.s)
                             }
                             Text(title)
-                                .type(TypeScale.displayXL)
+                                .type(titleStyle)
                                 .multilineTextAlignment(centered ? .center : .leading)
                                 .accessibilityAddTraits(.isHeader)
                             if let lead {
@@ -82,9 +84,9 @@ public struct FlowPage<Content: View>: View {
                                     .multilineTextAlignment(centered ? .center : .leading)
                                     .padding(.top, Space.s)
                             }
-                            if Content.self != EmptyView.self { content.padding(.top, Self.slotGap) }
+                            if Content.self != EmptyView.self { content.padding(.top, titleStyle == TypeScale.displayXL ? Self.slotGap : Space.xl) }
                             if centered { Spacer(minLength: Space.xxxl) }
-                            if footScrolls && hasFoot { buttons.padding(.top, Self.slotGap) }
+                            if footScrolls && hasFoot { buttons(sideBySide: false).padding(.top, Self.slotGap) }
                         }
                         .frame(
                             maxWidth: .infinity,
@@ -97,20 +99,23 @@ public struct FlowPage<Content: View>: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
+                    // iOS brings the line being typed into view, not the box drawn round it.
+                    .contentMargins(.bottom, typing ? Space.m : 0, for: .scrollContent)
                     // The edge blur would reach up over the head, which sits in the top inset.
                     .scrollEdgeEffectHidden(true, for: .top)
                 }
                 if !footScrolls && hasFoot {
-                    buttons.padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
+                    buttons(sideBySide: typing).padding(.horizontal, Self.margin).padding(.top, Space.s).padding(.bottom, Space.m)
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
         }
-        .ground()
+        .ground(under: centered || bareWords ? .words : .cards)
         .edgeBack(back)
     }
 
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.bareWords) private var bareWords
 
     /// At the accessibility sizes a pinned foot would take much of the window, so it scrolls with the page.
     private var footScrolls: Bool { size.isAccessibilitySize }
@@ -153,11 +158,19 @@ public struct FlowPage<Content: View>: View {
         .padding(.top, Self.rowTop(inset))
     }
 
-    private var buttons: some View {
-        VStack(spacing: 6) {
-            if let primary { PrimaryButton(primary.title, enabled: primary.enabled, action: primary.action) }
-            if let secondary {
-                QuietButton(secondary.title, ink: secondary.ink, action: secondary.action).disabled(!secondary.enabled)
+    /// Over the keyboard two short ones share a row, or they would cover what is being typed.
+    @ViewBuilder private func buttons(sideBySide: Bool) -> some View {
+        let first = primary.map { PrimaryButton($0.title, enabled: $0.enabled, action: $0.action) }
+        let second = secondary.map { SecondButton($0.title, ink: $0.ink, action: $0.action).disabled(!$0.enabled) }
+        if sideBySide, let primary, let secondary, primary.title.count <= 12, secondary.title.count <= 12 {
+            HStack(spacing: Space.s) {
+                second
+                first
+            }
+        } else {
+            VStack(spacing: Space.s) {
+                first
+                second
             }
         }
     }
@@ -192,6 +205,8 @@ public struct Page<Trailing: View, Content: View>: View {
             .frame(minHeight: Sizes.hitTarget)
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
+            // VoiceOver finds what is on top, and a row scrolled away still reaches up behind Back.
+            .zIndex(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,9 +214,9 @@ public struct Page<Trailing: View, Content: View>: View {
                     .padding(.vertical, Space.m)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .ground()
-        .skinTransitionOnAppear(.pagePushed, back: .pagePopped)
     }
 }
 
@@ -234,4 +249,9 @@ struct EdgeBack: ViewModifier {
 extension View {
     /// Lets a drag in from the leading edge call `back`; nil adds nothing.
     public func edgeBack(_ back: (() -> Void)?) -> some View { modifier(EdgeBack(back: back)) }
+}
+
+extension EnvironmentValues {
+    /// Its flow pages set words straight on the ground, down to the foot, and so need it dark enough to read them on.
+    @Entry public var bareWords = false
 }

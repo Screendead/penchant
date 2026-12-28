@@ -222,7 +222,7 @@ struct KnownDays {
             return
         }
         let journal = input.journal
-        logging = Set(journal.uses.map { journal.dayModel.day(of: $0, counting: journal.counting) }).union(input.cleanDays.keys)
+        logging = Set(journal.uses.map { journal.dayModel.day(containing: $0.at) }).union(input.cleanDays.keys)
     }
 
     func contains(_ day: DayKey, habit: String) -> Bool {

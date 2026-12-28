@@ -4,11 +4,11 @@ import Store
 /// The plan's shared day model (`insights-and-models.md` section 2). Named apart from `DayModel`, the zone's
 /// instant-to-day conversion it is built on.
 public protocol JournalDayModel {
-    /// The day a use counts on: before 05:00 it belongs to the evening before; a caught-up use keeps its calendar day.
+    /// The day whose evening a use belongs to: before 05:00 it is the evening before; a caught-up use keeps its calendar day.
     func day(of use: HabitUse) -> DayKey
     /// First day used to last, on calendar days; nil when never used. Days outside never count as "without".
     func span(of habit: String) -> ClosedRange<DayKey>?
-    /// The habit's total on a day, counted as the model's `counting` says.
+    /// The habit's total on a calendar day, as Today counts it.
     func total(_ habit: String, on day: DayKey) -> Double
     /// The week holding `weekOf` (Monday to Sunday) and the mean of the four weeks before it the habit existed for.
     func usual(_ habit: String, weekOf: DayKey) -> Usual
@@ -36,19 +36,15 @@ public struct JournalDays: JournalDayModel, Sendable {
     public let dayModel: DayModel
     public let habits: [HabitInfo]
     public let uses: [HabitUse]
-    /// The day every total, range total and usual here counts a use on. `span(of:)`, `lateDayTotal` and `usualByNow`
-    /// do not follow it: first and last use are calendar days, and the by-now figure is Today's tally.
-    public let counting: DayCounting
 
     private let totals: [String: [DayKey: Double]]
     private let lateTotals: [String: [DayKey: Double]]
     private let spans: [String: ClosedRange<DayKey>]
 
-    public init(dayModel: DayModel, habits: [HabitInfo], uses: [HabitUse], counting: DayCounting = .calendar) {
+    public init(dayModel: DayModel, habits: [HabitInfo], uses: [HabitUse]) {
         self.dayModel = dayModel
         self.habits = habits
         self.uses = uses
-        self.counting = counting
         var totals: [String: [DayKey: Double]] = [:]
         var lateTotals: [String: [DayKey: Double]] = [:]
         var spans: [String: ClosedRange<DayKey>] = [:]
@@ -57,7 +53,7 @@ public struct JournalDays: JournalDayModel, Sendable {
             // A zero entry (legacy data has them) adds nothing and moves no first or last day.
             guard use.measure > 0 else { continue }
             let day = dayModel.day(containing: use.at)
-            totals[use.habitID]![dayModel.day(of: use, counting: counting), default: 0] += use.measure
+            totals[use.habitID]![day, default: 0] += use.measure
             lateTotals[use.habitID, default: [:]][dayModel.day(of: use), default: 0] += use.measure
             let span = spans[use.habitID]
             spans[use.habitID] = span.map { min($0.lowerBound, day)...max($0.upperBound, day) } ?? day...day
@@ -78,7 +74,7 @@ public struct JournalDays: JournalDayModel, Sendable {
 
     public func total(_ habit: String, on day: DayKey) -> Double { totals[habit]?[day] ?? 0 }
 
-    /// The habit's total over the uses counting on `day` (`day(of:)`).
+    /// The habit's total over the uses whose evening is `day` (`day(of:)`).
     public func lateDayTotal(_ habit: String, on day: DayKey) -> Double { lateTotals[habit]?[day] ?? 0 }
 
     public func usual(_ habit: String, weekOf: DayKey) -> Usual {
@@ -94,7 +90,7 @@ public struct JournalDays: JournalDayModel, Sendable {
         let first = start.adding(days: -7 * Usual.priorWeeks)
         var weeks = [Double](repeating: 0, count: Usual.priorWeeks)
         for use in uses where use.habitID == habit {
-            let day = dayModel.day(of: use, counting: counting)
+            let day = dayModel.day(containing: use.at)
             guard day >= first, day < start else { continue }
             weeks[first.days(to: day) / 7] += use.measure
         }
@@ -112,11 +108,11 @@ public struct JournalDays: JournalDayModel, Sendable {
         return (weeks, counted == 0 ? nil : sum / Double(counted))
     }
 
-    /// The habit's total over the days from `from` through `through`, counted as `counting` says.
+    /// The habit's total over the calendar days from `from` through `through`.
     public func total(_ habit: String, from: DayKey, through: DayKey) -> Double {
         var sum: Double = 0
         for use in uses where use.habitID == habit {
-            let day = dayModel.day(of: use, counting: counting)
+            let day = dayModel.day(containing: use.at)
             if day >= from, day <= through { sum += use.measure }
         }
         return sum

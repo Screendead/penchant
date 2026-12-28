@@ -458,7 +458,7 @@ struct LabelFlow: View {
             confirmed: true)
         guard let receipt, receipt.outcome == .applied else { return }
         journal.flashRow(habit.id)
-        navigator.askMood(after: receipt, settings: app.settings)
+        navigator.askMood(after: receipt, of: habit.id, in: journal, settings: app.settings)
     }
 
     private func create(_ name: String) async {
@@ -505,7 +505,7 @@ private struct Shutter: View {
                 .overlay(Circle().strokeBorder(look.palette.text.color, lineWidth: 4))
                 .frame(width: 76, height: 76)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel("Read the label")

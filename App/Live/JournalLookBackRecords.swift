@@ -34,7 +34,8 @@ import Store
         let held = await calls().first { $0.week == week.week }?.guesses ?? []
         var landed = true
         for guess in week.guesses where !held.contains(guess) {
-            let input = CallItGuess.Input(week: week.week, habitId: guess.habitID, low: Int64(guess.low), high: Int64(guess.high))
+            let input = CallItGuess.Input(
+                week: week.week, habitId: guess.habitID, low: Int64(guess.low), high: Int64(guess.high), mid: guess.mid.map(Int64.init))
             if await !quietly(CallItGuess.self, input) { landed = false }
         }
         return landed

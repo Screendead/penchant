@@ -16,7 +16,7 @@ final class HealthWriter: HealthWriting, @unchecked Sendable {
         }
     }
 
-    func permission(_ kind: HealthWriteKind) -> HealthWritePermission {
+    @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission {
         guard available else { return .refused }
         return switch store.authorizationStatus(for: Self.type(kind).type) {
         case .sharingAuthorized: .allowed
@@ -32,11 +32,11 @@ final class HealthWriter: HealthWriting, @unchecked Sendable {
         } catch {
             return false
         }
-        return permission(kind) == .allowed
+        return await permission(kind) == .allowed
     }
 
     func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool {
-        guard permission(sample.kind) == .allowed else { return false }
+        guard await permission(sample.kind) == .allowed else { return false }
         let (type, unit) = Self.type(sample.kind)
         let object = HKQuantitySample(
             type: type, quantity: HKQuantity(unit: unit, doubleValue: sample.value), start: sample.at, end: sample.at,
@@ -68,7 +68,8 @@ final class HealthWriter: HealthWriting, @unchecked Sendable {
 
     /// Deletes what matches among Penchant's own samples of the types it may write; nil when it may write neither.
     private func delete(_ matching: NSPredicate) async -> Bool? {
-        let allowed = HealthWriteKind.allCases.filter { permission($0) == .allowed }
+        var allowed: [HealthWriteKind] = []
+        for kind in HealthWriteKind.allCases where await permission(kind) == .allowed { allowed.append(kind) }
         if allowed.isEmpty { return nil }
         let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
             matching, HKQuery.predicateForObjects(from: HKSource.default()),

@@ -15,9 +15,15 @@ public struct NeonStill: Skin {
 
     public func card(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.card(card, look: look, glow: .still) }
 
+    public func notice(_ look: Look) -> (ground: RGBA, ink: RGBA) { (look.palette.surface, look.palette.text) }
+
+    public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { NeonParts.tallCard(card, look: look) }
+
     public var drawsCardEdge: Bool { true }
 
     public func transcript(_ role: TranscriptRole) -> TranscriptStyle { NeonParts.transcript(role) }
+
+    public func transcriptEdge(_ role: TranscriptRole, look: Look) -> AnyView? { NeonParts.transcriptEdge(role, look: look, glow: .still) }
 }
 
 /// The brightest the backdrop may be under bare words, as WCAG relative luminance. Over `ceiling` (its fills and glows) `muted` and
@@ -117,11 +123,14 @@ public struct NeonTube<S: Shape>: View {
 /// The tube colours (`keep-themes.md` 5.3): pink, cyan, dusk (pink to cyan on the diagonal) and the dial ring's sweep.
 public enum NeonTubeInk: Sendable {
     case pink, cyan, dusk, ring
+    /// A tube in one of training's hues.
+    case hue(RGBA)
 
     public var style: AnyShapeStyle {
         switch self {
         case .pink: AnyShapeStyle(NeonInk.pink.color)
         case .cyan: AnyShapeStyle(NeonInk.cyan.color)
+        case .hue(let ink): AnyShapeStyle(ink.color)
         case .dusk:
             AnyShapeStyle(
                 LinearGradient(colors: [NeonInk.pink.color, NeonInk.cyan.color], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -140,6 +149,7 @@ public enum NeonTubeInk: Sendable {
         switch self {
         case .pink: .color(NeonInk.pink.whitened(whitened))
         case .cyan: .color(NeonInk.cyan.whitened(whitened))
+        case .hue(let ink): .color(ink.whitened(whitened))
         case .dusk:
             .linearGradient(
                 Gradient(colors: [NeonInk.pink.color, NeonInk.cyan.color]), startPoint: rect.origin,
@@ -170,7 +180,7 @@ private func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
 public enum NeonParts {
     public static func drawsEdge(_ part: SkinPart) -> Bool {
         switch part {
-        case .roundButton, .field, .choiceRow, .undoBar: true
+        case .secondButton, .roundButton, .field, .choiceRow, .undoBar: true
         default: false
         }
     }
@@ -184,7 +194,18 @@ public enum NeonParts {
                     LinearGradient(
                         stops: [.init(color: .white.opacity(0.055), location: 0), .init(color: .clear, location: 0.35)],
                         startPoint: .top, endPoint: .bottom))
-                NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 1 : 0.85, spread: 1.4, glow: glow)
+                NeonTube(shape, ink: .dusk, width: 1.5, power: card == .needCard ? 0.9 : 0.68, spread: 1.6, glow: glow)
+            })
+    }
+
+    @MainActor public static func tallCard(_ card: SkinCard, look: Look) -> AnyView {
+        let shape = RoundedRectangle(cornerRadius: look.corner(card.radius))
+        let ink = NeonTubeInk.dusk.style
+        return AnyView(
+            ZStack {
+                shape.stroke(ink, lineWidth: 9).opacity(0.1)
+                shape.stroke(ink, lineWidth: 5).opacity(0.18)
+                shape.stroke(ink, lineWidth: 1.5).opacity(0.8)
             })
     }
 
@@ -202,10 +223,28 @@ public enum NeonParts {
                             ], startPoint: .top, endPoint: .bottom))
                     NeonTube(Capsule(), ink: .pink, width: 2, power: held, spread: 0.25, glow: glow)
                 })
+        case .secondButton:
+            return AnyView(NeonTube(Capsule(), ink: .cyan, width: 2, power: held, spread: 0.5, glow: glow))
+        case .chipOn, .segmentOn:
+            return AnyView(NeonTube(Capsule(), ink: .pink, width: 1.6, power: held, spread: 0.4, glow: glow))
+        case .chip, .segment:
+            guard pressed else { return nil }
+            return AnyView(NeonTube(Capsule(), ink: .cyan, width: 1.6, power: held, spread: 0.6, glow: glow))
+        case .glyph:
+            guard pressed else { return nil }
+            return AnyView(NeonTube(Circle().inset(by: 3), ink: .cyan, width: 1.6, power: held, glow: glow))
+        case .card:
+            guard pressed else { return nil }
+            return AnyView(NeonTube(RoundedRectangle(cornerRadius: look.corner(Radius.tile)), ink: .dusk, width: 1.5, power: held, glow: glow))
+        case .placeOn:
+            return AnyView(NeonTube(placeShape(look), ink: .pink, width: 1.6, power: held, glow: glow))
+        case .place:
+            guard pressed else { return nil }
+            return AnyView(NeonTube(placeShape(look), ink: .pink, width: 1.6, power: held, glow: glow))
         case .roundButton:
             return AnyView(NeonTube(Circle().inset(by: 1), ink: .cyan, width: 2, power: held, glow: glow))
         case .field:
-            return AnyView(NeonTube(Capsule().inset(by: 0.5), ink: .cyan, width: 2, power: 1, glow: glow))
+            return AnyView(NeonTube(FieldShape(look).inset(by: 0.5), ink: .cyan, width: 2, power: 1, glow: glow))
         case .choiceRow:
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
             return AnyView(NeonTube(shape, ink: .dusk, width: 1.5, power: pressed ? held : 0.62, glow: glow))
@@ -214,7 +253,7 @@ public enum NeonParts {
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)
             return AnyView(NeonTube(shape, ink: .cyan, width: 1.5, power: held, glow: glow))
         case .undoBar:
-            return AnyView(NeonTube(RoundedRectangle(cornerRadius: 16), ink: .cyan, width: 1.6, power: 1, glow: glow))
+            return AnyView(NeonTube(RoundedRectangle(cornerRadius: look.corner(Radius.tile)), ink: .cyan, width: 1.6, power: 1, glow: glow))
         case .quietButton:
             guard pressed else { return nil }
             return AnyView(NeonTube(Underline(), ink: .pink, width: 1.6, power: held, glow: glow, glass: false))
@@ -222,9 +261,11 @@ public enum NeonParts {
             return AnyView(NeonLogRings(power: held, glow: glow, ground: look.palette.bg.color))
         case .bar:
             return AnyView(NeonTube(TopEdge(), ink: .pink, width: 1.2, power: 0.6, glow: glow, glass: false))
-        case .chip:
-            return nil
         }
+    }
+
+    static func placeShape(_ look: Look) -> some InsettableShape {
+        RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 2)
     }
 
     /// Under Dim Flashing Lights nothing passes power 1.
@@ -235,7 +276,7 @@ public enum NeonParts {
     /// The least power while the finger is down: rows and tiles 1.2, the rest 1.4.
     public static func heldPower(_ part: SkinPart) -> Double {
         switch part {
-        case .choiceRow, .linkRow: 1.2
+        case .choiceRow, .linkRow, .card, .segment, .segmentOn: 1.2
         default: 1.4
         }
     }
@@ -244,14 +285,28 @@ public enum NeonParts {
     @MainActor public static func outline(_ part: SkinPart, look: Look) -> (shape: AnyShape, ink: NeonTubeInk, width: CGFloat)? {
         switch part {
         case .primaryButton: (AnyShape(Capsule()), .pink, 2)
+        case .secondButton: (AnyShape(Capsule()), .cyan, 2)
+        case .chip, .segment: (AnyShape(Capsule()), .cyan, 1.6)
+        case .chipOn, .segmentOn: (AnyShape(Capsule()), .pink, 1.6)
+        case .glyph: (AnyShape(Circle().inset(by: 3)), .cyan, 1.6)
+        case .place, .placeOn: (AnyShape(placeShape(look)), .pink, 1.6)
         case .roundButton: (AnyShape(Circle().inset(by: 1)), .cyan, 2)
         case .logButton: (AnyShape(Circle().inset(by: NeonLogRings.inner)), .pink, 2.2)
-        case .choiceRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .dusk, 1.5)
+        case .choiceRow, .card: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .dusk, 1.5)
         case .linkRow: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).inset(by: 3)), .cyan, 1.5)
-        case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: 16)), .cyan, 1.6)
+        case .undoBar: (AnyShape(RoundedRectangle(cornerRadius: look.corner(Radius.tile))), .cyan, 1.6)
         case .quietButton: (AnyShape(Underline()), .pink, 1.6)
-        case .field, .bar, .chip: nil
+        case .field, .bar: nil
         }
+    }
+
+    /// The person's lines in a cyan tube, the coach's in a dim dusk one.
+    @MainActor public static func transcriptEdge(_ role: TranscriptRole, look: Look, glow: NeonGlow) -> AnyView {
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
+        return AnyView(
+            role == .person
+                ? NeonTube(shape, ink: .cyan, width: 1.5, power: 0.8, spread: 0.7, glow: glow)
+                : NeonTube(shape, ink: .dusk, width: 1.2, power: 0.5, spread: 0.8, glow: glow))
     }
 
     public static func transcript(_ role: TranscriptRole) -> TranscriptStyle {

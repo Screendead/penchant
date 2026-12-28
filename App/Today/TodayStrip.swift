@@ -36,11 +36,11 @@ struct StripLine: Hashable {
 
     @MainActor static func comparison(_ journal: JournalModel) -> StripLine? { journal.derived.stripComparison.value }
 
-    /// The habit furthest from its usual over the last week, when any is outside its usual band. It counts evenings, as
-    /// the habit page it opens does. The week that is judged ends yesterday, so a day half over never reads as less; the
+    /// The habit furthest from its usual over the last week, when any is outside its usual band. The week
+    /// that is judged ends yesterday, so a day half over never reads as less; the
     /// one in the words ends today, so they never disagree with the tile above them.
     @MainActor static func compare(_ journal: JournalModel) -> StripLine? {
-        let days = journal.derived.eveningDays.value
+        let days = journal.derived.calendarDays.value
         let first = journal.today.adding(days: 1 - comparisonDays)
         let finished = first.adding(days: -1)...journal.today.adding(days: -1)
         var best: (habit: Habit, usual: Double, gap: Double)?
@@ -91,16 +91,16 @@ extension JournalModel {
 
     /// The day of the first entry.
     private var began: DayKey? {
-        let logged = derived.eveningDays.value
+        let logged = derived.calendarDays.value
         return logged.habitIDs.compactMap { logged.span(of: $0)?.lowerBound }.min()
     }
 
     /// A week from before the first thing logged has nothing to look back on.
     private func holds(week monday: DayKey) -> Bool {
-        let logged = derived.eveningDays.value
+        let logged = derived.calendarDays.value
         let week = (0..<7).map { monday.adding(days: $0) }
         return week.contains { day in logged.habitIDs.contains { logged.total($0, on: day) > 0 } }
-            || sessionLogs.contains { log in week.contains { $0.text == log.plannedFor } }
+            || sessionLogs.contains { week.contains(doneOn($0)) }
     }
 }
 
@@ -131,7 +131,7 @@ struct TodayStrip: View {
                 .frame(minHeight: Sizes.hitTarget)
                 .card(.tile)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.card))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("today.strip")
         }

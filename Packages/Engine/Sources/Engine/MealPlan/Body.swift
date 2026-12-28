@@ -95,8 +95,8 @@ public enum WeightTrend {
 
 /// "When you eat" (`eating_clock.dart` on master): no target window, no fasting words. Nothing is stored or sent.
 public struct EatingClock: Equatable, Sendable {
-    /// A meal before 05:00 belongs to the evening before. Master's page used 04:00: a named parity difference.
-    public static let dayStartsAt = 300
+    /// A meal before 04:00 belongs to the evening before.
+    public static let dayStartsAt = 240
     public static let usualDays = 28
     public static let minDays = 10
     public static let lateFrom = 22 * 60

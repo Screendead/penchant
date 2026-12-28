@@ -8,6 +8,8 @@ struct InputBar: View {
     @Binding var text: String
     /// How it starts: `.typing` with the keyboard up, `.listening` with the microphone on.
     var opens: CoachEntry = .reading
+    /// Each advance puts the keyboard up.
+    var focus = 0
     let send: (_ words: String, _ spoken: Bool) -> Void
 
     @Environment(\.dictation) private var dictation
@@ -25,10 +27,14 @@ struct InputBar: View {
             if let trouble {
                 Text(trouble).type(TypeScale.bodyS, .muted).transition(look.transition(.opacity))
             }
-            HStack(spacing: Space.s) {
+            HStack(alignment: .bottom, spacing: Space.s) {
                 field
                 if !words.isEmpty && !listening {
-                    round(says: "Send", filled: true, action: submit) { AppIcon(.send) }
+                    if look.skin.session {
+                        QuietButton("Send", action: submit).environment(\.inTranscript, true)
+                    } else {
+                        round(says: "Send", filled: true, action: submit) { AppIcon(.send) }
+                    }
                 } else if dictation.available(for: .current) {
                     round(says: listening ? "Stop listening" : "Say it", filled: listening, action: toggleListening) {
                         if listening {
@@ -43,9 +49,10 @@ struct InputBar: View {
         .changes(on: listening)
         .changes(on: trouble)
         .onChange(of: text) { if words.isEmpty && !listening { spoken = false } }
+        .onChange(of: focus) { typing = true }
         .onAppear {
             switch opens {
-            case .reading: break
+            case .reading, .photo: break
             case .typing: typing = true
             case .listening: if dictation.available(for: .current) { startListening() } else { typing = true }
             }
@@ -57,18 +64,31 @@ struct InputBar: View {
     }
 
     private var field: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.input))
-        return TextField(listening ? "Listening" : "Ask or tell your coach", text: $text)
+        let shape = FieldShape(look)
+        // A session's prompt stands in front of the first line.
+        return HStack(alignment: .top, spacing: Space.s) {
+            if look.skin.session { Text("$").type(TypeScale.bodyL.weighing(700), .accent).accessibilityHidden(true) }
+            TextField(
+                "Ask or tell your coach", text: typed, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color), axis: .vertical
+            )
+            .lineLimit(1...5)
             .font(look.font(TypeScale.bodyL))
             .focused($typing)
             .submitLabel(.send)
             .onSubmit(submit)
-            .padding(.horizontal, Space.l)
+            .accessibilityIdentifier("coach.input")
+        }
+            .padding(.horizontal, look.skin.session ? 0 : Space.l)
             .padding(.vertical, Space.xs)
             .frame(minHeight: Sizes.pillHeight)
-            .background(look.palette.surface.color, in: shape)
-            .overlay(shape.strokeBorder(listening ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5))
-            .accessibilityIdentifier("coach.input")
+            .fieldGround(look.skin.session ? .clear : look.palette.surface.color, in: shape)
+            .overlay {
+                if !look.skin.drawsEdge(.field) {
+                    shape.strokeBorder(listening ? look.palette.accent.color : look.palette.outline.color, lineWidth: 1.5)
+                } else if !look.skin.session {
+                    Color.clear.skinned(.field)
+                }
+            }
     }
 
     private func round<Mark: View>(
@@ -79,10 +99,18 @@ struct InputBar: View {
                 .foregroundStyle(filled ? look.palette.onAccent.color : look.palette.text.color)
                 .frame(width: Sizes.pillHeight, height: Sizes.pillHeight)
                 .background(filled ? look.palette.accent.color : look.palette.surface.color, in: look.dot)
-                .overlay(look.dot.strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5))
+                .overlay { if !look.skin.drawsEdge(.roundButton) { look.dot.strokeBorder(filled ? .clear : look.palette.outline.color, lineWidth: 1.5) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.roundButton))
         .accessibilityLabel(says)
+    }
+
+    /// A field that grows can take Return as a new line instead of submitting; here it always sends.
+    private var typed: Binding<String> {
+        Binding(get: { text }, set: { new in
+            guard new.count == text.count + 1, new.last == "\n", new.dropLast() == text else { return text = new }
+            submit()
+        })
     }
 
     private func submit() {

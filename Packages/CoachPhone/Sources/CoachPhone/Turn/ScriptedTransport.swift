@@ -52,27 +52,6 @@ public final class ScriptedCoachTransport: CoachTransport, @unchecked Sendable {
                 .done(TurnDone(reply: Reply(text: "Yes, a bit."), ability: .talk)),
             ]
         },
-        .log: { request in
-            let at = Date(timeIntervalSince1970: Double(request.card.now) / 1000 - 30 * 60)
-            let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-            let date = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-            let time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-            return [
-                .status(.routing, detail: nil), .status(.writing, detail: nil),
-                .done(
-                    TurnDone(
-                        reply: Reply(
-                            text: "Is this right?",
-                            actions: [
-                                ProposedAction(
-                                    tool: "entry.log",
-                                    input: .object([
-                                        "habit": .number(1), "amount": .number(2), "date": .string(date), "time": .string(time),
-                                        "note": .string(""), "tags": .array([]),
-                                    ]))
-                            ]), ability: .log)),
-            ]
-        },
         .ask: { request in
             if request.round == 0 {
                 return [

@@ -19,6 +19,11 @@ enum TrendsRenders {
             RenderCase("history-trends-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
                 Choosing(wine(journal)) { Placed(.history) { Shell() } }
             },
+            RenderCase("history-trends-week", seed: .longHistory) { journal in
+                var selection = wine(journal)
+                selection.range = .days7
+                return Choosing(selection) { Placed(.history) { Shell() } }
+            },
             RenderCase("history-trends-empty", seed: .firstRun) { _ in Placed(.history) { Shell() } },
             RenderCase("history-trends-year", seed: .longHistory) { journal in
                 Choosing(year(journal)) { Placed(.history) { Shell() } }
@@ -51,7 +56,17 @@ enum TrendsRenders {
                 return Choosing(selection) { TrendsCompareScreen() }
             },
             RenderCase("history-when", seed: .longHistory) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsWhenScreen() }
+            },
             RenderCase("history-triggers", seed: .longHistory) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
                 Choosing(wine(journal)) { TrendsTriggersScreen() }
             },
             RenderCase("history-day", seed: .longHistory) { journal in
@@ -71,7 +86,6 @@ enum TrendsRenders {
         journal.habits.first { $0.name == name }?.id ?? ""
     }
 
-    /// The seed's Saturday wine runs past midnight, so its evening holds an entry after 00:00.
     @MainActor private static func lastSaturday(_ journal: JournalModel) -> DayKey {
         var day = journal.today.adding(days: -1)
         var calendar = Calendar(identifier: .gregorian)
@@ -134,7 +148,7 @@ private struct Loading: View {
         for n in 0..<count { uses.append(HabitUse(habitID: id, at: start.addingTimeInterval(Double(9 + n) * 3600), measure: 1)) }
     }
     let book = FigureBook(
-        days: JournalDays(dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: uses, counting: .evening),
+        days: JournalDays(dayModel: journal.days, habits: journal.habits.map(HabitInfo.init(habit:)), uses: uses),
         habits: journal.derived.figureHabits.value, today: journal.today)
     let drawing = TrendsDrawing.make(selection, book: book, locale: journal.locale)
     allTime = TrendsData(selection: selection, coverage: .complete, drawn: drawing, windowDrawn: drawing, windowFrom: journal.today)

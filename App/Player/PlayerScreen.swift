@@ -4,422 +4,196 @@ import Kit
 import Store
 import SwiftUI
 
-/// The running session. It shows `SessionHost.run` and sends it ops; closing it ends nothing.
+/// The session player: a session's page before it starts, then the running session. It shows `SessionHost.run` and sends it
+/// ops; closing it ends nothing.
 struct PlayerScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
+    @Environment(JournalModel.self) private var journal
     @State private var page = Page.step
-    /// The session that has just closed, its log saved: what it came to, before how it was.
+    /// The session that has just closed, its log saved.
     @State private var done: SessionRun?
+    /// The panel of a limit that ended the session has been read.
+    @State private var readEnd = false
+    @State private var ending = false
 
-    enum Page: Hashable { case step, how, figures }
+    enum Page: Hashable { case step, how, sets, fix(Int), coach }
 
     /// `page` opens on another page than the step's, for renders.
     init(page: Page = .step) { _page = State(initialValue: page) }
 
     var body: some View {
-        FlowSteps(page) { page in
-            if let run = host.run, !run.finished {
-                switch page {
-                case .step: StepPage(run: run, open: { self.page = $0 })
-                case .how: HowToPage(run: run, back: { self.page = .step })
-                case .figures: SetFiguresPage(run: run, back: { self.page = .step })
+        content
+            // A step that ends by its clock, or on the wrist, takes the player back to where the session is.
+            .onChange(of: host.run?.step) { if page == .how { page = .step } }
+            .onChange(of: host.run?.fixing) { _, at in if let at { page = .fix(at) } }
+            .onChange(of: host.run?.breach == nil) { _, clear in if !clear { page = .step } }
+            .onChange(of: host.closed) { _, closed in
+                guard let closed else { return }
+                host.seenClose()
+                switch closed {
+                case .saved(let run):
+                    // A movement snack is a nudge: nothing asks how it went.
+                    if run.plan.kind == .snack { navigator.endFlow() } else { done = run }
+                case .dropped: navigator.endFlow()
                 }
-            } else if let over = host.run ?? done {
+            }
+            .asks(
+                "End the session?", isPresented: $ending,
+                (host.run?.worthSaving(at: journal.clock()) == true ? [AskAnswer("Save it") { finish(save: true) }] : [])
+                    + [AskAnswer("Discard it", danger: true) { finish(save: false) }])
+            .modifier(StaysAwake(on: host.run?.finished == false))
+            .environment(\.bareWords, true)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let over = host.run ?? done, over.finished || host.run == nil {
+            if let held = over.breach, held.stage == .ended, !readEnd {
+                BreachPanel(run: over, held: held, now: journal.clock(), act: { _ in readEnd = true }, end: {})
+            } else {
                 SessionDone(run: over, state: host.run == nil ? .saved : host.unsaved ? .unsaved : .saving) { save in
-                    Task { await host.end(save: save) }
+                    finish(save: save)
                 } next: {
                     navigator.start(.sessionFeedback(logID: over.id))
                 }
+            }
+        } else if let run = host.run {
+            if let held = run.breach {
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    BreachPanel(run: run, held: held, now: journal.clock(), act: { host.apply($0) }, end: { ending = true })
+                }
             } else {
-                FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
-            }
-        }
-        // A step that ends by its clock, or on the wrist, takes the player back to where the session is.
-        .onChange(of: host.run?.step) { page = .step }
-        .onChange(of: host.closed) { _, closed in
-            guard let closed else { return }
-            host.seenClose()
-            switch closed {
-            case .saved(let run): done = run
-            case .dropped: navigator.endFlow()
-            }
-        }
-        .modifier(StaysAwake(on: host.run?.finished == false))
-    }
-}
-
-/// The step under way: its figure in the ring, what it asks, and the way on.
-private struct StepPage: View {
-    let run: SessionRun
-    let open: (PlayerScreen.Page) -> Void
-    @Environment(Navigator.self) private var navigator
-    @Environment(SessionHost.self) private var host
-    @Environment(JournalModel.self) private var journal
-    @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var size
-    @State private var ending = false
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-            let now = journal.clock()
-            VStack(spacing: 0) {
-                top(now)
-                SessionBar(run: run, now: now).padding(.top, Space.xs)
-                if let notice = host.notice { Text(notice).type(TypeScale.bodyS, .muted).padding(.top, Space.xs) }
-                if size.isAccessibilitySize {
-                    ScrollView {
-                        VStack(spacing: Space.m) {
-                            stage(now).frame(height: 240)
-                            words(now)
-                        }
-                        .padding(.vertical, Space.m)
+                FlowSteps(page) { page in
+                    switch page {
+                    case .step: StepPage(run: run, open: { self.page = $0 }, end: { ending = true })
+                    case .how: HowToPage(run: run, back: { self.page = .step })
+                    case .sets: SetsPage(run: run, back: { self.page = .step }, fix: { self.page = .fix($0) })
+                    case .fix(let at): FixPage(run: run, at: at, back: { self.page = .step })
+                    case .coach: PlayerCoachPage(back: { self.page = .step })
                     }
-                    controls(now)
+                }
+            }
+        } else if let ready = host.ready {
+            FlowSteps(page) { page in
+                if page == .coach {
+                    PlayerCoachPage(back: { self.page = .step })
                 } else {
-                    stage(now).frame(maxHeight: .infinity).padding(.vertical, Space.m)
-                    words(now)
-                    controls(now).padding(.top, Space.l)
+                    ReadyPage(session: ready, start: { try? host.start(ready, from: .phone) }, coach: { self.page = .coach })
                 }
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.xs)
+        } else {
+            FlowPage("No session running", leave: FlowAction("Close") { navigator.endFlow() })
         }
-        .ground()
-        .confirmationDialog("End the session?", isPresented: $ending, titleVisibility: .visible) {
-            if run.worthSaving(at: journal.clock()) { Button("Save it") { finish(save: true) } }
-            Button("Discard it", role: .destructive) { finish(save: false) }
-        }
-    }
-
-    // MARK: Top
-
-    private func top(_ now: Date) -> some View {
-        HStack(spacing: Space.xs) {
-            glyph(.down, "Close", id: "player.close") { navigator.endFlow() }
-            Spacer(minLength: 0)
-            VStack(spacing: 0) {
-                Text(run.plan.title).type(TypeScale.label).lineLimit(1)
-                HStack(spacing: Space.s) {
-                    Text(playerClock(run.elapsed(at: now))).type(TypeScale.monoS, .muted)
-                    if let bpm = run.heart.reading(at: now) {
-                        HStack(spacing: Space.xxs) {
-                            AppIcon(.heart, on: true, size: 14)
-                            Text("\(bpm)").type(TypeScale.monoS)
-                        }
-                        .foregroundStyle(look.color(.accent))
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Heart rate \(bpm)")
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            Button { ending = true } label: {
-                Text("End").type(TypeScale.label, .danger).frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(.top, Space.xxs)
-    }
-
-    private func glyph(_ glyph: AppGlyph, _ says: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            AppIcon(glyph).frame(width: Sizes.hitTarget, height: Sizes.hitTarget).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(look.color(.text))
-        .accessibilityLabel(says)
-        .accessibilityIdentifier(id)
-    }
-
-    // MARK: Stage
-
-    @ViewBuilder private func stage(_ now: Date) -> some View {
-        if let step = run.current {
-            let resting = step.kind == .rest || run.breach?.restUntil != nil
-            ZStack {
-                SessionRing(face: face(step, now), held: run.paused)
-                    .animation(look.reduceMotion || run.paused ? nil : .linear(duration: 0.5), value: face(step, now))
-                if resting {
-                    Text(playerClock(restLeft(now) ?? 0)).type(TrainType.numeralXL).monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                } else {
-                    let move = run.move(at: now)
-                    let id = move.map { Fig.id(forMove: $0.variant) } ?? Fig.id(for: step.block)
-                    ExerciseFigure(figure: id, animate: !run.paused && run.breach == nil && run.phase != .leadIn)
-                        .padding(SessionRing.width * 4)
-                        .opacity(run.paused ? 0.5 : 1)
-                        .id(id)
-                }
-            }
-            .contentShape(Circle())
-            .onTapGesture { if !resting { open(.how) } }
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private func restLeft(_ now: Date) -> TimeInterval? {
-        if let until = run.breach?.restUntil { return max(0, until.timeIntervalSince(now)) }
-        return run.remaining(at: now)
-    }
-
-    private func face(_ step: PlayerStep, _ now: Date) -> SessionRing.Face {
-        if let until = run.breach?.restUntil {
-            return .clock(until.timeIntervalSince(now) / Double(SessionRun.deviceRestSeconds))
-        }
-        switch step.kind {
-        case .set: return .sets(done: (step.set ?? 1) - 1, of: step.sets ?? 1)
-        case .rest, .timed:
-            guard run.phase != .over else { return .clock(0) }
-            guard run.phase == .running, let left = run.remaining(at: now), let total = step.seconds else { return .clock(1) }
-            return .clock(left / Double(max(total, 1)))
-        }
-    }
-
-    // MARK: Words
-
-    @ViewBuilder private func words(_ now: Date) -> some View {
-        if let held = run.breach {
-            BreachPanel(run: run, held: held, now: now)
-        } else if let step = run.current {
-            VStack(spacing: Space.xs) {
-                if let words = host.coachSays { Text(words).type(TypeScale.bodyL).multilineTextAlignment(.center) }
-                switch step.kind {
-                case .rest: rest(step)
-                case .set: set(step)
-                case .timed: timed(step, now)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func name(_ words: String, help: Bool = true) -> some View {
-        HStack(spacing: Space.xxs) {
-            Text(words).type(TypeScale.displayL).multilineTextAlignment(.center).minimumScaleFactor(0.7).lineLimit(2)
-                .accessibilityAddTraits(.isHeader)
-            if help { glyph(.help, "How to do it", id: "player.how") { open(.how) } }
-        }
-    }
-
-    private func set(_ step: PlayerStep) -> some View {
-        let draft = run.draft(run.step)
-        return VStack(spacing: Space.s) {
-            name(run.cue(at: journal.clock())?.title ?? step.block.name)
-            Button { open(.figures) } label: {
-                HStack(spacing: Space.s) {
-                    figure(draft?.reps.map(String.init) ?? "–", "reps")
-                    if let kg = draft?.kg {
-                        let words = SessionWords.load(kg, pounds: run.inPounds).split(separator: " ")
-                        figure(String(words[0]), String(words[1]))
-                    } else if step.block.load != nil {
-                        figure("–", run.inPounds ? "lb" : "kg")
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Change the reps or the weight")
-            .accessibilityIdentifier("player.figures")
-            VStack(spacing: 0) {
-                Text(aim(step)).type(TypeScale.body)
-                if let last = run.lastTime { Text("Last time \(last)").type(TypeScale.body, .muted) }
-            }
-            .multilineTextAlignment(.center)
-        }
-    }
-
-    /// "Set 2 of 3, aim 8–12 reps".
-    private func aim(_ step: PlayerStep) -> String {
-        [step.set.map { "Set \($0) of \(step.sets ?? $0)" }, SessionWords.reps(step.block.reps).map { "aim \($0)" }]
-            .compactMap { $0 }.joined(separator: ", ")
-    }
-
-    private func figure(_ value: String, _ unit: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-            Text(value).type(TrainType.numeralL).monospacedDigit()
-            Text(unit).type(TypeScale.bodyL, .muted)
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
-        .frame(maxWidth: .infinity)
-        .card(.tile)
-    }
-
-    private func timed(_ step: PlayerStep, _ now: Date) -> some View {
-        let cue = run.cue(at: now)
-        let move = run.move(at: now)
-        let hr = run.watch.bounds?.hr
-        return VStack(spacing: Space.xs) {
-            name(cue?.title ?? step.block.name)
-            if run.phase == .leadIn {
-                Text("\(max(1, Int((run.remaining(at: now) ?? 1).rounded(.up))))").type(TrainType.numeralXL).monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-            } else if run.phase == .over {
-                Text("Time's up").type(TypeScale.displayM, .muted)
-            } else if let left = move?.left ?? run.remaining(at: now) {
-                Text(playerClock(left)).type(TrainType.numeralXL).monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-                    .accessibilityLabel("\(Int(left.rounded(.up))) seconds left")
-            }
-            if let hr, hr.low != nil || hr.high != nil, let most = run.hrMax, step.cardio {
-                HeartBand(bpm: run.heart.reading(at: now), low: hr.low.map { Int($0) }, high: hr.high.map { Int($0) }, most: most)
-            }
-            if run.phase != .over, let label = [cue?.label, cue?.next.map { "Next: \($0)" }].compactMap({ $0 }).joined(separator: " \u{00B7} ").nonEmpty {
-                Text(label).type(TypeScale.body, .muted).multilineTextAlignment(.center)
-            }
-        }
-    }
-
-    private func rest(_ step: PlayerStep) -> some View {
-        let next = run.step + 1 < run.steps.count ? run.steps[run.step + 1] : nil
-        return VStack(spacing: Space.xs) {
-            Text("Rest").type(TypeScale.displayL).accessibilityAddTraits(.isHeader)
-            if let next {
-                Text(
-                    (["Next: \(SessionRun.name(next.block))", next.set.map { "set \($0) of \(next.sets ?? $0)" }] as [String?])
-                        .compactMap { $0 }.joined(separator: ", ")
-                ).type(TypeScale.bodyL, .muted).multilineTextAlignment(.center)
-                if let target = run.target(run.step + 1) { Text(target).type(TypeScale.displayM) }
-            }
-            if let bpm = run.heart.reading(at: journal.clock()), let most = run.hrMax {
-                HeartBand(bpm: bpm, low: nil, high: nil, most: most)
-            }
-        }
-    }
-
-    // MARK: Controls
-
-    private func controls(_ now: Date) -> some View {
-        VStack(spacing: Space.l) {
-            if run.breach == nil {
-                if run.phase == .waiting {
-                    PrimaryButton("Done") { if let set = run.draft(run.step) { host.apply(.setDone(set)) } }
-                } else if run.phase == .over {
-                    PrimaryButton("Finish") { host.apply(.next) }
-                } else if run.current?.place == .warmup, let move = run.move(at: now), move.index < move.count - 1 {
-                    SecondaryPill("Skip the warm-up", says: "Skip the warm-up") { host.skipStep() }
-                } else if run.current?.kind == .rest {
-                    HStack(spacing: Space.s) {
-                        SecondaryPill("+\(SessionRun.moreRestSeconds) s", says: "More rest") { host.apply(.addRest) }
-                        SecondaryPill("Skip the rest", says: "Skip the rest") { host.apply(.next) }
-                    }
-                }
-            }
-            HStack(spacing: Space.xxl) {
-                round(.previous, "Back a step", 56) { host.apply(.previous) }
-                    .disabled((run.step == 0 && (run.move(at: now)?.index ?? 0) == 0) || run.breach != nil)
-                round(run.paused ? .play : .pause, run.paused ? "Go on" : "Pause", 72) { host.apply(run.paused ? .resume : .pause) }
-                    .disabled(run.breach != nil)
-                round(.skip, "Next step", 56) { host.apply(.next) }.disabled(run.breach != nil)
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func round(_ glyph: AppGlyph, _ says: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
-        GlyphButton(says: says, diameter: size, action: action) { AppIcon(glyph, size: size * 0.44) }
     }
 
     private func finish(save: Bool) { Task { await host.end(save: save) } }
 }
 
-/// A limit broken: what broke, who is deciding, and the person's own say at once.
-private struct BreachPanel: View {
-    let run: SessionRun
-    let held: HeldBreach
-    let now: Date
+/// A session before it starts: how long, why, and every part with its figure, sets and loads. Nothing runs until Start.
+private struct ReadyPage: View {
+    let session: ReadySession
+    let start: () -> Void
+    let coach: () -> Void
+    @Environment(Navigator.self) private var navigator
     @Environment(SessionHost.self) private var host
-
-    var body: some View {
-        VStack(spacing: Space.s) {
-            Text(title).type(TypeScale.displayL).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-            Text(value).type(TrainType.numeralL).monospacedDigit()
-            if held.askUntil != nil, held.restUntil == nil { Text("Asking your coach").type(TypeScale.bodyL, .muted) }
-            if let words = host.coachSays { Text(words).type(TypeScale.bodyL).multilineTextAlignment(.center) }
-            PrimaryButton("Carry on") { host.apply(.answer(.carryOn)) }
-            HStack(spacing: Space.s) {
-                if held.restUntil == nil { SecondaryPill("Rest a minute", says: "Rest a minute") { host.apply(.answer(.rest)) } }
-                SecondaryPill("Cool down", says: "Go to the cool-down") { host.apply(.answer(.cooldown)) }
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var title: String { SessionRun.words(held.breach.kind) }
-
-    private var value: String {
-        let n = held.breach.value
-        switch held.breach.kind {
-        case .hrHigh, .hrLow, .hrStop: return "\(Int(n)) bpm"
-        case .kgHigh, .kgLow: return SessionWords.load(n, pounds: run.inPounds)
-        case .repsHigh, .repsLow: return "\(Int(n)) reps"
-        }
-    }
-}
-
-/// The set's reps and weight, dragged; Done logs what they say.
-private struct SetFiguresPage: View {
-    let run: SessionRun
-    let back: () -> Void
-    @Environment(SessionHost.self) private var host
-    @State private var reps: Double
-    @State private var load: Double
-
-    private static let pound = 0.45359237
-
-    init(run: SessionRun, back: @escaping () -> Void) {
-        self.run = run
-        self.back = back
-        let draft = run.draft(run.step)
-        _reps = State(initialValue: Double(draft?.reps ?? 10))
-        let kg = draft?.kg ?? 0
-        _load = State(initialValue: run.inPounds ? (kg / Self.pound).rounded() : kg)
-    }
+    @Environment(JournalModel.self) private var journal
 
     var body: some View {
         FlowPage(
-            run.current.map { SessionRun.name($0.block) } ?? "", eyebrow: run.current?.set.map { "Set \($0)" }, back: back,
-            primary: FlowAction("Done", enabled: run.phase == .waiting) { done() }
+            session.plan.title, eyebrow: "About \(session.plan.minutes) min" + (session.makesUp == nil ? "" : " \u{00B7} Owed"),
+            leave: FlowAction("Close") {
+                host.unready()
+                navigator.endFlow()
+            },
+            primary: FlowAction("Start", action: start), secondary: FlowAction("Talk to your coach", ink: .text, action: coach)
         ) {
-            VStack(spacing: Space.xxl) {
-                AmountStepper(value: $reps, unit: "reps", in: 0...100, whole: true)
-                AmountStepper(
-                    value: $load, unit: run.inPounds ? "lb" : "kg", in: 0...(run.inPounds ? 660 : 300),
-                    step: run.inPounds ? 1 : 0.5, text: { $0 == 0 ? "None" : $0.formatted(.number.precision(.fractionLength(0...2))) })
+            VStack(alignment: .leading, spacing: Space.xl) {
+                ExerciseFigure(figure: Fig.id(for: session.plan)).frame(maxWidth: .infinity).frame(height: 180)
+                SessionStrip(plan: session.plan)
+                if let why = session.plan.why?.trimmingCharacters(in: .whitespacesAndNewlines), !why.isEmpty {
+                    Text(why).type(TypeScale.bodyL)
+                }
+                SessionGlance(plan: session.plan, person: journal.sessionPerson)
+            }
+        }
+    }
+}
+
+/// What a session holds, part by part, each thing with its figure and its dose; `whole` adds how hard, the rests, a step's
+/// moves and its cue.
+struct SessionGlance: View {
+    let plan: SessionPlan
+    let person: SessionPerson
+    var whole = false
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            ForEach(plan.glance(pounds: person.inPounds)) { part in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(part.label).type(TrainType.eyebrow, hue: look.hue(part.phase).ink.color).textCase(.uppercase)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(part.rows) { row in
+                        let phase = part.phase == .work && plan.recovers(row.block) ? .rest : part.phase
+                        HStack(alignment: whole ? .top : .center, spacing: Space.s) {
+                            ExerciseFigure(figure: row.block.moves.first.map { Fig.id(forMove: $0.variant) } ?? Fig.id(for: row.block), animate: false)
+                                .padding(Space.xxs)
+                                .frame(width: 52, height: 52)
+                                .background(look.hue(phase).wash.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
+                            if whole { detail(row) } else { line(row) }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
         }
     }
 
-    private func done() {
-        guard let step = run.current?.stepIndex else { return }
-        let kg = run.inPounds ? load * Self.pound : load
-        host.apply(.setDone(SetLog(step: step, reps: Int(reps), kg: kg > 0 ? (kg * 100).rounded() / 100 : nil)))
-        back()
+    private func line(_ row: GlancePart.Row) -> some View {
+        AdaptiveRow(spacing: Space.s) {
+            Text(row.name).type(TypeScale.rowTitle).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text(row.dose).type(TypeScale.body, .muted)
+        }
+    }
+
+    private func detail(_ row: GlancePart.Row) -> some View {
+        let b = row.block
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(row.name).type(TypeScale.rowTitle)
+            Text(row.dose).type(TypeScale.bodyL)
+            if let how = b.target.words(hrMax: person.hrMax) { Text(how).type(TypeScale.body, .muted) }
+            if b.sets != nil, let rest = b.restSeconds, rest > 0 {
+                Text("Rest \(SessionWords.length(rest)) between sets").type(TypeScale.body, .muted)
+            }
+            ForEach(Array(b.moves.enumerated()), id: \.offset) { i, m in
+                Text("\(i + 1)  \(timedMove(m.variant)?.name ?? m.variant) \u{00B7} \(SessionWords.length(m.seconds))").type(TypeScale.body)
+            }
+            if let cue = b.cue { Text(cue).type(TypeScale.body, .muted) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// How the exercise is done: the figure moving, large, over its few lines.
+/// How the exercise is done: the figure moving, large, over its numbered lines.
 private struct HowToPage: View {
     let run: SessionRun
     let back: () -> Void
 
     var body: some View {
-        let now = Date()
         let block = run.current?.block
-        let move = run.move(at: now)
+        let move = run.move(at: Date())
         FlowPage(move?.name ?? block.map(SessionRun.name) ?? "", back: back) {
             VStack(alignment: .leading, spacing: Space.l) {
                 ExerciseFigure(figure: move.map { Fig.id(forMove: $0.variant) } ?? block.map { Fig.id(for: $0) } ?? "generic")
                     .frame(maxWidth: .infinity).frame(height: 280)
-                if move == nil, let cue = block?.cue { Text(cue).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true) }
-                if move == nil {
-                    ForEach(Array((block?.howTo ?? []).enumerated()), id: \.offset) { i, line in
-                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                            Text("\(i + 1)").type(TypeScale.monoM, .muted)
-                            Text(line).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
-                        }
+                if let cue = move.flatMap({ timedMove($0.variant)?.cue }) ?? block?.cue {
+                    Text(cue).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(Array((block?.howTo(move: move?.variant) ?? []).enumerated()), id: \.offset) { i, line in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text("\(i + 1)").type(TypeScale.monoM, .muted)
+                        Text(line).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -427,79 +201,140 @@ private struct HowToPage: View {
     }
 }
 
-/// A session that is over: its time and heart, each lift against last time, and what to do next.
-private struct SessionDone: View {
-    enum Log { case saving, unsaved, saved }
-
+/// Every set done so far, by exercise, each a tap from being put right.
+private struct SetsPage: View {
     let run: SessionRun
-    let state: Log
-    let finish: (_ save: Bool) -> Void
-    let next: () -> Void
-    @Environment(\.look) private var look
+    let back: () -> Void
+    let fix: (Int) -> Void
 
-    private struct Lift: Identifiable {
-        let id: Int
-        let name: String
-        let sets: String
-        let gain: String?
-    }
-
-    private var lifts: [Lift] {
-        var out: [Lift] = []
-        for (index, sets) in Dictionary(grouping: run.sets, by: \.step).sorted(by: { $0.key < $1.key }) {
-            guard let block = run.steps.first(where: { $0.stepIndex == index })?.block else { continue }
-            let kg = sets.compactMap(\.kg).last
-            let reps = sets.compactMap(\.reps)
-            let words = SessionWords.sets(
-                sets.compactMap { set in (set.reps.map(String.init) ?? set.seconds.map { "\($0) s" }).map { ($0, set.kg) } }, pounds: run.inPounds)
-            let last = block.variant.flatMap { run.lastDone[$0] }
-            let gain: String? =
-                if let kg, let before = last?.kg, kg > before { "+\(SessionWords.load(kg - before, pounds: run.inPounds))" }
-                else if let last, kg == last.kg, reps.reduce(0, +) > last.reps.reduce(0, +) {
-                    "+\(reps.reduce(0, +) - last.reps.reduce(0, +)) reps"
-                } else { nil }
-            out.append(Lift(id: index, name: SessionRun.name(block), sets: words, gain: gain))
+    private var groups: [(name: String, sets: [DoneSet])] {
+        var out: [(name: String, sets: [DoneSet])] = []
+        for set in run.doneSets where run.steps[set.at].kind == .set {
+            let step = run.steps[set.at]
+            let name = SessionRun.name(step.block) + (step.section.hasPrefix("Round") ? ", \(step.section.lowercased())" : "")
+            if out.last?.name == name { out[out.count - 1].sets.append(set) } else { out.append((name, [set])) }
         }
         return out
     }
 
     var body: some View {
-        FlowPage(
-            run.outcome == .done ? "Done" : "Ended early", eyebrow: run.plan.title,
-            primary: state == .unsaved
-                ? FlowAction("Save") { finish(true) } : FlowAction("Next", enabled: state == .saved, action: next),
-            secondary: state == .unsaved ? FlowAction("Discard", ink: .danger) { finish(false) } : nil
-        ) {
+        FlowPage("Sets so far", back: back) {
             VStack(alignment: .leading, spacing: Space.xl) {
-                AdaptiveRow(spacing: Space.s) {
-                    tile(playerClock(run.elapsed(at: Date())), "time")
-                    if !run.sets.isEmpty { tile("\(run.sets.count)", run.sets.count == 1 ? "set" : "sets") }
-                    if let heart = run.heart.summary { tile("\(heart.avgBpm)", "average bpm") }
-                }
-                VStack(spacing: Space.m) {
-                    ForEach(lifts) { lift in
-                        AdaptiveRow {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(lift.name).type(TypeScale.rowTitle)
-                                Text(lift.sets).type(TypeScale.body, .muted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            if let gain = lift.gain { Text(gain).type(TypeScale.label, .accent) }
-                        }
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    VStack(alignment: .leading, spacing: 0) {
+                        GroupLabel(group.name)
+                        ForEach(group.sets, id: \.at) { set in DoneSetRow(run: run, set: set) { fix(set.at) } }
                     }
                 }
             }
         }
     }
+}
 
-    private func tile(_ value: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(value).type(TrainType.numeralM).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-            Text(unit).type(TypeScale.bodyS, .muted)
+/// "Set 2: 10 reps at 12.5 kg" with Fix.
+struct DoneSetRow: View {
+    let run: SessionRun
+    let set: DoneSet
+    var last: String? = nil
+    let fix: () -> Void
+
+    var body: some View {
+        let words = set.struck ? "not done" : SessionWords.set(set.log, pounds: run.inPounds)
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Set \(run.steps[set.at].set ?? 1): \(words)").type(TypeScale.rowTitle)
+                if let last { Text("Last time \(last)").type(TypeScale.bodyS, .muted) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            QuietButton("Fix", ink: .text, action: fix).accessibilityIdentifier("player.fix")
         }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(.tile)
+        .frame(minHeight: Sizes.hitTarget)
+    }
+}
+
+private struct FixPage: View {
+    let run: SessionRun
+    let at: Int
+    let back: () -> Void
+    @Environment(SessionHost.self) private var host
+
+    var body: some View {
+        if let done = run.doneSets.first(where: { $0.at == at }), let step = run.steps.indices.contains(at) ? run.steps[at] : nil {
+            SetFixPage(
+                name: SessionRun.name(step.block), number: step.set ?? 1, set: done.log,
+                loads: run.weighted(step.block) ? run.steppable(step.block, kg: done.log.kg) : nil, pounds: run.inPounds,
+                canStrike: !done.struck, back: back
+            ) { fixed in
+                host.apply(fixed.map { .fill(at: at, $0) } ?? .strike(at: at))
+                back()
+            }
+        } else {
+            Color.clear.onAppear(perform: back)
+        }
+    }
+}
+
+/// One set put right: its load from what the kit makes, its reps or a hold's seconds, or that it was not done. `save` gets
+/// nil for a set not done.
+struct SetFixPage: View {
+    let name: String
+    let number: Int
+    let loads: [Double]?
+    let pounds: Bool
+    let canStrike: Bool
+    /// On a card over the saved session; in the player it takes the window.
+    let card: Bool
+    let back: () -> Void
+    let save: (SetLog?) -> Void
+    @State private var set: SetLog
+
+    init(
+        name: String, number: Int, set: SetLog, loads: [Double]?, pounds: Bool, canStrike: Bool = true, card: Bool = false,
+        back: @escaping () -> Void, save: @escaping (SetLog?) -> Void
+    ) {
+        self.name = name
+        self.number = number
+        self.loads = loads
+        self.pounds = pounds
+        self.canStrike = canStrike
+        self.card = card
+        self.back = back
+        self.save = save
+        _set = State(initialValue: set)
+    }
+
+    var body: some View {
+        if card {
+            VStack(spacing: Space.s) {
+                SectionHeading("Set \(number)")
+                Text(name).type(TypeScale.displayL).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                tiles.padding(.vertical, Space.m)
+                PrimaryButton("Save") { save(set) }
+                if canStrike { QuietButton("I didn’t do this set", ink: .danger) { save(nil) } }
+                QuietButton("Cancel", action: back)
+            }
+        } else {
+            FlowPage(
+                name, eyebrow: "Set \(number)", back: back, primary: FlowAction("Save") { save(set) },
+                secondary: canStrike ? FlowAction("I didn’t do this set", ink: .danger) { save(nil) } : nil
+            ) { tiles.padding(.top, Space.xl) }
+        }
+    }
+
+    private var tiles: some View { SetTiles(reps: $set.reps, kg: $set.kg, seconds: $set.seconds, loads: loads, pounds: pounds) }
+}
+
+/// A session started on the Watch opens the player here, at once or as soon as what is on the screen is done with.
+struct OpensForTheWrist: ViewModifier {
+    @Environment(SessionHost.self) private var host
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View {
+        content.onChange(of: host.fromWrist && navigator.flow == nil, initial: true) { _, due in
+            guard due else { return }
+            host.shownWrist()
+            navigator.start(.player)
+        }
     }
 }
 
@@ -532,7 +367,7 @@ struct RunningSessionBar: View {
                     .card(.tile)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityIdentifier("session.running")
             .accessibilityHint("Opens the session")
         }
@@ -544,7 +379,6 @@ struct SecondaryPill: View {
     let title: String
     let says: String
     let action: () -> Void
-    @Environment(\.look) private var look
 
     init(_ title: String, says: String, action: @escaping () -> Void) {
         self.title = title
@@ -552,21 +386,7 @@ struct SecondaryPill: View {
         self.action = action
     }
 
-    var body: some View {
-        Button(action: action) {
-            Text(title).type(TypeScale.label).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: Sizes.pillHeight)
-                .background(look.palette.surface.color, in: shape)
-                .overlay { if !look.skin.drawsEdge(.choiceRow) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
-        }
-        .buttonStyle(SkinPress(.choiceRow))
-        .accessibilityLabel(says)
-    }
-
-    /// A skin that draws the edge draws a choice row's, so the ground under it takes that corner.
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: look.corner(look.skin.drawsEdge(.choiceRow) ? Radius.tile : Radius.pill))
-    }
+    var body: some View { SecondButton(title, action: action).accessibilityLabel(says) }
 }
 
 /// Holds the screen on while a session runs and the player is up.
@@ -586,6 +406,3 @@ func playerClock(_ seconds: TimeInterval) -> String {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-extension String {
-    fileprivate var nonEmpty: String? { isEmpty ? nil : self }
-}

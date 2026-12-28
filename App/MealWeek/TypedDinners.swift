@@ -141,8 +141,7 @@ struct TypedDinner: Codable, Equatable, Identifiable, Sendable {
             units: (journal.locale.measurementSystem == .us ? MassUnits.pounds : .kilograms).rawValue,
             country: journal.locale.region?.identifier, areas: [])
         let input = TurnInput(
-            ability: .talk, trigger: .planDay, text: text, card: card, parts: await TalkParts.parts(TalkParts.food, journal: journal),
-            domain: .food)
+            ability: .talk, trigger: .planDay, text: text, card: card, parts: await TalkParts.parts(TalkParts.food, journal: journal))
         let tools = HandlerTools { @MainActor [journal] call, areas, _ in await TalkParts.lookUp(call, areas: areas, journal: journal) }
 
         var outcome: TurnOutcome?

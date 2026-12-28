@@ -22,6 +22,7 @@ public enum DeviceFileName: String, CaseIterable, Sendable {
     case screenDays = "screen-days"
     case trendsSelection = "trends-selection"
     case checkInPrompts = "checkin-prompts"
+    case moodAsks = "mood-asks"
     case sessionRun = "session-run"
     case olderNotes = "older-notes"
     case insightsReport = "insights-report"

@@ -40,7 +40,7 @@ enum NeonPress {
     /// Sparks fly from these, never from rows, chips or the bar.
     static func sparks(_ part: SkinPart) -> Bool {
         switch part {
-        case .primaryButton, .roundButton, .logButton, .quietButton, .undoBar: true
+        case .primaryButton, .secondButton, .roundButton, .glyph, .logButton, .quietButton, .undoBar: true
         default: false
         }
     }
@@ -195,6 +195,32 @@ enum NeonSparks {
     }
 }
 
+/// An unlit sign's stutter: in two of every five 7 s windows, six 80 ms beats of dark and pink over the place.
+struct NeonStutter: View {
+    let t: TimeInterval
+    @Environment(\.skinSeed) private var seed
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let sign = Self.power(t, seed: Double(seed))
+        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
+        ZStack {
+            if sign < 0.4 { shape.fill(look.palette.surface.color.opacity(0.7 * (0.4 - sign) / 0.4)) }
+            if sign > 0.4 { shape.fill(NeonInk.pink.color.opacity(0.12 * (sign - 0.4) / 0.6)).blendMode(.plusLighter) }
+        }
+    }
+
+    /// 0.4 at rest, as the old sign's.
+    static func power(_ t: TimeInterval, seed: Double) -> Double {
+        let window = (t / 7).rounded(.down)
+        let key = window + seed * 13
+        guard NeonHash.unit(key, 41) <= 0.42 else { return 0.4 }
+        let k = t - window * 7 - (0.5 + NeonHash.unit(key, 43) * 5.5)
+        guard k >= 0, k < 0.48 else { return 0.4 }
+        return [0.06, 0.7, 0, 0.55, 0.1, 0.85][Int(k / 0.08)]
+    }
+}
+
 // MARK: Entry saved
 
 /// A laser from the Log button to the nearest point of the dial's ring (fires at 6%, hits at 36%), then the ring
@@ -300,12 +326,13 @@ enum NeonTransition {
     }
 }
 
-/// Over the page or place that is changing: a pushed page's torn, fringed leading edge with tape noise; the noise and a
-/// scan on the page a Back reveals; the scan line that writes a place; the beam on a flow page's edge.
+/// Over the page or place that is changing: the page being left torn off in bands like a worn tape, forward or back, with
+/// fringes and noise; the old place under the scan line that writes the new one; the beam on a flow page's edge.
 struct NeonTransitionLayer: View {
     let transition: SkinTransition
     let progress: Double
     let look: Look
+    let leaving: Image?
 
     private static let red = Color(red: 1, green: 0x20 / 255, blue: 0x40 / 255)
 
@@ -314,27 +341,15 @@ struct NeonTransitionLayer: View {
         Canvas { context, size in
             guard k < 1 else { return }
             switch transition {
-            case .pagePushed:
-                // The page's own edge moves with the push; this tears it.
-                let calm = 1 - k * k
-                var lit = context
-                lit.blendMode = .plusLighter
-                for band in NeonTransition.tears(height: size.height, depth: 34 * calm, progress: k) {
-                    context.fill(Path(CGRect(x: 0, y: band.y, width: band.x, height: band.h)), with: .color(NeonInk.skyTop.color))
-                    lit.fill(Path(CGRect(x: band.x - 5, y: band.y, width: 3, height: band.h)), with: .color(Self.red.opacity(0.7 * calm)))
-                    lit.fill(Path(CGRect(x: band.x + 3, y: band.y, width: 3, height: band.h)), with: .color(NeonInk.cyan.color.opacity(0.7 * calm)))
-                }
-                noise(lit, size, k)
-            case .pagePopped:
-                var lit = context
-                lit.blendMode = .plusLighter
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(NeonInk.skyTop.color.opacity(0.45 * (1 - k))))
-                noise(lit, size, k)
+            case .pagePushed, .pagePopped:
+                tear(context, size, k, way: transition == .pagePushed ? -1 : 1)
             case .placeSwitched:
                 let y = NeonTransition.scanY(k, height: size.height)
-                context.fill(
-                    Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)),
-                    with: .color(look.palette.bg.color.opacity(look.dimFlashingLights ? 0.3 : 0.82)))
+                if let leaving {
+                    var old = context
+                    old.clip(to: Path(CGRect(x: 0, y: y, width: size.width, height: size.height - y)))
+                    old.draw(leaving, at: .zero, anchor: .topLeading)
+                }
                 beam(context, from: CGPoint(x: 0, y: y), to: CGPoint(x: size.width, y: y), ink: NeonInk.pink.color, k)
             case .pageTurned, .pageTurnedBack:
                 // In step with FlowSteps' slide, whose edge it rides.
@@ -344,6 +359,30 @@ struct NeonTransitionLayer: View {
             }
         }
         .scaleEffect(x: transition == .pageTurnedBack ? -1 : 1)
+    }
+
+    /// Each band of the old page goes its own way at its own speed, red on one side of it and cyan on the other.
+    private func tear(_ context: GraphicsContext, _ size: CGSize, _ k: Double, way: Double) {
+        var lit = context
+        lit.blendMode = .plusLighter
+        let calm = 1 - k
+        let page = leaving.map { context.resolve($0) }
+        for (i, band) in NeonTransition.tears(height: size.height, depth: 34, progress: k).enumerated() {
+            let late = 0.35 * NeonHash.unit(Double(i), 31)
+            let gone = min(1, max(0, (k - late) / (1 - late)))
+            let x = way * (size.width * 1.1 * gone * gone + band.x * calm * min(1, k * 6))
+            let row = CGRect(x: 0, y: band.y, width: size.width, height: band.h)
+            if let page {
+                var strip = context
+                strip.clip(to: Path(row.offsetBy(dx: x, dy: 0)))
+                strip.draw(page, at: CGPoint(x: x, y: 0), anchor: .topLeading)
+            }
+            let edge = way < 0 ? size.width + x : x
+            let split = (3 + 9 * calm) * min(1, k * 8)
+            lit.fill(Path(CGRect(x: edge - split, y: band.y, width: split, height: band.h)), with: .color(Self.red.opacity(0.75 * calm)))
+            lit.fill(Path(CGRect(x: edge, y: band.y, width: split, height: band.h)), with: .color(NeonInk.cyan.color.opacity(0.75 * calm)))
+        }
+        noise(lit, size, k)
     }
 
     private func noise(_ context: GraphicsContext, _ size: CGSize, _ k: Double) {

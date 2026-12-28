@@ -8,16 +8,16 @@ public enum Catalogue {
             HabitCreate.self, HabitEdit.self, HabitArchive.self, HabitUnarchive.self, HabitSetLine.self,
             EntryLog.self, EntryEdit.self, EntryDelete.self, EntrySetContext.self,
             DayNoteSet.self, DayMarkClean.self, NoteFollowUp.self,
-            UrgeLog.self, UrgeResolve.self, CheckInAnswer.self,
-            MoodNew.self, MoodEdit.self, MoodDelete.self,
-            WeightLog.self, WorkoutLog.self,
+            UrgeLog.self, UrgeResolve.self, UrgeEdit.self, UrgeDelete.self, CheckInAnswer.self,
+            MoodNew.self, MoodEdit.self, MoodDelete.self, MoodMissed.self,
+            WeightLog.self, WeightFix.self, WeightDelete.self, WorkoutLog.self,
             UndoAction.self,
         ] + areas.flatMap(\.actions)
     }
 
     /// The switch build's actions, each list in its owner's file so no two owners edit this one.
     static var areas: [ActionArea] {
-        [.meals, .foods, .nutrition, .training, .plan, .sessions, .sessionRecord, .thread, .screenTime, .chosenAreas, .kitchen, .mealPlans, .shopping,
+        [.meals, .foods, .usuals, .nutrition, .training, .plan, .sessions, .sessionRecord, .thread, .screenTime, .chosenAreas, .kitchen, .mealPlans, .shopping,
             .children, .household, .dinners, .export, .diagnostics, .markers, .callIt, .coachBook, .photos]
     }
 
@@ -46,7 +46,7 @@ public enum Catalogue {
                     "Generated from the Swift action types (Packages/Store, target Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
                 ),
                 "actions": .object(actions),
-                "pageOnly": .array(infos.filter { $0.policy == .uiOnly }.map(\.id).sorted().map { .string($0.rawValue) }),
+                "pageOnly": .array(infos.filter(\.policy.pageOnly).map(\.id).sorted().map { .string($0.rawValue) }),
             ]))
     }
 
@@ -70,11 +70,16 @@ public enum Catalogue {
         NoteFollowUp.id: "An answer to a follow-up",
         UrgeLog.id: "An urge",
         UrgeResolve.id: "How an urge went",
+        UrgeEdit.id: "An urge",
+        UrgeDelete.id: "An urge",
         CheckInAnswer.id: "A check-in",
         MoodNew.id: "A mood",
         MoodEdit.id: "A change to a mood",
         MoodDelete.id: "Deleting a mood",
+        MoodMissed.id: "A mood not given",
         WeightLog.id: "A weight",
+        WeightFix.id: "A change to a weigh-in",
+        WeightDelete.id: "Deleting a weigh-in",
         WorkoutLog.id: "A workout",
         UndoAction.id: "An undo",
     ]

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A round button holding a drawn mark, as `RoundButton` holds a word.
+/// A round button holding a drawn mark, as `RoundButton` holds a word: Settings, Back, a day on.
 public struct GlyphButton<Mark: View>: View {
     let says: String
     let diameter: CGFloat
@@ -23,8 +23,8 @@ public struct GlyphButton<Mark: View>: View {
             mark
                 .foregroundStyle(look.color(.text))
                 .frame(width: diameter, height: diameter)
-                .background(look.palette.surface.color, in: ring)
-                .overlay(ring.strokeBorder(look.palette.outline.color, lineWidth: 1))
+                .background(look.raised(look.palette.surface), in: ring)
+                .overlay { if !look.skin.drawsEdge(.roundButton) { ring.strokeBorder(look.palette.line.color, lineWidth: 1) } }
                 .frame(minWidth: Sizes.hitTarget, minHeight: Sizes.hitTarget)
         }
         .buttonStyle(SkinPress(.roundButton))

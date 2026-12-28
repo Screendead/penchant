@@ -1,3 +1,4 @@
+import Actions
 import Engine
 import Kit
 import Store
@@ -31,11 +32,11 @@ struct HabitEntriesScreen: View {
                 if !loaded {
                     Text("Loading all of it").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
                 } else if shown.isEmpty {
-                    Text("Nothing logged yet.").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
+                    EmptyPlace("Nothing logged yet", art: .clipboard)
                 } else {
-                    list(habit).padding(.top, Space.xl)
+                    list(habit)
                     if more {
-                        QuietButton("Show older") { Task { await load() } }
+                        SecondButton("Show older") { Task { await load() } }
                             .disabled(loading)
                             .padding(.top, Space.l)
                     }
@@ -66,17 +67,18 @@ struct HabitEntriesScreen: View {
 
     private func list(_ habit: Habit) -> some View {
         let groups = Dictionary(grouping: shown, by: day)
-        return VStack(alignment: .leading, spacing: Space.xl) {
+        return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(groups.keys.sorted(by: >), id: \.self) { d in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(dayWords(d)).type(TypeScale.bodyS, .muted).accessibilityAddTraits(.isHeader)
+                RowGroup(dayWords(d), value: journal.amountWords((groups[d] ?? []).reduce(0) { $0 + journal.amount(of: $1) }, of: habit)) {
                     ForEach(groups[d] ?? [], id: \.id) { entry in
-                        LinkRow(
-                            journal.amountWords(journal.amount(of: entry), of: habit),
-                            lead: journal.timeWords(entry.createdAt.date)
-                        ) {
-                            opened = entry.id
-                            navigator.start(.entryEdit(id: entry.id))
+                        SwipeToDelete { Task { await remove(entry) } } content: {
+                            LinkRow(
+                                journal.amountWords(journal.amount(of: entry), of: habit), detail: journal.saidWords(entry),
+                                lead: journal.timeWords(entry.createdAt.date)
+                            ) {
+                                opened = entry.id
+                                navigator.start(.entryEdit(id: entry.id))
+                            }
                         }
                     }
                 }
@@ -110,6 +112,13 @@ struct HabitEntriesScreen: View {
         loaded = true
     }
 
+    private func remove(_ entry: Entry) async {
+        guard await journal.run(EntryDelete.self, .init(entryId: entry.id), confirmed: true)?.outcome == .applied else { return }
+        // Read again when Undo gives it back.
+        opened = entry.id
+        entries.removeAll { $0.id == entry.id }
+    }
+
     private func reread(_ id: String) async {
         let now = await journal.entry(byID: id)
         if let now, now.viceID == habitID {
@@ -117,5 +126,13 @@ struct HabitEntriesScreen: View {
         } else {
             entries.removeAll { $0.id == id }
         }
+    }
+}
+
+extension JournalModel {
+    /// An entry's tags, and whether it still waits for a connection.
+    func saidWords(_ entry: Entry) -> String? {
+        let words = entry.content.triggers.map(TriggerTree.short) + (pending.contains(entry.id) && offline ? ["Not yet synced"] : [])
+        return words.isEmpty ? nil : words.joined(separator: " · ")
     }
 }

@@ -52,6 +52,14 @@ enum First {
     }
 }
 
+/// Answers about the person, for a drawn journal.
+enum FoodAnswersSaving {
+    @MainActor static func save(choices: [String: String], heightCm: Double?, journal: JournalModel) async {
+        for (id, choice) in choices { await IntakeWrites.save(.init(id: id, choices: [choice]), in: journal) }
+        if let heightCm { await IntakeWrites.save(.init(id: FoodAnswers.Intake.height, number: heightCm), in: journal) }
+    }
+}
+
 /// `FoodSeed`'s weeks of made-up meals, weigh-ins and answers, so the food pages draw as they do in use.
 enum LivedIn {
     @MainActor static func food(_ journal: JournalModel) async {

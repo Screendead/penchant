@@ -46,6 +46,12 @@
             "minimum": 0,
             "maximum": 100000,
             "x-refusal": "range"
+          },
+          "mid": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "range"
           }
         },
         "required": ["week","habitId","low","high"],
@@ -705,7 +711,7 @@
       }
     },
     "food.edit": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","gone","locked","long","name","same_name","shape","unit"],
       "input": {
         "type": "object",
@@ -987,6 +993,32 @@
                 "type": "null"
               }
             ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "habitId": {
+                  "type": "string",
+                  "x-minUtf16": 1,
+                  "x-maxUtf16": 1500
+                },
+                "quantity": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 9007199254740991.0,
+                  "x-refusal": "amount"
+                }
+              },
+              "required": ["habitId","quantity"],
+              "additionalProperties": false
+            },
+            "maxItems": 4
+          },
+          "source": {
+            "type": "string",
+            "enum": ["label","estimate"]
           }
         },
         "required": ["food"],
@@ -994,7 +1026,7 @@
       }
     },
     "food.save": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","changed","locked","long","name","shape","unit"],
       "input": {
         "type": "object",
@@ -1895,7 +1927,7 @@
       }
     },
     "meal.delete": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["gone","shape"],
       "input": {
         "type": "object",
@@ -1911,7 +1943,7 @@
       }
     },
     "meal.fix": {
-      "policy": "confirm",
+      "policy": "now",
       "refusals": ["amount","archived","changed","future","gone","locked","long","shape","too_many_tags","unit","unknown_habit"],
       "input": {
         "type": "object",
@@ -2205,12 +2237,17 @@
                         "pattern": "^[^\\r\\n]*$",
                         "x-maxUtf16": 500,
                         "x-refusal": "long"
+                      },
+                      "entry": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
                       }
                     },
                     "required": ["habitId","quantity"],
                     "additionalProperties": false
                   },
-                  "maxItems": 4
+                  "maxItems": 12
                 }
               },
               "required": ["name","amount","unit"],
@@ -2513,18 +2550,28 @@
                         "pattern": "^[^\\r\\n]*$",
                         "x-maxUtf16": 500,
                         "x-refusal": "long"
+                      },
+                      "entry": {
+                        "type": "string",
+                        "x-minUtf16": 1,
+                        "x-maxUtf16": 1500
                       }
                     },
                     "required": ["habitId","quantity"],
                     "additionalProperties": false
                   },
-                  "maxItems": 4
+                  "maxItems": 12
                 }
               },
               "required": ["name","amount","unit"],
               "additionalProperties": false
             },
             "maxItems": 12
+          },
+          "entryId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
           }
         },
         "required": ["day","text","items"],
@@ -2818,6 +2865,9 @@
                 "type": "null"
               }
             ]
+          },
+          "cantSay": {
+            "type": "boolean"
           }
         },
         "required": ["moodId"],
@@ -2901,6 +2951,26 @@
               }
             },
             "required": ["family"],
+            "additionalProperties": false
+          },
+          "prompt": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["entry","checkIn","coach"]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "odds": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0
+              }
+            },
+            "required": ["kind","at","odds"],
             "additionalProperties": false
           }
         },
@@ -3992,6 +4062,53 @@
             "type": "string",
             "x-minUtf16": 1,
             "x-maxUtf16": 500
+          },
+          "load": {
+            "type": "string",
+            "enum": ["easy","right","hard"]
+          },
+          "pain": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["neck","shoulder","elbow","wrist","upperBack","lowerBack","hip","knee","ankle","foot"]
+            },
+            "maxItems": 6
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["time","energy","sleep","stress","kit","space","motivation","soreness","illness","weather"]
+            },
+            "maxItems": 6
+          },
+          "next": {
+            "type": "string",
+            "enum": ["more","same","less"]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19
+                },
+                "feel": {
+                  "type": "string",
+                  "enum": ["easy","right","hard","pain"]
+                }
+              },
+              "required": ["step","feel"],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          },
+          "replaces": {
+            "type": "boolean"
           }
         },
         "required": ["logID"],
@@ -4348,6 +4465,79 @@
         "additionalProperties": false
       }
     },
+    "training.saveRack": {
+      "policy": "now",
+      "refusals": ["amount","gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "implement": {
+            "type": "string",
+            "enum": ["db","kb"]
+          },
+          "rack": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              "weights": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 40,
+                "x-refusal": "amount"
+              },
+              "range": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 200.0,
+                  "x-refusal": "amount"
+                },
+                "maxItems": 3
+              },
+              "handle": {
+                "type": "number",
+                "maximum": 200.0,
+                "x-refusal": "amount"
+              },
+              "plates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kg": {
+                      "type": "number",
+                      "maximum": 200.0,
+                      "x-refusal": "amount"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 40
+                    }
+                  },
+                  "required": ["kg","count"],
+                  "additionalProperties": false
+                },
+                "maxItems": 24
+              }
+            },
+            "required": ["count"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["implement"],
+        "additionalProperties": false
+      }
+    },
     "training.setLoads": {
       "policy": "now",
       "refusals": ["amount","gone","locked","shape"],
@@ -4429,6 +4619,12 @@
             "minimum": 1,
             "maximum": 16,
             "x-refusal": "shape"
+          },
+          "pounds": {
+            "type": "boolean"
+          },
+          "notify": {
+            "type": "boolean"
           }
         },
         "required": [],
@@ -4464,6 +4660,47 @@
           }
         },
         "required": ["token"],
+        "additionalProperties": false
+      }
+    },
+    "urge.delete": {
+      "policy": "confirm",
+      "refusals": ["gone","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "urgeId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          }
+        },
+        "required": ["urgeId"],
+        "additionalProperties": false
+      }
+    },
+    "urge.edit": {
+      "policy": "now",
+      "refusals": ["gone","locked","shape"],
+      "input": {
+        "type": "object",
+        "properties": {
+          "urgeId": {
+            "type": "string",
+            "x-minUtf16": 1,
+            "x-maxUtf16": 1500
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["passed","stillThere","hadOne"]
+          }
+        },
+        "required": ["urgeId"],
         "additionalProperties": false
       }
     },
@@ -4583,5 +4820,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","child.save","child.setLadder","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","thread.add","thread.change"]
+  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","coach.shareTaps","dinners.save","entry.finish","entry.food","food.countsAs","food.usual","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","shopping.setShop","thread.add","thread.change","weight.delete","weight.fix"]
 }

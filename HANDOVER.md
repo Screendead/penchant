@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-23. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-28. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -38,10 +38,31 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
 
 ## Now
 
-- Jack's iPhone: the Flutter app, 0.2.0 (3365), since 00:28 on 2026-12-27 ("Put the old version back on my phone, please."). The
-  Swift app was on it from 03:09 on 2026-12-25, last as 0.3.0 (4397), and goes back only when he says so. Why he went back is
-  not known yet: the phone holds no crash report from it, the server logged no errors, and no write was left unsent. Ask him
-  before building on. His Mac keeps Flutter build 3155.
+- **The old app's code is the specification** (Jack, 2026-12-27: "I do want to keep working on the new one, but it feels like
+  every time I try we end up in a rut where it just doesn't add up to the old one. Why is that? You literally have the
+  blueprint right there, in code, in black and white"). The Swift app was built from a written plan of the old one and each
+  piece was ticked off by its own test; nobody checked that the whole did what the old one does. A reading of the old
+  code, area by area, found 324 places where the Swift app falls short of it or differs: 142 the plan promised but which were
+  never built, never connected or came out weaker, 98 in no document, 62 the plan changed, 22 cuts Jack approved. From here:
+  - For anything the old app (`lib/` on `master`) does, read its code first and do the same in the same moment: trigger,
+    condition, frequency, default, wording, what shows after a save. Carry over behaviour, not structure.
+  - A thing is done when it has been used in a running app beside the old one, on the same journal. Code nothing calls is
+    not done, however well tested.
+  - A difference is a fault unless Jack has said he wants it. His own calls stand: Today first, the coach's field at the foot,
+    Log as a full page, one question a page, three themes, the approved cuts but for a habit's usual food or drink, which comes
+    back ("keep the habit's usual drink", 2026-12-27): one tap logs its calories and caffeine too. The workout figures and the question pages are what
+    he likes best in the new app: keep them.
+- **The Swift app is on Jack's iPhone again, 0.3.0 (4570), since 02:59 on 2026-12-28** ("Put it on"), over the Flutter one, which
+  can go back the same day if he asks. Every area had been built and used beside the old app first, a day's logging in both on one
+  journal with every figure the same (#862; server half #864, #865). What he found in its first quarter of an hour, and what is
+  being done:
+  - *Read a label* made nonsense of a can: it read live video on the phone and moved on at the first figure two frames agreed on.
+    The old app's way was a photo to the coach. The page does that now, and reads on the phone only when the coach can't be reached.
+  - A label photo sent to the coach with no words was saved and not logged. Fixed on the server.
+  - The quick replies over the coach's field drew their Terminal brackets twice.
+- The Flutter app stays frozen. While he was back on it (27 Dec) it learned to clear the Swift app's waiting notifications at launch
+  (#861) and to draw the workout figures as this app does ("yes please put the new app's workout figurines in the old app too",
+  #863, `Skin.paintFigure`). Each new Swift build goes on his iPhone only when he says so. His Mac keeps Flutter build 3155.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
   the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
   (`App/Figure/FigureHammock.swift`).
@@ -334,7 +355,9 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-Nothing open.
+Nothing. The page of 2026-12-28 (https://claude.ai/artifact/7JHF3hKWmeKHSKKqJqUxvt) was answered: **put it on**. It also told
+him what `intake-import-1` (**copy them once**) means now that he went back to the old app for a day: answers changed there since do
+not come across. A tested patch that takes the later answer waits outside the repo; it goes in only if he asks.
 
 **Answered on the fifteen-call page** (https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, 2026-12-20, answers in its
 `answers` collection): `switch-install-3`, **install it now** (the new app over the old on his iPhone and Watch);

@@ -30,7 +30,8 @@ import XCTest
 
     func testEachSentenceGoesWhereItShould() async {
         for (said, does) in Self.sentences {
-            let journal = await PreviewJournal.model()
+            // Nothing tapped today: what is said of a tap within two hours counts once.
+            let journal = await PreviewJournal.model(.emptyDay)
             let before = journal.entries.count
             let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
             let reply = await PhoneTier().answer(said, spoken: false, context: context)
@@ -60,6 +61,26 @@ import XCTest
         }
         let had = await PhoneTier().answer("had 2 coffees, the second was awful", spoken: false, context: context)
         XCTAssertFalse(had.blocks.isEmpty)
+    }
+
+    /// A question the coach can't be reached for leaves nothing to log, and a year or a date is no amount.
+    func testAQuestionIsNeverSomethingToLog() async {
+        let journal = await PreviewJournal.model()
+        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
+        func offered(_ said: String) async -> [CoachBlock] { await PhoneTier().answer(said, spoken: false, context: context).byPhone() }
+        for said in [
+            "list how many coffees I had in each month of 2026", "list my coffees in 2026", "show me coffees for March",
+            "so how many vapes was that in 2025", "tell me which day I had 3 coffees", "coffees by month, which month was the worst",
+        ] {
+            let blocks = await offered(said)
+            XCTAssertFalse(blocks.contains { if case .review = $0.kind { true } else if case .receipt = $0.kind { true } else { false } }, said)
+        }
+        for said in ["coffee in 2026", "coffee 3 December", "vape since 9"] {
+            for block in await offered(said) {
+                guard case .review(_, let items) = block.kind else { continue }
+                for item in items { if case .entry(let e) = item.kind { XCTAssertLessThan(e.quantity, 3, said) } }
+            }
+        }
     }
 
     /// "So far" says the day's total, not that many more.

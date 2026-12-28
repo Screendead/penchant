@@ -48,6 +48,8 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
     }
 
     func start(id: String, kind: String, activity: String, at: Date) async -> AsyncStream<WorkoutEvent> {
+        // Asked first: nothing below waits, so no second start can come between the check and the workout.
+        let mayRecord = await HKHealthStore.savesWorkouts(store)
         let (stream, sink) = AsyncStream.makeStream(of: WorkoutEvent.self)
         self.sink?.finish()
         self.sink = sink
@@ -58,9 +60,7 @@ final class WorkoutSource: WorkoutRunning, @unchecked Sendable {
             sink.finish()
             return stream
         }
-        guard HKHealthStore.isHealthDataAvailable(),
-            store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
-        else {
+        guard mayRecord else {
             sink.yield(.ended(reason: "Penchant isn't allowed to save workouts to Health."))
             sink.finish()
             return stream
@@ -221,3 +221,11 @@ extension PhoneWorkout: HKLiveWorkoutBuilderDelegate {
 /// Carry HealthKit objects onto the main actor, where alone they are used.
 private struct SessionBox: @unchecked Sendable { let session: HKWorkoutSession? }
 private struct MetadataBox: @unchecked Sendable { let metadata: [String: Any] }
+
+extension HKHealthStore {
+    /// Whether Penchant may save workouts. HealthKit answers in its own time and holds the caller until it does, so never on
+    /// the main thread.
+    @concurrent nonisolated static func savesWorkouts(_ store: HKHealthStore) async -> Bool {
+        isHealthDataAvailable() && store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+    }
+}

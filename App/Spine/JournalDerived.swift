@@ -62,7 +62,11 @@ struct EntryIndex {
 /// Everything screens read from the journal that is worked out, not stored: each made once when its inputs change.
 @MainActor final class JournalDerived {
     let index: Derived<EntryIndex>
+    /// Each habit's middle entry, where it has enough to have one (functions/summary.js `typicalQuantity`).
+    let typical: Derived<[String: Double]>
     let habitPlaces: Derived<[String: Int]>
+    /// The middle of each habit's entries in the window, so one unusual entry does not move it.
+    let usualEntry: Derived<[String: Double]>
     let beads: Derived<Memo<DayKey, [DialBead]>>
 
     let urges: Derived<[Urge]>
@@ -70,16 +74,21 @@ struct EntryIndex {
     let weighIns: Derived<[(id: String, weighIn: WeighIn)]>
     let sessionLogs: Derived<[SessionLog]>
     let dayStates: Derived<[DayState]>
+    /// Every meal of the window, a tap said to have had no food among them.
+    let everyMeal: Derived<[(id: String, meal: Meal)]>
     let meals: Derived<[(id: String, meal: Meal)]>
+    /// What each entry was, by the item that names it.
+    let entryFood: Derived<[String: EntryItem]>
+    /// When each saved food was last had, by `CoachState.Food.key`.
+    let lastHad: Derived<[String: LastHad]>
     let foodDays: Derived<Memo<DayKey, FoodDay>>
     let trainingProfile: Derived<TrainingProfile?>
     let coachState: Derived<CoachState>
     let appState: Derived<AppState>
     let chosen: Derived<Set<Area>>
 
-    /// The window's day model counting calendar days, for the line and the Needs, and evenings, for the strip.
+    /// The window's day model.
     let calendarDays: Derived<JournalDays>
-    let eveningDays: Derived<JournalDays>
     let figureHabits: Derived<[FigureHabit]>
     let windowBook: Derived<Memo<MassUnits, FigureBook>>
 
@@ -96,6 +105,7 @@ struct EntryIndex {
     let shoppingList: Derived<ShoppingList>
 
     let needs: Derived<NeedsResult>
+    let waiting: Derived<[WaitingItem]>
     let dayLine: Derived<String>
     let stripComparison: Derived<StripLine?>
 
@@ -105,16 +115,33 @@ struct EntryIndex {
         let endOfDay = { @MainActor (now: Date) in j.days.start(of: j.days.day(containing: now).adding(days: 1)) }
 
         index = Derived { EntryIndex(j.entries, days: j.days) }
+        typical = Derived {
+            Dictionary(grouping: j.derived.index.value.uses.filter { $0.measure > 0 }, by: \.habitID).filter { $0.value.count >= 5 }.mapValues { uses in
+                let sorted = uses.map(\.measure).sorted(), mid = sorted.count / 2
+                return sorted.count.isMultiple(of: 2) ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+            }
+        }
         habitPlaces = Derived {
             Dictionary(j.habits.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
+        usualEntry = Derived {
+            Dictionary(grouping: j.entries, by: \.viceID).compactMapValues { entries in
+                let sorted = entries.map(j.amount(of:)).filter { $0 > 0 }.sorted()
+                guard !sorted.isEmpty else { return nil }
+                let mid = sorted.count / 2
+                return sorted.count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+            }
+        }
         beads = Derived {
-            _ = (j.derived.index.value, j.derived.habitPlaces.value, j.pending)
+            _ = (j.derived.usualEntry.value, j.derived.index.value, j.derived.habitPlaces.value, j.pending)
             return Memo { j.makeBeads(on: $0) }
         }
 
         urges = Derived { (j.records[.urges] ?? []).compactMap(\.urge) }
-        moods = Derived { (j.records[.moods] ?? []).compactMap(\.mood) }
+        // A prompt nobody answered is kept as one for the patterns, and is no mood.
+        moods = Derived {
+            (j.records[.moods] ?? []).compactMap(\.mood).filter { if case .miss? = $0.content { false } else { true } }
+        }
         weighIns = Derived {
             let from = j.days.start(of: j.windowStart)
             let rows = j.weighInsBeforeWindow.filter { $0.createdAt.date < from } + (j.records[.weighIns] ?? [])
@@ -122,8 +149,25 @@ struct EntryIndex {
         }
         sessionLogs = Derived { (j.records[.trainingSessions] ?? []).compactMap(\.sessionLog) }
         dayStates = Derived { (j.records[.dayStates] ?? []).compactMap(\.dayState) }
-        meals = Derived {
+        everyMeal = Derived {
             (j.records[.meals] ?? []).compactMap { r in r.opened.flatMap { Meal.read(.object($0)) }.map { (r.id, $0) } }
+        }
+        meals = Derived { j.derived.everyMeal.value.filter { !$0.meal.settled } }
+        entryFood = Derived {
+            var out: [String: EntryItem] = [:]
+            for (id, meal) in j.derived.everyMeal.value {
+                for (n, item) in meal.items.enumerated() {
+                    for c in item.counts ?? [] where out[c.entry] == nil { out[c.entry] = EntryItem(mealID: id, index: n, item: item) }
+                }
+            }
+            return out
+        }
+        lastHad = Derived {
+            var out: [String: LastHad] = [:]
+            for (_, meal) in j.meals {
+                for item in meal.items where item.saved { out[CoachState.Food.key(item.name)] = LastHad(at: meal.atMs, amount: item.amount, unit: item.unit) }
+            }
+            return out
         }
         foodDays = Derived {
             let meals = j.meals.map(\.meal)
@@ -139,14 +183,9 @@ struct EntryIndex {
         calendarDays = Derived {
             JournalDays(dayModel: j.days, habits: j.habits.map(HabitInfo.init(habit:)), uses: j.derived.index.value.uses)
         }
-        eveningDays = Derived {
-            JournalDays(
-                dayModel: j.days, habits: j.habits.map(HabitInfo.init(habit:)), uses: j.derived.index.value.uses,
-                counting: .evening)
-        }
         figureHabits = Derived { j.habits.map(FigureHabit.init(habit:)) }
         windowBook = Derived(clock: clock) { now in
-            let days = j.derived.eveningDays.value, habits = j.derived.figureHabits.value, today = j.today
+            let days = j.derived.calendarDays.value, habits = j.derived.figureHabits.value, today = j.today
             let moods = j.records[.moods] ?? [], weights = j.records[.weighIns] ?? []
             let books = Memo { units in
                 FigureBook(
@@ -198,10 +237,15 @@ struct EntryIndex {
         mealPlans = Derived(clock: clock) { now in (j.makeMealPlans(), endOfDay(now)) }
         children = Derived { j.makeChildren() }
         tonight = Derived(clock: clock) { now in
-            (Tonight.of(plans: j.mealPlans.map { ($0.id, $0.value) }, kitchen: j.kitchen, today: j.today), endOfDay(now))
+            (
+                Tonight.of(
+                    plans: j.mealPlans.map { ($0.id, $0.value) }, kitchen: j.kitchen, log: j.meals, uid: j.uid, today: j.today),
+                endOfDay(now)
+            )
         }
         shoppingList = Derived(clock: clock) { now in (j.makeShoppingList(), endOfDay(now)) }
 
+        waiting = Derived(clock: clock) { now in (j.makeWaiting(), endOfDay(now)) }
         needs = Derived(clock: clock) { now in
             _ = j.minute
             let input = j.needsInput()

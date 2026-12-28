@@ -1,13 +1,22 @@
 import Engine
 import EventKit
 import Foundation
+import os
 import Store
 
 /// The calendar through EventKit with full access: each day's busy minutes (overlaps counted once, all-day events
 /// left out), busy minutes from 17:00, how many events and how many people. Titles, notes, places and names are
 /// never read. Read on each run; nothing is kept.
 struct LiveCalendar: CalendarSource {
+    /// Allowed since launch: the system goes on giving the old answer until the app is opened again.
+    private static let granted = OSAllocatedUnfairLock(initialState: false)
+
     func access() -> CalendarAccess {
+        if Self.granted.withLock({ $0 }) { return .allowed }
+        return status()
+    }
+
+    private func status() -> CalendarAccess {
         switch EKEventStore.authorizationStatus(for: .event) {
         case .fullAccess: .allowed
         case .notDetermined: .notAsked
@@ -17,7 +26,20 @@ struct LiveCalendar: CalendarSource {
 
     func ask() async -> CalendarAccess {
         let granted = (try? await EKEventStore().requestFullAccessToEvents()) ?? false
-        return granted ? .allowed : access()
+        guard granted else { return status() }
+        Self.granted.withLock { $0 = true }
+        return .allowed
+    }
+
+    func meetingEnded(before at: Date) async -> Bool {
+        guard access() == .allowed else { return false }
+        let store = EKEventStore()
+        // A day back, so an event that began well before the hour is found.
+        let near = store.predicateForEvents(withStart: at.addingTimeInterval(-86_400), end: at.addingTimeInterval(60), calendars: nil)
+        return store.events(matching: near).contains { event in
+            guard !event.isAllDay, let start = event.startDate, let end = event.endDate else { return false }
+            return end.timeIntervalSince(start) >= 15 * 60 && end <= at && at < end.addingTimeInterval(3600)
+        }
     }
 
     func days(_ range: ClosedRange<DayKey>, in zone: TimeZone) async -> [CalendarDay] {
@@ -44,6 +66,15 @@ struct LiveCalendar: CalendarSource {
             day = day.adding(days: 1)
         }
         return out
+    }
+
+    func busy(from: Date, to: Date) async -> [DateInterval] {
+        guard access() == .allowed else { return [] }
+        let store = EKEventStore()
+        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil)).compactMap { event in
+            guard !event.isAllDay, let start = event.startDate, let end = event.endDate, end > start else { return nil }
+            return DateInterval(start: start, end: end)
+        }
     }
 
     /// Minutes covered by any span at or after `from`, overlaps counted once.

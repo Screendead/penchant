@@ -19,7 +19,8 @@ struct DefaultsAppLockStore: AppLockStoring, @unchecked Sendable {
     let defaults: UserDefaults
     static let onKey = "appLock.on"
     static let turnedOffKey = "appLock.turnedItselfOff"
-    var on: Bool { defaults.bool(forKey: Self.onKey) }
+    /// Never chosen here: as the older app had it, so a journal locked there never opens unlocked.
+    var on: Bool { defaults.object(forKey: Self.onKey) as? Bool ?? defaults.bool(forKey: OldApp.lockKey) }
     func set(on: Bool) { defaults.set(on, forKey: Self.onKey) }
     var turnedItselfOff: Bool { defaults.bool(forKey: Self.turnedOffKey) }
     func set(turnedItselfOff: Bool) { defaults.set(turnedItselfOff, forKey: Self.turnedOffKey) }
@@ -117,6 +118,12 @@ final class MemoryAppLockStore: AppLockStoring, @unchecked Sendable {
         store.set(on: on)
         _ = lock.handle(.switched(on: on))
         return .done
+    }
+
+    /// Asked before the recovery key shows. True with the lock off: nothing on this phone asks for more than its own.
+    func prove() async -> Bool {
+        guard on else { return true }
+        return await auth.ask(reason: AppLockWords.keyReason)
     }
 
     /// The line on Today was read.

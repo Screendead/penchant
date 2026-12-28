@@ -7,6 +7,7 @@ struct ChartDrawing: Equatable {
     struct Bar: Equatable {
         let x: Int
         let y: Double
+        var pale = false
     }
 
     struct Line: Equatable {
@@ -17,6 +18,8 @@ struct ChartDrawing: Equatable {
         var dash: [CGFloat] = []
         /// A point on every value, as mood and weight have.
         var dots: CGFloat = 0
+        /// Rings, not filled points: an urge is no entry.
+        var hollow = false
         /// The wash from the line to the foot, for a curve that stands in for bars.
         var filled = false
     }
@@ -151,16 +154,17 @@ private struct ChartPaint: View, Equatable {
 
             // Two thirds of a bucket, so a gap always shows between bars.
             let wide = min(pitch * 0.66, 28)
-            let bars = Path { path in
-                for bar in drawing.bars where bar.y > drawing.foot {
+            func bars(pale: Bool) -> Path { Path { path in
+                for bar in drawing.bars where bar.y > drawing.foot && bar.pale == pale {
                     let top = y(bar.y)
                     let radius = min(chart.barCorner, wide / 2, plot.maxY - top)
                     path.addPath(
                         UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius)
                             .path(in: CGRect(x: x(bar.x) - wide / 2, y: top, width: wide, height: plot.maxY - top)))
                 }
-            }
-            context.fill(bars, with: .color(drawing.barInk))
+            } }
+            context.fill(bars(pale: false), with: .color(drawing.barInk))
+            context.fill(bars(pale: true), with: .color(drawing.barInk.opacity(0.45)))
 
             for one in drawing.lines {
                 let points = one.points.map { CGPoint(x: x($0.x), y: y($0.y)) }
@@ -183,7 +187,7 @@ private struct ChartPaint: View, Equatable {
                             if chart.point == .square { dots.addRect(square) } else { dots.addEllipse(in: square) }
                         }
                     }
-                    context.fill(dots, with: .color(one.ink))
+                    if one.hollow { context.stroke(dots, with: .color(one.ink), lineWidth: 1.5) } else { context.fill(dots, with: .color(one.ink)) }
                 }
             }
             if let rule = drawing.rule {

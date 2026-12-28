@@ -1,11 +1,41 @@
 import Kit
 import SwiftUI
 
-/// Rows that belong together, after an optional small label. Every group on a page sits `RowGroup.gap` below what
+/// Rows that belong together on a card, under an optional heading. Every group on a page sits `RowGroup.gap` below what
 /// comes before it, so a page's sections are evenly spaced whatever they hold.
 struct RowGroup<Content: View>: View {
     static var gap: CGFloat { Space.xl }
 
+    let label: String?
+    let value: String?
+    @ViewBuilder let content: Content
+
+    /// `value` stands at the heading's end: a day's total.
+    init(_ label: String? = nil, value: String? = nil, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.value = value
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let label {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    GroupLabel(label)
+                    if let value { Text(value).type(TypeScale.bodyS, .muted).padding(.trailing, Space.xxs + 2) }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            RowCard { content }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Self.gap)
+    }
+}
+
+/// A heading and a card that is not rows, spaced as a `RowGroup`.
+struct CardGroup<Content: View>: View {
     let label: String?
     @ViewBuilder let content: Content
 
@@ -17,28 +47,23 @@ struct RowGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let label { GroupLabel(label) }
-            content
+            Pane { VStack(alignment: .leading, spacing: 0) { content } }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Self.gap)
+        .padding(.top, RowGroup<EmptyView>.gap)
     }
 }
 
-/// A group's small label: what the rows under it are.
+/// The heading over a card.
 struct GroupLabel: View {
     let words: String
     init(_ words: String) { self.words = words }
 
     var body: some View {
-        Text(words).type(TypeScale.label, .muted)
-            .accessibilityAddTraits(.isHeader)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, Space.xxs)
+        SectionHeading(words).padding(.leading, Space.xxs + 2).padding(.bottom, Space.xs + 2)
     }
 }
 
-/// Makes one more of the list above it: a plus and the words, with no chevron and no hairline, so it never reads
-/// as one of the list's own rows.
+/// Makes one more of the list above it.
 struct AddButton: View {
     let title: String
     let action: () -> Void
@@ -56,19 +81,21 @@ struct AddButton: View {
                 AppIcon(.add, size: ring / 2)
                     .foregroundStyle(look.palette.text.color)
                     .frame(width: ring, height: ring)
-                    .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1))
+                    .background(look.raised(look.palette.surface), in: look.dot)
+                    .overlay { if !look.skin.drawsEdge(.roundButton) { look.dot.strokeBorder(look.palette.line.color, lineWidth: 1) } }
+                    .skinned(.roundButton)
                 Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SkinPress(.quietButton))
+        .buttonStyle(SkinPress(.linkRow))
         .padding(.top, Space.s)
     }
 }
 
-/// A fact in a list: its title, its value at the trailing edge, a hairline under it. Not a button.
+/// A fact in a list: its title, its value at the trailing edge. Not a button.
 struct ValueRow: View {
     let title: String
     let value: String?
@@ -80,13 +107,13 @@ struct ValueRow: View {
 
     var body: some View {
         AdaptiveRow(spacing: Space.s) {
-            Text(title).type(TypeScale.rowTitle).multilineTextAlignment(.leading)
+            Text(title).type(TypeScale.cardRow).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             if let value { Text(value).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
         }
         .padding(.vertical, Space.m)
-        .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-        .overlay(alignment: .bottom) { LineRule() }
+        .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
+        .rowRule()
         .accessibilityElement(children: .combine)
     }
 }

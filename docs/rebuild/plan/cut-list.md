@@ -1,5 +1,8 @@
 # The cut list
 
+**Taken back since:** a habit's usual food or drink, logged with each tap (Jack, 2026-12-27: "keep the habit's usual drink");
+habit entries written to Health, deleting an account in the app, and photos the coach can look back at (2026-12-25).
+
 **Approved by Jack with two changes (2026-12-18):** the label reader and nutrition goals stay. This page answers `build-order.md`'s collected question 25: which kept features
 make the first Swift build. It ranks every kept row of the feature map by evidence, draws a line, and says what each
 cut loses and what still does the job. A cut feature is left out of the build. Its data is not touched, and it can
@@ -90,7 +93,7 @@ model, the coach or a safety rule; kept for Jack's calls or as cheap glue. The c
 | Cut | What is lost | What still does the job |
 | --- | --- | --- |
 | 5 Write to Apple Health. **Back (Jack, 2026-12-25)** | A habit's entries copied into Apple Health | Entries stay in Penchant and its export; Health reads are untouched |
-| 7 Usual food or drink | A coffee logged as a habit also adding its nutrients to the day | Log the food too, or tell the coach "a latte", which logs both |
+| 7 Usual food or drink. **Back (Jack, 2026-12-27)** | A coffee logged as a habit also adding its nutrients to the day | Log the food too, or tell the coach "a latte", which logs both |
 | 22 "Last night" line | Today's line comparing last night's heart rate with the usual | Training's readiness reads the same Health data for anyone who trains; the coach can answer it |
 | 29 Heavy-day question | The evening prompt after an above-usual day asking what went on | Day notes, "What was going on?" on each entry, and the check-in; the heavy-day test stays in the engine |
 | 31 Night out | A Lock Screen Live Activity counting a night's drinks | One tap from the Watch, the Log widget or the Control |

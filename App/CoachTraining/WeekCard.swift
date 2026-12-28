@@ -38,7 +38,7 @@ struct WeekCard: View {
         let changed = days.filter { week[$0]?.contains { $0.change != nil } == true }
         let shown = picked ?? changed.first ?? days.first { $0 >= journal.today } ?? days.first
         VStack(alignment: .leading, spacing: Space.l) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase)
+            SectionHeading(title)
             HStack(spacing: Space.xxs) {
                 ForEach(0..<7, id: \.self) { i in
                     let day = start.adding(days: i)
@@ -141,7 +141,7 @@ struct WeekCard: View {
     }
 
     private func when(_ s: Session, _ day: DayKey) -> some View {
-        let was = s.change?.wasDay.flatMap(DayKey.init(parsing:)).map(journal.dayWords)
+        let was = s.change?.wasDay.flatMap(DayKey.init(parsing:)).map { journal.dayWords($0) }
         let words = s.done ? "\(journal.dayWords(day)), done" : s.change?.gone == true ? journal.dayWords(day) : "\(journal.dayWords(day)), \(s.minutes) min"
         return VStack(alignment: .leading, spacing: 0) {
             if let was { Text(was).strikethrough().type(TypeScale.body, .muted).accessibilityLabel("Was \(was)") }
@@ -193,7 +193,8 @@ struct WeekCard: View {
         var out: [DayKey: [Session]] = [:]
         let end = start.adding(days: 7)
         for log in journal.sessionLogs where log.outcome != .skipped {
-            guard let day = DayKey(parsing: log.plannedFor), day >= start, day < end, let spec = log.served?.spec else { continue }
+            let day = journal.doneOn(log)
+            guard day >= start, day < end, let spec = log.served?.spec else { continue }
             out[day, default: []].append(Session(title: spec.title, minutes: sessionMinutes(spec), steps: spec.steps, done: true))
         }
         for p in proposed ?? Self.planned(start, journal) where p.day >= start && p.day < end {
@@ -244,7 +245,7 @@ struct BlockPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text("\(input.weeks) weeks").type(TrainType.eyebrow, .muted).textCase(.uppercase)
+                SectionHeading("\(input.weeks) weeks")
                 Text(input.goal).type(TypeScale.displayM).fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { box in
@@ -262,7 +263,7 @@ struct BlockPlanCard: View {
             VStack(spacing: Space.xs) {
                 ForEach(Array(input.phases.enumerated()), id: \.offset) { _, p in row(p.name, p.weeks == 1 ? "1 week" : "\(p.weeks) weeks") }
                 ForEach(Array((input.retests ?? []).enumerated()), id: \.offset) { _, t in
-                    row(t.title, DayKey(parsing: t.day).map(journal.dayWords) ?? t.day)
+                    row(t.title, DayKey(parsing: t.day).map { journal.dayWords($0) } ?? t.day)
                 }
             }
             PrimaryButton("Use this block", enabled: !busy, action: use)

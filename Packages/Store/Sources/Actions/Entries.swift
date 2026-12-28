@@ -106,17 +106,26 @@ public enum EntryLog: Action {
         content.writtenAtMs = EntryRules.ms(ctx.now)
         content.loggedVia = ctx.via
         content.zone = ctx.timeZone.identifier
-        let id = ctx.newID()
-        let write = try Writes.createEntry(
-            id: id, ownerID: ctx.person, viceID: i.habitId, measure: EntryRules.measure(i.quantity).stored(),
-            createdAt: i.at ?? ctx.now, content: content, sealer: sealer)
-        return Change(writes: [write], refs: [RecordRef(.activities, id)], undo: [.deleteEntry(id: id)])
+        let entry = Entry(
+            id: ctx.newID(), viceID: i.habitId, measure: EntryRules.measure(i.quantity).stored(), ownerID: ctx.person,
+            createdAt: Timestamp(date: i.at ?? ctx.now), content: content)
+        var desk = EventDesk(ctx: ctx, habits: try await journal.habits())
+        desk.tap(entry, usual(i, ctx))
+        return try desk.change(sealer)
+    }
+
+    /// What goes with a tap of the habit. The coach's entry is whole as it is told; one made outside the app, or filled in
+    /// for an earlier day, may be older than the usual.
+    static func usual(_ i: Input, _ ctx: ActionContext) -> (usual: CoachState.Usual, food: CoachState.Food)? {
+        guard ctx.via != .coach, let goes = ctx.events?.state.usual(of: i.habitId) else { return nil }
+        if [.widget, .watch, .caughtUp].contains(ctx.via), !TapFinish.isDue(i.at ?? ctx.now, goes.usual, now: ctx.now) { return nil }
+        return goes
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
         let h = try await journal.habit(id: i.habitId)
-        return "Logged \(Wording.logged(i.quantity, of: h, ctx: ctx))"
-            + Wording.when(i.at ?? ctx.now, ctx: ctx) + "."
+        let at = i.at.flatMap { abs($0.timeIntervalSince(ctx.now)) < 60 ? nil : $0 }
+        return "Logged \(Wording.logged(i.quantity, of: h, ctx: ctx))" + (at.map { Wording.when($0, ctx: ctx) } ?? "") + "."
     }
 
     public static func words(_ code: RefusalCode) -> String? { EntryRules.sharedWords[code] }
@@ -202,7 +211,13 @@ public enum EntryEdit: Action {
         var change = Change(
             writes: [write], refs: [RecordRef(.activities, old.id)],
             undo: [.restoreEntry(previous: old, measure: i.quantity != nil, time: i.at != nil, content: content != nil)])
-        try await OneEvent.foodFollows(old, quantity: i.quantity, at: i.at, in: journal, ctx: ctx, sealer: sealer, change: &change)
+        guard !old.locked, i.quantity != nil || i.at != nil else { return change }
+        var now = i.quantity.map { EventDesk.counting(old, $0) } ?? old
+        if let at = i.at { now.createdAt = Timestamp(date: at) }
+        if let content { now.content = content }
+        var desk = try await EventDesk(journal, ctx: ctx, entries: [old.id])
+        desk.editEntry(now)
+        change.add(try desk.change(sealer, except: old.id))
         return change
     }
 
@@ -243,7 +258,9 @@ public enum EntryDelete: Action {
         var change = Change(
             writes: [Writes.delete(.activities, id: old.id)], refs: [RecordRef(.activities, old.id)],
             undo: old.locked ? nil : [.recreateEntry(old)])
-        try await OneEvent.foodGoes(old.id, in: journal, sealer: sealer, change: &change)
+        var desk = try await EventDesk(journal, ctx: ctx, entries: [old.id])
+        desk.removeEntry(old.id)
+        change.add(try desk.change(sealer, except: old.id))
         return change
     }
 

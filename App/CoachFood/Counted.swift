@@ -39,10 +39,7 @@ extension MealItem {
 extension JournalModel {
     /// What an entry was, when it is food too.
     func food(of entryID: String) -> (mealID: String, item: MealItem)? {
-        for (id, meal) in meals {
-            if let item = meal.items.first(where: { ($0.counts ?? []).contains { $0.entry == entryID } }) { return (id, item) }
-        }
-        return nil
+        entryItem(entryID).map { ($0.mealID, $0.item) }
     }
 
     /// Whether the habit counts something eaten or drunk: its kind says so, its name does where it has none, or the food
@@ -55,10 +52,13 @@ extension JournalModel {
         }
     }
 
-    /// What a line read on the phone is as food: the last thing of that name its habit counted, or the saved food that
-    /// counts to it, as many times over. Nil leaves its figures to Claude: the phone never guesses one.
+    var savedFoods: SavedFoods { SavedFoods(coachState.foods) }
+
+    /// What a line read on the phone is as food: the saved food it names, else the habit's usual, else the last thing of that
+    /// name its habit counted, as many times over. Nil leaves its figures to Claude: the phone never guesses one.
     func knownFood(_ line: LogLine) -> MealLog.Input? {
-        guard let said = line.name, let item = lastFood(said, line.input.habitId) ?? savedFood(said, line.input.habitId) else { return nil }
+        guard let said = line.name, let item = savedFood(said, line.input.habitId) ?? usual(said, line.input.habitId) ?? lastFood(said, line.input.habitId)
+        else { return nil }
         let meal = MealLog.Input(
             day: line.day.text, time: timeWords(line.input.at ?? clock()), text: item.name, items: [item]
         ).counted(line.input.quantity)
@@ -74,56 +74,50 @@ extension JournalModel {
         }.map { MealItemInput($0) }
     }
 
+    /// One of a saved food, counted once to the habit unless it says how much of it counts.
     private func savedFood(_ said: String, _ habitID: String) -> MealItemInput? {
-        guard let food = coachState.foods.first(where: { FoodMatcher.same($0.name, said) }), !food.weightless,
-            let counts = food.counts, counts.habits.count == 1, counts.habits[0].habit == habitID, counts.habits[0].amount > 0
-        else { return nil }
-        let figures = food.per100.scaled(counts.size / 100).values
-        return MealItemInput(
-            name: food.name, amount: counts.size, unit: food.unit.rawValue, est: food.source == .estimate,
-            nutrients: Dictionary(uniqueKeysWithValues: figures.map { ($0.key.rawValue, $0.value) }), food: true,
-            counts: [MealCountInput(habitId: habitID, quantity: counts.habits[0].amount)])
+        savedFoods.named(said).flatMap { one($0, habitID) }
     }
 
-    /// "Booze, 1 drink", for each habit `items` count to.
+    private func one(_ food: CoachState.Food, _ habitID: String) -> MealItemInput? {
+        let counted = food.counts.flatMap { c in c.habits.count == 1 && c.habits[0].habit == habitID && c.habits[0].amount > 0 ? c : nil }
+        guard food.counts == nil || counted != nil, let size = counted?.size ?? SavedFoods.one(food) else { return nil }
+        var item = SavedFoods.item(food, amount: size)
+        if food.counts == nil { item.counts = [MealCountInput(habitId: habitID, quantity: 1)] }
+        return item
+    }
+
+    /// The food that goes with the habit when only the habit is named ("a coffee").
+    private func usual(_ said: String, _ habitID: String) -> MealItemInput? {
+        guard let habit = habit(habitID), ([habit.name] + (habit.aliases ?? [])).contains(where: { FoodMatcher.same($0, said) }),
+            let usual = coachState.usuals.first(where: { $0.habit == habitID })?.usual,
+            let food = coachState.foods.last(where: { FoodMatcher.same($0.name, usual.food) }), let size = food.amountOf(usual.amount, usual.unit)
+        else { return nil }
+        var item = SavedFoods.item(food, amount: size)
+        item.counts = [MealCountInput(habitId: habitID, quantity: 1)]
+        return item
+    }
+
+    /// "Booze, 1 drink", for each habit `items` count to; "1 cup" under a coffee that is named after its habit.
     func countWords(_ items: [MealItemInput]) -> String? {
+        let only = items.count == 1 ? items[0].name : nil
         let said = items.flatMap { $0.counts ?? [] }.compactMap { count in
-            habit(count.habitId).map { "\($0.name), \(amountWords(count.quantity, of: $0))" }
+            habit(count.habitId).map { habit in
+                let amount = amountWords(count.quantity, of: habit)
+                return only.map { FoodMatcher.same($0, habit.name) } == true ? amount : "\(habit.name), \(amount)"
+            }
         }
         return said.isEmpty ? nil : said.joined(separator: " · ")
     }
 }
 
 extension JournalModel {
-    /// Items the coach named by a saved food, with that food's figures for the amount: it is told to give none. `saving` are
-    /// the foods the same reply asks to save, which are not kept until their tap.
-    func filled(_ items: [MealItemInput], saving: [FoodSave.Input]) -> [MealItemInput] {
-        items.map { item in
-            guard item.nutrients?.isEmpty != false else { return item }
-            func times(_ unit: String, _ serving: Double?, _ pack: Double?) -> Double? {
-                switch item.unit {
-                case unit: item.amount
-                case "serving": serving.map { $0 * item.amount }
-                case "pack": pack.map { $0 * item.amount }
-                default: nil
-                }
-            }
-            var next = item
-            if let f = saving.first(where: { FoodMatcher.same($0.name, item.name) }), f.figures.basis > 0,
-                let amount = times(f.figures.unit, f.serving, f.pack)
-            {
-                next.nutrients = f.figures.nutrients.mapValues { Nutrients.figure($0 * amount / f.figures.basis) }
-                (next.name, next.est) = (f.name, f.source == "estimate")
-            } else if let f = coachState.foods.last(where: { FoodMatcher.same($0.name, item.name) }), !f.weightless,
-                let amount = times(f.unit.rawValue, f.serving, f.pack)
-            {
-                next.nutrients = Dictionary(uniqueKeysWithValues: f.per100.scaled(amount / 100).values.map { ($0.key.rawValue, $0.value) })
-                (next.name, next.est) = (f.name, f.source == .estimate)
-            } else {
-                return item
-            }
-            next.food = true
-            return next
-        }
+    /// The saved foods, with those the same reply asks to save, which the state may not show yet.
+    func savedFoods(with saving: [FoodSave.Input]) -> SavedFoods {
+        SavedFoods(coachState.foods + saving.compactMap { f -> CoachState.Food? in
+            var food = FoodSave.food(f, at: clock())
+            food?.counts = coachState.foods.last { FoodMatcher.same($0.name, f.name) }?.counts
+            return food
+        })
     }
 }

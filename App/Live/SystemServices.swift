@@ -32,19 +32,34 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(Self.categories)
+        Task { await removeOlderApps() }
+    }
+
+    /// The older app's notifications, waiting and shown, on every launch: it may have run since the last one. Every one
+    /// of this app's carries its kind.
+    private func removeOlderApps() async {
+        func older(_ request: UNNotificationRequest) -> Bool { request.content.userInfo[Self.kindKey] == nil }
+        let waiting = await center.pendingNotificationRequests().filter(older).map(\.identifier)
+        if !waiting.isEmpty { center.removePendingNotificationRequests(withIdentifiers: waiting) }
+        let shown = await center.deliveredNotifications().map(\.request).filter(older).map(\.identifier)
+        if !shown.isEmpty { center.removeDeliveredNotifications(withIdentifiers: shown) }
     }
 
     // MARK: Lock Screen actions
 
     private static let answerPrefix = "answer."
     private static let outcomePrefix = "outcome."
+    private static let weighAction = "weigh"
+    private static let laterAction = "later"
+    private static let askedKey = "asked"
 
-    /// A check-in's 0 to 5 answer where it shows, the app woken in the background to seal it with the key, which is
-    /// readable after first unlock. Every other action brings the app to the front. Each carries no more than the
-    /// notification's id.
+    /// Every action but "Later" brings the app to the front: a check-in's answer is followed by how the person feels. Each
+    /// carries no more than the notification's id.
     static var categories: Set<UNNotificationCategory> {
         let answers = (0...5).map {
-            UNNotificationAction(identifier: answerPrefix + "\($0)", title: "\($0)", options: [])
+            UNNotificationAction(
+                identifier: answerPrefix + "\($0)", title: $0 == 0 ? "0 \u{00B7} none" : $0 == 5 ? "5 \u{00B7} couldn\u{2019}t not" : "\($0)",
+                options: [.foreground])
         }
         let outcomes: [(UrgeOutcome, String)] = [(.passed, "Passed"), (.stillThere, "Still there"), (.hadOne, "Had one")]
         return [
@@ -55,6 +70,12 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
                 actions: outcomes.map {
                     UNNotificationAction(identifier: outcomePrefix + $0.0.rawValue, title: $0.1, options: [.foreground])
                 }, intentIdentifiers: []),
+            UNNotificationCategory(
+                identifier: PlannedNotification.Kind.weighIn.rawValue,
+                actions: [
+                    UNNotificationAction(identifier: weighAction, title: "Log weight", options: [.foreground]),
+                    UNNotificationAction(identifier: laterAction, title: "Later", options: []),
+                ], intentIdentifiers: []),
         ]
     }
 
@@ -72,14 +93,13 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         let content = UNMutableNotificationContent()
         content.title = n.title
         content.body = n.body
-        // Nothing makes a sound (`today-and-needs.md` section 6) but a step changing in a session: the phone is in a
-        // pocket, and the person's own chime switch says whether to.
-        content.sound = n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
+        // Only a session makes a sound: as it is due, and at each of its steps while the person's chime switch is on.
+        content.sound = n.kind == .sessionDue || n.kind == .sessionStep && StepSounds.soundsOn ? .default : nil
         content.interruptionLevel = .active
         content.categoryIdentifier = n.kind.rawValue
         // The Watch keeps this thread quiet while it taps the steps itself (`WatchAppDelegate`).
         if n.kind == .sessionStep { content.threadIdentifier = "train-player" }
-        content.userInfo = [Self.kindKey: n.kind.rawValue]
+        content.userInfo = [Self.kindKey: n.kind.rawValue, Self.askedKey: n.fireAt.timeIntervalSince1970]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: n.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: n.id, content: content, trigger: trigger))
@@ -143,23 +163,16 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         if let kind = (request.content.userInfo[Self.kindKey] as? String).flatMap(PlannedNotification.Kind.init) {
             var tap = NotificationTap(id: request.identifier, kind: kind)
             let action = response.actionIdentifier
+            if action == Self.laterAction || action == UNNotificationDismissActionIdentifier { return completionHandler() }
+            tap.askedAt = (request.content.userInfo[Self.askedKey] as? Double).map(Date.init(timeIntervalSince1970:))
             if action.hasPrefix(Self.answerPrefix) { tap.answer = Int(action.dropFirst(Self.answerPrefix.count)) }
             if action.hasPrefix(Self.outcomePrefix) {
                 tap.outcome = UrgeOutcome(rawValue: String(action.dropFirst(Self.outcomePrefix.count)))
             }
-            if kind == .checkIn, let answer = tap.answer {
-                // iOS may suspend the app once the handler is called, so it waits for the sealed write.
-                let done = Completion(call: completionHandler)
-                let answered = tap
-                Task { @MainActor in
-                    let outcome = await SurfaceHost.shared.answerCheckIn(
-                        promptID: answered.id, answer: Int32(clamping: answer), at: Date())
-                    // Not saved: the next open shows the check-in with this answer ready, held in memory only.
-                    if outcome.result != .done { self.deliver(answered) }
-                    done.call()
-                }
-                return
-            }
+            deliver(tap)
+        } else if let tap = OldApp.tap(
+            payload: request.content.userInfo["payload"] as? String, action: response.actionIdentifier, id: request.identifier)
+        {
             deliver(tap)
         }
         completionHandler()
@@ -169,10 +182,6 @@ final class SystemNotifier: NSObject, Notifying, UNUserNotificationCenterDelegat
         lock.withLock {
             if sinks.isEmpty { waiting.append(tap) } else { sinks.values.forEach { $0.yield(tap) } }
         }
-    }
-
-    private struct Completion: @unchecked Sendable {
-        let call: () -> Void
     }
 
     func userNotificationCenter(

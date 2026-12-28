@@ -15,7 +15,7 @@ struct TrendsScreen: View {
         let selection = navigator.trendsSelection(journal)
         VStack(spacing: 0) {
             PlaceHeader("History") {
-                if !journal.activeHabits.isEmpty {
+                if !journal.habits.isEmpty {
                     QuietButton("Report") {
                         navigator.start(.report(habitID: selection?.subject.kind == .habit ? selection?.subject.id : nil))
                     }
@@ -29,8 +29,7 @@ struct TrendsScreen: View {
                             HistoryTiles(drawing: data.drawn, subject: data.selection.subject).padding(.top, Space.m)
                         }
                     } else {
-                        Text("Nothing to chart yet").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
-                        AddButton("Add a habit") { navigator.start(.habitNew) }
+                        EmptyPlace("Nothing to chart yet", art: .chart, action: ("Add a habit", { navigator.start(.habitNew) }))
                         if !journal.habits.isEmpty { HistoryTiles(drawing: nil, subject: nil).padding(.top, Space.xl) }
                     }
                 }
@@ -40,7 +39,7 @@ struct TrendsScreen: View {
             }
         }
         // Habits arrive after launch, so the kept selection is tried again until one holds or something chose.
-        .task(id: journal.activeHabits.count) {
+        .task(id: journal.habits.count) {
             guard !restored else { return }
             if let chosen = navigator.trends {
                 TrendsMemory.keep(chosen, journal)
@@ -67,41 +66,70 @@ struct TrendsBody: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
+    /// Every urge, the ones from before the live window too; nil until read.
+    @State private var allUrges: [Urge]?
+
+    /// The charted habit's urges in each bucket of the chart; they never join its totals.
+    private func urges(_ selection: TrendsSelection, _ chart: ChartFigures) -> [Int] {
+        guard selection.subject.kind == .habit else { return [] }
+        let days = (allUrges ?? journal.urges).filter { $0.viceID == selection.subject.id }.map { journal.days.lateDay(of: $0.createdAt.date) }
+        guard !days.isEmpty else { return [] }
+        return chart.starts.indices.map { i in
+            let from = chart.starts[i], to = chart.starts.indices.contains(i + 1) ? chart.starts[i + 1] : journal.today.adding(days: 1)
+            return days.filter { $0 >= from && $0 < to }.count
+        }
+    }
+
     var body: some View {
         let selection = data.selection
         let drawing = data.drawn ?? data.windowDrawn
         let figures = drawing.figures
         let loaded = data.drawn != nil
         VStack(alignment: .leading, spacing: 0) {
-            HabitSwitch(selection: data.chosen).padding(.top, Space.xs)
-            AdaptiveRow(spacing: Space.s) {
-                Text(loaded ? figures.figure : "0").type(TypeScale.countXL)
-                    .contentTransition(.numericText())
+            HabitSwitch(selection: data.chosen)
+            Pane {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(loaded ? figures.basis : " ").type(TypeScale.bodyL)
-                    // The usual reads the four weeks before the range, which a partial read does not hold.
-                    if loaded, let usual = figures.usual, data.coverage.isComplete { Text(usual).type(TypeScale.body, .muted) }
+                    Group {
+                        if let stats = drawing.stats {
+                            TrendsStatsView(
+                                stats: stats, line: line(selection),
+                                // The usual reads the four weeks before the range, which a partial read does not hold.
+                                usual: data.coverage.isComplete && (selection.subject.kind == .category || selection.subject.measure == .count)
+                                    ? figures.usualPerDay : nil,
+                                stepDays: drawing.chart.stepDays)
+                        }
+                    }
+                    .opacity(loaded ? 1 : 0)
+                    .vouched(data.coverage)
+                    .accessibilityHidden(!loaded)
+                    CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
+                    TrendsChart(
+                        figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
+                        urges: loaded ? urges(selection, drawing.chart) : [],
+                        readout: { loaded ? readout($0, drawing, data.under) : nil },
+                        open: { day in
+                            navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
+                        },
+                        heldFrom: loaded ? data.coverage.heldFrom : data.windowFrom
+                    )
+                    .vouched(data.coverage)
+                    .allowsHitTesting(loaded)
+                    .padding(.top, Space.m)
+                    if loaded, let kept = line(selection), let stats = drawing.stats, !stats.matches(kept) {
+                        Text("Your line, \(Comparison.number(kept.amount)) a \(kept.period == .day ? "day" : "week"), shows on the \(kept.period == .day ? "daily" : "weekly") bars.")
+                            .type(TypeScale.bodyS, .muted).padding(.top, Space.xs)
+                    }
+                    if selection.view == .line, !drawing.chart.empty {
+                        AverageStepper(selection: data.chosen, chart: drawing.chart).padding(.top, Space.xs)
+                    }
                 }
             }
-            .opacity(loaded ? 1 : 0)
-            .vouched(data.coverage)
-            .accessibilityElement(children: .combine)
-            .accessibilityHidden(!loaded)
-            .padding(.top, Space.xs)
-            CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
-            TrendsChart(
-                figures: drawing.chart, spec: selection.spec, rule: rule(selection, drawing.chart), under: loaded ? data.under : [],
-                readout: { loaded ? drawing.readout($0) : nil },
-                open: { day in
-                    navigator.open(.historyDay(day, habitID: selection.subject.kind == .habit ? selection.subject.id : nil))
-                },
-                heldFrom: loaded ? data.coverage.heldFrom : data.windowFrom
-            )
-            .vouched(data.coverage)
-            .allowsHitTesting(loaded)
-            .padding(.top, Space.xs)
+            .padding(.top, Space.m)
             TrendsControls(selection: data.chosen).padding(.top, Space.m)
             CompareChips(selection: data.chosen).padding(.top, Space.xxs)
+            if loaded, let n = drawing.stats?.withoutStrength, n > 0 {
+                Text(TrendsWords.withoutStrength(n)).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
+            }
             if loaded, let note = figures.unitNote {
                 Text(note).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
             }
@@ -111,15 +139,32 @@ struct TrendsBody: View {
                 }
             }
         }
+        .task(id: [journal.wholeRevision, journal.urges.count]) { allUrges = await journal.allRecords(.urges).compactMap(\.urge) }
     }
 
-    /// The habit's own line in one bucket's terms; only on a habit's count, where it was set.
+    /// The bucket's own words, with the Health measure and the habits drawn with it under them.
+    private func readout(_ i: Int, _ drawing: TrendsDrawing, _ under: [Double?]) -> BucketReadout? {
+        guard let read = drawing.readout(i) else { return nil }
+        var also = read.also
+        for series in drawing.chart.series.dropFirst() where series.habitID != nil && series.values.indices.contains(i) {
+            if let habit = series.habitID.flatMap(journal.habit) { also.append("\(habit.name) \(journal.amountWords(series.values[i], of: habit))") }
+        }
+        if let measure = drawing.selection.health.flatMap(TrendsHealth.init(rawValue:)), under.indices.contains(i) {
+            also.append("\(measure.name) \(under[i].map(measure.words) ?? "none")")
+        }
+        return BucketReadout(when: read.when, amount: read.amount, day: read.day, also: also)
+    }
+
+    /// The habit's own line, over the bars of its own period.
     private func rule(_ selection: TrendsSelection, _ chart: ChartFigures) -> Double? {
-        guard selection.view == .line, selection.subject.kind == .habit, selection.subject.measure == .count,
-            let id = selection.subject.id, let line = journal.habit(id)?.line
+        guard selection.view == .line, selection.subject.measure == .count, let line = line(selection),
+            (line.period == .day) == (chart.stepDays == 1)
         else { return nil }
-        let step = Double(chart.stepDays)
-        return line.period == .day ? line.amount * step : line.amount * step / 7
+        return line.amount
+    }
+
+    private func line(_ selection: TrendsSelection) -> HabitLine? {
+        selection.subject.kind == .habit ? selection.subject.id.flatMap(journal.habit)?.line : nil
     }
 }
 
@@ -127,6 +172,7 @@ struct TrendsBody: View {
 enum TrendsWords {
     static func range(_ range: TrendsSelection.Range) -> String {
         switch range {
+        case .days7: "Last 7 days"
         case .days30: "Last 30 days"
         case .days90: "Last 90 days"
         case .year: "Last year"
@@ -134,12 +180,18 @@ enum TrendsWords {
         }
     }
 
-    /// On the range control: "90 days".
+    static func withoutStrength(_ n: Int) -> String {
+        "\(n) \(n == 1 ? "entry" : "entries") had no strength, so \(n == 1 ? "it counts" : "they count") nothing here. "
+            + "Set a usual strength on the habit, or one on the entry."
+    }
+
+    /// On the range control: "90D".
     static func short(_ range: TrendsSelection.Range) -> String {
         switch range {
-        case .days30: "30 days"
-        case .days90: "90 days"
-        case .year: "Year"
+        case .days7: "7D"
+        case .days30: "30D"
+        case .days90: "90D"
+        case .year: "1Y"
         case .all: "All"
         }
     }
@@ -147,6 +199,7 @@ enum TrendsWords {
     /// After "Loading" and "in": "the year".
     static func loading(_ range: TrendsSelection.Range) -> String {
         switch range {
+        case .days7: "the last 7 days"
         case .days30: "the last 30 days"
         case .days90: "the last 90 days"
         case .year: "the year"
@@ -276,7 +329,7 @@ struct TrendsReading<Content: View>: View {
                 return
             }
             let read = await journal.rangeRead(key.selection.spec, units: units)
-            let health = key.selection.health.flatMap(TrendsHealth.init(id:))?.days(journal.healthFiles) ?? []
+            let health = key.selection.health.flatMap(TrendsHealth.init(rawValue:))?.days(journal.healthFiles) ?? []
             guard !Task.isCancelled else { return }
             let selection = key.selection, locale = journal.locale, today = key.today, days = journal.days
             let habits = journal.habits, figureHabits = journal.derived.figureHabits.value, history = read.history
@@ -284,8 +337,7 @@ struct TrendsReading<Content: View>: View {
             let made = await Task.detached(priority: .userInitiated) {
                 let book = FigureBook(
                     days: JournalDays(
-                        dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:)),
-                        counting: .evening),
+                        dayModel: days, habits: habits.map(HabitInfo.init(habit:)), uses: history.entries.map(HabitUse.init(entry:))),
                     habits: figureHabits, today: today, moods: history.moods, weights: history.weights)
                 return (TrendsDrawing.make(selection, book: book, locale: locale), TrendsData.under(selection, health, book: book))
             }.value
@@ -317,40 +369,5 @@ struct TrendsReading<Content: View>: View {
         }
         if waited != key, let drawn, let last = held[drawn] { return (drawn, last) }
         return (key, nil)
-    }
-}
-
-/// The Health measures Trends can draw under the line, by the Health seam's metric ids.
-enum TrendsHealth: String, CaseIterable {
-    case sleep = "sleepAsleep"
-    case steps = "stepCount"
-    case restingHeart = "restingHeartRate"
-
-    init?(id: String) { self.init(rawValue: id) }
-
-    var name: String {
-        switch self {
-        case .sleep: "Sleep"
-        case .steps: "Steps"
-        case .restingHeart: "Resting heart rate"
-        }
-    }
-
-    var topic: HealthTopic {
-        switch self {
-        case .sleep: .sleep
-        case .steps: .activity
-        case .restingHeart: .heart
-        }
-    }
-
-    /// Each day's value from the sealed daily file, sleep in hours.
-    func days(_ files: HealthFiles) -> [DayValue] {
-        guard let daily = files.daily?.read(HealthDaily.self) else { return [] }
-        return daily.days.compactMap { key, row in
-            guard let day = DayKey(parsing: key), let value = row[rawValue] else { return nil }
-            return DayValue(day: day, value: self == .sleep ? value / 60 : value)
-        }
-        .sorted { $0.day < $1.day }
     }
 }

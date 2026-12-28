@@ -42,13 +42,18 @@ extension PhoneTier {
             }
         }
         if off("reminders|notifications") { return (SettingKey.allCases.filter { $0.isReminder && $0.off != nil }, nil) }
-        if on("reduce motion|reduced motion") || off("animations?|the animations?") { return ([.reduceMotion], .on(true)) }
-        if off("reduce motion|reduced motion") || on("animations?") { return ([.reduceMotion], .on(false)) }
+        if on("reduce motion|reduced motion") || off("animations?|the animations?") { return ([.reduceMotion], .name(MotionChoice.reduce.rawValue)) }
+        if off("reduce motion|reduced motion") || on("animations?") { return ([.reduceMotion], .name(MotionChoice.full.rawValue)) }
         if let pace = whole("(?:set |change |make |do )?(?:my |the )?check-?\\s?ins?(?: with me)?(?: to)? (once|twice|three times|3 times)(?: (?:a|per|every) day| daily)?")
             ?? whole("check in with me (once|twice|three times|3 times)(?: (?:a|per|every) day| daily)?")
         {
             let value: CheckInPace = pace.contains("once") ? .once : pace.contains("twice") ? .twice : .three
             return ([.checkInPace], .name(value.rawValue))
+        }
+        if whole("(?:set |change |make |do )?(?:my |the )?check-?\\s?ins?(?: with me)?(?: to)? (?:every (?:waking )?hour|hourly)") != nil
+            || whole("check in with me (?:every (?:waking )?hour|hourly)") != nil
+        {
+            return ([.checkInPace], .name(CheckInPace.hourly.rawValue))
         }
         if whole("(?:always |)ask (?:me )?(?:about )?my mood (?:every time|after every entry|on every entry)|mood prompts? (?:always|every time|on every entry)") != nil {
             return ([.moodPrompts], .name(MoodPromptPace.always.rawValue))
@@ -56,6 +61,9 @@ extension PhoneTier {
         let units = "(?:use|switch to|change to|show (?:me )?|show weights? in|set (?:my |the )?units to|change (?:my |the )?units to|switch (?:my |the )?units to|weights? in)"
         if whole("\(units) (?:pounds|lbs?)") != nil { return ([.units], .name("pounds")) }
         if whole("\(units) (?:kilos?|kilograms?|kgs?)") != nil { return ([.units], .name("kilograms")) }
+        if let mode = whole("(?:use|switch to|change to|turn on|go) (?:the )?(light|dark)(?: mode| theme)?") {
+            return ([.appearance], .name((mode.contains("dark") ? Appearance.dark : .light).rawValue))
+        }
         if let named = whole("(?:use|switch to|change to|change (?:my |the )?theme to|set (?:my |the )?theme to|go) (?:the )?([a-z]+)(?: theme| look)?|(?:the )?([a-z]+) theme")
             ?? whole("(\(Theme.all.map(\.id).joined(separator: "|")))(?: mode| look)?"),
             let theme = Theme.all.first(where: { named.contains($0.id) })

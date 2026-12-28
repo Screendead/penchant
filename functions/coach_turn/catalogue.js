@@ -73,11 +73,12 @@ function check(node, v) {
   }
 }
 
-// The schema as a tool's input_schema: the x- keys are the phone's, not JSON Schema's.
+// The schema as a tool's input_schema: the x- keys are the phone's, not JSON Schema's, and a bound nobody means to reach (forty
+// nutrients have one each) is held by `check` alone, not read by the model on every message.
 function modelSchema(node) {
   if (Array.isArray(node)) return node.map(modelSchema);
   if (node == null || typeof node !== 'object') return node;
-  return Object.fromEntries(Object.entries(node).filter(([k]) => !k.startsWith('x-')).map(([k, v]) => [k, modelSchema(v)]));
+  return Object.fromEntries(Object.entries(node).filter(([k, v]) => !k.startsWith('x-') && !(k === 'maximum' && v >= 5000)).map(([k, v]) => [k, modelSchema(v)]));
 }
 
 const entry = (id) => CATALOGUE.actions[id] ?? null;

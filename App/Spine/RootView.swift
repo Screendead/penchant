@@ -7,14 +7,13 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var navigator = navigator
         Group {
             switch app.phase {
-            case .starting: look.palette.bg.color.ignoresSafeArea()
+            case .starting: StartGround()
             case .signedOut: SignInScreen()
             case .waitingForKey: KeyWaitScreen()
             case .needsRecoveryKey(let otherKeyHere): RecoveryKeyScreen(otherKeyHere: otherKeyHere)
@@ -24,7 +23,7 @@ struct RootView: View {
             case .erasing: ErasingScreen()
             case .ready:
                 if let journal = app.journal {
-                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsEveningSpans().session(app, journal)
+                    Shell().keepsCheckInsScheduled().keepsSessionsRemembered().keepsFoodNeeds().keepsWeighInsRemembered().keepsEveningSpans().session(app, journal)
                         .environment(\.weekWords, WeekRead.source(app))
                 }
             }
@@ -43,6 +42,13 @@ struct RootView: View {
             FlowCover(app: app, navigator: navigator)
         }
     }
+}
+
+/// The theme's own ground, until there is something to show on it.
+struct StartGround: View {
+    @Environment(\.look) private var look
+
+    var body: some View { look.palette.bg.color.ignoresSafeArea() }
 }
 
 /// The one cover every flow is shown in. A flow that opens another (the Log chooser's rows) swaps its page here: a
@@ -89,19 +95,11 @@ extension View {
     /// Everything a signed-in screen reads: the session, its navigator, the journal, the settings, the
     /// conversation and the live services. Every host (the shell, a flow cover, a preview, a render) uses this.
     @MainActor func session(_ app: AppModel, _ journal: JournalModel) -> some View {
-        modifier(NavDirectionSource()).environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
+        environment(app).environment(app.navigator).environment(journal).environment(app.patterns).environment(app.settings)
             .environment(app.conversation).environment(app.coach).environment(\.accountFeed, app.accountFeed)
             .environment(app.sessionHost).environment(\.householdDoor, journal.householdDoor)
             .services(app.services)
     }
-}
-
-/// Puts the navigator's direction in the environment for Kit's pages. Its own view, so a push or a pop redraws only
-/// what reads the direction, never the window.
-private struct NavDirectionSource: ViewModifier {
-    @Environment(Navigator.self) private var navigator
-
-    func body(content: Content) -> some View { content.environment(\.navDirection, navigator.direction) }
 }
 
 /// Lets a tap through to what is under a page from the moment the page starts to leave.
@@ -113,13 +111,23 @@ private struct Touchable: ViewModifier {
     static var untilLeaving: AnyTransition { .modifier(active: Touchable(on: false), identity: Touchable(on: true)) }
 }
 
+private struct LookKey: Equatable {
+    let theme: String
+    let still: Bool
+
+    init(_ look: Look) { (theme, still) = (look.theme.id, look.reduceMotion) }
+}
+
 /// The place shown, the pages pushed inside it and the bar under them; a flow covers all of it.
 struct Shell: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
     @Environment(SettingsModel.self) private var settings
     @Environment(\.notifier) private var notifier
+    @Environment(\.scenePhase) private var phase
     @Environment(\.look) private var look
+    /// Set in a render, which would catch a page mid-change.
+    @Environment(\.ambientTime) private var fixed
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -131,17 +139,18 @@ struct Shell: View {
                     Places(shown: navigator.place)
                     // Here, not on Today: the report and Needs need it whichever place is shown.
                     .patternsUpkeep()
-                    .skinTransition(.placeSwitched, on: navigator.place)
                     // Once, under every place, so none can miss it.
-                    .ground(under: navigator.place == .today ? .cards : .words)
+                    .ground()
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: Route.self) { route in
                         route.page.toolbar(.hidden, for: .navigationBar)
                     }
                 }
+                .overlay { LeavingLayer() }
                 .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
+            .overlayPreferenceValue(OfferSpot.self) { FieldOffer(spot: $0) }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)
@@ -150,8 +159,21 @@ struct Shell: View {
             }
         }
         .animation(look.change(), value: navigator.coach != nil)
+        .modifier(OpensForTheWrist())
+        .onChange(of: LookKey(look), initial: true) {
+            navigator.leaving = fixed == nil ? { [look] in Leaving.shared.take($0, look: look) } : nil
+        }
         .task {
             for await tap in notifier.taps() { await open(tap) }
+        }
+        // Each time the app comes to the front: the mood a check-in answered elsewhere still owes, then the silences due.
+        .task(id: phase == .active) {
+            guard phase == .active else { return }
+            await journal.firstLoad()
+            if navigator.flow == nil, navigator.coach == nil, let promptID = MoodAsks.owed(journal)?.checkInID {
+                navigator.start(.checkInMood(promptID: promptID))
+            }
+            await MoodAsks.settle(journal)
         }
         .onOpenURL { url in
             if let link = SurfaceLink(url) {
@@ -167,12 +189,7 @@ struct Shell: View {
         .onChange(of: navigator.flow) { _, flow in
             AmbientClock.shared.covered = flow != nil
             AmbientClock.shared.touch()
-        }
-        // However the switch goes off (Reminders, all off, by talk), every pending "Still there?" goes with it.
-        .onChange(of: settings.isOn(.stillThereReminders)) { _, on in
-            guard !on else { return }
-            journal.urgeFollowUps = []
-            Task { await notifier.cancelAll(of: .stillThere) }
+            if case .mood(_?) = flow { journal.holdOffer(true) } else { journal.holdOffer(false) }
         }
     }
 
@@ -193,6 +210,11 @@ struct Shell: View {
         case .sessionDue: navigator.start(.plannedSession(ref: tap.id), from: tap)
         case .sessionStep: navigator.start(.player, from: tap)
         case .morningCheck: navigator.start(.morningCheck(logID: tap.id), from: tap)
+        case .weighIn: navigator.start(.weight, from: tap)
+        case .training: navigator.show(.training)
+        case .week: navigator.start(.week(journal.today.monday.adding(days: -7)), from: tap)
+        case .dayNote: navigator.start(.dayNote(day: DayKey(parsing: tap.id) ?? journal.today), from: tap)
+        case .log: navigator.start(.log(day: journal.today), from: tap)
         case .stillThere:
             guard let outcome = tap.outcome, let urge = journal.urge(tap.id),
                 await UrgeWords.resolve(urge.id, outcome, journal: journal, notifier: notifier)
@@ -212,12 +234,13 @@ struct UndoSlot: View {
     /// An offer shown elsewhere.
     var except: String?
     @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
     @Environment(\.look) private var look
 
     var body: some View {
         ZStack {
             if let offer = journal.offer, offer.id != except {
-                UndoBar(offer.words, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
+                UndoBar(offer: offer, navigator, journal)
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, gap)
                     .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
@@ -236,6 +259,7 @@ struct OfferHaptics: ViewModifier {
     func body(content: Content) -> some View {
         content
             .haptic(.log, trigger: journal.flash)
+            .haptic(.log, trigger: journal.savedByHand)
             .haptic(.undo, trigger: journal.undone)
             .haptic(.error, trigger: journal.refusals)
     }
@@ -264,11 +288,16 @@ extension Route {
         case .settingsScreenTime: ScreenTimeSettingsScreen()
         case .trainingPlan: PlanScreen()
         case .trainingProgress: ProgressScreen()
+        case .lifts: LiftsScreen()
+        case .lift(let variant): LiftScreen(variant: variant)
+        case .medals: RecordScreen()
         case .trainingSettings: TrainingSettingsScreen()
         case .trainingAbout: AboutYouScreen()
         case .sessionLog(let id): SessionLogScreen(logID: id)
         case .foodDay(let day): FoodDayScreen(day: day)
         case .foods: FoodsScreen()
+        case .food(let name): SavedFoodScreen(name: name)
+        case .mealGuide: MealGuideScreen()
         case .nutritionGoals: NutritionGoalsScreen()
         case .foodTrends(let id): FoodTrendsScreen(nutrient: id)
         case .trendsCompare: TrendsCompareScreen()
@@ -319,9 +348,12 @@ extension FlowRoute {
         case .moodEdit(let id): MoodFlow(editing: id)
         case .urge(let habitID): UrgeFlow(habitID: habitID)
         case .stillThere(let urgeID): StillThereFlow(urgeID: urgeID)
+        case .urgeEdit(let id): UrgeEditFlow(urgeID: id)
         case .checkIn(let promptID): CheckInFlow(promptID: promptID)
+        case .checkInMood(let promptID): CheckInFlow(promptID: promptID, answered: true)
         case .dayNote(let day): DayNoteFlow(day: day)
         case .weight: WeightFlow()
+        case .weighIn(let id): WeightFlow(weighInID: id)
         case .workout: WorkoutFlow()
         case .label(let target): LabelFlow(target: target)
         case .backup: BackupFlow()
@@ -330,17 +362,21 @@ extension FlowRoute {
         case .tagTidy: TagTidyFlow()
         case .meal(let day): MealFlow(day: day)
         case .mealEdit(let id): MealFlow(editing: id)
-        case .foodEdit(let id): FoodEditFlow(foodID: id)
+        case .entryFood(let id): EntryFoodFlow(entryID: id)
+        case .entryFoodChange(let id): EntryFoodFlow(changing: id)
+        case .foodCounts(let food, let mealID): FoodCountsFlow(food: food, mealID: mealID)
+        case .earlierDays: EarlierDaysFlow()
+        case .foodEdit(let id): FoodEditFlow(foodID: id).environment(\.bareWords, true)
         case .foodAnswers: FoodAnswersFlow()
         case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()
         case .startWeek: StartWeekFlow()
-        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref)
+        case .sessionPreview(let ref): PlannedSessionFlow(ref: ref).environment(\.bareWords, true)
         case .player: PlayerScreen()
-        case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID)
+        case .sessionFeedback(let logID): SessionFeedbackFlow(logID: logID).environment(\.bareWords, true)
         case .morningCheck(let logID): MorningCheckFlow(logID: logID)
         case .screenTimeSetup: ScreenTimeSetupFlow()
-        case .plannedSession(let ref): PlannedSessionFlow(ref: ref)
+        case .plannedSession(let ref): PlannedSessionFlow(ref: ref).environment(\.bareWords, true)
         case .addSession: AddSessionFlow()
         case .planDay(let id): PlanDayFlow(id: id)
         case .report(let habitID): ReportFlow(habitID: habitID)
@@ -348,8 +384,10 @@ extension FlowRoute {
         case .planSlot(let day, let slot): PlanSlotFlow(day: day, slot: slot)
         case .dinners(let week): DinnersFlow(week: week)
         case .dinnerTime: DinnerTimeFlow()
+        case .supermarket: SupermarketFlow()
         case .shop(let id): ShopFlow(shopID: id)
         case .householdStart: HouseholdStartFlow()
+        case .householdPair: HouseholdStartFlow(again: true)
         case .householdJoin: HouseholdJoinFlow()
         case .householdLeave: HouseholdLeaveFlow()
         case .childEdit(let id, let at): ChildEditFlow(childID: id, step: at)

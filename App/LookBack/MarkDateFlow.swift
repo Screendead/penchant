@@ -49,13 +49,7 @@ struct MarkDateFlow: View {
             "When?", page: 1, of: 2, back: { page = 0 }, leave: FlowAction("Close") { navigator.endFlow() },
             primary: FlowAction("Mark it", enabled: !saving && !trimmed.isEmpty) { Task { await mark() } }
         ) {
-            DatePicker("When", selection: $day, in: ...journal.clock(), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .environment(\.timeZone, journal.timeZone)
-                .environment(\.locale, journal.locale)
-                .font(look.font(TypeScale.body))
-                .tint(look.palette.accent.color)
+            MonthGridPicker(day: journal.day(of: $day), through: journal.today)
         }
     }
 

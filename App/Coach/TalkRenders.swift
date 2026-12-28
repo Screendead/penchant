@@ -295,7 +295,7 @@ enum TalkRenders {
         var sessions = journal.scheduled(count: 7).compactMap { s -> WireValue? in
             let day = journal.days.day(containing: s.at)
             guard day < start.adding(days: 7), let snapshot = snapshotOf(s.plan) else { return nil }
-            return .object(["day": .string(day.text), "session": WordsToEntries.wire(.object(snapshot.spec.json))])
+            return .object(["day": .string(day.text), "session": WireValue(.object(snapshot.spec.json))])
         }
         sessions.append(.object(["day": .string(start.adding(days: 6).text), "session": strength]))
         return action("plan.setWeek", ["weekStart": .string(start.text), "why": .string("Harder."), "sessions": .array(sessions)])

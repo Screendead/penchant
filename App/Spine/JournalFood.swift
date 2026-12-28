@@ -181,8 +181,11 @@ extension JournalModel {
 
     var shoppingList: ShoppingList { derived.shoppingList.value }
 
-    func makeShoppingList() -> ShoppingList {
-        let plan = mealPlan(weekOf: today)
+    func makeShoppingList() -> ShoppingList { shoppingList(weekOf: today) }
+
+    /// The list for the plan of the week `day` is in, with the lines added by hand.
+    func shoppingList(weekOf day: DayKey) -> ShoppingList {
+        let plan = mealPlan(weekOf: day)
         return ShoppingList.of(
             plan: plan?.value, ticks: plan.flatMap(ticks), kitchen: kitchen, extras: shoppingExtras, today: today)
     }
@@ -247,7 +250,8 @@ enum LadderCharts {
             let model = journal.days
             input.weighIn = WeighInFacts(
                 weekdayIndex: weekday, lastWeight: all.max { $0.atMs < $1.atMs }?.kg,
-                weighedToday: all.contains { model.day(containing: Date(timeIntervalSince1970: Double($0.atMs) / 1000)).text == today })
+                weighedToday: all.contains { model.day(containing: Date(timeIntervalSince1970: Double($0.atMs) / 1000)).text == today },
+                minute: journal.weighInMinute)
         }
     }
 }
@@ -262,8 +266,10 @@ private struct FoodNeedsKeeper: ViewModifier {
     @Environment(SettingsModel.self) private var settings
 
     func body(content: Content) -> some View {
-        content.task(id: settings.number(.weighInDay)) {
-            let day = settings.number(.weighInDay)
+        let day = WeighInReminder.day(journal, settings)
+        let minute = settings.number(.weighInTime)
+        content.task(id: [day, minute]) {
+            journal.weighInMinute = minute
             journal.weighInWeekday = (1...7).contains(day) ? day - 1 : nil
         }
     }

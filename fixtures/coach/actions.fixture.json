@@ -1039,6 +1039,25 @@
       "expect": "gone"
     },
     {
+      "name": "changing an urge that is not there",
+      "tool": "urge.edit",
+      "input": {
+        "urgeId": "nope",
+        "level": 3
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "deleting an urge that is not there",
+      "tool": "urge.delete",
+      "input": {
+        "urgeId": "nope"
+      },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
       "name": "a check-in in its window",
       "tool": "checkIn.answer",
       "input": {
@@ -2386,6 +2405,13 @@
         ],
         "pairs": true
       },
+      "stateless": null,
+      "expect": "gone"
+    },
+    {
+      "name": "a rack with no training set up",
+      "tool": "training.saveRack",
+      "input": {"implement": "db", "rack": {"count": 2, "handle": 2, "plates": [{"kg": 2, "count": 4}]}},
       "stateless": null,
       "expect": "gone"
     },

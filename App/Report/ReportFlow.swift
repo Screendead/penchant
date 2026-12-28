@@ -90,6 +90,8 @@ struct ReportFlow: View {
                     if failed {
                         Text("The report couldn't be made. Try again.").type(TypeScale.body, .danger)
                     }
+                    Text("Once you share this file it is outside Penchant\u{2019}s encryption for good. Anyone who has a copy can read it, and it cannot be taken back.")
+                        .type(TypeScale.body)
                     let sheets = ReportSheet.pages(data, paper: options.paper)
                     ForEach(Array(sheets.enumerated()), id: \.offset) { i, sheet in
                         PaperPreview(paper: options.paper) {

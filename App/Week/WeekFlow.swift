@@ -3,8 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// The weekly card: the week, training when there was any, how last week's guess went when there was one, and this
-/// week's guess, which ends it. Opened from the strip's "Your week is ready", from Look back, and at `.guess` from
+/// The weekly card: the week, training when there was any, how last week's guesses went when there were any, and this
+/// week's, a page each, which end it. Opened from the strip's "Your week is ready", from Look back, and at `.guess` from
 /// Call it's Need. The figures are made on this phone and stand without the coach; the coach's sentence or two comes
 /// under them, and its grade on the training page, when it has written them.
 struct WeekFlow: View {
@@ -16,6 +16,8 @@ struct WeekFlow: View {
     let week: DayKey
     @State var step: Step
     @State private var detail: Detail?
+    /// Which of the subjects is being guessed.
+    @State private var asked = 0
     /// The card over the journal before the week's window: nil until read.
     @State private var read: WeeklyCard?
     /// The days behind `read`, which Call it's pages count from.
@@ -42,8 +44,9 @@ struct WeekFlow: View {
         read ?? WeeklyCard(week: week, journal: WeekReads.days(journal.entries, journal: journal), urges: WeekReads.urges(journal.urges))
     }
 
-    /// Call it's pages belong to the latest week only; an older card from Look back has no guess to make.
-    private var latest: Bool { week >= (patterns.lastWeekBuilt ?? week) }
+    /// The guess belongs to the card of the week just gone: an older one from Look back is past it, and on Sunday evening
+    /// the week it would be for is as good as over.
+    private var justGone: Bool { week == journal.today.monday.adding(days: -7) }
 
     /// Each page only when it has something on it. Until the read lands, training counts as there, so its dot can
     /// only go, not arrive.
@@ -52,8 +55,8 @@ struct WeekFlow: View {
             switch s {
             case .week: true
             case .training: journal.chosen.contains(.training) && (read == nil || trained)
-            case .lastGuess: latest && patterns.calls.contains { $0.week == week.text && !$0.guesses.isEmpty }
-            case .guess: latest
+            case .lastGuess: week >= journal.today.monday.adding(days: -7) && patterns.calls.contains { $0.week == week.text && !$0.guesses.isEmpty }
+            case .guess: justGone && !subjects.isEmpty
             }
         }
     }
@@ -62,48 +65,57 @@ struct WeekFlow: View {
         grade != nil || card.training.map { $0.planned > 0 || $0.done > 0 || $0.owed > 0 } ?? false
     }
 
+    private var subjects: [CallSubject] { CallSubject.all(journal) }
+
     private struct Shown: Hashable {
         let step: Step
         let detail: Detail?
+        let asked: Int
     }
 
     private var index: Int { steps.firstIndex(of: step) ?? 0 }
 
     private func next() {
+        if step == .guess, asked + 1 < subjects.count { return asked += 1 }
         if index + 1 < steps.count { step = steps[index + 1] } else { navigator.endFlow() }
     }
 
-    private func back() { if index > 0 { step = steps[index - 1] } }
+    private func back() {
+        if step == .guess, asked > 0 { return asked -= 1 }
+        if index > 0 { step = steps[index - 1] }
+    }
 
     var body: some View {
         let card = card
         let close = FlowAction("Close") { navigator.endFlow() }
         let on = FlowAction(index + 1 < steps.count ? "Next" : "Done", action: next)
-        FlowSteps(Shown(step: steps.contains(step) ? step : .week, detail: detail)) { shown in
-            let index = steps.firstIndex(of: shown.step) ?? 0
+        let pages = steps.count + (steps.contains(.guess) ? subjects.count - 1 : 0)
+        FlowSteps(Shown(step: steps.contains(step) ? step : .week, detail: detail, asked: step == .guess ? asked : 0)) { shown in
+            let index = (steps.firstIndex(of: shown.step) ?? 0) + shown.asked
             if let detail = shown.detail {
-                WeekDetailPage(detail: detail, card: card, week: week, page: index, of: steps.count) {
+                WeekDetailPage(detail: detail, card: card, week: week, page: index, of: pages) {
                     self.detail = nil
                 }
             } else {
                 switch shown.step {
                 case .week:
-                    WeekPage(card: card, words: words, week: week, page: index, of: steps.count, close: close, on: on) {
+                    WeekPage(card: card, words: words, week: week, page: index, of: pages, close: close, on: on) {
                         detail = $0
                     }
                 case .training:
                     TrainingWeekPage(
-                        training: card.training, skipped: card.skipped, grade: grade, page: index, of: steps.count,
+                        training: card.training, skipped: card.skipped, grade: grade, page: index, of: pages,
                         back: back, close: close, on: on)
                 case .lastGuess:
-                    CallItLastWeekPage(week: week, days: days, page: index, of: steps.count, back: back, close: close, next: next)
+                    CallItLastWeekPage(week: week, days: days, page: index, of: pages, back: back, close: close, on: on)
                 case .guess:
                     CallItGuessPage(
-                        week: week, days: days, headline: card.headline, page: index, of: steps.count, back: back, close: close, next: next)
+                        subject: subjects[min(shown.asked, subjects.count - 1)], days: days, page: index, of: pages, back: back, close: close, next: next)
                 }
             }
         }
-        .onAppear { patterns.opened(week: week, journal) }
+        // Only the week's own page is the week looked at: guessing goes past it.
+        .onChange(of: step == .week, initial: true) { _, shown in if shown { patterns.opened(week: week, journal) } }
         .task(id: week) { await load() }
     }
 
@@ -119,7 +131,7 @@ struct WeekFlow: View {
         let mark = forcedSkipped ?? patterns.skipped(week: week)
         let days = await WeekReads.days(for: week, calls: patterns.calls, journal: journal)
         let figures = await WeekReads.card(week, days: days, journal: journal, skipped: mark)
-        self.days = days
+        self.days = WeekReads.withSessions(days, await journal.everySessionLog())
         read = figures
         if words == nil { words = await wordsSource(figures) }
     }
@@ -136,7 +148,8 @@ extension EnvironmentValues {
     @Entry var weekWords: @MainActor @Sendable (WeeklyCard) async -> WeekCoachWords? = { _ in nil }
 }
 
-/// 1: the week. The headline habit, its two numbers and its last seven weeks; the others a row each.
+/// 1: the week. The headline habit, its two numbers and its last seven weeks; the others a row each with their last five;
+/// the three busiest hours.
 private struct WeekPage: View {
     let card: WeeklyCard
     let words: WeekCoachWords?
@@ -163,38 +176,51 @@ private struct WeekPage: View {
                     if let urges = line.urges?.line { Text(urges).type(TypeScale.body, .muted).padding(.top, Space.m) }
                 }
                 if !others.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) { ForEach(others, id: \.habitID) { OtherHabitRow(line: $0) } }
-                        .padding(.top, Space.l)
+                    RowCard { ForEach(others, id: \.habitID) { OtherHabitRow(line: $0) } }.padding(.top, Space.xl)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    if let said = words?.paragraph {
-                        Text(said).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, Space.l).transition(.opacity)
+                if !card.busiest.isEmpty {
+                    let most = Double(card.busiest.map(\.entries).max() ?? 1)
+                    RowGroup("Busiest hours") {
+                        ForEach(card.busiest, id: \.hour) { h in
+                            WeekFigureRow(
+                                WeekWords.hour(h.hour), h.entries == 1 ? "1 entry" : "\(h.entries) entries", share: Double(h.entries) / most)
+                        }
                     }
+                }
+                if let said = words?.paragraph {
+                    Pane { Text(said).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true) }
+                        .padding(.top, Space.xl).transition(.opacity)
+                }
+                RowCard {
                     if hasTriggers { LinkRow("What was going on") { open(.triggers) } }
                     if !card.moods.isEmpty { LinkRow("Mood", value: WeekWords.moodLead(card.moods)) { open(.mood) } }
                 }
-                .padding(.top, Space.l)
-                .changes(on: words)
+                .padding(.top, Space.xl)
             }
+            .changes(on: words)
         }
     }
 }
 
-/// One of the week's other habits: its colour and name, what the week came to, and what it usually does.
+/// One of the week's other habits: its colour and name, what it usually does, its last five weeks and what this one came to.
 private struct OtherHabitRow: View {
     let line: WeeklyCard.HabitLine
     @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
 
     var body: some View {
         if let habit = journal.habit(line.habitID) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 HabitDot(slot: journal.slot(of: line.habitID))
                 AdaptiveRow(spacing: Space.s) {
-                    Text(habit.name).type(TypeScale.rowTitle)
-                    Spacer(minLength: 0)
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(habit.name).type(TypeScale.rowTitle)
                         if let usual = line.usual { Text("usually \(WeekWords.usual(usual))").type(TypeScale.body, .muted) }
+                    }
+                    Spacer(minLength: 0)
+                    HStack(alignment: .center, spacing: Space.s) {
+                        MiniBars(values: line.weeks, ink: look.habitFill(slot: journal.slot(of: line.habitID)), lit: [line.weeks.count - 1], height: 24)
+                            .frame(width: 48)
                         Text(journal.number(line.total)).type(TypeScale.monoL).frame(minWidth: 48, alignment: .trailing)
                     }
                 }
@@ -391,6 +417,9 @@ enum WeekWords {
         if t.weeksInARow > 0 { chips.append(t.weeksInARow == 1 ? "1 week in a row" : "\(t.weeksInARow) weeks in a row") }
         return chips
     }
+
+    /// "20:00 to 21:00".
+    static func hour(_ h: Int) -> String { String(format: "%02d:00 to %02d:00", h, (h + 1) % 24) }
 
     static func times(_ n: Int) -> String { n == 1 ? "Once" : "\(n) times" }
 }

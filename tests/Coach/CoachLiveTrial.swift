@@ -10,7 +10,7 @@ import XCTest
 /// actions, against a functions emulator of a `demo-` project that holds a trial key. Costs money, so it runs only when
 /// asked: TEST_RUNNER_COACH_TRIAL=<file of sentences, one a line> TEST_RUNNER_COACH_TRIAL_OUT=<file>. A sentence may start
 /// with `[new]` (training never set up), `[home]` (a household with a child), `[morning]` (trained last night),
-/// `[dinners]` (four things in the kitchen, chicken planned tonight and tomorrow), `[photo <path>]`, or `[then]` (said after the one before, in its conversation).
+/// `[drink]` (a made-up can saved from its label, had once three days ago at a wrong estimate), `[dinners]` (four things in the kitchen, chicken planned tonight and tomorrow), `[photo <path>]`, or `[then]` (said after the one before, in its conversation).
 /// Five conversations run at once, or TEST_RUNNER_COACH_AT_ONCE: one, for questions of the journal, whose counts the app keeps
 /// for a single conversation. TEST_RUNNER_COACH_PORTS=<auth,firestore,functions> names other emulators than the coach's own.
 @MainActor final class CoachLiveTrial: XCTestCase {
@@ -50,13 +50,14 @@ import XCTest
                 if mark == "then" { then = true }
                 if mark == "home" { seed = .mealWeek }
                 if mark == "morning" { dress = trainedLastNight }
+                if mark == "drink" { dress = savedDrink }
                 if mark == "dinners" { (seed, dress) = (.mealWeekAlone, chickenTwice) }
                 if mark.hasPrefix("photo ") { photos += try [CoachPhoto(Data(contentsOf: URL(fileURLWithPath: String(mark.dropFirst(6)))))].compactMap(\.self) }
             }
             let (conversation, journal) = then && last != nil ? last! : await open(setUp: !fresh, seed: seed, transport)
             try await dress?(conversation)
             last = (conversation, journal)
-            let before = conversation.messages.count
+            let before = conversation.messages.count, had = stored(journal)
             let started = Date(), calls = transport.calls
             conversation.attached = photos
             await conversation.send(words)
@@ -79,8 +80,10 @@ import XCTest
                 let new = conversation.messages.flatMap(\.blocks).filter { !at.contains($0.id) }
                 for b in new { report += "   TAP -> \(show(b))\n" }
             }
+            try? await Task.sleep(for: .milliseconds(200))
+            for (id, line) in stored(journal).sorted(by: { $0.key < $1.key }) where had[id] != line { report += "   STORED \(line)\n" }
         }
-        return report
+        return report + "   parts: \(transport.sizes)\n"
     }
 
     /// The turns with no words: a week written because the coach runs the plan, a set over its bound in a running
@@ -113,7 +116,7 @@ import XCTest
         host.attach(journal, workouts: PreviewWorkouts(), watch: PreviewWatchWorkouts(), notifier: PreviewNotifier())
         let strength = try XCTUnwrap(journal.scheduled(count: 14).first { $0.plan.kind == .strength })
         try host.start(strength.plan, ref: SessionRef.parse(strength.ref.map(JSONValue.string)), from: .phone)
-        for _ in 0..<40 where host.run?.coachReachable != true { try? await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<40 where host.run?.coach == .closed { try? await Task.sleep(for: .milliseconds(50)) }
         for _ in 0..<20 where host.run?.phase != .waiting { host.apply(.next) }
         let set = try XCTUnwrap(host.run.flatMap { $0.draft($0.step) })
         let ahead = { host.run?.steps.filter { $0.kind == .set }.map { "\($0.block.name)" } ?? [] }
@@ -123,9 +126,10 @@ import XCTest
             for _ in 0..<3 where host.run?.breach == nil && host.run?.phase == .waiting {
                 host.apply(.setDone(SetLog(step: set.step, reps: 40, kg: set.kg)))
             }
+            host.apply(.keepNumber)
             let held = host.run?.breach
-            for _ in 0..<70 where host.run?.breach?.askUntil != nil && host.run?.breach?.restUntil == nil { try? await Task.sleep(for: .milliseconds(500)) }
-            return "   held: \(held.map { "\($0.breach.kind), asking \($0.askUntil != nil)" } ?? "no")\n   coach: \(host.coachSays ?? "nothing")\n   recorded: \(host.run?.breaches.map { "\($0.verdict) by \($0.by)" } ?? [])\n   plan changed: \(ahead() != was)"
+            for _ in 0..<70 where host.run?.breach?.asking == true { try? await Task.sleep(for: .milliseconds(500)) }
+            return "   held: \(held.map { "\($0.breach.kind), \($0.stage)" } ?? "no")\n   coach: \(host.run?.breach?.why ?? "nothing")\n   recorded: \(host.run?.breaches.map { "\($0.verdict) by \($0.by)" } ?? [])\n   plan changed: \(ahead() != was)"
         }
         await host.end(save: false)
 
@@ -133,6 +137,38 @@ import XCTest
             await timed("ask the coach to read it") { "   \(await CoachLabel.read(photo, coach: coach, context: context))" }
         }
         try report.write(toFile: out, atomically: true, encoding: .utf8)
+    }
+
+    /// Every meal and entry as it is kept, by id.
+    private func stored(_ journal: JournalModel) -> [String: String] {
+        var out: [String: String] = [:]
+        for (id, meal) in journal.meals {
+            let items = meal.items.map { i in
+                let n = i.nutrients.values
+                let figures = [(Nutrient.kcal, "kcal"), (.proteinG, "g protein"), (.caffeineMg, "mg caffeine"), (.alcoholG, "g alcohol")]
+                    .compactMap { k, unit in n[k].map { "\($0) \(unit)" } }.joined(separator: ", ")
+                return "\(i.amount) \(i.unit.rawValue) \(i.name) [\(i.saved ? "saved food" : i.est ? "estimate" : "given")] \(figures)"
+            }
+            out["m" + id] = "meal \(meal.day) \(meal.time ?? "--:--") \(meal.text): " + items.joined(separator: "; ")
+        }
+        for e in journal.entries {
+            out["e" + e.id] = "entry \(journal.habit(e.viceID)?.name ?? "?") \(journal.amount(of: e)) at \(journal.timeWords(e.createdAt.date))"
+        }
+        return out
+    }
+
+    private func savedDrink(_ conversation: ConversationModel) async throws {
+        let journal = conversation.journal
+        await journal.run(HabitCreate.self, .init(name: "Energy drinks", unit: "item", unitLabel: "cans", unitSingular: "can"), confirmed: true)
+        for _ in 0..<40 where !journal.habits.contains(where: { $0.name == "Energy drinks" }) { try? await Task.sleep(for: .milliseconds(50)) }
+        let habit = try XCTUnwrap(journal.habits.first { $0.name == "Energy drinks" })
+        try await FoodSeed.drink(journal.runner, ctx: journal.context(via: .sheet), habitID: habit.id)
+        let wrong = MealItemInput(
+            name: "Zorba Quill Mango", amount: 330, unit: "ml", est: true, nutrients: ["kcal": 73, "proteinG": 0, "carbG": 17, "fatG": 0, "caffeineMg": 122],
+            counts: [.init(habitId: habit.id, quantity: 1)])
+        await journal.run(MealLog.self, .init(day: journal.today.adding(days: -3).text, time: "10:00", text: "Zorba Quill Mango", items: [wrong]), confirmed: true)
+        for _ in 0..<40 where journal.coachState.foods.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+        journal.dismissOffer()
     }
 
     private func trainedLastNight(_ conversation: ConversationModel) async {
@@ -254,8 +290,15 @@ private final class EmulatorCoach: CoachTransport, @unchecked Sendable {
         return text
     }
 
+    /// Characters of each part of the first request, the largest first: what a message costs is mostly these.
+    private(set) var sizes = ""
+
     func turn(_ callable: CoachCallable, _ request: TurnRequest) -> AsyncThrowingStream<TurnEvent, Error> {
         calls += 1
+        if sizes.isEmpty {
+            let each = request.parts.mapValues { (try? JSONEncoder().encode($0).count) ?? 0 }.sorted { $0.value > $1.value }
+            sizes = each.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        }
         return AsyncThrowingStream { [token] sink in
             Task {
                 do {

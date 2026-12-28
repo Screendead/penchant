@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 import Store
 import SwiftUI
@@ -43,7 +44,8 @@ enum HealthWritePermission: Equatable, Sendable { case notAsked, refused, allowe
 /// failure here never reaches the journal: each call answers false and is tried again at the next change.
 protocol HealthWriting: Sendable {
     var available: Bool { get }
-    func permission(_ kind: HealthWriteKind) -> HealthWritePermission
+    /// HealthKit answers in its own time and holds the caller until it does, so never asked on the main thread.
+    @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission
     /// Shows the system's sheet for that one type, if it was never answered. True when Penchant may write it.
     func request(_ kind: HealthWriteKind) async -> Bool
     /// Saves the entry's sample, replacing the one with its identifier.
@@ -61,11 +63,18 @@ final class PreviewHealthWriter: HealthWriting, @unchecked Sendable {
 
     init(_ answer: HealthWritePermission = .allowed) { self.answer = answer }
 
-    func permission(_ kind: HealthWriteKind) -> HealthWritePermission { answer }
+    @concurrent func permission(_ kind: HealthWriteKind) async -> HealthWritePermission { answer }
     func request(_ kind: HealthWriteKind) async -> Bool { answer == .allowed }
     func write(_ sample: HealthSample, entry id: String, version: Int64) async -> Bool { true }
     func delete(entry id: String) async -> Bool { true }
     func delete(habit id: String) async -> Bool { true }
+}
+
+/// A day's body from Health: its mass, and its fat as a share from 0.02 to 0.6.
+struct BodyDay: Equatable, Sendable {
+    var day: DayKey
+    var kg: Double?
+    var fat: Double?
 }
 
 /// Apple Health's readings behind one seam, `HealthSource`. Nothing read leaves the device but workouts, which join
@@ -74,11 +83,18 @@ protocol HealthReading: Sendable {
     func access(_ topic: HealthTopic, in files: HealthFiles) async -> HealthAccess
     /// Shows the system's sheet for `topic`'s types. True once it was answered.
     func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool
+    /// The same for several topics, on one sheet.
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool
     /// The newest body mass Health holds, for the Weight page; nil unless body was connected.
     func latestBodyMass(in files: HealthFiles) async -> BodyMassReading?
+    /// Each day's mean body mass and body fat since `since`, oldest first, for the Weight page; none unless body was
+    /// connected.
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay]
     /// Workouts begun since `since`, oldest first; none unless workouts was connected.
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout]
     /// Brings the sealed `health-daily` device file up to date for every connected topic.
+    /// The heart rate between two moments, a mean every so many seconds; a stretch without a reading is left out.
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint]
     func refresh(_ files: HealthFiles) async
     /// Registers background delivery for the connected topics, calling `refresh` when Health has new samples.
     /// Called once each time a journal opens.
@@ -86,8 +102,14 @@ protocol HealthReading: Sendable {
 }
 
 extension HealthReading {
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool {
+        for topic in topics where await !connect(topic, in: files) { return false }
+        return true
+    }
     func observe(_ files: HealthFiles) async {}
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay] { [] }
     func workouts(since: Date, in files: HealthFiles) async -> [HealthWorkout] { [] }
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] { [] }
 }
 
 /// Answers as if every topic in `connected` had been asked.

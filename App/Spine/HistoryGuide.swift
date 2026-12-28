@@ -17,7 +17,7 @@ enum HistoryGuide {
                     "history", "trends", "my trends", "charts", "a chart", "graphs", "my average", "how much have i had",
                     "ranges", "all time", "the whole year", "90 days", "by week", "units", "spend", "what i spent", "all alcohol",
                 ],
-                body: "History opens on Trends: one habit over the last 30 days, its daily average and what's usual. Under the chart: 30 days, 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, and groups such as all alcohol. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
+                body: "History opens on Trends: one habit over the last 30 days, its total, its average and its peak, or how often it went over your line, and what it cost or came to in units over the last 7 days and the range. Under the chart: a shorter or longer average, 7, 30 or 90 days, a year or all of it, daily or weekly bars, and count, units or spend. Above it: each habit, groups such as all alcohol, and archived habits last. Tap a bar to open that day. Under them, what to compare it with. The tiles below lead to When it happens, What set it off, Patterns, Mood, Look back and the Journal; Report is at the top.",
                 target: .place(.history))
         ]
     }
@@ -34,13 +34,13 @@ enum HistoryGuide {
             GuideEntry(
                 title: "When it happens",
                 asks: ["when it happens", "what time of day", "which days", "by weekday", "by hour", "the hour ring"],
-                body: "History, then When it happens: the hours of the day and the days of the week a habit is logged on.",
+                body: "History, then When it happens: the hours of the day a habit is logged on, and an average week by day and hour.",
                 target: .route(route))
         case .trendsTriggers:
             GuideEntry(
                 title: "What set it off",
                 asks: ["what set it off", "triggers", "my triggers", "my tags", "why do i"],
-                body: "History, then What set it off: your tagged entries by area, counted in entries.",
+                body: "History, then What set it off: your tagged entries by area, over the whole range and day by day or week by week along it.",
                 target: .route(route))
         case .journal:
             GuideEntry(

@@ -41,6 +41,21 @@ final class LabelTextTests: XCTestCase {
         XCTAssertNil(LabelText.fields(["Caffeine 32 mg/100 ml"]).caffeineMg)
     }
 
+    func testCaffeineInTheTableIsInItsColumns() {
+        let table = ["Comet Cola", "330 ml", "Nutrition per 100 ml", "Energy 180 kJ / 42 kcal", "Salt 0.02 g"]
+        let can = LabelText.fields(table + ["Caffeine 10 mg"])
+        XCTAssertEqual(can.per100["caffeineMg"], 10)
+        XCTAssertEqual(can.caffeineMg, 33)
+        XCTAssertEqual(can.food(name: "Comet Cola").figures.nutrients["caffeineMg"], 10)
+        XCTAssertEqual(LabelText.fields(table + ["Caffeine", "10 mg"]).caffeineMg, 33)
+        XCTAssertEqual(LabelText.fields(table + ["Caffeine 35 mg per can"]).caffeineMg, 35)
+        XCTAssertEqual(LabelText.fields(table + ["Caffeine (10 mg/100 ml)"]).caffeineMg, 33)
+        let two = LabelText.fields(["Nutrition per 100 ml per 250 ml serving", "Energy 22 kcal 55 kcal", "Caffeine 9.6 mg 24 mg", "500 ml"])
+        XCTAssertEqual(two.per100["caffeineMg"], 9.6)
+        XCTAssertEqual(two.perServing["caffeineMg"], 24)
+        XCTAssertEqual(two.caffeineMg, 48)
+    }
+
     func testAnMgFigureNeedsItsWord() {
         XCTAssertNil(LabelText.fields(["Sodium 40 mg"]).caffeineMg)
         XCTAssertEqual(LabelText.fields(["Nicotine", "20 mg"]).nicotineMg, 20)

@@ -18,6 +18,8 @@ import Store
         let journal = context.journal
         guard let reply else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         var out: [CoachBlock] = []
+        // The bar of something they did themselves stays up; the changes made here have their Undo in the reply.
+        let theirs = journal.offer?.id
         let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !prose.isEmpty { out.append(CoachBlock(.text(prose))) }
         for wire in reply.blocks {
@@ -27,15 +29,17 @@ import Store
 
         let aliases = CoachAliases(journal)
         var settings: [ProposedAction] = []
-        var meals: [ReviewItem] = []
         var plan: [MealPlanEditMeal.Input] = []
         // A week's grade is the message, then its praise; what was settled to give it comes under them.
         let first = [CoachGradeWeek.id.rawValue, CoachCommend.id.rawValue]
         let ordered = first.flatMap { id in reply.actions.filter { $0.tool == id } } + reply.actions.filter { !first.contains($0.tool) }
-        let actions = ordered.map { ($0.tool, aliases.realIDs($0)) }
+        let settled = settled(ordered, heard: heard, journal: journal)
+        // The words were written on the coach's own figures: where a saved food's stood instead, the meal's row says them.
+        if settled.moved { out = withoutFigures(out) }
+        let actions = settled.actions.map { ($0.tool, aliases.realIDs($0)) }
         let weeks = PlanWatch(actions.compactMap(\.1), journal)
         let shown = refs(journal)
-        let saving = reply.actions.filter { $0.tool == FoodSave.id.rawValue }.compactMap { FoodCoach.decode(FoodSave.Input.self, $0.input) }
+        var taken: Set<String> = []
         for (tool, real) in actions {
             guard let action = real.map({ standing($0, shown: shown, journal) }) else {
                 out.append(refused(unknownName(tool)))
@@ -44,23 +48,30 @@ import Store
             switch action.tool {
             case "setting.set", "reminders.allOff": settings.append(action)
             case MealLog.id.rawValue:
-                if var input = FoodCoach.decode(MealLog.Input.self, action.input) {
-                    input.items = journal.filled(input.items, saving: saving)
-                    meals.append(FoodCoach.review(.meal(input), line: FoodCoach.mealLine(input, journal: journal)))
+                if let input = FoodCoach.decode(MealLog.Input.self, action.input) {
+                    out += await PhoneTier.saved(
+                        FoodCoach.review(.meal(input), line: FoodCoach.mealLine(input, journal: journal)), via: .coach, heard: heard, taken: &taken,
+                        journal: journal)
                 } else {
                     out.append(refused(notMade))
                 }
+            case EntryLog.id.rawValue:
+                if let input = FoodCoach.decode(EntryLog.Input.self, action.input),
+                    let once = await PhoneTier.joined(input, via: .coach, heard: heard, taken: &taken, journal: journal)
+                {
+                    out += once
+                } else {
+                    out.append(await apply(action, journal: journal))
+                }
             case MealPlanEditMeal.id.rawValue:
                 if let input = FoodCoach.decode(MealPlanEditMeal.Input.self, action.input) { plan.append(input) } else { out.append(refused(notMade)) }
-            case MealFix.id.rawValue:
-                var filled = action
-                if var fix = FoodCoach.decode(MealFix.Input.self, action.input), let items = fix.items {
-                    fix.items = journal.filled(items, saving: saving)
-                    filled.input = FoodCoach.wire(fix) ?? action.input
-                }
-                out.append(await apply(filled, journal: journal))
             // Written on the photo's own page: no row in the conversation.
             case PhotoNote.id.rawValue: _ = await apply(action, journal: journal)
+            // Given along with something else to a week that has its grade: the grade that stands is no news.
+            case CoachGradeWeek.id.rawValue where actions.count > 1:
+                let block = await apply(action, journal: journal)
+                if case .receipt(_, _, true) = block.kind { break }
+                out.append(block)
             // A breach decision belongs to the session under way, never to the conversation.
             case "session.decide": out.append(refused(notMade))
             default: out.append(await apply(action, journal: journal))
@@ -71,7 +82,6 @@ import Store
             out.append(card)
         }
         if !settings.isEmpty { out += GeneralCoach.actions(settings, settings: context.settings) }
-        if !meals.isEmpty { out.append(CoachBlock(.review(heard: heard, items: meals))) }
         // The server holds a turn to one day; the phone takes the first day it names.
         if let day = plan.first.flatMap({ DayKey(parsing: $0.day) }) {
             let inputs = plan.filter { $0.day == day.text }
@@ -81,10 +91,7 @@ import Store
                         label: MealPlanning.label(day, slots: inputs.map(\.slot), journal: journal),
                         target: .flow(.planDay(id: MealPlanning.hold(.day(day, inputs)))), button: true)))
         }
-        // Written before the phone had checked anything: where a change was refused, its words may say it was made.
-        if out.contains(where: { if case .receipt(_, _, refused: true) = $0.kind { true } else { false } }) {
-            out.removeAll { if case .text = $0.kind { true } else { false } }
-        }
+        if journal.offer?.id != theirs { journal.dismissOffer() }
         guard !out.isEmpty else { return [CoachBlock(.gate(.failed(.other, messageID: messageID)))] }
         return Array(out.prefix(maxBlocks))
     }
@@ -96,6 +103,44 @@ import Store
         if days.isEmpty { return MealPlanning.days }
         if days.count == 1, let going = MealPlanning.days, going.contains(days[0]) { return going }
         return days
+    }
+
+    /// The reply's meals with every saved food at its own figures and size, whatever the coach gave them; `moved` when that
+    /// changed any.
+    static func settled(_ actions: [ProposedAction], heard: String, journal: JournalModel) -> (actions: [ProposedAction], moved: Bool) {
+        let foods = journal.savedFoods(with: actions.filter { $0.tool == FoodSave.id.rawValue }.compactMap { FoodCoach.decode(FoodSave.Input.self, $0.input) })
+        var out = actions, moved = false
+        let logs = actions.indices.filter { actions[$0].tool == MealLog.id.rawValue }
+        let read = logs.map { FoodCoach.decode(MealLog.Input.self, actions[$0].input) }
+        for (n, items) in foods.settle(read.map { $0?.items ?? [] }, heard: heard).enumerated() {
+            guard var input = read[n] else { continue }
+            // "For lunch", said at noon: what they had is never later than now.
+            let now = journal.timeWords(journal.clock())
+            if input.day == journal.today.text, let time = input.time, time > now { input.time = now }
+            moved = moved || foods.moved(input.items, items)
+            input.items = items
+            // One thing goes by its own name, not by how it was asked for ("same again").
+            if items.count == 1 { input.text = items[0].name }
+            out[logs[n]].input = FoodCoach.wire(input) ?? actions[logs[n]].input
+        }
+        for i in actions.indices where actions[i].tool == MealFix.id.rawValue {
+            guard var fix = FoodCoach.decode(MealFix.Input.self, actions[i].input), let items = fix.items else { continue }
+            let was = journal.meals.first { $0.id == fix.mealId }?.meal.items ?? []
+            fix.items = foods.settle([items], heard: heard, was: was)[0]
+            moved = moved || foods.moved(items, fix.items!)
+            out[i].input = FoodCoach.wire(fix) ?? actions[i].input
+        }
+        return (out, moved)
+    }
+
+    /// The words without a sentence that gives a figure.
+    private static func withoutFigures(_ blocks: [CoachBlock]) -> [CoachBlock] {
+        blocks.compactMap { block in
+            guard case .text(let words) = block.kind else { return block }
+            let sentences = words.replacingOccurrences(of: #"(?<=[.?!])\s+"#, with: "\u{1}", options: .regularExpression).split(separator: "\u{1}")
+            let left = sentences.filter { !$0.contains(where: \.isNumber) }.joined(separator: " ")
+            return left.isEmpty ? nil : CoachBlock(.text(left), id: block.id)
+        }
     }
 
     static func refused(_ words: String) -> CoachBlock { CoachBlock(.receipt(words: words, undo: nil, refused: true)) }

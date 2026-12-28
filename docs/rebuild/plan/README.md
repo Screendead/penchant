@@ -128,8 +128,8 @@ settle them. Every section follows these; where a section's text still differs, 
 3. **A withdrawn check-in prompt** writes nothing to the server. The phone's sealed prompt file keeps each prompt's
    drawn moment, odds and state for the engine.
 4. **When a day turns:** stored day keys stay local midnight, as the data contract requires. A late-night window to
-   05:00 is one engine rule, owned by the engine's DayModel, used for "last night", attribution in analyses and food's
-   "When you eat". The Flutter app's 04:00 for "When you eat" becomes a named parity difference.
+   05:00 is one engine rule, owned by the engine's DayModel, used for "last night" and attribution in analyses. Totals
+   count calendar days, and food's "When you eat" keeps the older app's 04:00.
 5. **Where the conversation is stored:** a new sealed collection, `coachThread/{autoId}`, which the frozen app never
    reads (revised in the review pass: the frozen app puts every `coachMessages` turn that has text into each
    `coachTalk` request, `lib/train/coach/talk.dart` and `turn.dart`, so Swift turns stored there would leave from the

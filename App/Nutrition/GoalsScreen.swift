@@ -28,17 +28,22 @@ struct NutritionGoalsScreen: View {
                     let value = value(n, food: food, today: today)
                     if goal != nil || (Self.bare.contains(n) && value != nil) {
                         Button { navigator.open(.foodTrends(n.rawValue)) } label: {
-                            GoalRow(nutrient: n, value: value, estimated: food.estimated.contains(n), unknown: !food.meals.isEmpty, goal: goal) {
+                            GoalRow(
+                                nutrient: n, value: value, estimated: food.estimated.contains(n), unknown: !food.meals.isEmpty,
+                                // The day's caffeine and alcohol are its habits' too, which its meals' share says nothing of.
+                                known: n == .caffeineMg || n == .alcoholG ? nil : food.knownWords(n), goal: goal
+                            ) {
                                 if n == .proteinG, let meals = answers.mealsADay, meals > 1 {
                                     MealSplit(day: ProteinDay(food: food, aim: guide.aim), meals: meals).padding(.top, Space.xs)
                                 }
                             }
                         }
-                        .buttonStyle(SkinPress(.linkRow))
+                        .buttonStyle(SkinPress(.card))
                     }
                 }
             }
             .padding(.top, Space.m)
+            RowCard { LinkRow(MealGuideScreen.title(guide.aim)) { navigator.open(.mealGuide) } }.padding(.top, Space.m)
             if guide.aim.rough {
                 QuietButton("Add your weight", ink: .text) { navigator.start(.weight) }.padding(.top, Space.s)
             }
@@ -85,6 +90,8 @@ struct GoalRow<Under: View>: View {
     let estimated: Bool
     /// Meals were logged and none gave this figure.
     let unknown: Bool
+    /// "82% known", where some of the day's food gave no figure.
+    let known: String?
     let goal: NutrientGoal?
     @ViewBuilder let under: Under
     @Environment(JournalModel.self) private var journal
@@ -100,6 +107,7 @@ struct GoalRow<Under: View>: View {
                 }
             }
             if let goal { GoalBar(value: value ?? 0, goal: goal) }
+            if let known { Text(known).type(TypeScale.bodyS, .muted) }
             under
         }
         .padding(.horizontal, Space.m)
@@ -108,7 +116,8 @@ struct GoalRow<Under: View>: View {
         .card(.tile)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(NutrientNames.name(nutrient)), \(figure) \(GoalWords.after(nutrient, goal, journal: journal))")
+            ["\(NutrientNames.name(nutrient)), \(figure) \(GoalWords.after(nutrient, goal, journal: journal))", known]
+                .compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -134,13 +143,22 @@ struct GoalBar: View {
         let top = max((goal.high ?? goal.low ?? 1) * 1.2, value * 1.04, .ulpOfOne)
         let low = goal.low ?? 0, high = goal.high ?? top
         let over = goal.standing(value) == .over
+        let ink = over ? look.palette.danger.color : look.palette.text.color
+        if let own = look.skin.meter(SkinMeter(share: value / top, window: (low / top)...(high / top), ink: ink), look: look) {
+            own.accessibilityHidden(true)
+        } else {
+            plain(top: top, low: low, high: high, ink: ink)
+        }
+    }
+
+    private func plain(top: Double, low: Double, high: Double, ink: Color) -> some View {
         GeometryReader { bar in
             let x: (Double) -> CGFloat = { bar.size.width * CGFloat(min(max($0 / top, 0), 1)) }
             let span = max(x(high) - x(low), Space.xs)
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: look.corner(track / 2)).fill(look.palette.line.color).frame(height: track)
                 RoundedRectangle(cornerRadius: look.corner(track / 2))
-                    .fill(over ? look.palette.danger.color : look.palette.text.color)
+                    .fill(ink)
                     .frame(width: value > 0 ? max(x(value), track) : 0, height: track)
                 RoundedRectangle(cornerRadius: look.corner(small ? Space.xxs : Space.xs))
                     .strokeBorder(look.palette.outline.color, lineWidth: 1.5)

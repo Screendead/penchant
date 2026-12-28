@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor final class WorkingTests: XCTestCase {
     func testEveryKnownReasonHasItsOwnWords() {
-        let silent: Set<Reason> = [.ok, .clarify, .stopped, .other]
+        let silent: Set<Reason> = [.ok, .stopped, .other]
         for reason in Reason.allCases where !silent.contains(reason) {
             XCTAssertFalse(WorkingWords.failure(reason).isEmpty, "\(reason)")
             XCTAssertNotEqual(WorkingWords.failure(reason), WorkingWords.failure(.other), "\(reason)")

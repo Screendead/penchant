@@ -104,13 +104,13 @@ public struct WordsParser: Sendable {
     public var massUnit: MassUnits
 
     public init(
-        habits: [WordsHabit], model: DayModel, reachDays: Int = EntryLimits.dart.catchUpReach,
+        habits: [WordsHabit], model: DayModel, reachDays: Int = 14,
         moodWords: [String: MoodWord] = [:], massUnit: MassUnits = .kilograms,
         farAboveUsual: @escaping @Sendable (String, Double) -> Bool = { _, _ in false }
     ) {
         self.moodWords = Dictionary(moodWords.map { (Self.tokens($0.key).map(\.word).joined(separator: " "), $0.value) }) { a, _ in a }
         self.massUnit = massUnit
-        self.habits = habits.filter { !$0.archived && !$0.locked && !DartString.trim($0.name).isEmpty }
+        self.habits = habits.filter { !$0.archived && !$0.locked && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         self.model = model
         self.reachDays = reachDays
         self.farAboveUsual = farAboveUsual
@@ -124,11 +124,22 @@ public struct WordsParser: Sendable {
     public func read(_ text: String, now: Date) -> WordsResult {
         let tokens = Self.tokens(text)
         guard !tokens.isEmpty else { return WordsResult(outcome: .notRoutine(hint: nil)) }
-        if text.contains("?") || Self.questionWords.contains(tokens[0].word) {
-            return WordsResult(outcome: .notRoutine(hint: nil))
-        }
+        if Self.asks(text) { return WordsResult(outcome: .notRoutine(hint: nil)) }
         return Reading(parser: self, tokens: tokens, now: now).run()
     }
+
+    /// The sentence asks for something, so nothing in it is there to log: by its mark, by how it opens, or by a question
+    /// inside it ("so how many", "tell me which day").
+    public static func asks(_ text: String) -> Bool {
+        let words = tokens(text).map(\.word)
+        guard let first = words.first(where: { !["so", "and", "ok", "okay", "hey", "hi", "please", "coach", "also", "then"].contains($0) }) else { return false }
+        return text.contains("?") || questionWords.contains(first) || askingWords.contains(first)
+            || " \(words.joined(separator: " ")) ".range(of: askedInside, options: .regularExpression) != nil
+    }
+
+    static let askingWords: Set<String> = ["list", "show", "tell", "compare", "count", "chart", "graph", "plot", "find", "explain", "summarise", "summarize"]
+    static let askedInside =
+        #" how (many|much|often|long) | (which|what|what's|when|where) (did|do|does|is|was|were|have|has|are) | which (day|week|month|year|time|habit)s? "#
 
     /// Rule 4: each line's amount and time are words of the sentence, and they read back to the same values. Run on
     /// every reading, whoever made it.
@@ -244,6 +255,20 @@ public struct WordsParser: Sendable {
         return Double(w)
     }
 
+    static let months: Set<String> = [
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+        "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+    ]
+
+    /// The number at `i` is a year, a day of a month or a time, never how much. 2000 steps or ml is still an amount.
+    static func dates(_ w: [String], _ i: Int, _ n: Double) -> Bool {
+        let before = i > 0 ? w[i - 1] : "", after = i + 1 < w.count ? w[i + 1] : ""
+        if months.contains(before) || months.contains(after) { return true }
+        if ["am", "pm", "o'clock", "oclock"].contains(after) || ["at", "until", "till", "since"].contains(before) { return true }
+        guard (1900..<2100).contains(n), n == n.rounded() else { return false }
+        return n.truncatingRemainder(dividingBy: 50) != 0 || ["in", "of", "during", "from", "for", "by"].contains(before)
+    }
+
     static func amount(_ w: [String], _ i: Int) -> (value: Double, length: Int)? {
         guard i < w.count else { return nil }
         let next = i + 1 < w.count ? w[i + 1] : nil
@@ -258,6 +283,7 @@ public struct WordsParser: Sendable {
         var word = w[i]
         if word.count > 1, word.hasPrefix("x") { word.removeFirst() } else if word.count > 1, word.hasSuffix("x") { word.removeLast() }
         if let n = number(word) {
+            if dates(w, i, n) { return nil }
             // "3 times", "3 x"
             let times = next == "times" || next == "time" || (next == "x" && word == w[i])
             return (n, times ? 2 : 1)
@@ -368,7 +394,7 @@ public struct WordsParser: Sendable {
     /// two readings on an earlier day.
     func resolve(_ time: Time?, day: DayKey, today: DayKey, now: Date) -> Resolved? {
         let cal = model.timeZoneCalendar
-        func on(_ h: Int, _ m: Int) -> Date? { EntryChecks.local(day, h, m, calendar: cal) }
+        func on(_ h: Int, _ m: Int) -> Date? { LocalTime.at(day, h, m, calendar: cal) }
         let minute = cal.date(from: cal.dateComponents([.year, .month, .day, .hour, .minute], from: now))!
         func checked(_ d: Date?) -> Resolved? { d.map { $0 > minute ? .future : .at($0) } }
         guard let time else { return day == today ? .at(now) : checked(on(12, 0)) }

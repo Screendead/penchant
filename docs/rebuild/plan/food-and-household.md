@@ -133,8 +133,8 @@ second sum). The 320 pt overflow vanishes with native Dynamic Type; screens are 
 so Kemi saw two answers for one night (Food 5, 7). The rebuild uses **one** day rule for all food (spine 3a, decision
 4): stored day keys stay local midnight, as the data contract requires, and the late-night window to 05:00 is the one
 engine rule, owned by the engine's `DayModel` (`insights-and-models.md`), so a 00:30 snack belongs to the evening it
-ends in "When you eat". The Day view and the Day's totals stay on the stored local-midnight day; "When you eat" and
-"last night" read the 05:00 window. The Flutter app's 04:00 for "When you eat" becomes a named parity difference.
+ends in "When you eat". The Day view and the Day's totals stay on the stored local-midnight day; "last night" reads the
+05:00 window, and "When you eat" keeps the older app's 04:00.
 
 **Trends** (Food 6, Merge). Nutrient series join the app-wide Trends beside habit series, with one meaning of
 "average": over days that have a meal giving the figure. An unlogged day is a gap, never a zero. Owner

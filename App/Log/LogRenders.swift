@@ -1,4 +1,5 @@
 import Actions
+import Kit
 import SwiftUI
 
 enum LogRenders {
@@ -40,14 +41,31 @@ enum LogRenders {
             RenderCase("log-habit-yesterday", prepare: { journal in journal.day = journal.today.adding(days: -1) }) {
                 journal in LogHabitFlow(habitID: id("Wine", journal), day: journal.day)
             },
-            RenderCase("log-what-was-going-on", prepare: alcoholWine) { journal in
-                WhatWasGoingOn(entryID: lastWine(journal), done: {})
-            },
-            RenderCase("log-what-was-going-on-typed", prepare: alcoholWine) { journal in
-                WhatWasGoingOn(entryID: lastWine(journal), typing: true, done: {})
-            },
             RenderCase("entry-edit") { journal in EntryEditFlow(entryID: journal.entries.last?.id ?? "") },
+        ] + goingOn
+    }
+
+    /// "What was going on?", a page at a time: as it opens, read into tags with one on its way, the question, the urge.
+    @MainActor private static var goingOn: [RenderCase] {
+        let tags = [
+            CheckedTag(path: "work/long-day", quote: "Long day at work"), CheckedTag(path: "body/hungry", quote: "skipped lunch"),
         ]
+        let question = CheckedQuestion(question: "Switch off from what?", quote: "switch off")
+        let steps: [(String, NotePages.Step, @MainActor () -> NoteReader)] = [
+            ("", .note, { NoteReader() }),
+            ("-by-hand", .tags, { NoteReader() }),
+            ("-read", .tags, { NoteReader(note: NoteTagsRenders.note, tags: tags, question: question, lit: tags[1]) }),
+            ("-area", .area("social"), { NoteReader() }),
+            ("-question", .question, { NoteReader(note: NoteTagsRenders.note, tags: tags, question: question) }),
+            ("-urge", .urge, { NoteReader() }),
+        ]
+        return [Theme.paper, .neon, .terminal].flatMap { theme in
+            steps.map { name, step, reader in
+                RenderCase("going-on\(name)" + (theme.id == "paper" ? "" : "-\(theme.id)"), theme: theme, prepare: alcoholWine) { journal in
+                    WhatWasGoingOn(entryID: lastWine(journal), start: step, reader: reader(), done: {})
+                }
+            }
+        }
     }
 
     @MainActor private static func id(_ name: String, _ journal: JournalModel) -> String {
@@ -63,6 +81,8 @@ enum LogRenders {
         var input = HabitEdit.Input(habitId: id("Wine", journal))
         input.category = "alcohol"
         await journal.run(HabitEdit.self, input, confirmed: true)
+        // The words the readings are of, or the page would read them again.
+        await journal.run(EntrySetContext.self, .init(entryId: lastWine(journal), note: NoteTagsRenders.note))
         journal.dismissOffer()
         try? await Task.sleep(for: .milliseconds(200))
     }

@@ -83,7 +83,7 @@ struct BackupMaker: View {
         switch step {
         case .making:
             FlowPage("Making your backup", centered: true, leave: close) {
-                ProgressView().controlSize(.large).frame(maxWidth: .infinity)
+                WaitMark().frame(maxWidth: .infinity)
             }
         case .problem(let problem):
             FlowPage(
@@ -110,7 +110,9 @@ struct BackupMaker: View {
                 defaultFilename: draft.fileName
             ) { result in
                 switch result {
-                case .success: self.step = .saved
+                case .success:
+                    journal.backupSaved()
+                    self.step = .saved
                 case .failure: saveFailed = true
                 }
             }

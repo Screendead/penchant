@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// The habit Trends draws: every active habit, most logged first, then each group two or more of them share.
+/// The habit Trends draws: every active habit, most logged first, each group two or more of them share, then the archived
+/// ones.
 /// One row that scrolls sideways; the one on show is scrolled into view.
 struct HabitSwitch: View {
     let selection: TrendsSelection
@@ -19,17 +20,14 @@ struct HabitSwitch: View {
     private func row(_ choices: [ChartSpec.Series]) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.l) {
+                HStack(spacing: Space.xs) {
                     ForEach(choices, id: \.self) { subject in
-                        let here = subject.kind == selection.subject.kind && subject.id == selection.subject.id
-                        Button {
+                        ChoiceChip(
+                            TrendsChoices.name(subject, journal), on: subject.kind == selection.subject.kind && subject.id == selection.subject.id,
+                            slot: subject.kind == .habit ? subject.id.map(journal.slot(of:)) : nil
+                        ) {
                             withAnimation(look.change()) { navigator.trends = TrendsChoices.pick(subject, in: selection) }
-                        } label: {
-                            Text(TrendsChoices.name(subject, journal)).type(TypeScale.displayM, here ? .text : .muted)
-                                .frame(minHeight: Sizes.hitTarget)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(here ? .isSelected : [])
                         .id(TrendsChoices.key(subject))
                     }
                 }
@@ -54,7 +52,7 @@ struct TrendsControls: View {
         let bars = selection.view == .line
         VStack(alignment: .leading, spacing: Space.s) {
             Segments(
-                "Range", TrendsSelection.Range.allCases.map { .init($0, TrendsWords.short($0)) }, selected: selection.range
+                "Range", TrendsSelection.Range.allCases.map { .init($0, TrendsWords.short($0), spoken: TrendsWords.range($0)) }, selected: selection.range
             ) { range in choose { $0.range = range } }
             if bars, measures.count > 1 {
                 // Side by side while both fit at their own widths, the measure taking the rest of the row; else
@@ -93,6 +91,8 @@ struct TrendsControls: View {
     private func choose(_ change: (inout TrendsSelection) -> Void) {
         var next = selection
         change(&next)
+        // A picked average is in days or in weeks, whichever the bars were.
+        if TrendsChoices.bucket(next) != TrendsChoices.bucket(selection) { next.window = nil }
         withAnimation(look.change()) { navigator.trends = next }
     }
 }
@@ -106,15 +106,16 @@ struct CompareChips: View {
     @Environment(\.health) private var health
     @Environment(\.look) private var look
     @State private var access: [TrendsHealth: HealthAccess] = [:]
+    @State private var held: Set<TrendsHealth> = []
 
     var body: some View {
         if selection.subject.measure == .count, selection.view == .line {
             let full = selection.compared.count >= TrendsSelection.maxCompared
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.xs) {
-                    ForEach(journal.activeHabits.filter { $0.id != selection.subject.id }, id: \.id) { habit in
+                    ForEach((journal.activeHabits + journal.habits.filter(\.archived)).filter { $0.id != selection.subject.id }, id: \.id) { habit in
                         let on = selection.compared.contains(habit.id)
-                        chip(habit.name, on: on, slot: journal.slot(of: habit.id)) {
+                        chip(TrendsChoices.name(habit), on: on, slot: journal.slot(of: habit.id)) {
                             if on { $0.compared.removeAll { $0 == habit.id } } else { $0.compared.append(habit.id) }
                         }
                         .disabled(full && !on).opacity(full && !on ? 0.4 : 1)
@@ -128,12 +129,12 @@ struct CompareChips: View {
                         if $0.weight { $0.mood = false }
                     }
                     ForEach(TrendsHealth.allCases, id: \.self) { measure in
-                        if let state = access[measure], state != .unavailable {
-                            let on = selection.health == measure.rawValue
+                        let on = selection.health == measure.rawValue
+                        if let state = access[measure], state != .unavailable, on || held.contains(measure) || TrendsHealth.first.contains(measure) {
                             if state == .connected {
                                 chip(measure.name, on: on) { $0.health = on ? nil : measure.rawValue }
                             } else {
-                                ToggleChip(measure.name, on: false) { Task { await connect(measure) } }
+                                ChoiceChip(measure.name, on: false) { Task { await connect(measure) } }
                             }
                         }
                     }
@@ -145,12 +146,13 @@ struct CompareChips: View {
             .accessibilityLabel("Compare with")
             .task {
                 for measure in TrendsHealth.allCases { access[measure] = await health.access(measure.topic, in: journal.healthFiles) }
+                held = TrendsHealth.held(journal.healthFiles)
             }
         }
     }
 
     private func chip(_ name: String, on: Bool, slot: Int? = nil, _ change: @escaping (inout TrendsSelection) -> Void) -> some View {
-        ToggleChip(name, on: on, slot: slot) {
+        ChoiceChip(name, on: on, slot: slot) {
             var next = selection
             change(&next)
             withAnimation(look.change()) { navigator.trends = next }
@@ -162,53 +164,23 @@ struct CompareChips: View {
         guard await health.connect(measure.topic, in: files) else { return }
         access[measure] = .connected
         await health.refresh(files)
+        held = TrendsHealth.held(files)
         var next = selection
         next.health = measure.rawValue
         withAnimation(look.change()) { navigator.trends = next }
     }
 }
 
-/// A small choice that is on or off, with a habit's bead when it is one.
-struct ToggleChip: View {
-    let title: String
-    let on: Bool
-    let slot: Int?
-    let action: () -> Void
-    @Environment(\.look) private var look
-
-    init(_ title: String, on: Bool, slot: Int? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.on = on
-        self.slot = slot
-        self.action = action
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
-        Button(action: action) {
-            HStack(spacing: Space.xs) {
-                if let slot { HabitDot(slot: slot, diameter: 10) }
-                Text(title).type(TypeScale.bodyS, on ? .text : .muted).fontWeight(.semibold).lineLimit(1).fixedSize()
-            }
-            .padding(.horizontal, Space.s)
-            .frame(minHeight: Sizes.chipHeight)
-            .background(on ? look.palette.surface2.color : look.palette.surface.color, in: shape)
-            .overlay { shape.strokeBorder(on ? look.palette.text.color : look.palette.line.color, lineWidth: 1.5) }
-            .frame(minHeight: Sizes.hitTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SkinPress(.linkRow))
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
 /// What Trends can be switched to, shared by the switch and the controls.
 enum TrendsChoices {
-    /// Active habits, most logged first, then the groups.
+    /// Active habits, most logged first, then the groups, then the archived habits, oldest first.
     @MainActor static func subjects(_ journal: JournalModel) -> [ChartSpec.Series] {
         TrendsWords.mostLogged(journal).map { ChartSpec.Series(.habit, id: $0.id) }
             + groups(journal).map { ChartSpec.Series(.category, id: $0, measure: groupMeasure($0, journal)) }
+            + journal.habits.filter(\.archived).map { ChartSpec.Series(.habit, id: $0.id) }
     }
+
+    static func name(_ habit: Habit) -> String { habit.archived ? "\(habit.name), archived" : habit.name }
 
     /// A subject whatever its measure: a group keeps its place in the switch when its measure changes.
     static func key(_ subject: ChartSpec.Series) -> String { "\(subject.kind)-\(subject.id ?? "")" }
@@ -223,7 +195,7 @@ enum TrendsChoices {
 
     @MainActor static func name(_ subject: ChartSpec.Series, _ journal: JournalModel) -> String {
         switch subject.kind {
-        case .habit: subject.id.flatMap { journal.habit($0)?.name } ?? ""
+        case .habit: subject.id.flatMap(journal.habit).map(name) ?? ""
         case .category: TrendsWords.group(subject.id ?? "")
         case .mood: "Mood"
         case .weight: "Weight"
@@ -238,9 +210,8 @@ enum TrendsChoices {
 
     /// Count for a habit; a group adds only in a shared measure, so it has Units and, where priced, Spend.
     @MainActor static func measures(for subject: ChartSpec.Series, _ journal: JournalModel) -> [ChartSpec.Series.Measure] {
-        let habits = journal.activeHabits.filter {
-            subject.kind == .habit ? $0.id == subject.id : $0.category.rawValue == subject.id
-        }
+        let habits = subject.kind == .habit
+            ? journal.habits.filter { $0.id == subject.id } : journal.activeHabits.filter { $0.category.rawValue == subject.id }
         var out: [ChartSpec.Series.Measure] = subject.kind == .habit ? [.count] : []
         if habits.contains(where: { $0.costPerUnit != nil }) { out.append(.spend) }
         if habits.contains(where: { $0.strength != nil }) { out.append(.units) }

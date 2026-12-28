@@ -1,3 +1,4 @@
+import Actions
 import CoachPhone
 import Engine
 import Foundation
@@ -25,6 +26,10 @@ struct PlannedNotification: Equatable, Sendable, Identifiable {
         case morningCheck
         /// The coach asking after the person at a time it picked, in one line of its own.
         case coachCheckIn
+        /// The week's weigh-in, at the day and time in Reminders.
+        case weighIn
+        /// What only the older app sent: a tap on one still shown opens its place.
+        case training, week, dayNote, log
     }
 
     /// The prompt id for a check-in, the urge id for "Still there?".
@@ -43,6 +48,8 @@ struct NotificationTap: Equatable, Sendable {
     var answer: Int? = nil
     /// "Still there?" answered from the Lock Screen.
     var outcome: UrgeOutcome? = nil
+    /// When a check-in was asked.
+    var askedAt: Date? = nil
 }
 
 /// The day's ceiling on notifications (`today-and-needs.md`, Caps: 6 a day, Jack, 2026-12-18). Check-ins and
@@ -55,8 +62,10 @@ enum NotificationBudget {
         -> Int
     {
         let day = days.day(containing: date)
-        let ids = Set((pending + delivered).filter { days.day(containing: $0.fireAt) == day }.map(\.id))
-        return max(0, perDay - ids.count)
+        let today = (pending + delivered).filter { days.day(containing: $0.fireAt) == day }
+        let checkIns = Set(today.filter { $0.kind == .checkIn }.map(\.id)).count, rest = Set(today.filter { $0.kind != .checkIn }.map(\.id)).count
+        // An hourly pace must not silence a session or a weigh-in: check-ins never count for more than half.
+        return max(0, perDay - min(checkIns, perDay / 2) - rest)
     }
 }
 
@@ -177,6 +186,39 @@ struct LabelFields: Equatable, Hashable, Sendable {
     var perServing: [String: Double] = [:]
     /// The serving the panel states, in grams or millilitres.
     var servingAmount: Double?
+
+    /// A can or bottle read whole: its figures per 100 ml over its volume, with the caffeine and alcohol it prints for all of
+    /// it. Nil without a volume, or for a volume nobody drinks at once.
+    var whole: (ml: Double, nutrients: [String: Double])? {
+        guard let ml = volumeMl, ml > 0, ml <= 600, !per100.isEmpty || caffeineMg != nil else { return nil }
+        var all = per100.mapValues { Nutrients.figure($0 * ml / 100) }
+        if let caffeineMg { all[Nutrient.caffeineMg.rawValue] = caffeineMg }
+        if let abv, abv > 0 { all[Nutrient.alcoholG.rawValue] = Nutrients.figure(abv / 100 * ml * 0.789) }
+        return (ml, all)
+    }
+
+    /// The food it is, with every figure the label printed: per 100 where the panel gave that, the can whole as its serving, else
+    /// per serving. `figures.unit` is empty where the serving is not weighed, so nothing says how much 100 of it is.
+    func food(name: String) -> FoodSave.Input {
+        let name = String(name.prefix(60)), ml = volumeMl != nil
+        if let whole {
+            let per100 = whole.nutrients.mapValues { Nutrients.figure($0 * 100 / whole.ml) }
+            return FoodSave.Input(name: name, figures: FoodFigures(unit: "ml", basis: 100, nutrients: per100), serving: whole.ml, source: "label")
+        }
+        if !per100.isEmpty {
+            var figures = per100
+            // Printed for the whole of it, else for a serving.
+            if figures[Nutrient.caffeineMg.rawValue] == nil, let mg = caffeineMg, let of = volumeMl ?? servingAmount, of > 0 {
+                figures[Nutrient.caffeineMg.rawValue] = Nutrients.figure(mg * 100 / of)
+            }
+            return FoodSave.Input(name: name, figures: FoodFigures(unit: ml ? "ml" : "g", basis: 100, nutrients: figures), serving: servingAmount, source: "label")
+        }
+        var figures = perServing
+        if let caffeineMg { figures[Nutrient.caffeineMg.rawValue] = figures[Nutrient.caffeineMg.rawValue] ?? caffeineMg }
+        return FoodSave.Input(
+            name: name, figures: FoodFigures(unit: servingAmount == nil ? "" : ml ? "ml" : "g", basis: servingAmount ?? 1, nutrients: figures),
+            serving: servingAmount, source: "label")
+    }
 
     var isEmpty: Bool {
         abv == nil && volumeMl == nil && caffeineMg == nil && nicotineMg == nil && per100.isEmpty && perServing.isEmpty

@@ -40,6 +40,20 @@ public struct UsageRange: Hashable, Sendable {
     /// The window the average starts at: a week of days, or four weeks.
     public static func defaultWindow(stepDays: Int) -> Int { stepDays == 1 ? 7 : 4 }
 
+    /// Past this many buckets bars would touch, so a chart draws its average alone, as a curve.
+    public static let mostBars = 100
+
+    /// The window a chart averages over until one is picked. A curve's rises and falls some two dozen times at most
+    /// across the chart, over whole weeks where a bucket is a day, so no weekday shows as a tooth.
+    public static func automaticWindow(stepDays: Int, bucketCount: Int) -> Int {
+        guard bucketCount > mostBars else { return effectiveWindow(defaultWindow(stepDays: stepDays), bucketCount: bucketCount) }
+        let unit = stepDays == 1 ? 7 : 1
+        return max(4, Int((Double(bucketCount) / 26 / Double(unit)).rounded(.up)) * unit)
+    }
+
+    /// The longest window that can be picked for `bucketCount` buckets.
+    public static func longestWindow(bucketCount: Int) -> Int { effectiveWindow(maxSmoothingWindow, bucketCount: bucketCount) }
+
     /// The window applied: the one picked, within what `bucketCount` buckets allow.
     public static func effectiveWindow(_ picked: Int, bucketCount: Int) -> Int {
         min(max(picked, 1), max(1, min(maxSmoothingWindow, bucketCount)))
@@ -77,29 +91,18 @@ public struct WeekdayHours: Hashable, Sendable {
 /// The figure functions over one habit's uses. Callers pass one habit's uses in journal order.
 public struct Figures: Sendable {
     public let dayModel: DayModel
-    public let counting: DayCounting
 
-    public init(dayModel: DayModel, counting: DayCounting = .calendar) {
+    public init(dayModel: DayModel) {
         self.dayModel = dayModel
-        self.counting = counting
     }
 
-    /// The total measure in each bucket of `range`, each use on the day `counting` gives it.
+    /// The total measure in each bucket of `range`, each use on its calendar day.
     public func bucketTotals(_ range: UsageRange, _ uses: [HabitUse]) -> [Double] {
         var totals = [Double](repeating: 0, count: range.bucketCount)
         for use in uses {
-            if let b = range.bucket(of: dayModel.day(of: use, counting: counting)) { totals[b] += use.measure }
+            if let b = range.bucket(of: dayModel.day(containing: use.at)) { totals[b] += use.measure }
         }
         return totals
-    }
-
-    /// How much of `day`'s total was logged after midnight and counted back to it; 0 under calendar counting. The
-    /// readout of a day opened from a chart names it: "4 glasses, 1 after midnight counted to this evening".
-    public func afterMidnight(on day: DayKey, _ uses: [HabitUse]) -> Double {
-        guard counting == .evening else { return 0 }
-        return uses.reduce(0) { sum, use in
-            dayModel.day(of: use) == day && dayModel.day(containing: use.at) != day ? sum + use.measure : sum
-        }
     }
 
     /// The trailing average over `window` buckets; the first buckets average over what there is.

@@ -4,7 +4,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Kitchen: what to use first when no plan carries it, then each place's items; each opens its page.
+/// Food › Kitchen: what to use first when no plan carries it, then each place's items with what is opened and when to use
+/// it by; each opens its page. Photos of the shelves go to the coach, who keeps the list from them.
 struct KitchenScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -17,31 +18,56 @@ struct KitchenScreen: View {
         ) {
             Text("Kitchen").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if kitchen.isEmpty {
-                PrimaryButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }.padding(.top, Space.xl)
+                EmptyPlace("Nothing in the kitchen yet", art: .shelf, action: ("Send photos to your coach", { navigator.openCoach(.photo) }))
+                SecondButton("Add an item") { navigator.start(.kitchenItem(id: nil)) }
             }
             // With a dinner planned tonight, use-first rides in it instead (food-and-household.md section 12).
             let soon = journal.tonight == nil ? KitchenTake.useFirst(kitchen, today: journal.today) : []
-            if !soon.isEmpty {
-                section("Use first", soon) { KitchenWords.useBy($0.item, journal) }
-            }
+            if !soon.isEmpty { section("Use first", soon) }
             ForEach([KitchenPlace.fridge, .freezer, .cupboard], id: \.self) { place in
                 let items = kitchen.filter { $0.item.place == place }
-                if !items.isEmpty {
-                    section(KitchenWords.place(place), items) { KitchenWords.amount($0.item, journal) }
-                }
+                if !items.isEmpty { section(KitchenWords.places(place), items, count: true) }
             }
+            if !kitchen.isEmpty { SecondButton("Send photos to your coach") { navigator.openCoach(.photo) }.padding(.top, Space.xl) }
         }
     }
 
-    private func section(_ title: String, _ items: [KitchenEntry], value: @escaping (KitchenEntry) -> String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).type(TrainType.eyebrow, .muted).textCase(.uppercase).accessibilityAddTraits(.isHeader)
-                .padding(.bottom, Space.xs)
-            ForEach(items) { entry in
-                LinkRow(entry.item.name.capitalizedFirst, value: value(entry)) { navigator.start(.kitchenItem(id: entry.id)) }
-            }
+    private func section(_ title: String, _ items: [KitchenEntry], count: Bool = false) -> some View {
+        RowGroup(title, value: count ? "\(items.count)" : nil) {
+            ForEach(items) { entry in KitchenRow(item: entry.item) { navigator.start(.kitchenItem(id: entry.id)) } }
         }
-        .padding(.top, Space.xl)
+    }
+}
+
+/// An item: its name, "opened · use by 11 Dec" under it, and how much there is.
+private struct KitchenRow: View {
+    let item: KitchenItem
+    let action: () -> Void
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        let passed = item.useBy.map { $0 < journal.today.text } ?? false
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                AdaptiveRow(spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text(item.name.capitalizedFirst).type(TypeScale.cardRow)
+                        if let detail = KitchenWords.detail(item, journal) { Text(detail).type(TypeScale.bodyS, passed ? .danger : .muted) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Text(KitchenWords.amount(item, journal) ?? "some").type(TypeScale.body, .muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
+        }
+        .rowPress()
+        .rowRule()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -52,6 +78,18 @@ enum KitchenWords {
         case .freezer: "Freezer"
         case .cupboard: "Cupboard"
         }
+    }
+
+    /// Over a place's items.
+    static func places(_ place: KitchenPlace) -> String { place == .cupboard ? "Cupboards" : Self.place(place) }
+
+    /// "opened · use by 11 Dec", and that the day has passed.
+    @MainActor static func detail(_ item: KitchenItem, _ journal: JournalModel) -> String? {
+        let by = item.useBy.flatMap(DayKey.init(parsing:)).map { day in
+            "use by \(day == journal.today ? "today" : day == journal.today.adding(days: 1) ? "tomorrow" : journal.dayWords(day))\(day < journal.today ? ", passed" : "")"
+        }
+        let parts = [item.opened ? "opened" : nil, by].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     static func unit(_ unit: KitchenUnit) -> String {
@@ -188,16 +226,18 @@ struct KitchenItemFlow: View {
         ) {
             if let item = entry?.item {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    VStack(alignment: .leading, spacing: 0) {
+                    RowCard {
                         LinkRow("Name", value: item.name) { step = .name }
                         LinkRow("Where", value: KitchenWords.place(item.place)) { step = .place }
                         LinkRow("How much", value: KitchenWords.amount(item, journal) ?? "Some") { step = .amount }
                         LinkRow("Use by", value: KitchenWords.useBy(item, journal) ?? "None") { step = .amount }
                     }
                     if let held = item.amount {
-                        LinkRow("Use some") {
-                            used = min(held, item.unit == .item ? 1 : 100)
-                            step = .use
+                        RowCard {
+                            LinkRow("Use some") {
+                                used = min(held, item.unit == .item ? 1 : 100)
+                                step = .use
+                            }
                         }
                     }
                 }
@@ -285,18 +325,19 @@ struct KitchenItemFlow: View {
         }
     }
 
-    @ViewBuilder private var useByRow: some View {
-        if let date = useBy {
-            VStack(alignment: .leading, spacing: 0) {
-                DatePicker(
-                    selection: Binding(get: { date }, set: { useBy = $0 }), displayedComponents: .date
-                ) { Text("Use by").type(TypeScale.rowTitle) }
-                .environment(\.timeZone, journal.timeZone)
-                .frame(minHeight: ChoiceRow.height)
+    private var useByRow: some View {
+        RowCard {
+            if let date = useBy {
+                HStack {
+                    Text("Use by").type(TypeScale.cardRow)
+                    Spacer(minLength: Space.s)
+                    DayPill(label: "Use by", day: journal.day(of: Binding(get: { date }, set: { useBy = $0 })))
+                }
+                .frame(minHeight: Sizes.cardRow)
                 LinkRow("No use-by", ink: .muted, chevron: false) { useBy = nil }
+            } else {
+                LinkRow("Add a use-by", chevron: false) { useBy = journal.days.start(of: journal.today.adding(days: 3)) }
             }
-        } else {
-            LinkRow("Add a use-by", chevron: false) { useBy = journal.days.start(of: journal.today.adding(days: 3)) }
         }
     }
 

@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 @preconcurrency import HealthKit
 import Store
@@ -55,15 +56,20 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         return status == .shouldRequest ? .notAsked : .connected
     }
 
-    func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool {
+    func connect(_ topic: HealthTopic, in files: HealthFiles) async -> Bool { await connect([topic], in: files) }
+
+    func connect(_ topics: [HealthTopic], in files: HealthFiles) async -> Bool {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         do {
-            try await store.requestAuthorization(toShare: [], read: Self.types(topic))
+            // A session's heart rate is asked for with its workouts, but not counted in `types`: that would ask again
+            // everyone who has connected workouts already.
+            let also: Set<HKObjectType> = topics.contains(.workouts) ? [HKQuantityType(.heartRate)] : []
+            try await store.requestAuthorization(toShare: [], read: topics.reduce(into: also) { $0.formUnion(Self.types($1)) })
         } catch {
             return false
         }
         if let file = files.asked {
-            file.write(Self.asked(files).union([topic]).map(\.rawValue).sorted())
+            file.write(Self.asked(files).union(topics).map(\.rawValue).sorted())
         }
         if observing.withLock({ observedUid == files.uid }) { await observe(files) }
         return true
@@ -84,6 +90,18 @@ final class HealthSource: HealthReading, @unchecked Sendable {
         return BodyMassReading(kg: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), at: sample.endDate)
     }
 
+    func bodyDays(since: Date, in files: HealthFiles) async -> [BodyDay] {
+        guard await access(.body, in: files) == .connected else { return [] }
+        var rows: [String: [String: Double]] = [:]
+        for metric in metrics(.body) where metric.id != "height" {
+            for (day, values) in (try? await metric.read(since, Date())) ?? [:] { rows[day, default: [:]].merge(values) { a, _ in a } }
+        }
+        return rows.compactMap { key, row in
+            DayKey(parsing: key).map { BodyDay(day: $0, kg: row["bodyMass"], fat: row["bodyFatPercentage"].flatMap { (0.02...0.6).contains($0) ? $0 : nil }) }
+        }
+        .sorted { $0.day < $1.day }
+    }
+
     // MARK: Workouts, for the record of training outside the plan
 
     /// The key the Watch app marks a session's workout with (`WorkoutMark`), as the older apps did.
@@ -99,8 +117,23 @@ final class HealthSource: HealthReading, @unchecked Sendable {
                 .compactMap { w.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) }.reduce(0, +)
             return HealthWorkout(
                 start: w.startDate, end: w.endDate, activity: Self.word(w.workoutActivityType), km: metres > 0 ? metres / 1000 : nil,
-                own: w.metadata?[Self.sessionKey] != nil)
+                own: w.metadata?[Self.sessionKey] != nil, session: w.metadata?[Self.sessionKey] as? String)
         }
+    }
+
+    func heart(from: Date, to: Date, every seconds: Int, in files: HealthFiles) async -> [HeartPoint] {
+        guard to > from, HKHealthStore.isHealthDataAvailable(), !Self.asked(files).isDisjoint(with: [.heart, .workouts]) else { return [] }
+        let beats = HKUnit.count().unitDivided(by: .minute())
+        let query = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.heartRate), predicate: HKQuery.predicateForSamples(withStart: from, end: to)),
+            options: .discreteAverage, anchorDate: from, intervalComponents: DateComponents(second: seconds))
+        guard let found = try? await query.result(for: store) else { return [] }
+        var out: [HeartPoint] = []
+        found.enumerateStatistics(from: from, to: to) { bucket, _ in
+            guard let bpm = bucket.averageQuantity()?.doubleValue(for: beats) else { return }
+            out.append(HeartPoint(sec: Int(bucket.startDate.timeIntervalSince(from)) + seconds / 2, bpm: Int(bpm.rounded())))
+        }
+        return out
     }
 
     private static func word(_ type: HKWorkoutActivityType) -> String {

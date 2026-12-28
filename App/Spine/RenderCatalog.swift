@@ -33,6 +33,11 @@ struct RenderCase {
         self.prepare = prepare
         self.view = { AnyView(view($0)) }
     }
+
+    /// The same case in `theme`.
+    func dressed(_ theme: Theme) -> RenderCase {
+        RenderCase("look-\(name)-\(theme.id)", seed: seed, phase: phase, theme: theme, size: size, time: 2.3, prepare: prepare, view: view)
+    }
 }
 
 /// Every screen the render run draws. Each piece lists its own in its own `*Renders.swift`.
@@ -46,10 +51,10 @@ enum RenderCatalog {
             + UrgeRenders.cases + CheckInRenders.cases + ByHandRenders.cases + LabelRenders.cases + SettingsRenders.cases
         let m4 =
             WidgetRenders.cases + IntentRenders.cases + WatchRenders.cases + AnswerRenders.cases + HealthRenders.cases
-            + TerminalRenders.cases + NeonRenders.cases + ControlRenders.cases + BackupRenders.cases
+            + BenchRenders.cases + TerminalRenders.cases + NeonRenders.cases + ControlRenders.cases + BackupRenders.cases
         let m3 =
             ClaudeRenders.cases + ConsentRenders.cases + AllowanceRenders.cases + WorkingRenders.cases + GeneralRenders.cases
-            + WordsRenders.cases + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
+            + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
         let switchBuild =
             SwitchRenders.cases + MealRenders.cases + FoodsRenders.cases + NutritionRenders.cases
             + TrainingSetupRenders.cases + ProgrammeRenders.cases + PlanRenders.cases + ProgressRenders.cases
@@ -64,7 +69,8 @@ enum RenderCatalog {
         let m6 =
             PatternsRenders.cases + ChaptersRenders.cases + LookBackRenders.cases + WeekRenders.cases + CallItRenders.cases
             + LetterRenders.cases + CalendarRenders.cases
-        return m1 + m2 + m4 + m3 + switchBuild + m5 + m7b + m9 + m6
+        let all = m1 + m2 + m4 + m3 + switchBuild + m5 + m7b + m9 + m6
+        return all + BenchRenders.pages(of: all)
     }
 
     /// Whether Paper's three families are registered; without them every render is in the system face.

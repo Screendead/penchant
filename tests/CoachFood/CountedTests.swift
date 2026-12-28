@@ -8,7 +8,7 @@ import XCTest
 
 /// A drink the coach read is one row, food and entry both, from the card to the day's sums.
 @MainActor final class CountedTests: XCTestCase {
-    private func rows(_ journal: JournalModel, habit: Int) -> [ReviewItem] {
+    private func rows(_ journal: JournalModel, habit: String) -> [ReviewItem] {
         let input = WireValue.object([
             "day": .string(journal.today.text), "time": .string(journal.timeWords(journal.clock())), "text": .string("Spiced wine"),
             "items": .array([
@@ -16,20 +16,19 @@ import XCTest
                     "name": .string("Spiced wine"), "amount": .number(250), "unit": .string("ml"),
                     "nutrients": .object(["kcal": .number(228), "proteinG": .number(0), "carbG": .number(22), "alcoholG": .number(20)]),
                     "counts": .array([
-                        .object(["habit": .number(Double(habit)), "quantity": .number(1), "note": .string("at the market"), "tags": .array([])])
+                        .object(["habitId": .string(habit), "quantity": .number(1), "note": .string("at the market")])
                     ]),
                 ])
             ]),
         ])
-        return WordsToEntries.review(
-            [ProposedAction(tool: "meal.log", input: input)], text: "mug of spiced wine at the market", journal: journal)
+        return CoachMeal.rows(
+            Reply(text: "", actions: [ProposedAction(tool: "meal.log", input: input)]), heard: "mug of spiced wine at the market", journal: journal)
     }
 
     func testADrinkIsOneRowSavedAsFoodAndAnEntry() async throws {
         let journal = await PreviewJournal.model(.switchBuild)
         let wine = try XCTUnwrap(journal.habits.first { $0.name == "Wine" })
-        let n = try XCTUnwrap(journal.habits.firstIndex { $0.id == wine.id }) + 1
-        var row = try XCTUnwrap(rows(journal, habit: n).first)
+        var row = try XCTUnwrap(rows(journal, habit: wine.id).first)
 
         let said = journal.words(row)
         XCTAssertEqual(said.title, "Spiced wine")
@@ -57,13 +56,5 @@ import XCTest
         // 40 g is 5 units, once: not the food's and the entry's.
         XCTAssertEqual((journal.alcoholUnits(on: journal.today) ?? 0) - units, 40 / FigureStrength.gramsPerUkUnit, accuracy: 0.05)
         XCTAssertEqual(journal.rimMarks(on: journal.today).count, marks, "its bead is on the dial already")
-    }
-
-    func testAHabitTheCardDoesNotHoldLeavesTheFood() async throws {
-        let journal = await PreviewJournal.model(.switchBuild)
-        let left = rows(journal, habit: 99)
-        guard case .meal(let meal)? = left.first?.kind else { return XCTFail("\(left)") }
-        XCTAssertNil(meal.items[0].counts)
-        XCTAssertEqual(left.count, 2, "one quiet row says something was left out")
     }
 }

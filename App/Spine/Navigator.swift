@@ -26,6 +26,8 @@ enum CoachEntry: Hashable, Sendable {
     case typing
     /// Listening at once: the coach row's microphone.
     case listening
+    /// Asking for a photo of a plate, a label or the shelves.
+    case photo
 }
 
 /// A page pushed inside the place shown; the bar stays.
@@ -46,6 +48,11 @@ enum Route: Hashable {
     /// This week, next week and what the plan builds to.
     case trainingPlan
     case trainingProgress
+    /// Every exercise ever logged, and one's own page by its menu id.
+    case lifts
+    case lift(String)
+    /// Every medal, earned and to earn, with grades and re-tests.
+    case medals
     case trainingSettings
     /// "About you": what the person has told the coach, by section.
     case trainingAbout
@@ -55,6 +62,10 @@ enum Route: Hashable {
     case foodDay(DayKey)
     /// Saved foods.
     case foods
+    /// One saved food, by its name.
+    case food(String)
+    /// The meal guide with its reasons.
+    case mealGuide
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
     /// Food › Trends on one nutrient, by its id.
@@ -152,9 +163,15 @@ enum FlowRoute: Hashable, Identifiable {
     /// `habitID` nil: the flow asks which habit first.
     case urge(habitID: String?)
     case stillThere(urgeID: String)
+    /// An urge noted earlier, from the day that lists it.
+    case urgeEdit(id: String)
     case checkIn(promptID: String)
+    /// How they feel, after a check-in answered on its card, a widget or the Watch.
+    case checkInMood(promptID: String)
     case dayNote(day: DayKey)
     case weight
+    /// One weigh-in, to change or delete.
+    case weighIn(id: String)
     case workout
     case label(LabelTarget)
     /// Make a backup file and save it somewhere other than this phone.
@@ -167,6 +184,14 @@ enum FlowRoute: Hashable, Identifiable {
     /// What, how much, check and save, for a meal on `day`.
     case meal(day: DayKey)
     case mealEdit(id: String)
+    /// What an entry already logged was, as food.
+    case entryFood(id: String)
+    /// The food of an entry: how much, another, what it counts as, or none.
+    case entryFoodChange(id: String)
+    /// What a saved food counts as, from its own page, or for the meal just logged.
+    case foodCounts(food: String, mealID: String? = nil)
+    /// Days missed out of the last 14, filled in one after another.
+    case earlierDays
     /// A saved food by hand; nil makes a new one.
     case foodEdit(id: String?)
     /// The six answers the nutrition goals need, one a page.
@@ -202,8 +227,12 @@ enum FlowRoute: Hashable, Identifiable {
     case dinnerTime
     /// "Log a shop": a total, typed or read from a receipt. `id` edits one.
     case shop(id: String?)
+    /// The supermarket the shopping list's lines search.
+    case supermarket
     /// What you share, then the code as a QR and as text.
     case householdStart
+    /// A code for the phone of someone already in the household that can no longer open it.
+    case householdPair
     /// Scan the code or type it.
     case householdJoin
     /// Copy the kitchen and plan to your own account first, or not; then leave.
@@ -239,19 +268,12 @@ enum FlowRoute: Hashable, Identifiable {
     var place: Place = .today
     var path: [Route] = [] {
         didSet {
-            if path.count != oldValue.count { direction = path.count > oldValue.count ? .forward : .back }
             if !path.isEmpty { coach = nil }
         }
     }
-    var flow: FlowRoute? {
-        didSet {
-            if (flow == nil) != (oldValue == nil) { direction = flow == nil ? .back : .forward }
-        }
-    }
+    var flow: FlowRoute?
     /// The conversation, open over the place shown; nil while it is closed. A flow covers it and returns to it.
     private(set) var coach: CoachEntry?
-    /// Which way the last move went: the system's Back and edge swipe write `path` themselves, so it is read there.
-    private(set) var direction: NavDirection = .forward
     /// What Trends, History's root, is showing; nil until something chooses, when it shows the first habit.
     var trends: TrendsSelection?
     /// The Need the walk-through opens on; nil opens it on its first.
@@ -261,21 +283,33 @@ enum FlowRoute: Hashable, Identifiable {
 
     /// The bar: shows a place with nothing pushed on it.
     func show(_ place: Place) {
-        coach = nil
-        self.place = place
-        path = []
+        let change = {
+            self.coach = nil
+            self.place = place
+            self.path = []
+        }
+        if place != self.place { move(.placeSwitched, change) } else if !path.isEmpty, coach == nil { move(.pagePopped, change) } else { change() }
     }
 
-    func open(_ route: Route) { path.append(route) }
+    func open(_ route: Route) { move(.pagePushed) { self.path.append(route) } }
+
+    /// Pictures what is being left, for a theme that does away with it in its own way; true once it has.
+    @ObservationIgnored var leaving: ((SkinTransition) -> Bool)?
+
+    /// The change at once under the picture, or with the system's own movement where there is none.
+    private func move(_ transition: SkinTransition, _ change: @escaping () -> Void) {
+        guard flow == nil, leaving?(transition) == true else { return change() }
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain, change)
+    }
 
     /// Opens the conversation over wherever the person is.
     func openCoach(_ entry: CoachEntry = .reading) {
-        if coach == nil { direction = .forward }
         coach = entry
     }
 
     func closeCoach() {
-        if coach != nil { direction = .back }
         coach = nil
     }
 
@@ -287,7 +321,7 @@ enum FlowRoute: Hashable, Identifiable {
     }
 
     /// Back from a pushed page.
-    func back() { if !path.isEmpty { path.removeLast() } }
+    func back() { if !path.isEmpty { move(.pagePopped) { self.path.removeLast() } } }
 
     /// What a settings page says on its way back: Settings, or the place whose own row opened it.
     var settingsBack: String { path.count > 1 ? "Settings" : place.name }
@@ -298,6 +332,12 @@ enum FlowRoute: Hashable, Identifiable {
     func start(_ flow: FlowRoute, from tap: NotificationTap) {
         lastTap = tap
         self.flow = flow
+    }
+
+    /// A step the bar offers on what it has just named.
+    func step(_ flow: FlowRoute, _ journal: JournalModel) {
+        journal.dismissOffer()
+        start(flow)
     }
 
     /// Closes the flow in the window; what it wrote already shows in the Undo bar.

@@ -23,13 +23,48 @@ struct BottomChrome: View {
                     }
                     AppBar()
                 }
-                .background(look.palette.bg.color.ignoresSafeArea(edges: .bottom))
+                .background(look.palette.surface.color.ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { LineRule() }
                 .skinned(.bar)
             }
         }
         .changes(on: root)
         .followsKeyboard($typing)
+    }
+}
+
+/// Where the coach's field stands; nil while it is not on screen.
+struct OfferSpot: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// The offer to undo over the coach's field, its foot on the field's own. One with more to say runs up over the page, whose
+/// height never changes: a bar that grew would shrink the dial on every log. Drawn over the whole shell, since a touch above
+/// the row's own frame would go to the page under it.
+struct FieldOffer: View {
+    let spot: Anchor<CGRect>?
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    var body: some View {
+        GeometryReader { shell in
+            if let spot {
+                let field = shell[spot]
+                ZStack(alignment: .bottom) {
+                    if let offer = journal.offer {
+                        UndoBar(offer: offer, navigator, journal)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                            .id(offer.id)
+                    }
+                }
+                .frame(width: field.width, height: max(field.maxY, 0), alignment: .bottom)
+                .offset(x: field.minX)
+                .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+            }
+        }
     }
 }
 
@@ -81,15 +116,18 @@ struct CoachRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            ZStack {
-                if let offer = journal.offer {
-                    OfferField(offer: offer).id(offer.id).transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
-                } else {
-                    CoachField().transition(.opacity)
+            // What was just logged lies over the field (`FieldOffer`).
+            CoachField()
+                .opacity(journal.offer == nil ? 1 : 0)
+                .allowsHitTesting(journal.offer == nil)
+                .accessibilityHidden(journal.offer != nil)
+                .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+                .anchorPreference(key: OfferSpot.self, value: .bounds) { $0 }
+            // Now, whichever day is showing: a past day is filled in from its own +1 held, the time page or Earlier days.
+            LogButton { navigator.start(.log(day: journal.today)) }
+                .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {
+                    journal.logButton = $0
                 }
-            }
-            .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
-            LogButton { navigator.start(.log(day: journal.day)) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Space.gutter)
@@ -125,7 +163,7 @@ private struct CoachField: View {
                 .padding(.leading, Space.l)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SkinPress(.linkRow))
             .accessibilityLabel(Self.prompt)
             .accessibilityValue(conversation.unseenReply ? conversation.unseenWords ?? "New reply" : "")
             .accessibilityIdentifier("coach.open")
@@ -135,8 +173,9 @@ private struct CoachField: View {
             }
         }
         .padding(.trailing, Space.xxs)
-        .background(look.palette.surface.color, in: shape)
-        .overlay(shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5))
+        .background(look.palette.bg.color, in: shape)
+        .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1.5) } }
+        .skinned(.field)
     }
 
     private func glyph(_ glyph: AppGlyph, says: String, id: String, action: @escaping () -> Void) -> some View {
@@ -146,89 +185,143 @@ private struct CoachField: View {
                 .frame(width: Sizes.hitTarget, height: Sizes.pillHeight)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.glyph))
         .accessibilityLabel(says)
         .accessibilityIdentifier(id)
     }
 }
 
-/// What just changed, in the coach field's place: its words, a note where an entry was logged, and Undo.
-private struct OfferField: View {
-    let offer: UndoOffer
-    @Environment(Navigator.self) private var navigator
-    @Environment(JournalModel.self) private var journal
-    @Environment(\.look) private var look
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Text(offer.words).type(TypeScale.bodyS)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let id = offer.entryID {
-                button("Note", says: "Add a note") {
-                    journal.dismissOffer()
-                    navigator.start(.entryNote(id: id))
-                }
+extension UndoBar {
+    /// What just changed: its words with Undo, and under them, where an entry was logged, what went with it, the way to change
+    /// or add that, and "What was going on?".
+    init(offer: UndoOffer, _ navigator: Navigator, _ journal: JournalModel) {
+        let asks: [(title: String, action: () -> Void)] = offer.steps.map { step in
+            switch step {
+            case .wentOn(let id): (WhatWasGoingOn.title, { navigator.askAbout(id, journal) })
+            case .changeFood(let id): ("Change", { navigator.step(.entryFoodChange(id: id), journal) })
+            case .addFood(let id): ("Add food", { navigator.step(.entryFood(id: id), journal) })
+            case .countsAs(let food, let meal): ("What does it count as?", { navigator.step(.foodCounts(food: food, mealID: meal), journal) })
+            case .changeMeal(let id): ("Change", { navigator.step(.mealEdit(id: id), journal) })
             }
-            if offer.undoable { button("Undo", says: "Undo") { Task { await journal.takeBack() } } }
         }
-        .padding(.leading, Space.m)
-        .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xxs)
-        .frame(minHeight: Sizes.pillHeight)
-        .background(look.palette.surface2.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.tile)))
-        .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.tile)).strokeBorder(look.palette.line.color, lineWidth: 1))
-        .skinned(.undoBar)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func button(_ title: String, says: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).type(TypeScale.label).fixedSize()
-                .padding(.horizontal, Space.xs)
-                .frame(minHeight: Sizes.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(SkinPress(.quietButton))
-        .accessibilityLabel(says)
+        self.init(
+            offer.words, detail: offer.coachHas.map { "Your coach has one at \(journal.timeWords($0))." } ?? offer.detail,
+            undoTitle: offer.coachHas == nil ? "Undo" : "Same one", asks: asks,
+            since: journal.offerSince, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
     }
 }
 
-/// The bar: Today, History, and Training and Food for people who chose them, as icons shared evenly across the
-/// window.
+/// The bar: Today, History, and Training and Food for people who chose them, shared evenly across the window. Each is
+/// its icon over its name, or the theme's own writing of it, and the one shown stands in what the theme lights it with.
 struct AppBar: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
+    @Environment(\.accountFeed) private var account
     @Environment(\.look) private var look
+    @Namespace private var pill
+
+    /// How many things wait on the person, seen from any place.
+    private var waiting: Int { journal.answerable(journal.walkThrough, account).count + journal.waitingItems.count }
 
     var body: some View {
         HStack(spacing: 0) {
-            place(.today, .today) { app.home() }
-            place(.history, .history) { navigator.show(.history) }
-            if journal.chosen.contains(.training) { place(.training, .training) { navigator.show(.training) } }
-            if journal.chosen.contains(.food) { place(.food, .food) { navigator.show(.food) } }
+            ForEach(Array(places.enumerated()), id: \.element) { index, place in
+                let on = navigator.place == place
+                Button { open(place) } label: {
+                    PlaceFace(place: place, index: index, on: on, waiting: place == .today ? waiting : 0, pill: pill)
+                }
+                .buttonStyle(SkinPress(on ? .placeOn : .place))
+                .environment(\.skinSeed, index)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(place.name)
+                .accessibilityValue(place == .today && waiting > 0 ? "\(waiting) waiting" : "")
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("bar.\(place.rawValue)")
+                .accessibilityShowsLargeContentViewer {
+                    AppIcon(place.glyph, on: on, size: Sizes.hitTarget)
+                    Text(place.name)
+                }
+            }
         }
-        .frame(height: Sizes.tabBar)
-        .padding(.horizontal, Space.xs)
+        .padding(.horizontal, Space.xxs + 2)
+        .padding(.top, Space.xxs)
+        .animation(look.change(milliseconds: Durations.placeSwitch), value: navigator.place)
     }
 
-    private func place(_ place: Place, _ glyph: AppGlyph, action: @escaping () -> Void) -> some View {
-        let here = navigator.place == place
-        return Button(action: action) {
-            AppIcon(glyph, on: here)
-                .foregroundStyle(here ? look.palette.text.color : look.palette.muted.color)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+    private var places: [Place] {
+        [.today, .history] + (journal.chosen.contains(.training) ? [.training] : []) + (journal.chosen.contains(.food) ? [.food] : [])
+    }
+
+    private func open(_ place: Place) {
+        if place == .today { app.home() } else { navigator.show(place) }
+    }
+}
+
+extension Place {
+    fileprivate var glyph: AppGlyph {
+        switch self {
+        case .today: .today
+        case .history: .history
+        case .training: .training
+        case .food: .food
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(place.name)
-        .accessibilityAddTraits(here ? .isSelected : [])
-        .accessibilityIdentifier("bar.\(place.rawValue)")
-        .accessibilityShowsLargeContentViewer {
-            AppIcon(glyph, on: here, size: Sizes.hitTarget)
-            Text(place.name)
+    }
+}
+
+private struct PlaceFace: View {
+    let place: Place
+    let index: Int
+    let on: Bool
+    let waiting: Int
+    let pill: Namespace.ID
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Group {
+            if let words = look.skin.placeWords(place.name, index: index, on: on) {
+                HStack(spacing: Space.xxs) {
+                    Text(words).type(Self.name, on ? .onAccent : .text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, Space.xs)
+                        .frame(minHeight: Space.xl)
+                        .background { if on { look.palette.accent.color.matchedGeometryEffect(id: "place", in: pill) } }
+                    badge
+                }
+                .frame(maxWidth: .infinity)
+                .background(look.palette.accent.color.opacity(0.13))
+            } else {
+                VStack(spacing: 3) {
+                    AppIcon(place.glyph, on: on, size: 22)
+                        .frame(width: 52, height: Space.xxl)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: look.corner(Radius.pill)).fill(look.palette.surface2.color)
+                                    .matchedGeometryEffect(id: "place", in: pill)
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) { badge.offset(x: 2, y: -4) }
+                    Text(place.name).type(Self.name, on ? .text : .muted).fontWeight(on ? .bold : nil).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .foregroundStyle(look.color(on ? .text : .muted))
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.vertical, Space.xxs + 2)
+        .frame(maxWidth: .infinity, minHeight: Sizes.tabBar)
+        .contentShape(Rectangle())
+    }
+
+    static let name = TypeScale.label.scaled(0.8)
+
+    @ViewBuilder private var badge: some View {
+        if waiting > 0 {
+            Text("\(waiting)").font(look.font(TypeScale.monoS)).foregroundStyle(look.palette.bg.color)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 18)
+                .background(look.palette.text.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+                .dynamicTypeSize(...DynamicTypeSize.large)
         }
     }
 }

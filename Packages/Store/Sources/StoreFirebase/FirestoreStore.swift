@@ -170,7 +170,7 @@ public actor FirestoreStore {
         }
     }
 
-    private nonisolated func entriesQuery(from: Date, to: Date) -> Query {
+    nonisolated func entriesQuery(from: Date, to: Date) -> Query {
         db.query(.entries, uid)
             .whereField("createdAt", isGreaterThanOrEqualTo: FirebaseFirestore.Timestamp(date: from))
             .whereField("createdAt", isLessThan: FirebaseFirestore.Timestamp(date: to))

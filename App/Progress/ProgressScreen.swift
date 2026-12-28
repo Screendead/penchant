@@ -11,10 +11,20 @@ extension JournalModel {
         await allRecords(.trainingSessions).compactMap(\.sessionLog)
     }
 
-    func record(_ logs: [SessionLog]) -> RecordReport {
+    /// Kilometres of workouts since the plan's record began, from Health; nil where Health cannot say.
+    func workoutKm() async -> Double? {
+        let state = coachState
+        guard let since = state.takenOverAtMs.map({ days.day(containing: Date(timeIntervalSince1970: Double($0) / 1000)) })
+            ?? state.ledger.first.flatMap({ DayKey(parsing: $0.ref.day) })
+        else { return nil }
+        let km = await healthWorkouts?(days.start(of: since)).compactMap(\.km).reduce(0, +) ?? 0
+        return km > 0 ? km : nil
+    }
+
+    func record(_ logs: [SessionLog], km: Double? = nil) -> RecordReport {
         let state = coachState
         let facts = logs.map { logFact($0, days: days, today: today) } + creditFacts(state, days: days)
-        return recordReport(state: state, logs: facts, now: clock(), days: days, nameOf: variantName(in: logs))
+        return recordReport(state: state, logs: facts, now: clock(), days: days, workoutKm: km, nameOf: variantName(in: logs))
     }
 
     /// A variant's name as the sessions that served it called it.
@@ -100,10 +110,11 @@ struct ProgressScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var all: [SessionLog]?
     @State private var weeksShown = 4
+    @State private var km: Double?
 
     var body: some View {
         let logs = all ?? journal.sessionLogs
-        let report = journal.record(logs)
+        let report = journal.record(logs, km: km)
         Page("Progress", back: { navigator.back() }) {
             header(logs)
             VStack(spacing: Space.xs) {
@@ -119,7 +130,10 @@ struct ProgressScreen: View {
             .padding(.top, Space.l)
             history(logs).padding(.top, Space.xl)
         }
-        .task { all = await journal.everySessionLog() }
+        .task {
+            all = await journal.everySessionLog()
+            km = await journal.workoutKm()
+        }
     }
 
     @ViewBuilder private func header(_ logs: [SessionLog]) -> some View {
@@ -142,6 +156,7 @@ struct ProgressScreen: View {
         return AdaptiveRow(spacing: Space.xs) {
             figure(journal.number(Double(done.count)), done.count == 1 ? "session" : "sessions")
             figure(journal.number((Double(minutes) / 6).rounded() / 10), "hours")
+            if let km { figure(journal.number((km * 10).rounded() / 10), "km") }
             if lifted > 0 {
                 let tonnes = lifted >= 10_000
                 figure(tonnes ? journal.number((lifted / 100).rounded() / 10) : journal.number(lifted.rounded()), tonnes ? "tonnes lifted" : "kg lifted")
@@ -169,19 +184,20 @@ struct ProgressScreen: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 RecordSection("Weeks kept")
                 DayMarks(
-                    marks: weeks.map { $0 < began ? .none : kept.contains($0) ? .done : $0 == monday ? .now : .missed }, letters: [])
+                    marks: weeks.map { $0 < began ? .none : kept.contains($0) ? .done : $0 == monday ? .now : .missed }, letters: [], training: true)
                 AdaptiveRow(spacing: Space.xs) {
                     Text(report.streak == 1 ? "1 in a row" : "\(report.streak) in a row").type(TypeScale.label)
                     Spacer(minLength: 0)
                     if report.longestStreak > report.streak { Text("Longest \(report.longestStreak)").type(TypeScale.bodyS, .muted) }
                 }
                 ForEach(report.owed, id: \.ref) { e in
-                    Text("Owed: \(e.snapshot?.spec.title ?? "a session"), \(DayKey(parsing: e.ref.day).map(journal.dayWords) ?? "")")
-                        .type(TypeScale.body)
+                    LinkRow("Make up \(e.snapshot?.spec.title ?? "a session")", value: DayKey(parsing: e.ref.day).map { journal.dayWords($0) }) {
+                        navigator.start(.plannedSession(ref: e.ref.description))
+                    }
                 }
             }
             .progressTile()
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
     }
 
@@ -211,7 +227,12 @@ struct ProgressScreen: View {
                 logs, days: journal.days, today: journal.today, pounds: journal.trainingProfile?.liftsInPounds == true,
                 name: journal.variantName(in: logs)
             ).prefix(4))
-        if !lines.isEmpty { pairs(lines) { LiftTile(line: $0) } }
+        if !lines.isEmpty {
+            pairs(lines) { line in
+                Button { navigator.open(.lift(line.variant)) } label: { LiftTile(line: line) }.buttonStyle(SkinPress(.linkRow))
+            }
+        }
+        if logs.contains(where: { !$0.results.isEmpty }) { LinkRow("Your lifts") { navigator.open(.lifts) } }
     }
 
     /// The coach's grade for each of the last weeks, the newest last.
@@ -219,7 +240,7 @@ struct ProgressScreen: View {
         let verdicts = journal.coachState.verdicts.sorted { $0.week < $1.week }.suffix(6)
         if !verdicts.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                RecordSection("Weekly grades")
+                Button { navigator.open(.medals) } label: { SectionHead("Weekly grades") }.buttonStyle(SkinPress(.linkRow))
                 HStack(spacing: 0) {
                     ForEach(verdicts, id: \.week) { v in
                         VStack(spacing: 0) {
@@ -254,30 +275,31 @@ struct ProgressScreen: View {
         }
     }
 
-    /// Medals and the coach's praise, the newest first.
+    /// The latest medals and the nearest still to earn; opens the record.
     @ViewBuilder private func medals(_ report: RecordReport) -> some View {
-        let held = journal.coachState.medals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
-            + report.newMedals.map { Held(id: $0.id, atMs: $0.atMs, detail: $0.detail) }
-            + journal.coachState.commendations.map { Held(id: "praise-\($0.week)", atMs: $0.atMs, detail: nil, praise: $0.title) }
-        if !held.isEmpty {
-            pairs(held.sorted { $0.atMs > $1.atMs }) { m in
-                VStack(alignment: .leading, spacing: Space.xxs) {
-                    RecordSection(m.praise == nil ? "Medal" : "Commended")
-                    Text(m.praise ?? medalRule(m.id)?.title ?? m.id).type(TypeScale.label).multilineTextAlignment(.leading)
-                    Text(m.detail ?? journal.dayWords(journal.days.day(containing: Date(timeIntervalSince1970: Double(m.atMs) / 1000))))
-                        .type(TypeScale.bodyS, .muted).multilineTextAlignment(.leading)
+        let held = journal.coachState.medals.sorted { $0.atMs > $1.atMs }.prefix(3), next = report.nextMedals.prefix(4 - held.count)
+        Button { navigator.open(.medals) } label: {
+            VStack(alignment: .leading, spacing: Space.s) {
+                SectionHead("Medals", value: "\(journal.coachState.medals.count)")
+                HStack(alignment: .top, spacing: Space.xs) {
+                    ForEach(held, id: \.id) { m in medal(m.id, medalRule(m.id)?.title ?? m.id, earned: true) }
+                    ForEach(next, id: \.id) { m in medal(m.id, medalRule(m.id)?.title ?? m.id, earned: false) }
                 }
-                .progressTile()
-                .accessibilityElement(children: .combine)
             }
+            .progressTile()
         }
+        .buttonStyle(SkinPress(.linkRow))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens your record")
     }
 
-    private struct Held: Identifiable {
-        let id: String
-        let atMs: Int64
-        let detail: String?
-        var praise: String? = nil
+    private func medal(_ id: String, _ title: String, earned: Bool) -> some View {
+        VStack(spacing: Space.xxs) {
+            MedalGlyph(face: MedalFace(id: id), earned: earned, size: 56)
+            Text(title).type(TypeScale.bodyS, earned ? .text : .muted).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     /// Two across, a last odd one across the page.
@@ -368,10 +390,15 @@ struct SessionLogScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var deleting = false
     @State private var fixing: SetFix?
+    @State private var fixes = false
     @State private var older: SessionLog?
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(CoachCenter.self) private var coach
 
     var body: some View {
         let log = journal.sessionLogs.first { $0.id == logID } ?? older
+        // Read here, not only in the card's closure: that alone would not draw the card again when a set is picked.
+        let picked = fixing
         Page("Session", back: { navigator.back() }) {
             if let log {
                 content(log)
@@ -384,22 +411,31 @@ struct SessionLogScreen: View {
                 older = await journal.everySessionLog().first { $0.id == logID }
             }
         }
-        .sheet(item: $fixing) { fix in
-            SetFixSheet(fix: fix) { input in
-                fixing = nil
-                Task { await journal.run(SessionFixSet.self, input) }
+        .popup(isPresented: $fixes) {
+            if let fix = picked {
+                SetFixPage(
+                    name: fix.name, number: fix.set + 1, set: fix.current, loads: fix.loads, pounds: journal.sessionPerson.inPounds,
+                    canStrike: !fix.adds, card: true, back: { fixes = false }
+                ) { set in
+                    fixes = false
+                    Task {
+                        await journal.run(
+                            SessionFixSet.self,
+                            .init(
+                                logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), reps: set?.reps.map(Int64.init), kg: set?.kg,
+                                seconds: set?.seconds.map(Int64.init), notDone: set == nil ? true : nil))
+                    }
+                }
             }
-            .presentationDetents([.medium, .large])
         }
-        .confirmationDialog("Delete this session?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .asks(
+            "Delete this session?", isPresented: $deleting,
+            AskAnswer("Delete", danger: true) {
                 Task {
                     let receipt = await journal.run(SessionDeleteLog.self, .init(logId: logID), confirmed: true)
                     if receipt?.outcome == .applied { navigator.back() }
                 }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
+            })
     }
 
     @ViewBuilder private func content(_ log: SessionLog) -> some View {
@@ -429,6 +465,8 @@ struct SessionLogScreen: View {
             .padding(.top, Space.l)
         }
 
+        SessionHeartGraph(log: log)
+
         let byStep = Dictionary(grouping: log.results, by: \.step)
         if !byStep.isEmpty {
             let lifted = kgLifted(log.results)
@@ -440,18 +478,36 @@ struct SessionLogScreen: View {
                         Text(title).type(TypeScale.rowTitle)
                         WordFlow(spacing: Space.xs) {
                             ForEach(Array((byStep[step] ?? []).enumerated()), id: \.offset) { i, s in
-                                Button { fixing = SetFix(logID: log.id, step: step, set: i, name: title, current: s) } label: {
+                                Button { fix(log, step, i, title, s) } label: {
                                     Chip(setWords(s)).frame(minHeight: Sizes.hitTarget)
                                 }
                                 .buttonStyle(SkinPress(.linkRow))
                                 .accessibilityLabel("Set \(i + 1), \(setWords(s))")
                             }
+                            addSet(log, step, title)
                         }
                     }
                     .progressTile()
                 }
             }
             .padding(.top, Space.xxl)
+        }
+
+        let missing = steps.indices.filter { byStep[$0] == nil && steps[$0].seconds == nil && steps[$0].reps != nil }
+        if !missing.isEmpty, log.outcome != .skipped {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                GroupLabel("Not logged")
+                ForEach(missing, id: \.self) { step in
+                    let title = steps[step].name ?? name(steps[step].variant)
+                    HStack {
+                        Text(title).type(TypeScale.rowTitle)
+                        Spacer()
+                        addSet(log, step, title)
+                    }
+                    .progressTile()
+                }
+            }
+            .padding(.top, Space.xl)
         }
 
         if !log.breaches.isEmpty {
@@ -466,18 +522,11 @@ struct SessionLogScreen: View {
             .padding(.top, Space.xxl)
         }
 
-        if let words = feltWords(log) {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("How it felt")
-                Text(words).type(TypeScale.body).padding(.vertical, Space.m)
-            }
-            .padding(.top, Space.xxl)
-        }
-
-        if let note = log.note {
-            VStack(alignment: .leading, spacing: 0) {
-                RecordSection("Note")
-                Text(note).type(TypeScale.body).padding(.vertical, Space.m)
+        if log.outcome != .skipped, !log.isSnack {
+            VStack(alignment: .leading, spacing: Space.l) {
+                debrief(log)
+                SessionAnswers(log: log) { navigator.start(.sessionFeedback(logID: log.id)) }
+                if let f = log.feltNextDay { Text("\(f.rawValue.capitalizedFirst) the next day").type(TypeScale.body, .muted) }
             }
             .padding(.top, Space.xxl)
         }
@@ -520,16 +569,44 @@ struct SessionLogScreen: View {
         }
     }
 
-    private func feltWords(_ log: SessionLog) -> String? {
-        var parts: [String] = []
-        if let e = log.effort { parts.append("\(EffortWord(borg: e).rawValue.capitalizedFirst) effort") }
-        if let f = log.feltAfter { parts.append("\(f.rawValue) after") }
-        if let f = log.feltNextDay { parts.append("\(f.rawValue) the next day") }
-        if let load = log.feedback?.load {
-            parts.append(load == .right ? "load about right" : "load too \(load == .easy ? "light" : "heavy")")
+    private func fix(_ log: SessionLog, _ step: Int, _ set: Int, _ title: String, _ now: SetLog, adds: Bool = false) {
+        let person = journal.sessionPerson
+        let block = log.served.map(planFromSnapshot).flatMap { plan in PlayerSteps.of(plan).first { $0.stepIndex == step }?.block }
+        let kind = block?.load, loaded = kind != nil || now.kg != nil || !(block?.needs.isDisjoint(with: [.dumbbells, .kettlebell, .gym]) ?? true)
+        fixing = SetFix(
+            logID: log.id, step: step, set: set, name: title, current: now, adds: adds,
+            loads: loaded && now.seconds == nil ? setLoads(kind.flatMap { person.loads[$0] } ?? [], now.kg, pounds: person.inPounds) : nil)
+        fixes = true
+    }
+
+    /// One more set of an exercise, starting from its last.
+    @ViewBuilder private func addSet(_ log: SessionLog, _ step: Int, _ title: String) -> some View {
+        let had = log.results.filter { $0.step == step }, spec = log.served?.spec.steps
+        if log.results.count < SetLog.maxPerLog {
+            Button {
+                let asked = spec.flatMap { $0.indices.contains(step) ? $0[step] : nil }
+                let hold = asked?.reps?.contains(" s") == true
+                let new = had.last ?? SetLog(
+                    step: step, reps: hold ? nil : SessionWords.range(asked?.reps)?.lowerBound ?? 10, kg: asked?.kg, seconds: hold ? 30 : nil)
+                fix(log, step, had.count, title, new, adds: true)
+            } label: { Chip("Add a set").frame(minHeight: Sizes.hitTarget) }
+            .buttonStyle(SkinPress(.linkRow))
         }
-        guard let first = parts.first else { return nil }
-        return ([first.prefix(1).uppercased() + first.dropFirst()] + parts.dropFirst()).joined(separator: ", ")
+    }
+
+    /// The coach's words about it, or the way to ask for them.
+    @ViewBuilder private func debrief(_ log: SessionLog) -> some View {
+        let stage = SessionDebrief.shared.stage(log, conversation, coach, now: journal.clock())
+        if stage != .none {
+            VStack(alignment: .leading, spacing: Space.s) {
+                GroupLabel("Your debrief")
+                DebriefWords(log: log)
+                if stage == .ask { PrimaryButton("Ask for your debrief") { Task { await SessionDebrief.shared.ask(log, conversation, coach) } } }
+                if case .failed(let why) = stage, why != .enough {
+                    QuietButton("Try again", ink: .text) { Task { await SessionDebrief.shared.ask(log, conversation, coach) } }
+                }
+            }
+        }
     }
 }
 
@@ -539,63 +616,11 @@ struct SetFix: Identifiable {
     let set: Int
     let name: String
     let current: SetLog
+    /// A set that was never logged.
+    var adds = false
+    /// What it can be lifted with; nil for an exercise with no load.
+    var loads: [Double]?
     var id: String { "\(logID)/\(step)/\(set)" }
-}
-
-/// One set's figures, as it was done.
-struct SetFixSheet: View {
-    let fix: SetFix
-    let save: (SessionFixSet.Input) -> Void
-    @State private var reps: String
-    @State private var kg: String
-    @State private var seconds: String
-
-    init(fix: SetFix, save: @escaping (SessionFixSet.Input) -> Void) {
-        self.fix = fix
-        self.save = save
-        _reps = State(initialValue: fix.current.reps.map(String.init) ?? "")
-        _kg = State(
-            initialValue: fix.current.kg.map { $0.formatted(.number.precision(.fractionLength(0...2)).grouping(.never)) } ?? "")
-        _seconds = State(initialValue: fix.current.seconds.map(String.init) ?? "")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            Text("\(fix.name), set \(fix.set + 1)").type(TypeScale.displayM).accessibilityAddTraits(.isHeader)
-            if fix.current.seconds != nil {
-                labelled("Seconds", $seconds, .numberPad)
-            } else {
-                labelled("Reps", $reps, .numberPad)
-                labelled("Kg", $kg, .decimalPad)
-            }
-            Spacer(minLength: 0)
-            PrimaryButton("Save", enabled: input != nil) { if let input { save(input) } }
-            QuietButton("I didn't do this set", ink: .danger) {
-                save(.init(logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), notDone: true))
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .padding(Space.gutter)
-        .ground()
-    }
-
-    private var input: SessionFixSet.Input? {
-        if fix.current.seconds != nil {
-            guard let s = Int64(seconds), s > 0 else { return nil }
-            return .init(logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), seconds: s)
-        }
-        guard let r = Int64(reps) else { return nil }
-        let load = Double(kg.replacingOccurrences(of: ",", with: "."))
-        if !kg.isEmpty && load == nil { return nil }
-        return .init(logId: fix.logID, step: Int64(fix.step), set: Int64(fix.set), reps: r, kg: kg.isEmpty ? nil : load)
-    }
-
-    private func labelled(_ title: String, _ text: Binding<String>, _ keyboard: UIKeyboardType) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title).type(TypeScale.bodyS, .muted)
-            KitField(title, text: text).keyboardType(keyboard)
-        }
-    }
 }
 
 /// Weeks kept, what is owed and the newest medal, in the conversation; opens Progress.
@@ -624,7 +649,7 @@ struct ProgressCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .accessibilityHint("Opens Progress")
         .task { all = await journal.everySessionLog() }
     }
@@ -651,7 +676,7 @@ struct MedalCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SkinPress(.card))
         .transition(look.transition(.scale(scale: 0.96).combined(with: .opacity)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(detail.map { "Medal: \(title), \($0)" } ?? "Medal: \(title)")

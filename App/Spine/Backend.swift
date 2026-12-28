@@ -80,6 +80,11 @@ protocol JournalSource: AccountSource {
     func habitEntries(habitID: String, through: Timestamp?, limit: Int) async -> Snapshot<Entry>
     /// One of the coach's photos; throws when nothing could say whether it is there.
     func photo(_ doc: String) async throws -> PhotoRead
+    /// Entries and meals from those times as the server has them, what is still on its way there included; nil when it does
+    /// not answer.
+    func lately(entriesFrom: Date, mealsFrom: Date) async -> Lately?
+    /// Whether the server says an entry is not there.
+    func isGone(entry id: String) async -> Bool
     /// Every day note, listened whole.
     func dayNotes() -> AsyncStream<Snapshot<DayNote>>
     /// Where this journal's sealed device files live; sign-out deletes it. Nil keeps them in memory.
@@ -103,7 +108,14 @@ protocol JournalSource: AccountSource {
     var exports: (any ExportSource)? { get }
 }
 
+struct Lately: Sendable {
+    var entries: [Entry]
+    var meals: [SealedRecord]
+}
+
 extension JournalSource {
+    func lately(entriesFrom: Date, mealsFrom: Date) async -> Lately? { nil }
+    func isGone(entry id: String) async -> Bool { false }
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { AsyncStream { $0.finish() } }
     func photo(_ doc: String) async throws -> PhotoRead { .gone }
     var deviceFiles: URL? { nil }

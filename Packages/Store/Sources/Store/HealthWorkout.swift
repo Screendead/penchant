@@ -9,13 +9,16 @@ public struct HealthWorkout: Equatable, Sendable {
     public var km: Double?
     /// Saved by Penchant for a session of the plan: never training outside it, however late that session is logged.
     public var own: Bool
+    /// The session it was run for, as the Watch app marked it: "2026-12-20_w03-str-a".
+    public var session: String?
 
-    public init(start: Date, end: Date, activity: String, km: Double? = nil, own: Bool = false) {
+    public init(start: Date, end: Date, activity: String, km: Double? = nil, own: Bool = false, session: String? = nil) {
         self.start = start
         self.end = end
         self.activity = activity
         self.km = km
         self.own = own
+        self.session = session
     }
 }
 

@@ -116,7 +116,7 @@ import UIKit
     }
 }
 
-/// Sends kept messages when the connection returns: by itself under ten minutes old, else on "Send now".
+/// Sends kept messages when the connection returns: by itself under ten minutes old, else on "Try again".
 @MainActor enum WaitingSends {
     static func attach(_ conversation: ConversationModel, _ coach: CoachCenter) {
         let reach = coach.reach
