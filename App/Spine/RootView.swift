@@ -144,6 +144,7 @@ struct Shell: View {
                 .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
+            .overlayPreferenceValue(OfferSpot.self) { FieldOffer(spot: $0) }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)

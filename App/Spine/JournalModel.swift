@@ -27,9 +27,6 @@ struct UndoOffer: Identifiable, Equatable {
     /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
     var before: [UndoToken] = []
 
-    /// Whether the bar needs more room than the coach's field gives it, so it lies over the foot of the page.
-    var tall: Bool { detail != nil || coachHas != nil }
-
     /// Whether the bar shows Undo.
     var undoable: Bool { token != nil || setting != nil }
 }
