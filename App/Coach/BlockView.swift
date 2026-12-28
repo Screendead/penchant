@@ -56,6 +56,7 @@ struct BlockView: View {
             }
         case .stat(let words):
             CoachCard { split(words) }
+            if let sql = block.query { ShownQuery(sql: sql) }
         case .replies(let options):
             AdaptiveRow(spacing: Space.l) {
                 if let first = options.first {
@@ -111,7 +112,8 @@ struct BlockView: View {
         case .chart(let spec):
             ChartBlock(spec: spec)
         case .table(let table):
-            AnswerTableView(table: table)
+            if let chart = table.chart { AnswerChartView(chart: chart) } else { AnswerTableView(table: table) }
+            if let sql = block.query { ShownQuery(sql: sql) }
         case .note(let note):
             NoteQuote(note: note)
         case .question(let followUp):

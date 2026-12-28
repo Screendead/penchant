@@ -141,6 +141,7 @@ enum ThreadCoding {
             f["columns"] = .array(t.columns.map(JSONValue.string))
             f["rows"] = .array(t.rows.map { .array($0.map(JSONValue.string)) })
             if !t.opens.isEmpty { f["opens"] = .array(t.opens.map { $0.flatMap(self.target) ?? .null }) }
+            if let chart = t.chart.flatMap(value) { f["chart"] = chart }
         case .note(let n):
             (type, alt) = ("note", n.quote)
             f["note"] = note(n)
@@ -174,6 +175,7 @@ enum ThreadCoding {
         if let change = b.change.flatMap(target) { f["change"] = change }
         if let did = b.did, let input = value(did.input) { f["did"] = .object(JSONObject(["tool": .string(did.tool), "input": input])) }
         if let plan = b.plan.flatMap(value) { f["plan"] = plan }
+        if let query = b.query { f["query"] = .string(query) }
         return ThreadMessage.Block(type: type, id: b.id, alt: alt, fields: f)
     }
 
@@ -186,7 +188,7 @@ enum ThreadCoding {
             }
         }
         let plan = f["plan"].flatMap { decode(PlanChange.self, $0) }
-        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change, did: did, plan: plan) }
+        func made(_ kind: CoachBlock.Kind) -> CoachBlock { CoachBlock(kind, id: b.id, change: change, did: did, plan: plan, query: f["query"]?.string) }
         let kind: CoachBlock.Kind? =
             switch b.type {
             case "text": .text(f["text"]?.string ?? b.alt)
@@ -221,7 +223,7 @@ enum ThreadCoding {
                         AnswerTable(
                             columns: c.compactMap(\.string),
                             rows: (f["rows"]?.array ?? []).map { ($0.array ?? []).compactMap(\.string) },
-                            opens: (f["opens"]?.array ?? []).map(target)))
+                            opens: (f["opens"]?.array ?? []).map(target), chart: f["chart"].flatMap { decode(AnswerChart.self, $0) }))
                 }
             case "note": f["note"].flatMap(note).map { .note($0) }
             case "question":

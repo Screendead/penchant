@@ -6,7 +6,7 @@ import SwiftUI
 /// The practice round: the 8 finished weeks before this one, oldest first, each guessed with its total hidden and
 /// then shown, and a first score at the end. Practice guesses are scored here and kept nowhere.
 struct CallItPractice: View {
-    let habit: Habit
+    let subject: CallSubject
     let days: JournalDays
     let today: DayKey
     let page: Int
@@ -23,10 +23,10 @@ struct CallItPractice: View {
 
     /// `results` and `revealed` start a render part-way through.
     init(
-        habit: Habit, days: JournalDays, today: DayKey, page: Int, of: Int, back: @escaping () -> Void, leave: FlowAction,
+        subject: CallSubject, days: JournalDays, today: DayKey, page: Int, of: Int, back: @escaping () -> Void, leave: FlowAction,
         done: @escaping () -> Void, results: [ScoredCall] = [], revealed: Bool = false
     ) {
-        self.habit = habit
+        self.subject = subject
         self.days = days
         self.today = today
         self.page = page
@@ -37,39 +37,39 @@ struct CallItPractice: View {
         _results = State(initialValue: results)
         _revealed = State(initialValue: revealed)
         let index = revealed ? results.count - 1 : results.count
-        _range = State(initialValue: Self.start(habit, days: days, today: today, index: index, shown: revealed ? results.last : nil))
+        _range = State(initialValue: Self.start(subject, days: days, today: today, index: index, shown: revealed ? results.last : nil))
     }
 
-    private static func start(_ habit: Habit, days: JournalDays, today: DayKey, index: Int, shown: ScoredCall?) -> CallRange {
-        let top = CallIt.lineTop(habit.id, journal: days, today: today)
-        if let shown { return CallRange(low: shown.low, high: shown.high, top: top) }
+    private static func start(_ subject: CallSubject, days: JournalDays, today: DayKey, index: Int, shown: ScoredCall?) -> CallRange {
+        let top = CallIt.lineTop(subject.id, journal: days, today: today)
+        if let shown { return CallRange(low: shown.low, high: shown.high, mid: Int(shown.best), top: top) }
         let weeks = CallIt.practice(today: today)
         guard weeks.indices.contains(index) else { return CallRange(low: 0, high: 0, top: top) }
-        return CallIt.startRange(habit.id, week: weeks[index], journal: days, top: top)
+        return CallIt.startRange(subject.id, week: weeks[index], journal: days, top: top)
     }
 
     var body: some View {
         let index = revealed ? results.count - 1 : results.count
         if weeks.indices.contains(index) {
             let week = weeks[index]
-            let total = CallIt.total(habit.id, week: week, journal: days)
+            let total = CallIt.total(subject.id, week: week, journal: days)
             let eyebrow = "Practice · \(WeekWords.span(week, journal: journal))"
             if revealed, let last = results.last {
                 let lastWeek = index == weeks.count - 1
                 FlowPage(
-                    CallItWords.outcome(CallGuess(habitID: habit.id, low: last.low, high: last.high, madeOn: week), total: total, journal: journal),
+                    CallItWords.outcome(CallGuess(habitID: subject.id, low: last.low, high: last.high, mid: Int(last.best), madeOn: week), total: total, journal: journal),
                     eyebrow: eyebrow, page: page, of: of, back: back, leave: leave,
                     primary: FlowAction(lastWeek ? "See the score" : "Next week", action: advance)
                 ) {
-                    GuessField(range: $range, mark: total, habit: habit).disabled(true)
+                    GuessField(range: $range, mark: total, subject: subject).disabled(true)
                 }
             } else {
-                let before = CallIt.total(habit.id, week: week.adding(days: -7), journal: days)
+                let before = CallIt.total(subject.id, week: week.adding(days: -7), journal: days)
                 FlowPage(
-                    CallItWords.question(habit), eyebrow: eyebrow, page: page, of: of, back: back, leave: leave,
+                    subject.question, eyebrow: eyebrow, page: page, of: of, back: back, leave: leave,
                     primary: FlowAction("Call it") { call(total: total) }
                 ) {
-                    GuessField(range: $range, mark: before, habit: habit)
+                    GuessField(range: $range, mark: before, subject: subject)
                 }
             }
         } else {
@@ -78,7 +78,7 @@ struct CallItPractice: View {
                 "Right in \(score.held) of \(score.scored) weeks", eyebrow: "Practice", page: page, of: of, back: back,
                 leave: leave, primary: FlowAction("Guess this week", action: done)
             ) {
-                if let lean = CallItWords.lean(score, habit: habit, journal: journal) {
+                if let lean = CallItWords.lean(score, subject, journal) {
                     Text(lean).type(TypeScale.bodyL)
                 }
             }
@@ -86,13 +86,13 @@ struct CallItPractice: View {
     }
 
     private func call(total: Double) {
-        results.append(ScoredCall(low: range.low, high: range.high, total: total))
+        results.append(ScoredCall(low: range.low, high: range.high, best: Double(range.mid), total: total))
         revealed = true
     }
 
     private func advance() {
         revealed = false
-        range = Self.start(habit, days: days, today: today, index: results.count, shown: nil)
+        range = Self.start(subject, days: days, today: today, index: results.count, shown: nil)
     }
 }
 
@@ -124,12 +124,13 @@ enum CallItRenders {
 
     @MainActor private static func lastWeek(_ journal: JournalModel) -> some View {
         CallItLastWeekPage(
-            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), page: 1, of: 3, back: {}, close: FlowAction("Close") {}, next: {})
+            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), page: 1, of: 3, back: {}, close: FlowAction("Close") {},
+            on: FlowAction("Guess this week") {})
     }
 
     @MainActor private static func guess(_ journal: JournalModel, held: RangeLine.Held?) -> some View {
         CallItGuessPage(
-            week: journal.today.monday.adding(days: -7), days: WeekReads.days(journal.entries, journal: journal), headline: nil, page: 2, of: 3, back: {}, close: FlowAction("Close") {},
+            subject: CallSubject(journal.activeHabits.first!, journal), days: WeekReads.days(journal.entries, journal: journal), page: 2, of: 3, back: {}, close: FlowAction("Close") {},
             next: {}, shownHeld: held)
     }
 
@@ -143,7 +144,7 @@ enum CallItRenders {
             let total = Int(CallIt.total(habit.id, week: monday, journal: days))
             let low = n == 3 ? max(0, total - 1) : max(0, total - 4)
             let high = n == 3 ? total + 1 : max(low, total - 2)
-            return WeekCalls(week: monday, guesses: [CallGuess(habitID: habit.id, low: low, high: high, madeOn: monday.adding(days: n == 6 ? 4 : 0))])
+            return WeekCalls(week: monday, guesses: [CallGuess(habitID: habit.id, low: low, high: high, mid: n % 2 == 0 ? low : (low + high) / 2, madeOn: monday.adding(days: n == 6 ? 4 : 0))])
         }
         return PatternsModel(report: nil, calls: calls)
     }
@@ -159,7 +160,7 @@ enum CallItRenders {
             return ScoredCall(low: max(0, total - 3), high: max(0, total - 1), total: Double(total))
         }
         return CallItPractice(
-            habit: habit, days: days, today: journal.today, page: 2, of: 3, back: {}, leave: FlowAction("Close") {},
+            subject: CallSubject(habit, journal), days: days, today: journal.today, page: 2, of: 3, back: {}, leave: FlowAction("Close") {},
             done: {}, results: Array(results), revealed: revealed
         )
         .environment(model)

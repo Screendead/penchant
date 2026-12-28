@@ -106,6 +106,8 @@ struct FoodShelvesEmulatorTests {
 
     @Test func twoWritersOnOneRevAndTheSecondConflicts() async throws {
         let h = try await Household.make()
+        // The shelves do not keep the store open, and nothing below names `h` again.
+        defer { withExtendedLifetime(h) {} }
         let a = try await h.journal.foodShelves()
         let b = try await h.journal.foodShelves()
         let seen = try #require(try await a.doc(.kitchenItems, id: "kitchen-1"))

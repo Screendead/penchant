@@ -46,6 +46,12 @@
             "minimum": 0,
             "maximum": 100000,
             "x-refusal": "range"
+          },
+          "mid": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "x-refusal": "range"
           }
         },
         "required": ["week","habitId","low","high"],

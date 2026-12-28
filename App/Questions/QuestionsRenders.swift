@@ -14,6 +14,13 @@ enum QuestionsRenders {
                     """,
                 reply: Reply(text: "4 most Thursdays.", blocks: [block("table", alt: "Vapes on each Thursday.")])),
             asked(
+                "questions-chart", "coffee and vapes by weekday?", seed: .longHistory,
+                sql: """
+                    SELECT e.weekday, h.name, sum(e.amount) AS total FROM entries e JOIN habits h ON h.n = e.habit
+                    WHERE h.name IN ('Coffee', 'Vape') GROUP BY e.weekday, h.name
+                    """,
+                reply: Reply(text: "", blocks: [block("chart", alt: "Coffee and vapes by weekday.")])),
+            asked(
                 "questions-stat", "how many coffees today?",
                 sql: """
                     SELECT coalesce(sum(e.amount), 0) FROM entries e JOIN habits h ON h.n = e.habit
@@ -36,9 +43,9 @@ enum QuestionsRenders {
         WireBlock(type: type, id: "b1", alt: alt, fields: .object(more.merging(["query": .string("q1")]) { a, _ in a }))
     }
 
-    @MainActor private static func asked(_ name: String, _ question: String, sql: String, reply: Reply) -> RenderCase {
+    @MainActor private static func asked(_ name: String, _ question: String, seed: PreviewJournal.Seed = .threeHabits, sql: String, reply: Reply) -> RenderCase {
         RenderCase(
-            name,
+            name, seed: seed,
             prepare: { journal in
                 let context = PhoneTierContext(
                     journal: journal, settings: SettingsModel(uid: journal.uid, defaults: nil), navigator: Navigator())

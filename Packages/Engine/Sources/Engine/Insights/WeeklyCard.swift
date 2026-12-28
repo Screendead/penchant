@@ -127,6 +127,8 @@ public struct WeeklyCard: Hashable, Sendable {
         public let total: Double
         /// The mean of the four weeks before; nil without them.
         public let usual: Double?
+        /// The four weeks before and this one, oldest first.
+        public let weeks: [Double]
         public let comparison: Comparison
         public let urges: UrgeCount?
         /// The week's entries.
@@ -206,7 +208,7 @@ public struct WeeklyCard: Hashable, Sendable {
             let triggers: [WeeklyReview.TriggerCount] = Self.triggers(h.id, week: week, journal: journal)
             lines.append(
                 HabitLine(
-                    habitID: h.id, total: h.usual.total, usual: h.usual.value, comparison: comparison, urges: count,
+                    habitID: h.id, total: h.usual.total, usual: h.usual.value, weeks: h.usual.weeks, comparison: comparison, urges: count,
                     entries: h.entries, triggers: triggers))
             entries.append(h.entries)
         }

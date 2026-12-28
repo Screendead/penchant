@@ -54,3 +54,12 @@ import Store
     let one = CallRange(low: 9, high: 9, top: 20)
     #expect(one.end(for: 9) == nil && one.end(for: 8) == .low && one.end(for: 11) == .high)
 }
+
+@Test func theLeanIsReadFromTheBestGuess() {
+    // The older app's error is the week less the guess, not less the range's middle.
+    let scored = ScoredCall(low: 8, high: 14, best: 9, total: 11)
+    #expect(scored.held && scored.error == 2)
+    let range = CallRange(low: 8, high: 14, mid: 9, top: 20)
+    #expect(range.moving(.low, to: 10).mid == 10 && range.moving(.high, to: 8).mid == 8)
+    #expect(range.moving(.mid, to: 20).mid == 14 && range.sliding(by: 3).mid == 12)
+}

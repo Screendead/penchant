@@ -50,6 +50,11 @@ extension PhoneTier {
             let value: CheckInPace = pace.contains("once") ? .once : pace.contains("twice") ? .twice : .three
             return ([.checkInPace], .name(value.rawValue))
         }
+        if whole("(?:set |change |make |do )?(?:my |the )?check-?\\s?ins?(?: with me)?(?: to)? (?:every (?:waking )?hour|hourly)") != nil
+            || whole("check in with me (?:every (?:waking )?hour|hourly)") != nil
+        {
+            return ([.checkInPace], .name(CheckInPace.hourly.rawValue))
+        }
         if whole("(?:always |)ask (?:me )?(?:about )?my mood (?:every time|after every entry|on every entry)|mood prompts? (?:always|every time|on every entry)") != nil {
             return ([.moodPrompts], .name(MoodPromptPace.always.rawValue))
         }

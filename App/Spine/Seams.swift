@@ -61,8 +61,10 @@ enum NotificationBudget {
         -> Int
     {
         let day = days.day(containing: date)
-        let ids = Set((pending + delivered).filter { days.day(containing: $0.fireAt) == day }.map(\.id))
-        return max(0, perDay - ids.count)
+        let today = (pending + delivered).filter { days.day(containing: $0.fireAt) == day }
+        let checkIns = Set(today.filter { $0.kind == .checkIn }.map(\.id)).count, rest = Set(today.filter { $0.kind != .checkIn }.map(\.id)).count
+        // An hourly pace must not silence a session or a weigh-in: check-ins never count for more than half.
+        return max(0, perDay - min(checkIns, perDay / 2) - rest)
     }
 }
 

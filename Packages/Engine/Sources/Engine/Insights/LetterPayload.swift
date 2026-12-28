@@ -18,6 +18,31 @@ public struct LetterPayload: Sendable {
     public let habits: [(habit: String, unit: String, total: String, entries: String, days: String)]
     public let months: [(month: String, entries: Int)]
 
+    /// A note as it is sent, its follow-up with it.
+    public struct SentNote: Hashable, Sendable {
+        public let day: DayKey
+        /// Nil for a day's note.
+        public let habit: String?
+        public let text: String
+        public let question: String?
+        public let answer: String?
+    }
+
+    /// Every note in `json`, read back from it so the preview cannot say less than goes; in day order.
+    public var sentNotes: [SentNote] {
+        func notes(_ key: String, text: String) -> [SentNote] {
+            (json[key]?.array ?? []).compactMap { v in
+                guard let o = v.object, let day = o["date"]?.string.flatMap(DayKey.init(parsing:)) else { return nil }
+                let words = o[text]?.string ?? "", follow = o["followUp"]?.object
+                guard !words.isEmpty || follow != nil else { return nil }
+                return SentNote(
+                    day: day, habit: o["habit"]?.string, text: words, question: follow?["question"]?.string, answer: follow?["answer"]?.string)
+            }
+        }
+        let all = notes("entries", text: "note") + notes("dayNotes", text: "text")
+        return all.enumerated().sorted { ($0.element.day, $0.offset) < ($1.element.day, $1.offset) }.map(\.element)
+    }
+
     public var isEmpty: Bool { counts.entries == 0 && counts.dayNotes == 0 }
     public var chars: Int { JSON.encode(json).count }
 

@@ -34,7 +34,7 @@ import XCTest
         let settings = SettingsModel(uid: "u", defaults: defaults)
         XCTAssertEqual(settings.name(.theme), "paper", "chosen here already")
         XCTAssertEqual(settings.motion, .full)
-        XCTAssertEqual(settings.checkInPace, .three)
+        XCTAssertEqual(settings.checkInPace, .hourly)
         XCTAssertEqual(settings.number(.checkInWindowStart), 480)
         XCTAssertEqual(settings.number(.checkInWindowEnd), 1380)
         XCTAssertEqual(settings.moodPrompts, .never)

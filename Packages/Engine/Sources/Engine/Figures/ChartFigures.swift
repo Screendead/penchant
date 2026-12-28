@@ -42,6 +42,8 @@ public struct ChartFigures: Hashable, Sendable {
     /// The first day of each bucket, for a line view.
     public let starts: [DayKey]
     public let stepDays: Int
+    /// How many buckets the average spans; 1 draws none.
+    public let window: Int
     public let series: [Series]
     public let summary: String
     /// The previous span's total in the first series' measure; nil unless the spec compares the span before.
@@ -75,6 +77,7 @@ public struct ChartFigures: Hashable, Sendable {
         comparison = nil
         starts = trend.starts
         stepDays = 1
+        window = 1
         series = [
             Series(
                 name: name, habitID: nil, values: trend.values.map { $0 ?? 0 }, average: [], known: trend.values.map { $0 != nil })
@@ -84,16 +87,20 @@ public struct ChartFigures: Hashable, Sendable {
         summary = "\(label): \(figure)."
     }
 
-    public init(_ spec: ChartSpec, book: FigureBook, locale: Locale = Locale(identifier: "en_GB")) {
+    /// `window` picks the average's length; nil leaves it to `UsageRange.automaticWindow`.
+    public init(_ spec: ChartSpec, book: FigureBook, locale: Locale = Locale(identifier: "en_GB"), window picked: Int? = nil) {
         let drawn = spec.series + (spec.compare.map { [$0] } ?? [])
         let rangeDays = spec.rangeDays(today: book.today)
         let range = book.range(rangeDays, drawn, bucket: spec.bucket)
         let first = spec.series.first
         view = spec.view
         stepDays = range.stepDays
+        let window = picked.map { UsageRange.effectiveWindow($0, bucketCount: range.bucketCount) }
+            ?? UsageRange.automaticWindow(stepDays: range.stepDays, bucketCount: range.bucketCount)
+        self.window = window
         starts = (0..<range.bucketCount).map(range.bucketStart)
         var series = drawn.map { s in
-            Self.series(s, range, spec.view, book, name: Self.name(s, book))
+            Self.series(s, range, spec.view, book, name: Self.name(s, book), window: window)
         }
         let rangeWords =
             spec.span.map { "this \($0.rawValue)" }
@@ -135,7 +142,7 @@ public struct ChartFigures: Hashable, Sendable {
             let partName = Self.previousWords(spec, days: before.days)
             previousWords = sameDays < before.days ? "Same days \(partName.lowercased())" : partName
             let parts = (headline.isEmpty ? [first] : headline).map {
-                Self.series($0, previous, spec.view, book, name: partName, previous: true)
+                Self.series($0, previous, spec.view, book, name: partName, window: window, previous: true)
             }
             series.append(
                 parts.count == 1
@@ -185,7 +192,7 @@ public struct ChartFigures: Hashable, Sendable {
 
     static func series(
         _ s: ChartSpec.Series, _ range: UsageRange, _ view: ChartSpec.View, _ book: FigureBook, name: String,
-        previous: Bool = false
+        window: Int, previous: Bool = false
     ) -> Series {
         let starts = previous ? (0..<range.bucketCount).map(range.bucketStart) : []
         if s.kind == .mood || s.kind == .weight {
@@ -206,10 +213,7 @@ public struct ChartFigures: Hashable, Sendable {
         switch view {
         case .line:
             values = book.figures.bucketTotals(range, uses)
-            average = Figures.movingAverage(
-                values,
-                window: UsageRange.effectiveWindow(
-                    UsageRange.defaultWindow(stepDays: range.stepDays), bucketCount: values.count))
+            if window > 1 { average = Figures.movingAverage(values, window: window) }
         case .hours:
             values = book.figures.hourProfile(range, uses, capped: false).hours
         case .weekdays:

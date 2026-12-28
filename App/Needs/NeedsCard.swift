@@ -218,7 +218,7 @@ struct NeedAnswers: View {
             }
         case .guessThisWeek:
             row {
-                NeedAnswerButton("Guess", filled: true) { navigator.start(.week(journal.today.monday, at: .guess)) }
+                NeedAnswerButton("Guess", filled: true) { navigator.start(.week(journal.today.monday.adding(days: -7), at: .guess)) }
             }
         }
     }

@@ -160,15 +160,19 @@ struct CoachBlock: Equatable, Identifiable, Sendable {
     var did: ProposedAction?
     /// A week card's marks.
     var plan: PlanChange?
+    /// The query a counted answer came from.
+    var query: String?
 
     init(
-        _ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil, did: ProposedAction? = nil, plan: PlanChange? = nil
+        _ kind: Kind, id: String = UUID().uuidString, change: BlockTarget? = nil, did: ProposedAction? = nil, plan: PlanChange? = nil,
+        query: String? = nil
     ) {
         self.id = id
         self.kind = kind
         self.change = change
         self.did = did
         self.plan = plan
+        self.query = query
     }
 }
 
@@ -185,6 +189,8 @@ struct AnswerTable: Equatable, Sendable {
     var rows: [[String]]
     /// The note or entry a row opens, by row; nil where a row opens nothing.
     var opens: [BlockTarget?] = []
+    /// Drawn in the rows' place, where they are a value for each of a run of times.
+    var chart: AnswerChart?
 }
 
 struct NoteRef: Equatable, Sendable {
