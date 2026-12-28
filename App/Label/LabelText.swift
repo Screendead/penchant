@@ -27,6 +27,7 @@ enum LabelText {
         fields.per100 = panel.per100
         fields.perServing = panel.perServing
         fields.servingAmount = panel.serving
+        if let mg = panel.per100["caffeineMg"] { fields.caffeineMg = volume.map { (mg * $0 / 10).rounded() / 10 } }
         return fields
     }
 
@@ -88,6 +89,17 @@ enum LabelText {
                 each[row.key] = found[0]
             }
         }
+        // Caffeine as a row under the others is in their columns; "160 mg per can" beside the table is not.
+        if has100, let first = text.firstIndex(where: { line in rows.contains { has($0.word, line) } }) {
+            for i in text.indices where i > first && has(caffeineWord, text[i]) {
+                var found = column(text[i])
+                if found.isEmpty, bare(text[i], caffeineRow), i + 1 < text.count { found = column(text[i + 1]) }
+                guard let mg = found.first else { continue }
+                hundred["caffeineMg"] = mg
+                if hasServing, found.count > 1 { each["caffeineMg"] = found[1] }
+                break
+            }
+        }
         return (hundred, each, servingAmount)
     }
 
@@ -103,6 +115,14 @@ enum LabelText {
             let g = mg ? v / 1000 : v
             return g <= 100 ? g : nil
         }
+    }
+
+    /// The mg figures of a caffeine row that holds nothing else.
+    private static func column(_ line: String) -> [Double] {
+        let figures = matches(mg, line)
+        let rest = mg.stringByReplacingMatches(in: line, range: NSRange(line.startIndex..., in: line), withTemplate: "")
+        guard bare(rest, caffeineRow), figures.allSatisfy({ group($0, 3, line) == nil }) else { return [] }
+        return figures.compactMap { parse(group($0, 1, line)) }.filter { $0 > 0 && $0 <= maxCaffeineMg }
     }
 
     /// "RIOJA Reserva" -> "Rioja Reserva".
@@ -125,6 +145,7 @@ enum LabelText {
     private static let abvWord = try! NSRegularExpression(
         pattern: #"\b(alc|alcohol|abv|vol|volume)\b"#, options: .caseInsensitive)
     private static let caffeineWord = try! NSRegularExpression(pattern: "caff?ein", options: .caseInsensitive)
+    private static let caffeineRow = try! NSRegularExpression(pattern: #"\bcaff?eine?\b"#, options: .caseInsensitive)
     private static let nicotineWord = try! NSRegularExpression(pattern: "nicotin", options: .caseInsensitive)
     /// A volume after "per" or "/" is what a figure is given against, not the container.
     private static let perBefore = try! NSRegularExpression(pattern: #"(?:per|/)\s*$"#, options: .caseInsensitive)

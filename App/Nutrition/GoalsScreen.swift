@@ -28,7 +28,11 @@ struct NutritionGoalsScreen: View {
                     let value = value(n, food: food, today: today)
                     if goal != nil || (Self.bare.contains(n) && value != nil) {
                         Button { navigator.open(.foodTrends(n.rawValue)) } label: {
-                            GoalRow(nutrient: n, value: value, estimated: food.estimated.contains(n), unknown: !food.meals.isEmpty, goal: goal) {
+                            GoalRow(
+                                nutrient: n, value: value, estimated: food.estimated.contains(n), unknown: !food.meals.isEmpty,
+                                // The day's caffeine and alcohol are its habits' too, which its meals' share says nothing of.
+                                known: n == .caffeineMg || n == .alcoholG ? nil : food.knownWords(n), goal: goal
+                            ) {
                                 if n == .proteinG, let meals = answers.mealsADay, meals > 1 {
                                     MealSplit(day: ProteinDay(food: food, aim: guide.aim), meals: meals).padding(.top, Space.xs)
                                 }
@@ -39,6 +43,7 @@ struct NutritionGoalsScreen: View {
                 }
             }
             .padding(.top, Space.m)
+            RowCard { LinkRow(MealGuideScreen.title(guide.aim)) { navigator.open(.mealGuide) } }.padding(.top, Space.m)
             if guide.aim.rough {
                 QuietButton("Add your weight", ink: .text) { navigator.start(.weight) }.padding(.top, Space.s)
             }
@@ -85,6 +90,8 @@ struct GoalRow<Under: View>: View {
     let estimated: Bool
     /// Meals were logged and none gave this figure.
     let unknown: Bool
+    /// "82% known", where some of the day's food gave no figure.
+    let known: String?
     let goal: NutrientGoal?
     @ViewBuilder let under: Under
     @Environment(JournalModel.self) private var journal
@@ -100,6 +107,7 @@ struct GoalRow<Under: View>: View {
                 }
             }
             if let goal { GoalBar(value: value ?? 0, goal: goal) }
+            if let known { Text(known).type(TypeScale.bodyS, .muted) }
             under
         }
         .padding(.horizontal, Space.m)
@@ -108,7 +116,8 @@ struct GoalRow<Under: View>: View {
         .card(.tile)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(NutrientNames.name(nutrient)), \(figure) \(GoalWords.after(nutrient, goal, journal: journal))")
+            ["\(NutrientNames.name(nutrient)), \(figure) \(GoalWords.after(nutrient, goal, journal: journal))", known]
+                .compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
 

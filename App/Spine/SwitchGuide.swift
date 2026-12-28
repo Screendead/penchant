@@ -30,14 +30,16 @@ enum SwitchGuide {
             GuideEntry(
                 title: "The day's food",
                 asks: ["day's food", "what i ate today", "calories today", "energy today", "nutrients", "vitamins"],
-                body: "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it.",
+                body: "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it, or an arrow or the date for another day.",
                 target: .route(route))
         case .foods:
             GuideEntry(
                 title: "Saved foods",
                 asks: ["saved foods", "my foods", "save a food", "add a food", "change a food", "delete a food"],
-                body: "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
+                body: "Food, then Saved foods. Add a food by hand or from a label; tap one for all its figures, what it counts as and whether it is a habit's usual, or to correct or delete it.",
                 target: .route(route))
+        // One food opens from the list, the guide's reasons from the goals.
+        case .food, .mealGuide: nil
         case .foodTrends:
             GuideEntry(
                 title: "A nutrient over time", asks: ["protein over time", "protein trend", "my protein this month", "food trends"],

@@ -180,6 +180,13 @@ struct LiveSource: JournalSource {
         }
     }
 
+    func lately(entriesFrom: Date, mealsFrom: Date) async -> Lately? {
+        guard let (entries, meals) = await store.confirmed(entriesFrom: entriesFrom, mealsFrom: mealsFrom) else { return nil }
+        return Lately(entries: entries, meals: meals)
+    }
+
+    func isGone(entry id: String) async -> Bool { await store.isGone(entry: id) }
+
     func dayNotes() -> AsyncStream<Snapshot<DayNote>> { Self.snapshots(store.dayNotes()) }
 
     func photo(_ doc: String) async throws -> PhotoRead { try await store.coachPhoto(doc) }

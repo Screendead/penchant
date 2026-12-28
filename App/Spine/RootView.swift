@@ -144,6 +144,7 @@ struct Shell: View {
                 .overlay(alignment: .bottom) { PageOffer() }
                 BottomChrome()
             }
+            .overlayPreferenceValue(OfferSpot.self) { FieldOffer(spot: $0) }
             .accessibilityHidden(navigator.coach != nil)
             if let entry = navigator.coach {
                 ConversationScreen(entry: entry)
@@ -289,6 +290,8 @@ extension Route {
         case .sessionLog(let id): SessionLogScreen(logID: id)
         case .foodDay(let day): FoodDayScreen(day: day)
         case .foods: FoodsScreen()
+        case .food(let name): SavedFoodScreen(name: name)
+        case .mealGuide: MealGuideScreen()
         case .nutritionGoals: NutritionGoalsScreen()
         case .foodTrends(let id): FoodTrendsScreen(nutrient: id)
         case .trendsCompare: TrendsCompareScreen()
@@ -353,9 +356,11 @@ extension FlowRoute {
         case .tagTidy: TagTidyFlow()
         case .meal(let day): MealFlow(day: day)
         case .mealEdit(let id): MealFlow(editing: id)
-        case .entryFood(let id): MealFlow(forEntry: id)
+        case .entryFood(let id): EntryFoodFlow(entryID: id)
+        case .entryFoodChange(let id): EntryFoodFlow(changing: id)
+        case .foodCounts(let food, let mealID): FoodCountsFlow(food: food, mealID: mealID)
         case .earlierDays: EarlierDaysFlow()
-        case .foodEdit(let id): FoodEditFlow(foodID: id)
+        case .foodEdit(let id): FoodEditFlow(foodID: id).environment(\.bareWords, true)
         case .foodAnswers: FoodAnswersFlow()
         case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()

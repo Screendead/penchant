@@ -60,7 +60,7 @@
         "a habit",
         "habit history"
       ],
-      "body" : "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit.",
+      "body" : "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit, where the food or drink that goes in with each tap is set.",
       "route" : "today",
       "title" : "A habit's page"
     },
@@ -196,7 +196,7 @@
         "change a food",
         "delete a food"
       ],
-      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one to change its figures or delete it.",
+      "body" : "Food, then Saved foods. Add a food by hand or from a label; tap one for all its figures, what it counts as and whether it is a habit's usual, or to correct or delete it.",
       "route" : "foods",
       "title" : "Saved foods"
     },
@@ -509,7 +509,7 @@
         "nutrients",
         "vitamins"
       ],
-      "body" : "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it.",
+      "body" : "Food, then the line of meals: energy and protein against your goals, each meal, and each nutrient someone gave a figure for. Tap a meal to change what was in it, or an arrow or the date for another day.",
       "route" : "food.day",
       "title" : "The day's food"
     },

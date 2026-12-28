@@ -570,7 +570,8 @@ private struct TermCommitted: View {
                     .padding(.vertical, 4)
                     .background(TermInk.tube.color.opacity(0.9))
                     .padding(.leading, Space.gutter)
-                    .padding(.bottom, 130)
+                    // Over the bar that offers Undo, whose own steps it would cover.
+                    .padding(.bottom, 250)
                     .opacity(fade)
             }
         }

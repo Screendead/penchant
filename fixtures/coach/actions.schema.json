@@ -1015,6 +1015,10 @@
               "additionalProperties": false
             },
             "maxItems": 4
+          },
+          "source": {
+            "type": "string",
+            "enum": ["label","estimate"]
           }
         },
         "required": ["food"],
@@ -4816,5 +4820,5 @@
       }
     }
   },
-  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","coach.shareTaps","dinners.save","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","shopping.setShop","thread.add","thread.change","weight.delete","weight.fix"]
+  "pageOnly": ["areas.firstChoice","callIt.takeOver","child.save","child.setLadder","coach.shareTaps","dinners.save","entry.finish","entry.food","food.countsAs","food.usual","household.eveningSpans","household.setShares","intake.copyOnce","intake.markStale","mood.missed","photo.add","photo.list","screenTime.keepDay","session.end","session.fillHeart","shopping.setShop","thread.add","thread.change","weight.delete","weight.fix"]
 }

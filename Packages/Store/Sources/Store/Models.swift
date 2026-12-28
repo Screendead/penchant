@@ -7,6 +7,11 @@ public struct Timestamp: Equatable, Sendable {
     public var seconds: Int64
     public var nanoseconds: Int64
     public static let epoch = Timestamp(seconds: 0, nanoseconds: 0)
+
+    package init(seconds: Int64, nanoseconds: Int64) {
+        self.seconds = seconds
+        self.nanoseconds = nanoseconds
+    }
 }
 
 public enum Read {
@@ -377,6 +382,18 @@ public struct Entry: Equatable, Sendable {
     public var createdAt: Timestamp
     public var locked: Bool
     public var content: EntryContent
+
+    /// One not written yet.
+    package init(id: String, viceID: String, measure: StoredMeasure, ownerID: String, createdAt: Timestamp, content: EntryContent) {
+        self.id = id
+        self.viceID = viceID
+        quantity = Int64(measure.quantity)
+        amount = measure.amount
+        self.ownerID = ownerID
+        self.createdAt = createdAt
+        locked = false
+        self.content = content
+    }
 
     public init(id: String, document: StoredDocument, opened: JSONObject?) {
         let c = DocumentContent(document: document, opened: opened)

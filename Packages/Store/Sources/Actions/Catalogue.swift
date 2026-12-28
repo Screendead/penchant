@@ -17,7 +17,7 @@ public enum Catalogue {
 
     /// The switch build's actions, each list in its owner's file so no two owners edit this one.
     static var areas: [ActionArea] {
-        [.meals, .foods, .nutrition, .training, .plan, .sessions, .sessionRecord, .thread, .screenTime, .chosenAreas, .kitchen, .mealPlans, .shopping,
+        [.meals, .foods, .usuals, .nutrition, .training, .plan, .sessions, .sessionRecord, .thread, .screenTime, .chosenAreas, .kitchen, .mealPlans, .shopping,
             .children, .household, .dinners, .export, .diagnostics, .markers, .callIt, .coachBook, .photos]
     }
 
@@ -46,7 +46,7 @@ public enum Catalogue {
                     "Generated from the Swift action types (Packages/Store, target Actions); do not edit. x-maxUtf16 and x-minUtf16 bound strings in UTF-16 units; x-refusal names the code a failing node refuses with, else shape."
                 ),
                 "actions": .object(actions),
-                "pageOnly": .array(infos.filter { $0.policy == .uiOnly }.map(\.id).sorted().map { .string($0.rawValue) }),
+                "pageOnly": .array(infos.filter(\.policy.pageOnly).map(\.id).sorted().map { .string($0.rawValue) }),
             ]))
     }
 

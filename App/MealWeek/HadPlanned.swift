@@ -49,13 +49,13 @@ extension JournalModel {
         refreshWhole(receipt.refs)
         let got = answer.value
         let words = [
-            "Had \(meal.name).", HadWords.portion(meal, in: plan, uid: uid, journal: self),
+            HadWords.portion(meal, in: plan, uid: uid, journal: self),
             HadWords.kitchen(meal, takes: got.takes, items: got.items, written: got.written, shared: shelfHome.shared, locale: locale),
         ].compactMap { $0 }.joined(separator: " ")
         show(
             UndoOffer(
-                id: receipt.id, words: words, token: receipt.undo, refused: false,
-                mealID: receipt.refs.first { $0.collection == .meals }?.id))
+                id: receipt.id, words: "Had \(meal.name).", token: receipt.undo, refused: false, detail: words.isEmpty ? nil : words,
+                steps: receipt.refs.first { $0.collection == .meals }.map { [.changeMeal($0.id)] } ?? []))
         return true
     }
 }

@@ -9,6 +9,8 @@ struct FoodsScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
+    @State private var search = ""
+
     var body: some View {
         let foods = Array(journal.coachState.foods.reversed())
         Page(
@@ -19,31 +21,37 @@ struct FoodsScreen: View {
             if foods.isEmpty {
                 EmptyPlace("No saved foods yet", art: .card, action: ("Add a food", { navigator.start(.foodEdit(id: nil)) }))
             } else {
-                RowGroup {
-                    ForEach(foods, id: \.name) { food in
-                        LinkRow(food.name, value: FoodWords.summary(food, journal)) {
-                            navigator.start(.foodEdit(id: food.name))
-                        }
-                    }
-                }
-                .changes(on: foods.map(\.name))
+                KitField("Search your foods", text: $search).padding(.top, Space.l)
+                FoodRows(
+                    choices: foods.map { food in
+                        FoodChoice(
+                            id: food.key, name: food.name, also: food.brand, detail: FoodWords.summary(food, journal), counts: food.counts?.habits.map(\.habit) ?? []
+                        ) { navigator.open(.food(food.name)) }
+                    }, search: search
+                )
+                .padding(.top, Space.m)
             }
         }
     }
 }
 
-/// How a saved food reads, over two lines: "~120 kcal · ~4 g protein", then "per 30 g". "~" marks an estimate.
+/// How a saved food reads: "Brand · 120 kcal · 4 g protein · per 100 g", and 1 mg of caffeine or 1 g of alcohol or more.
+/// "~" marks an estimate.
 enum FoodWords {
-    @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String? {
-        let shown = food.nutrientsFor(1, .serving) ?? food.per100
+    @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String {
         let mark = food.source == .estimate ? "~" : ""
-        let parts = [
-            shown.values[.kcal].map { "\(mark)\(journal.number($0.rounded()))\u{a0}kcal" },
-            shown.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10))\u{a0}g\u{a0}protein" },
-        ].compactMap { $0 }
-        guard !parts.isEmpty else { return nil }
-        let per = food.weightless ? "per serving" : "per \(journal.number(food.serving ?? 100)) \(food.unit.rawValue)"
-        return parts.joined(separator: " · ") + "\n" + per
+        let known = food.per100.values
+        func figure(_ n: Nutrient, _ word: String, to places: Double = 1) -> String? {
+            known[n].flatMap { $0 >= 1 ? "\(mark)\(journal.number(($0 * places).rounded() / places)) \(word)" : nil }
+        }
+        let figures = [
+            known[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" }, figure(.proteinG, "g protein", to: 10),
+            figure(.caffeineMg, "mg caffeine"), figure(.alcoholG, "g alcohol", to: 10),
+        ].compactMap(\.self)
+        return [
+            food.brand, figures.isEmpty ? "No energy or protein" : figures.joined(separator: " · "),
+            food.weightless ? "a serving" : "per 100 \(food.unit.rawValue)", food.batch == nil ? nil : "batch",
+        ].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -67,9 +75,13 @@ struct FoodEditFlow: View {
     @State private var name = ""
     @State private var basis: Basis = .per100g
     @State private var servingText = ""
+    @State private var brand = ""
+    @State private var packText = ""
+    /// Any other nutrient the food holds or the person added.
+    @State private var more: [Nutrient] = []
+    @State private var estimate = false
     @State private var servingUnit: CoachState.FoodUnit = .g
     @State private var figures: [Nutrient: String] = [:]
-    @State private var fromLabel = false
     @State private var filled = false
     @State private var saving = false
 
@@ -90,6 +102,7 @@ struct FoodEditFlow: View {
             case 0: namePage
             case 1: basisPage
             case 2: figuresPage
+            case 4: anotherPage
             default: LabelFlow(target: .food, back: { page = 0 }, done: { read in take(read.fields) })
             }
         }
@@ -106,14 +119,8 @@ struct FoodEditFlow: View {
             KitField("Greek yoghurt, oat milk", text: $name).startsTyping()
                 .submitLabel(.next)
                 .onSubmit { if !trimmed.isEmpty { page = 1 } }
-            RowCard {
-                if food == nil {
-                    LinkRow("Read a label") { page = 3 }
-                } else if let food {
-                    LinkRow("Delete this food", ink: .muted, chevron: false) { Task { await delete(food) } }
-                }
-            }
-            .padding(.top, Space.xl)
+            field("Brand", "None", $brand).padding(.top, Space.xl)
+            if food == nil { RowCard { LinkRow("Read a label") { page = 3 } }.padding(.top, Space.xl) }
         }
     }
 
@@ -142,6 +149,7 @@ struct FoodEditFlow: View {
             }
             .padding(.top, Space.xl)
             .animation(look.change(), value: basis)
+            field("Pack, \(unit.rawValue)", "Not known", $packText, number: true).padding(.top, Space.xl)
         }
     }
 
@@ -151,16 +159,35 @@ struct FoodEditFlow: View {
             primary: FlowAction(saveTitle, enabled: canSave) { Task { await save() } }
         ) {
             VStack(alignment: .leading, spacing: Space.l) {
-                ForEach(Self.shown, id: \.0) { item in
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Text(item.1).type(TypeScale.body, .muted)
-                        KitField("Not known", text: binding(item.0))
-                            #if os(iOS)
-                                .keyboardType(.decimalPad)
-                            #endif
+                ForEach(asked, id: \.0) { item in field(item.1, "Not known", binding(item.0), number: true) }
+                AddButton("Add another figure") { page = 4 }
+                Text("Where the figures are from").type(TypeScale.body, .muted).padding(.top, Space.m)
+                Segments("Where the figures are from", [.init(false, "The label"), .init(true, "An estimate")], selected: estimate) { estimate = $0 }
+            }
+        }
+    }
+
+    private var asked: [(Nutrient, String)] {
+        Self.shown + more.map { ($0, "\(NutrientNames.name($0)), \(NutrientNames.unit($0))") }
+    }
+
+    private var anotherPage: some View {
+        FlowPage("Which figure?", back: { page = 2 }, leave: close) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(NutrientNames.order.filter { n in !asked.contains { $0.0 == n } }, id: \.self) { n in
+                    ChoiceRow(NutrientNames.name(n)) {
+                        more.append(n)
+                        page = 2
                     }
                 }
             }
+        }
+    }
+
+    private func field(_ title: String, _ prompt: String, _ text: Binding<String>, number: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(title).type(TypeScale.body, .muted)
+            KitField(prompt, text: text).keyboardType(number ? .decimalPad : .default).accessibilityLabel(title)
         }
     }
 
@@ -179,11 +206,13 @@ struct FoodEditFlow: View {
     }
 
     private var serving: Double? { Self.figure(servingText) }
+    private var pack: Double? { Self.figure(packText) }
 
     private var basisAmount: Double? { basis == .serving ? serving : 100 }
 
     private var basisValid: Bool {
         let blank = servingText.trimmingCharacters(in: .whitespaces).isEmpty
+        guard packText.trimmingCharacters(in: .whitespaces).isEmpty || pack.map({ $0 > 0 && $0 <= 5000 }) == true else { return false }
         if basis == .serving { return serving.map { $0 > 0 && $0 <= 2000 } == true }
         return blank || serving.map { $0 > 0 && $0 <= 5000 } == true
     }
@@ -193,7 +222,7 @@ struct FoodEditFlow: View {
     }
 
     private var figuresValid: Bool {
-        Self.shown.allSatisfy { item in
+        asked.allSatisfy { item in
             let t = (figures[item.0] ?? "").trimmingCharacters(in: .whitespaces)
             return t.isEmpty || Self.figure(t).map { $0 >= 0 } == true
         }
@@ -207,16 +236,11 @@ struct FoodEditFlow: View {
         Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
     }
 
-    /// The figures for `basisAmount` as given, with any the page does not ask for carried over from the food.
+    /// The figures for `basisAmount` as given.
     private var given: FoodFigures? {
         guard let amount = basisAmount else { return nil }
         var n = [String: Double]()
-        if let food {
-            for (k, v) in food.per100.values where !Self.shown.contains(where: { $0.0 == k }) {
-                n[k.rawValue] = v * amount / 100
-            }
-        }
-        for (k, _) in Self.shown { if let v = Self.figure(figures[k] ?? "") { n[k.rawValue] = v } }
+        for (k, _) in asked { if let v = Self.figure(figures[k] ?? "") { n[k.rawValue] = v } }
         return FoodFigures(unit: unit.rawValue, basis: amount, nutrients: n)
     }
 
@@ -228,35 +252,26 @@ struct FoodEditFlow: View {
         basis = food.unit == .ml ? .per100ml : .per100g
         servingUnit = food.unit
         servingText = food.serving.map { journal.number($0) } ?? ""
-        for (k, _) in Self.shown { figures[k] = food.per100.values[k].map { journal.number(Self.tidy($0)) } }
+        packText = food.pack.map { journal.number($0) } ?? ""
+        brand = food.brand ?? ""
+        estimate = food.source == .estimate
+        more = NutrientNames.order.filter { n in food.per100.values[n] != nil && !Self.shown.contains { $0.0 == n } }
+        for (k, _) in asked { figures[k] = food.per100.values[k].map { journal.number(Self.tidy($0)) } }
     }
 
     /// Figures to a hundredth, as a label prints them.
     static func tidy(_ v: Double) -> Double { (v * 100).rounded() / 100 }
 
-    /// A label's read: per 100 when the panel gave it, else per serving.
     private func take(_ f: LabelFields) {
-        fromLabel = true
+        estimate = false
         if trimmed.isEmpty, let printed = f.name { name = String(printed.prefix(60)) }
-        let ml = f.volumeMl != nil
-        var values: [String: Double]
-        if let whole = f.whole {
-            // The can is what they will log one of.
-            basis = .per100ml
-            values = whole.nutrients.mapValues { $0 * 100 / whole.ml }
-            servingText = journal.number(whole.ml)
-        } else if !f.per100.isEmpty {
-            basis = ml ? .per100ml : .per100g
-            values = f.per100
-            servingText = f.servingAmount.map { journal.number($0) } ?? servingText
-        } else {
-            basis = .serving
-            servingUnit = ml ? .ml : .g
-            values = f.perServing
-            servingText = f.servingAmount.map { journal.number($0) } ?? ""
-            values[Nutrient.caffeineMg.rawValue] = values[Nutrient.caffeineMg.rawValue] ?? f.caffeineMg
-        }
-        for (k, _) in Self.shown { figures[k] = values[k.rawValue].map { journal.number(Self.tidy($0)) } }
+        let read = f.food(name: trimmed)
+        let weighed = !read.figures.unit.isEmpty
+        basis = !weighed ? .serving : read.figures.basis != 100 ? .serving : read.figures.unit == "ml" ? .per100ml : .per100g
+        if weighed, let unit = CoachState.FoodUnit(rawValue: read.figures.unit) { servingUnit = unit }
+        servingText = read.serving.map { journal.number($0) } ?? servingText
+        more = NutrientNames.order.filter { n in read.figures.nutrients[n.rawValue] != nil && !Self.shown.contains { $0.0 == n } }
+        for (k, _) in asked { figures[k] = read.figures.nutrients[k.rawValue].map { journal.number(Self.tidy($0)) } }
         page = trimmed.isEmpty ? 0 : 2
     }
 
@@ -265,16 +280,21 @@ struct FoodEditFlow: View {
         saving = true
         defer { saving = false }
         let receipt: ActionReceipt?
+        let typedBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
+        let brandSaved = typedBrand.isEmpty ? nil : String(typedBrand.prefix(40))
         let servingSaved = servingText.trimmingCharacters(in: .whitespaces).isEmpty ? nil : serving
         if let food {
             var input = FoodEdit.Input(food: food.name)
             if trimmed != food.name { input.name = trimmed }
             if Self.differ(given, from: food) { input.figures = given }
             if servingSaved != food.serving { input.serving = servingSaved.map { .set($0) } ?? .clear }
+            if pack != food.pack { input.pack = pack.map { .set($0) } ?? .clear }
+            if brandSaved != food.brand { input.brand = brandSaved.map { .set($0) } ?? .clear }
+            input.source = estimate ? "estimate" : "label"
             receipt = await journal.run(FoodEdit.self, input, confirmed: true)
         } else {
             receipt = await journal.run(
-                FoodSave.self, .init(name: trimmed, figures: given, serving: servingSaved, source: fromLabel ? "label" : nil),
+                FoodSave.self, .init(name: trimmed, brand: brandSaved, figures: given, serving: servingSaved, pack: pack, source: estimate ? "estimate" : "label"),
                 confirmed: true)
         }
         if receipt?.outcome == .applied { navigator.endFlow() }
@@ -286,10 +306,5 @@ struct FoodEditFlow: View {
         let per100 = given.nutrients.mapValues { tidy($0 * 100 / given.basis) }
         let stored = Dictionary(uniqueKeysWithValues: food.per100.values.map { ($0.key.rawValue, tidy($0.value)) })
         return per100 != stored
-    }
-
-    private func delete(_ food: CoachState.Food) async {
-        let receipt = await journal.run(FoodDelete.self, .init(food: food.name), confirmed: true)
-        if receipt?.outcome == .applied { navigator.endFlow() }
     }
 }

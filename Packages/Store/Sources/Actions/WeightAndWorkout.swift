@@ -103,7 +103,7 @@ public enum WeightFix: Action {
     }
 
     public static let id = ActionID("weight.fix")
-    public static let policy = ApplyPolicy.uiOnly
+    public static let policy = ApplyPolicy.page(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("food.weight")]
     public static let schema = Schema.object(
         properties: [
@@ -135,8 +135,7 @@ public enum WeightFix: Action {
         guard let old = try await journal.record(.weighIns, id: i.weighInId), let stored = old.opened else { throw UndoGone() }
         return Change(
             writes: [try Writes.updateRecord(.weighIns, id: old.id, content: content(i, stored), sealer: sealer)],
-            refs: [RecordRef(.weighIns, old.id)], undo: [.restoreRecord(old, exists: true)],
-            undoUntil: ctx.now.addingTimeInterval(ApplyPolicy.week))
+            refs: [RecordRef(.weighIns, old.id)], undo: [.restoreRecord(old, exists: true)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Weigh-in changed." }
@@ -154,7 +153,7 @@ public enum WeightDelete: Action {
     }
 
     public static let id = ActionID("weight.delete")
-    public static let policy = ApplyPolicy.uiOnly
+    public static let policy = ApplyPolicy.page(undo: ApplyPolicy.week)
     public static let entryPoints: [EntryPoint] = [.route("food.weight")]
     public static let schema = Schema.object(properties: [("weighInId", RecordRules.id)], required: ["weighInId"])
     public static let codes: [RefusalCode] = [.shape, .gone]
@@ -167,7 +166,7 @@ public enum WeightDelete: Action {
         guard let old = try await journal.record(.weighIns, id: i.weighInId) else { throw UndoGone() }
         return Change(
             writes: [Writes.delete(.weighIns, id: old.id)], refs: [RecordRef(.weighIns, old.id)],
-            undo: old.locked ? nil : [.restoreRecord(old, exists: false)], undoUntil: ctx.now.addingTimeInterval(ApplyPolicy.week))
+            undo: old.locked ? nil : [.restoreRecord(old, exists: false)])
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String { "Weigh-in deleted." }

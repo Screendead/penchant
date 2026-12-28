@@ -62,6 +62,10 @@ enum Route: Hashable {
     case foodDay(DayKey)
     /// Saved foods.
     case foods
+    /// One saved food, by its name.
+    case food(String)
+    /// The meal guide with its reasons.
+    case mealGuide
     /// The protein aim and the guide's other items, with Why.
     case nutritionGoals
     /// Food › Trends on one nutrient, by its id.
@@ -182,6 +186,10 @@ enum FlowRoute: Hashable, Identifiable {
     case mealEdit(id: String)
     /// What an entry already logged was, as food.
     case entryFood(id: String)
+    /// The food of an entry: how much, another, what it counts as, or none.
+    case entryFoodChange(id: String)
+    /// What a saved food counts as, from its own page, or for the meal just logged.
+    case foodCounts(food: String, mealID: String? = nil)
     /// Days missed out of the last 14, filled in one after another.
     case earlierDays
     /// A saved food by hand; nil makes a new one.
@@ -324,6 +332,12 @@ enum FlowRoute: Hashable, Identifiable {
     func start(_ flow: FlowRoute, from tap: NotificationTap) {
         lastTap = tap
         self.flow = flow
+    }
+
+    /// A step the bar offers on what it has just named.
+    func step(_ flow: FlowRoute, _ journal: JournalModel) {
+        journal.dismissOffer()
+        start(flow)
     }
 
     /// Closes the flow in the window; what it wrote already shows in the Undo bar.

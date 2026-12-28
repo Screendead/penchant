@@ -14,13 +14,15 @@ public struct ChartFigures: Hashable, Sendable {
         public let average: [Double]
         /// For mood and weight, which bucket has a value (`values` holds 0 where none has); empty means every one.
         public let known: [Bool]
+        /// The buckets drawn paler; empty means none.
+        public let pale: [Bool]
         /// True for the first series drawn again over the span before (`ChartSpec.comparePrevious`).
         public let previous: Bool
         /// The first day of each bucket, set for the previous span's series, whose days differ from `starts`.
         public let starts: [DayKey]
 
         init(
-            name: String, habitID: String?, values: [Double], average: [Double], known: [Bool] = [],
+            name: String, habitID: String?, values: [Double], average: [Double], known: [Bool] = [], pale: [Bool] = [],
             previous: Bool = false, starts: [DayKey] = []
         ) {
             self.name = name
@@ -28,6 +30,7 @@ public struct ChartFigures: Hashable, Sendable {
             self.values = values
             self.average = average
             self.known = known
+            self.pale = pale
             self.previous = previous
             self.starts = starts
         }
@@ -80,7 +83,7 @@ public struct ChartFigures: Hashable, Sendable {
         window = 1
         series = [
             Series(
-                name: name, habitID: nil, values: trend.values.map { $0 ?? 0 }, average: [], known: trend.values.map { $0 != nil })
+                name: name, habitID: nil, values: trend.values.map { $0 ?? 0 }, average: [], known: trend.values.map { $0 != nil }, pale: trend.part)
         ]
         previousFigure = nil
         previousLabel = nil

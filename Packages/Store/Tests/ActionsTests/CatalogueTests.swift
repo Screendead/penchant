@@ -35,7 +35,7 @@ let coachOnly: Set<ActionID> = [
             if case .route = $0 { true } else if case .need = $0 { true } else { false }
         }
         #expect(ui != coachOnly.contains(a.id), "\(a.id) has no route or Need")
-        #expect(a.entryPoints.contains(.coach) != (a.policy == .uiOnly), "\(a.id): a coach tool exactly when not UI-only")
+        #expect(a.entryPoints.contains(.coach) != a.policy.pageOnly, "\(a.id): a coach tool exactly when not UI-only")
     }
 }
 

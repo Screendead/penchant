@@ -17,12 +17,14 @@ public enum ApplyPolicy: Equatable, Sendable {
     case confirm(undo: TimeInterval)
     /// No coach tool and no confirm card: only the person's own tap on the page.
     case uiOnly
+    /// The same, with Undo.
+    case page(undo: TimeInterval)
 
     public static let week: TimeInterval = 7 * 24 * 60 * 60
 
     var undoWindow: TimeInterval? {
         switch self {
-        case .now(let w), .confirm(let w): w
+        case .now(let w), .confirm(let w), .page(let w): w
         case .uiOnly: nil
         }
     }
@@ -31,7 +33,15 @@ public enum ApplyPolicy: Equatable, Sendable {
         switch self {
         case .now: "now"
         case .confirm: "confirm"
-        case .uiOnly: "uiOnly"
+        case .uiOnly, .page: "uiOnly"
+        }
+    }
+
+    /// Never the coach's to run.
+    public var pageOnly: Bool {
+        switch self {
+        case .uiOnly, .page: true
+        case .now, .confirm: false
         }
     }
 }
@@ -176,6 +186,8 @@ public struct ActionContext: Sendable {
     public var recipeTakes:
         (@Sendable (_ meal: PlannedMeal, _ kitchen: [(id: String, item: KitchenItem, createdAtMs: Int64)], _ maxItems: Int?)
             -> [(id: String, amount: Double)])? = nil
+    /// The saved foods, the usuals and what an entry's food may be; nil while they have not been heard.
+    public var events: EventSource? = nil
     /// Told by "I had this" whether the takes `recipeTakes` gave it were written: false when the shared kitchen could
     /// not be reached. Not told for a leftover or a meal somebody marked cooked first.
     public var kitchenAnswered: (@Sendable (Bool) -> Void)? = nil
@@ -256,15 +268,20 @@ public struct Change: Sendable {
     public var refs: [RecordRef]
     /// Nil when the action keeps no undo.
     public var undo: [UndoStep]?
-    /// When Undo runs out, if sooner than the policy's window (a plan change: midnight). A page's own action, whose
-    /// policy has no window, is taken back only when it says until when.
+    /// When Undo runs out, if sooner than the policy's window (a plan change: midnight).
     public var undoUntil: Date?
 
-    public init(writes: [DocumentWrite], refs: [RecordRef], undo: [UndoStep]?, undoUntil: Date? = nil) {
+    public init(writes: [DocumentWrite], refs: [RecordRef], undo: [UndoStep]?) {
         self.writes = writes
         self.refs = refs
         self.undo = undo
-        self.undoUntil = undoUntil
+    }
+
+    /// `other` done with this, taken back with it.
+    mutating func add(_ other: Change) {
+        writes += other.writes
+        refs += other.refs
+        undo? += other.undo ?? []
     }
 }
 

@@ -59,6 +59,8 @@ extension ThreadCoding {
         case .sessionLog(let id): ("sessionLog", id, nil)
         case .foodDay(let d): ("foodDay", nil, d)
         case .foods: ("foods", nil, nil)
+        case .food(let name): ("food", name, nil)
+        case .mealGuide: ("mealGuide", nil, nil)
         case .nutritionGoals: ("nutritionGoals", nil, nil)
         case .foodTrends(let id): ("foodTrends", id, nil)
         case .trendsCompare: ("trendsCompare", nil, nil)
@@ -117,6 +119,8 @@ extension ThreadCoding {
         case "sessionLog": return id.map { .sessionLog(id: $0) }
         case "foodDay": return day.map { .foodDay($0) }
         case "foods": return .foods
+        case "food": return id.map { .food($0) }
+        case "mealGuide": return .mealGuide
         case "nutritionGoals": return .nutritionGoals
         case "foodTrends": return .foodTrends(id ?? "")
         case "trendsCompare": return .trendsCompare
@@ -170,6 +174,8 @@ extension ThreadCoding {
         case .stillThere(let id): ("stillThere", id, nil)
         case .urgeEdit(let id): ("urgeEdit", id, nil)
         case .entryFood(let id): ("entryFood", id, nil)
+        case .entryFoodChange(let id): ("entryFoodChange", id, nil)
+        case .foodCounts(let food, _): ("foodCounts", food, nil)
         case .earlierDays: ("earlierDays", nil, nil)
         case .checkIn(let id), .checkInMood(let id): ("checkIn", id, nil)
         case .dayNote(let d): ("dayNote", nil, d)
@@ -236,6 +242,8 @@ extension ThreadCoding {
         case "urge": return .urge(habitID: id)
         case "stillThere": return id.map { .stillThere(urgeID: $0) }
         case "entryFood": return id.map { .entryFood(id: $0) }
+        case "entryFoodChange": return id.map { .entryFoodChange(id: $0) }
+        case "foodCounts": return id.map { .foodCounts(food: $0) }
         case "earlierDays": return .earlierDays
         case "urgeEdit": return id.map { .urgeEdit(id: $0) }
         case "checkIn": return id.map { .checkIn(promptID: $0) }

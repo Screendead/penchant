@@ -55,6 +55,8 @@ struct DayArrow: View {
 /// after today cannot be picked.
 struct DayPicker: View {
     let day: DayKey
+    /// Marks the days with a meal instead, back to this one.
+    var meals: DayKey? = nil
     let pick: (DayKey) -> Void
     @State private var logged: [DayKey: Set<String>] = [:]
     @Environment(JournalModel.self) private var journal
@@ -62,7 +64,7 @@ struct DayPicker: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.xl) {
-                ForEach(months, id: \.self) { month in MonthGrid(first: month, day: day, days: logged, pick: pick) }
+                ForEach(months, id: \.self) { month in MonthGrid(first: month, day: day, days: logged, from: meals, pick: pick) }
             }
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.m)
@@ -70,6 +72,13 @@ struct DayPicker: View {
         .defaultScrollAnchor(.bottom)
         .task(id: journal.wholeRevision) {
             var out: [DayKey: Set<String>] = [:]
+            if meals != nil {
+                for record in await journal.allRecords(.meals) {
+                    guard let meal = record.opened.flatMap({ Meal.read(.object($0)) }), !meal.settled, let day = DayKey(parsing: meal.day) else { continue }
+                    out[day] = [MonthGrid.meal]
+                }
+                return logged = out
+            }
             for entry in await journal.allEntries() { out[journal.days.day(containing: entry.createdAt.date), default: []].insert(entry.viceID) }
             logged = out
         }
@@ -78,6 +87,12 @@ struct DayPicker: View {
     /// The first day of each month from the oldest habit's, or a year ago if that is earlier, to this one.
     private var months: [DayKey] {
         let last = journal.today
+        if let meals {
+            return (0...((last.year - meals.year) * 12 + last.month - meals.month)).reversed().compactMap { back in
+                let index = last.year * 12 + last.month - 1 - back
+                return DayKey(year: index / 12, month: index % 12 + 1, day: 1)
+            }
+        }
         let start = journal.habits.map { journal.days.day(containing: $0.createdAt.date) }.min() ?? last
         let span = max(12, (last.year - start.year) * 12 + last.month - start.month)
         return (0...span).reversed().compactMap { back in
@@ -89,10 +104,13 @@ struct DayPicker: View {
 
 /// One month, Monday first.
 private struct MonthGrid: View {
+    /// Stands in `days` for a meal, which is no habit.
+    static let meal = "meal"
     let first: DayKey
     let day: DayKey
     /// The habits logged on each day.
     let days: [DayKey: Set<String>]
+    var from: DayKey? = nil
     let pick: (DayKey) -> Void
     @Environment(JournalModel.self) private var journal
     @Environment(\.look) private var look
@@ -120,7 +138,7 @@ private struct MonthGrid: View {
     }
 
     private func cell(_ d: DayKey) -> some View {
-        let on = d == day, today = d == journal.today, late = d > journal.today
+        let on = d == day, today = d == journal.today, late = d > journal.today || from.map { d < $0 } == true, eaten = days[d]?.contains(Self.meal) == true
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.pill))
         return Button { pick(d) } label: {
             Text("\(d.day)")
@@ -135,17 +153,18 @@ private struct MonthGrid: View {
         .buttonStyle(SkinPress(.glyph))
         .disabled(late)
         .opacity(late ? 0.3 : 1)
-        .accessibilityLabel(([journal.longDayWords(d)] + logged(d).map { journal.habits[$0].name }).joined(separator: ", "))
+        .accessibilityLabel(([journal.longDayWords(d)] + (eaten ? ["has a meal"] : []) + logged(d).map { journal.habits[$0].name }).joined(separator: ", "))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// The habits logged that day, by their places.
     private func logged(_ d: DayKey) -> [Int] {
-        (days[d] ?? []).map(journal.slot(of:)).sorted()
+        (days[d] ?? []).filter { $0 != Self.meal }.map(journal.slot(of:)).sorted()
     }
 
     private func dots(_ d: DayKey, on: Bool) -> some View {
         HStack(spacing: 1.5) {
+            if days[d]?.contains(Self.meal) == true { Circle().fill(on ? look.palette.onAccent.color : look.palette.text.color).frame(width: 4, height: 4) }
             ForEach(logged(d).prefix(6), id: \.self) { slot in
                 if on { Circle().fill(look.palette.onAccent.color).frame(width: 4, height: 4) } else { HabitDot(slot: slot, diameter: 4) }
             }
