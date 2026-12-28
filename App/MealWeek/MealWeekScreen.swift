@@ -29,7 +29,14 @@ struct MealWeekScreen: View {
             Text("Meals").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if weeks.count > 1 { WeekChoice(weeks: weeks, shown: monday) { picked = $0 }.padding(.top, Space.l) }
             if plan == nil, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
-            ForEach(days(monday, plan?.value), id: \.self) { day in PlannedDay(day: day, plan: plan) }
+            let days = days(monday, plan?.value)
+            if let plan {
+                ForEach(days.filter { plan.value.day($0) != nil }, id: \.self) { day in PlannedDay(day: day, plan: plan) }
+            }
+            let empty = days.filter { plan?.value.day($0) == nil }
+            if !empty.isEmpty {
+                RowGroup { ForEach(empty, id: \.self) { day in DinnerRow(day: day, lead: MealWeekWords.weekdays[day.weekdayIndex]) } }
+            }
             RowGroup {
                 if plan != nil, !open.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
                 LinkRow("Shopping", value: toBuy(monday)) { navigator.open(.shopping) }
@@ -79,35 +86,43 @@ struct WeekChoice: View {
     }
 }
 
-/// One day of the week: its energy against its target and its protein against the aim, then its meals. A past day's
-/// meals stay folded until asked for; a day still to come with no dinner takes one.
+/// One planned day: its energy against its target and its protein against the aim, then its meals. A past day's meals stay
+/// folded until asked for; one still to come with no dinner takes one.
 private struct PlannedDay: View {
     let day: DayKey
-    let plan: Shelved<MealPlan>?
+    let plan: Shelved<MealPlan>
     @Environment(JournalModel.self) private var journal
-    @Environment(Navigator.self) private var navigator
     @State private var unfolded = false
 
     var body: some View {
-        let planned = plan?.value.day(day)
         let past = day < journal.today
-        let refs = plan.map { p in PlannedMealRef.all(in: p.value).filter { $0.ref.day == day.text } } ?? []
+        let refs = PlannedMealRef.all(in: plan.value).filter { $0.ref.day == day.text }
         RowGroup(day == journal.today ? "Today" : journal.longDayWords(day)) {
-            if let plan, let planned { DayFigures(plan: plan.value, day: planned) }
+            if let planned = plan.value.day(day) { DayFigures(plan: plan.value, day: planned) }
             if past, !unfolded {
                 LinkRow("Show its \(refs.count) \(refs.count == 1 ? "meal" : "meals")", ink: .muted, chevron: false) { unfolded = true }
-            } else if let plan {
+            } else {
                 ForEach(refs, id: \.ref) { item in PlannedMealRow(plan: plan, ref: item.ref, meal: item.meal) }
             }
-            if !past, plan.flatMap({ MealWeekWords.dinner(on: day, in: $0.value) }) == nil {
-                let typed = journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue)
-                LinkRow(
-                    typed?.name ?? "Add a dinner", value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) },
-                    ink: .muted
-                ) { navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue)) }
-                .accessibilityLabel(typed?.name ?? "\(journal.longDayWords(day)), no dinner, add one")
-            }
+            if !past, MealWeekWords.dinner(on: day, in: plan.value) == nil { DinnerRow(day: day) }
         }
+    }
+}
+
+/// A day with no dinner yet: one can be added, or the name typed for it is waiting for its recipe.
+private struct DinnerRow: View {
+    let day: DayKey
+    var lead: String?
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let typed = journal.typedDinners.on(day, slot: MealSlot.dinner.rawValue)
+        LinkRow(
+            typed?.name ?? "Add a dinner", lead: lead, value: typed.map { MealWeekWords.value($0, offline: journal.typedDinners.offline) },
+            ink: typed == nil ? .muted : .text
+        ) { navigator.start(.planSlot(day: day, slot: MealSlot.dinner.rawValue)) }
+        .accessibilityLabel(typed?.name ?? "\(journal.longDayWords(day)), no dinner, add one")
     }
 }
 

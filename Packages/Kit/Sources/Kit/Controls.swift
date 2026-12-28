@@ -520,15 +520,18 @@ public struct UndoBar: View {
     let ask: (title: String, action: () -> Void)?
     let undo: (() -> Void)?
     let since: Date?
+    let whole: Bool
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
+    /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words, which
+    /// then keep to one line unless `whole`: they are the news themselves.
     /// `since` is when the time to undo began, for a bar that has moved.
     public init(
-        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, since: Date? = nil,
-        undo: (() -> Void)?
+        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, whole: Bool = false,
+        since: Date? = nil, undo: (() -> Void)?
     ) {
+        self.whole = whole
         self.undoTitle = undoTitle
         self.since = since
         self.message = message
@@ -544,7 +547,7 @@ public struct UndoBar: View {
             VStack(alignment: .leading, spacing: 0) {
                 // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
                 Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(ask == nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                    .lineLimit(ask == nil || whole || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                 if let ask {
                     Button(action: ask.action) {
                         Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
@@ -558,7 +561,7 @@ public struct UndoBar: View {
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xxs)
+        .padding(.vertical, whole ? Space.s : Space.xxs)
         .frame(minHeight: Sizes.pillHeight)
         .background(colours.ground.color, in: shape)
         .skinned(.undoBar)

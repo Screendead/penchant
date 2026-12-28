@@ -168,7 +168,7 @@ extension UndoBar {
         self.init(
             offer.words, ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) }
                 ?? offer.mealID.map { id in ("Change", { navigator.start(.mealEdit(id: id)) }) },
-            since: journal.offerSince, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
+            whole: offer.mealID != nil, since: journal.offerSince, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
     }
 }
 
