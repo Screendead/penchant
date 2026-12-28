@@ -35,15 +35,23 @@ struct FoodsScreen: View {
     }
 }
 
-/// How a saved food reads: "Brand · ~120 kcal · ~4 g protein · per 100 g". "~" marks an estimate.
+/// How a saved food reads: "Brand · 120 kcal · 4 g protein · per 100 g", and 1 mg of caffeine or 1 g of alcohol or more.
+/// "~" marks an estimate.
 enum FoodWords {
     @MainActor static func summary(_ food: CoachState.Food, _ journal: JournalModel) -> String {
         let mark = food.source == .estimate ? "~" : ""
-        let parts = [
-            food.brand, food.per100.values[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" },
-            food.per100.values[.proteinG].map { "\(mark)\(journal.number(($0 * 10).rounded() / 10)) g protein" },
+        let known = food.per100.values
+        func figure(_ n: Nutrient, _ word: String, to places: Double = 1) -> String? {
+            known[n].flatMap { $0 >= 1 ? "\(mark)\(journal.number(($0 * places).rounded() / places)) \(word)" : nil }
+        }
+        let figures = [
+            known[.kcal].map { "\(mark)\(journal.number($0.rounded())) kcal" }, figure(.proteinG, "g protein", to: 10),
+            figure(.caffeineMg, "mg caffeine"), figure(.alcoholG, "g alcohol", to: 10),
         ].compactMap(\.self)
-        return (parts + [food.weightless ? "a serving" : "per 100 \(food.unit.rawValue)"]).joined(separator: " · ")
+        return [
+            food.brand, figures.isEmpty ? "No energy or protein" : figures.joined(separator: " · "),
+            food.weightless ? "a serving" : "per 100 \(food.unit.rawValue)", food.batch == nil ? nil : "batch",
+        ].compactMap(\.self).joined(separator: " · ")
     }
 }
 
