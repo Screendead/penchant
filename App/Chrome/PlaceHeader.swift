@@ -54,7 +54,8 @@ struct PlaceTitle: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.xs) { words }
+            // A hair of slack: offered back the width it had just asked for, less a rounding error, it broke in two.
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) { words }.padding(.trailing, -0.01)
             VStack(alignment: .leading, spacing: 0) { words }
         }
         .accessibilityElement(children: .combine)

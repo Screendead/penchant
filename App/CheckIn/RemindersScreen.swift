@@ -53,7 +53,9 @@ struct RemindersScreen: View {
                 if settings.number(.weighInDay) != 0 {
                     LinkRow("Weigh-in time", value: clock(settings.number(.weighInTime))) { editing = .weighInTime }
                 }
-                LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
+                if journal.tracksMood {
+                    LinkRow("Ask how you feel after a log", value: moodWords) { editing = .moodPrompts }
+                }
             }
             if journal.trainingProfile != nil {
                 RowGroup {
