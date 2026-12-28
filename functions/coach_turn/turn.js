@@ -31,6 +31,9 @@ const ENDS_WITH = { plan: ['plan.setWeek', 'End with set_week.'], review: ['coac
 // The phone asks for each further day of a meal plan with this trigger; the food variant answers it.
 const PLAN_DAY = 'planDay';
 const PHOTO_SEEN = '(the photo, seen in an earlier round)';
+// Beside a label kept from this message's photo with nothing logged: a turn may end on a change, and this is half of one.
+const NOT_LOGGED = 'Not logged yet. They are having it, or said they had some: log_meal it now by that name, 1 serving where they ' +
+  'gave no amount. A pack of many servings and no word of how much: ask them. Only keeping it, as they said: nothing more.';
 
 class Stopped extends Error {}
 
@@ -458,18 +461,23 @@ async function runStructured(ctx, req, ability) {
   return { reason: 'ok', reply: { v: 1, text, blocks, actions } };
 }
 
-// The label's rows as the page's figures; one outside what a label can say is dropped.
+// The label's rows as the page's figures; one outside what a label can say is dropped. Caffeine and nicotine may be printed
+// for 100 ml, a serving or the whole; the whole of a container is worked out here, never by the model.
 const LABEL_MOST = { abv: 100, volumeMl: 5000, caffeineMg: 2000, nicotineMg: 100, servingAmount: 5000 };
+const EITHER_WAY = ['caffeineMg', 'nicotineMg'];
 function labelFigures(out) {
   const read = { per100: {}, perServing: {} };
   const name = plainText(typeof out.name === 'string' ? out.name : '').slice(0, 60);
   if (name) read.name = name;
   for (const { of, what, value } of Array.isArray(out.figures) ? out.figures : []) {
-    const whole = what in LABEL_MOST;
-    const most = whole ? LABEL_MOST[what] : what === 'kcal' ? (of === 'per100' ? 1000 : 8000) : of === 'per100' ? 100 : 1000;
-    if ((of === 'whole') !== whole || typeof value !== 'number' || !(value >= 0 && value <= most)) continue;
-    if (whole) read[what] = value;
+    const known = what in LABEL_MOST;
+    const most = known ? LABEL_MOST[what] : what === 'kcal' ? (of === 'per100' ? 1000 : 8000) : of === 'per100' ? 100 : 1000;
+    if (((of === 'whole') !== known && !EITHER_WAY.includes(what)) || typeof value !== 'number' || !(value >= 0 && value <= most)) continue;
+    if (of === 'whole') read[what] = value;
     else read[of][what] = value;
+  }
+  for (const k of EITHER_WAY) {
+    if (read[k] == null && read.per100[k] != null && read.volumeMl > 0) read[k] = Math.round(read.per100[k] * read.volumeMl / 10) / 10;
   }
   return read;
 }
@@ -628,6 +636,7 @@ async function runTools(ctx, req, ability) {
   let messages;
   let nudged = false;
   let explained = false;
+  let pressed = false;
   const asked = ability === 'talk' && req.trigger === 'message' && asksSomething(req.text);
   let calls = 0;
   let blocks = [];
@@ -710,6 +719,13 @@ async function runTools(ctx, req, ability) {
         if (r.error || r.reads) ends = false;
         return { type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.error ? { is_error: true } : {}) };
       });
+      const kept = news.length > 0 && !pressed && !actions.some((a) => MEALS.has(a.tool))
+        ? toolCalls.find((c) => c.name === 'save_food' && actions.some((a) => a.tool === 'food.save' && a.input.name === c.input?.name)) : null;
+      if (kept) {
+        pressed = true;
+        ends = false;
+        results.find((r) => r.tool_use_id === kept.id).content += `. ${NOT_LOGGED}`;
+      }
       if (read) {
         ctx.stats.phoneTools += phone.length;
         return {
@@ -742,7 +758,8 @@ async function runTools(ctx, req, ability) {
     // The verdict's own text is the message.
     if (variant === 'review') return finish('');
     // Given only its tools' results, a model may end there without a word.
-    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted() || (asked && !said())) && !explained) {
+    const unasked = blocks.some((b) => b.type === 'replies');
+    if (ability === 'talk' && text === '' && (planned() || opens || onlyNoted() || unasked || (asked && !said())) && !explained) {
       explained = true;
       if (content.length === 0) messages.pop();
       messages.push({ role: 'user', content: [{ type: 'text', text: blocks.length > 0 && blocks.every((b) => b.type === 'replies') ? 'Ask them, in one short line, what those replies answer.' : opens || onlyNoted() ? 'Say it to them.' : asked && !planned() ? 'Now answer what they asked.' : 'Say what you changed and why, in one or two short sentences.' }] });

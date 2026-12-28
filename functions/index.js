@@ -568,7 +568,7 @@ exports.readEntries = onCall({ ...CALLABLE, timeoutSeconds: 50 }, async (request
 const STREAMED = { ...CALLABLE, heartbeatSeconds: null };
 const COACH_TURN_SDK_TIMEOUT_MS = 240000;
 const coachAllowance = new Allowance();
-exports.coachTurn = onCall({ ...STREAMED, timeoutSeconds: 270, memory: '512MiB' }, async (request, response) => {
+exports.coachTurn = onCall({ ...STREAMED, timeoutSeconds: 270, memory: COACH_TALK_MEMORY }, async (request, response) => {
   const client = anthropicClient(COACH_TURN_SDK_TIMEOUT_MS);
   return coachTurn.coachTurn(request, response, {
     allowance: coachAllowance,
