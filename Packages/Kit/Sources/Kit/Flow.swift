@@ -210,6 +210,7 @@ public struct Page<Trailing: View, Content: View>: View {
                     .padding(.vertical, Space.m)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .ground()
     }
