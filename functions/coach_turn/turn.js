@@ -261,11 +261,18 @@ function owedAnswers(req) {
 const STEADY = new Set(['person', 'intake', 'mealGuide', 'foods', 'aim', 'plan', 'logs', 'ledger', 'standing', 'sessionHearts', 'outsideTraining', 'household',
   'health', 'body', 'moodDays', 'calendar', 'descriptions', 'letters', 'moments', 'markers', 'findings']);
 
+// The phone's dictionaries come in any order, and a cached prefix holds only while every byte of it is the same.
+function inOrder(value) {
+  if (Array.isArray(value)) return value.map(inOrder);
+  if (value == null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().map((k) => [k, inOrder(value[k])]));
+}
+
 function firstMessage(req) {
   const parts = withoutImages(req.parts);
   const added = NEW_PHOTOS.flatMap((p) => req.parts[p] ?? []);
   if (Array.isArray(parts.entries)) parts.entries = withTheirFood(parts.entries, parts.meals?.meals ?? []);
-  const told = dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, localNow(req.card.now, req.card.timeZone).day) } : parts);
+  const told = inOrder(dated(parts.habits ? { ...parts, habits: daysNamed(parts.habits, localNow(req.card.now, req.card.timeZone).day) } : parts));
   const [steady, moving] = [true, false].map((s) => Object.fromEntries(Object.entries(told).filter(([k]) => STEADY.has(k) === s)));
   const content = [...PHOTOS.filter((p) => req.parts[p] !== undefined).map((p) => image(req.parts[p])), ...shown(added)];
   // Weekdays are where a model slips, so the days either side are spelt out.

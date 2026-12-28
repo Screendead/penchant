@@ -566,10 +566,12 @@ test('a saved food is logged at its own serving and figures, and what it comes t
 });
 
 test('what stays the same between two messages stands first, under a cache mark of its own', async () => {
+  // The phone's dictionaries come in any order.
+  const backwards = (v) => (Array.isArray(v) ? v.map(backwards) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, backwards(x)])) : v);
   const first = await run([text('Hm.')], data({ parts: FED }));
-  const next = await run([text('Hm.')], data({ parts: { ...FED, meals: { ...FED.meals, days: [{ date: '2026-12-18', totals: { kcal: 1 } }] } }, text: 'and now?' }));
+  const next = await run([text('Hm.')], data({ parts: backwards({ ...FED, meals: { ...FED.meals, days: [{ date: '2026-12-18', totals: { kcal: 1 } }] } }), text: 'and now?' }));
   const [a, b] = [first, next].map((r) => r.client.requests[0].messages[0].content);
-  assert.deepEqual(a[0], b[0]);
+  assert.equal(a[0].text, b[0].text);
   assert.ok(a[0].cache_control && JSON.parse(a[0].text).parts.foods);
   assert.deepEqual(Object.keys(partsTold(first)).sort(), Object.keys(FED).sort());
 });
