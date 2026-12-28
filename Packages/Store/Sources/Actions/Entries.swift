@@ -114,11 +114,11 @@ public enum EntryLog: Action {
         return try desk.change(sealer)
     }
 
-    /// What goes with a tap of the habit. The coach's entry is whole as it is told; one made outside the app may be older than
-    /// the usual.
+    /// What goes with a tap of the habit. The coach's entry is whole as it is told; one made outside the app, or filled in
+    /// for an earlier day, may be older than the usual.
     static func usual(_ i: Input, _ ctx: ActionContext) -> (usual: CoachState.Usual, food: CoachState.Food)? {
         guard ctx.via != .coach, let goes = ctx.events?.state.usual(of: i.habitId) else { return nil }
-        if ctx.via == .widget || ctx.via == .watch, !TapFinish.isDue(i.at ?? ctx.now, goes.usual, now: ctx.now) { return nil }
+        if [.widget, .watch, .caughtUp].contains(ctx.via), !TapFinish.isDue(i.at ?? ctx.now, goes.usual, now: ctx.now) { return nil }
         return goes
     }
 
