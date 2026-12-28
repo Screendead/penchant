@@ -7,14 +7,13 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(Navigator.self) private var navigator
-    @Environment(\.look) private var look
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var navigator = navigator
         Group {
             switch app.phase {
-            case .starting: look.palette.bg.color.ignoresSafeArea()
+            case .starting: StartGround()
             case .signedOut: SignInScreen()
             case .waitingForKey: KeyWaitScreen()
             case .needsRecoveryKey(let otherKeyHere): RecoveryKeyScreen(otherKeyHere: otherKeyHere)
@@ -43,6 +42,13 @@ struct RootView: View {
             FlowCover(app: app, navigator: navigator)
         }
     }
+}
+
+/// The theme's own ground, until there is something to show on it.
+struct StartGround: View {
+    @Environment(\.look) private var look
+
+    var body: some View { look.palette.bg.color.ignoresSafeArea() }
 }
 
 /// The one cover every flow is shown in. A flow that opens another (the Log chooser's rows) swaps its page here: a

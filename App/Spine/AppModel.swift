@@ -84,11 +84,14 @@ enum TrackArea: String, CaseIterable, Sendable {
         self.clock = clock
         self.timeZone = timeZone
         self.defaults = defaults
+        // The first screens wear the look of whoever is signed in here, before Firebase says who that is.
+        settings = defaults.string(forKey: Self.lastPersonKey).map { SettingsModel(uid: $0, defaults: defaults) }
     }
 
     /// A session held in one phase, for previews and renders.
     convenience init(preview phase: Phase, journal: JournalModel?) {
         self.init(backend: PreviewBackend())
+        settings = nil
         self.phase = phase
         self.journal = journal
         if let journal {
@@ -351,6 +354,7 @@ enum TrackArea: String, CaseIterable, Sendable {
 
     // MARK: State
 
+    private static let lastPersonKey = "lastPerson"
     private static func firstRunKey(_ uid: String) -> String { "firstRunDone.\(uid)" }
     private static func areasKey(_ uid: String) -> String { "trackedAreas.\(uid)" }
 
@@ -371,6 +375,7 @@ enum TrackArea: String, CaseIterable, Sendable {
             // A running erase clears the phone itself and ends the phase with `eraseFinished`; only a launch that
             // finds the account already gone finishes the wipe here.
             if erasingUID != nil { return }
+            defaults.removeObject(forKey: Self.lastPersonKey)
             phase = .signedOut
             finishWipe()
             return
@@ -383,6 +388,9 @@ enum TrackArea: String, CaseIterable, Sendable {
             phase = .erasing
             return
         }
+        OldApp(defaults: defaults).takeSettings(next.uid)
+        settings = SettingsModel(uid: next.uid, defaults: defaults)
+        defaults.set(next.uid, forKey: Self.lastPersonKey)
         phase = .waitingForKey
         watchKey(uid: next.uid, confirmed: false)
     }
@@ -497,7 +505,6 @@ enum TrackArea: String, CaseIterable, Sendable {
     private func open(uid: String, key: StoredKey) {
         guard journal == nil, person?.uid == uid, let source = try? backend.open(uid: uid, key: key) else { return }
         let old = OldApp(defaults: defaults)
-        old.takeSettings(uid)
         let model = JournalModel(source: source, clock: clock, timeZone: timeZone)
         model.picked = trackedAreas
         model.defaults = defaults
@@ -515,7 +522,7 @@ enum TrackArea: String, CaseIterable, Sendable {
         patterns = PatternsModel(records: JournalLookBackRecords(journal: model), calendar: LiveCalendar())
         accountFeed = AccountFeed(source: source, journal: model)
         model.account.emailVerified = person?.emailVerified ?? true
-        let settings = SettingsModel(uid: uid, defaults: defaults)
+        let settings = settings ?? SettingsModel(uid: uid, defaults: defaults)
         self.settings = settings
         let conversation = talk(model, source, settings, uid: uid)
         ScreenTimeSealing.attach(model, services.screenTime)
