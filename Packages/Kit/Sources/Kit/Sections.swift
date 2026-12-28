@@ -14,7 +14,6 @@ public struct SectionHeading: View {
                 own.font(look.font(TypeScale.section))
             } else {
                 Text(words).type(TypeScale.section, .muted)
-                    .modifier(SkinGlow(glow: look.skin.headingGlow(TypeScale.section, look: look)))
             }
         }
         .accessibilityLabel(words)

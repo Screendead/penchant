@@ -26,6 +26,8 @@ public struct SkinPressPhase: Sendable, Hashable {
 extension EnvironmentValues {
     /// Fixes every skinned part's press at one phase: for renders.
     @Entry public var skinPressPhase: SkinPressPhase? = nil
+    /// Words here stand on the backdrop itself, not in a card or a control.
+    @Entry var onSky = false
 }
 
 // MARK: Transitions
@@ -281,7 +283,7 @@ struct SkinCardChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         let skin = look.skin
-        content.overlay {
+        content.environment(\.onSky, false).overlay {
             GeometryReader { box in
                 if box.size.height > Self.tall {
                     skin.tallCard(card, look: look)

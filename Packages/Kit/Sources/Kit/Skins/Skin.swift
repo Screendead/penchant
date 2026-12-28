@@ -148,6 +148,8 @@ public struct SkinBead: Sendable, Hashable {
     func pressHaptic(_ part: SkinPart) -> Haptic?
     /// Copies drawn behind a heading's text (the display steps).
     func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow]
+    /// Drawn behind small words that stand on the backdrop itself, so they read over its brightest part.
+    func skyGlow(look: Look) -> [SkinShadow]
     func chartLook(look: Look) -> ChartLook
     /// Over a card, in its bounds. Still: a dozen are on screen at once.
     func card(_ card: SkinCard, look: Look) -> AnyView?
@@ -205,6 +207,7 @@ extension Skin {
     public func pressWrap(_ part: SkinPart, phase: SkinPressPhase, look: Look, content: AnyView) -> AnyView { content }
     public func pressHaptic(_ part: SkinPart) -> Haptic? { nil }
     public func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] { [] }
+    public func skyGlow(look: Look) -> [SkinShadow] { [] }
     public func chartLook(look: Look) -> ChartLook { .standard(look) }
     public func card(_ card: SkinCard, look: Look) -> AnyView? { nil }
     public func tallCard(_ card: SkinCard, look: Look) -> AnyView? { self.card(card, look: look) }
@@ -421,7 +424,8 @@ struct SkinChrome: ViewModifier {
     func body(content: Content) -> some View {
         let skin = look.skin
         let rate = skin.chromeRate(part)
-        content.overlay {
+        // Every part but these two has a ground of its own.
+        content.transformEnvironment(\.onSky) { if part != .quietButton && part != .glyph { $0 = false } }.overlay {
             ZStack {
                 Arrival(span: skin.arrivalSpan(part)) { k in
                     skin.chrome(part, pressed: pressed, look: look).opacity(k < 1 ? skin.arrival(part, progress: k) : 1)
@@ -456,7 +460,7 @@ struct SkinGround: ViewModifier {
 
     func body(content: Content) -> some View {
         let skin = look.skin
-        content.background {
+        content.environment(\.onSky, under == .cards).background {
             ZStack {
                 look.palette.bg.color
                 Ambient(rate: skin.ambientRates.backdrop) { t in skin.backdrop(look: look, t: t, under: under) }

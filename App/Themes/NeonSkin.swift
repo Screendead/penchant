@@ -30,10 +30,9 @@ struct NeonSkin: Skin {
         AnyView(NeonNight(t: look.reduceMotion ? 0 : t, sun: under == .cards ? NeonNight.sunBehindCards : NeonGround.ceiling))
     }
 
-    /// A section's heading stands on the sky itself, and scrolls over the sun.
-    func headingGlow(_ style: TypeStyle, look: Look) -> [SkinShadow] {
-        guard style == TypeScale.section else { return [] }
-        return [SkinShadow(look.palette.bg.color, radius: 2), SkinShadow(look.palette.bg.color, radius: 4), SkinShadow(look.palette.bg.color.opacity(0.9), radius: 9)]
+    /// The sun's orange is far over `NeonGround.ceiling`, and words scroll across it.
+    func skyGlow(look: Look) -> [SkinShadow] {
+        [SkinShadow(look.palette.bg.color, radius: 2), SkinShadow(look.palette.bg.color, radius: 4), SkinShadow(look.palette.bg.color.opacity(0.9), radius: 9)]
     }
 
     func veil(look: Look, t: TimeInterval) -> AnyView? { AnyView(ThemeVeil()) }

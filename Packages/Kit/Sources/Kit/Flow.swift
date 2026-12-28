@@ -205,6 +205,8 @@ public struct Page<Trailing: View, Content: View>: View {
             .frame(minHeight: Sizes.hitTarget)
             .padding(.horizontal, Space.gutter)
             .padding(.top, Space.xs)
+            // VoiceOver finds what is on top, and a row scrolled away still reaches up behind Back.
+            .zIndex(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)

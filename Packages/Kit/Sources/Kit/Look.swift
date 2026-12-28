@@ -107,10 +107,15 @@ struct Typed: ViewModifier {
     let style: TypeStyle
     let ink: Ink
     @Environment(\.look) private var look
+    @Environment(\.onSky) private var onSky
 
     func body(content: Content) -> some View {
-        content.font(look.font(style)).tracking(style.tracking).foregroundStyle(look.color(ink))
-            .modifier(SkinGlow(glow: Self.headings.contains(style) ? look.skin.headingGlow(style, look: look) : []))
+        content.font(look.font(style)).tracking(style.tracking).foregroundStyle(look.color(ink)).modifier(SkinGlow(glow: glow))
+    }
+
+    private var glow: [SkinShadow] {
+        if Self.headings.contains(style) { return look.skin.headingGlow(style, look: look) }
+        return onSky && style.size < 20 ? look.skin.skyGlow(look: look) : []
     }
 
     static let headings: Set<TypeStyle> = [TypeScale.displayXL, TypeScale.displayL, TypeScale.displayM]
