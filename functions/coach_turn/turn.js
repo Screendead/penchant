@@ -8,7 +8,7 @@ const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, SPECIALIS
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
 const { LIVE, OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
-const { comesTo, savedFoods, sizeRefusal, takesATap, withTheirFood } = require('./meals.js');
+const { comesTo, savedFoods, sizeRefusal, takesATap, withCounts, withTheirFood } = require('./meals.js');
 const { localNow } = require('./clock.js');
 const {
   ABILITIES, CAPS_FAMILY, MAX_SEEN_PHOTOS, NEW_PHOTOS, PART_AREAS, PHONE_TOOLS, PHOTOS, PHOTOS_CAP, PHOTO_ID, TRAIN_TRIGGERS, areasCarried, validRequest,
@@ -623,7 +623,7 @@ function propose(turn, call, no) {
       if (/^meal\.(fix|delete)$/.test(actions[i].tool) && food.includes(actions[i].input.mealId)) actions.splice(i, 1);
     }
   }
-  const made = EDITS.has(act.id) ? { ...first, ...input } : input;
+  const made = EDITS.has(act.id) ? { ...first, ...input } : act.id === 'meal.log' ? withCounts(input, foods, turn.parts, req.card) : input;
   const came = MEALS.has(act.id) ? comesTo(made, { parts: turn.parts, foods, actions, today }) : '';
   actions.push({ tool: act.id, input: made });
   if (came !== '') turn.told.push(came);

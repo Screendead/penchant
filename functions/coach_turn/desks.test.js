@@ -409,6 +409,25 @@ test('a label sent with a photo is logged as well as kept, unless they only want
   assert.equal(pack.reply.text, 'How much did you have?');
 });
 
+test('a drink nobody counted goes to the one habit of its kind, by what it holds', async () => {
+  const habits = (...rows) => ({
+    parts: { ...PARTS, habits: { ...PARTS.habits, habits: rows.map(([, category], i) => ({ n: i + 1, id: `h-${i + 1}`, category, totals: [] })) } },
+    card: { ...data().card, habits: rows.map(([name], i) => ({ n: i + 1, name, unit: '1 drink', archived: false })) },
+  });
+  const counts = async (item, ...rows) => {
+    const log = ['l', 'log_meal', { day: '2026-12-19', text: 'a drink', items: [{ est: true, ...item }] }];
+    const r = await run([uses(log), text('Fine.')], data({ text: 'had it', ...habits(...rows) }));
+    return r.reply.actions[0].input.items[0].counts?.map((c) => [c.habitId, c.quantity]);
+  };
+  const can = { name: 'Howler Energy Zero', amount: 2, unit: 'serving', nutrients: { kcal: 30, caffeineMg: 300 } };
+  assert.deepEqual(await counts(can, ['Booze', 'alcohol'], ['Coffee', 'caffeine']), [['h-2', 2]]);
+  assert.deepEqual(await counts({ ...can, amount: 500, unit: 'ml' }, ['Coffee', 'caffeine']), [['h-1', 1]]);
+  assert.equal(await counts({ ...can, nutrients: { kcal: 5, caffeineMg: 6 } }, ['Coffee', 'caffeine']), undefined);
+  assert.equal(await counts(can, ['Coffee', 'caffeine'], ['Tea', 'caffeine']), undefined);
+  assert.deepEqual(await counts({ ...can, name: 'Green tea' }, ['Coffee', 'caffeine'], ['Teas', 'caffeine']), [['h-2', 2]]);
+  assert.deepEqual(await counts({ ...can, counts: [] }, ['Coffee', 'caffeine']), []);
+});
+
 test('photos outside the shape are refused, and one app\'s limit is not the parts\'', async () => {
   const big = `/9j/${'A'.repeat(693332)}`;
   const six = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((id) => ({ id, day: '2026-12-19', data: big }));
