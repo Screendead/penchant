@@ -1,6 +1,6 @@
 # Handover — Penchant
 
-*Updated 2026-12-23. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
+*Updated 2026-12-28. Audience: the next agent, or Jack. `CLAUDE.md` says what this file holds and how to keep it.
 Everything this file held before 2026-12-16 (every round's calls, Claude's as-built defaults, measurements, device
 notes) is in `docs/history/handover-to-2026-12-16.md`, unchanged.*
 
@@ -52,18 +52,17 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
     Log as a full page, one question a page, three themes, the approved cuts but for a habit's usual food or drink, which comes
     back ("keep the habit's usual drink", 2026-12-27): one tap logs its calories and caffeine too. The workout figures and the question pages are what
     he likes best in the new app: keep them.
-- **Built and used beside the old app; waiting on one question**, on branch `like-the-old-app` (draft PR #862 into `rebuild`).
-  Every area is merged into it, its server half is live (#864, #865 to `master`). On 2026-12-28 a day's worth was logged in both
-  apps on one journal (meals, drinks, a workout, moods, a weigh-in, a planned dinner, an edit in one, a delete in the other)
-  and every figure agreed: tallies, food, caffeine, Trends, the year. The question of his phone is under Waiting on Jack. When
-  he says yes: install, watch one opening, mark #862 ready and merge it into `rebuild`. The cloud lead leaves all of it alone.
-- Jack's iPhone has the Flutter app since 00:28 on 2026-12-27, 0.2.0 (3394) since 20:44: the Swift app's waiting notifications
-  had stopped it setting its own training, check-in and weigh-in reminders, so it now clears them at launch (#861 on `master`).
-  That holds for every phone that goes back. The Flutter app stays frozen but for one thing he asked for meanwhile ("yes please
-  put the new app's workout figurines in the old app too", 2026-12-27): it draws the workout figures as this app does, with the
-  hammock (#863, `Skin.paintFigure`). The Swift app (last 0.3.0, 4397) goes on it again only when he says
-  so, and he is asked only once a whole day used in both apps side by side comes out the same. His Mac keeps Flutter build
-  3155.
+- **The Swift app is on Jack's iPhone again, 0.3.0 (4570), since 02:59 on 2026-12-28** ("Put it on"), over the Flutter one, which
+  can go back the same day if he asks. Every area had been built and used beside the old app first, a day's logging in both on one
+  journal with every figure the same (#862; server half #864, #865). What he found in its first quarter of an hour, and what is
+  being done:
+  - *Read a label* made nonsense of a can: it read live video on the phone and moved on at the first figure two frames agreed on.
+    The old app's way was a photo to the coach. The page does that now, and reads on the phone only when the coach can't be reached.
+  - A label photo sent to the coach with no words was saved and not logged. Fixed on the server.
+  - The quick replies over the coach's field drew their Terminal brackets twice.
+- The Flutter app stays frozen. While he was back on it (27 Dec) it learned to clear the Swift app's waiting notifications at launch
+  (#861) and to draw the workout figures as this app does ("yes please put the new app's workout figurines in the old app too",
+  #863, `Skin.paintFigure`). Each new Swift build goes on his iPhone only when he says so. His Mac keeps Flutter build 3155.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
   the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
   (`App/Figure/FigureHammock.swift`).
@@ -356,11 +355,9 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-- **Put the Swift app on his iPhone, over the Flutter one?** Asked 2026-12-28 on
-  https://claude.ai/artifact/7JHF3hKWmeKHSKKqJqUxvt, with films, what has not been seen working and the coach's cost.
-  Recommended: yes. With no answer the Flutter app stays. The page also tells him what `intake-import-1` (**copy them once**)
-  means now that he has gone back to the old app: answers changed there since do not come across. A tested patch that takes the
-  later answer waits outside the repo; it goes in only if he asks.
+Nothing. The page of 2026-12-28 (https://claude.ai/artifact/7JHF3hKWmeKHSKKqJqUxvt) was answered: **put it on**. It also told
+him what `intake-import-1` (**copy them once**) means now that he went back to the old app for a day: answers changed there since do
+not come across. A tested patch that takes the later answer waits outside the repo; it goes in only if he asks.
 
 **Answered on the fifteen-call page** (https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, 2026-12-20, answers in its
 `answers` collection): `switch-install-3`, **install it now** (the new app over the old on his iPhone and Watch);
