@@ -136,6 +136,7 @@ public enum AppLockWords {
     public static let turnedOffSeen = "OK"
     public static let reason = "Open Penchant"
     public static let switchReason = "Turn on App lock"
+    public static let keyReason = "Show your recovery key"
     public static let unlock = "Unlock"
     public static let title = "Penchant"
 }

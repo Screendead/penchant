@@ -33,8 +33,12 @@ import Wire
         if let theme = text("theme") { out[.theme] = .name(theme) }
         if let motion = text("reduceMotion").flatMap(MotionChoice.init) { out[.reduceMotion] = .name(motion.rawValue) }
         if on("checkIns.enabled") == true {
-            // This app has no "every waking hour": three a day is the nearest.
-            out[.checkInPace] = .name((text("checkIns.frequency") == "once" ? CheckInPace.once : .three).rawValue)
+            let pace: CheckInPace = switch text("checkIns.frequency") {
+            case "once": .once
+            case "hourly": .hourly
+            default: .three
+            }
+            out[.checkInPace] = .name(pace.rawValue)
         }
         if let start = whole("checkIns.start"), let end = whole("checkIns.end"), end - start >= CheckInSchedule.shortestWindow {
             out[.checkInWindowStart] = .number(start)
@@ -145,8 +149,8 @@ import Wire
             guard let week = DayKey(parsing: call.weekStart), week == week.monday else { return nil }
             let made = days.day(containing: Date(timeIntervalSince1970: Double(call.madeAtMicros) / 1_000_000))
             let guesses = call.items.compactMap { item -> CallItTakeOver.Guess? in
-                guard let lo = item.lo.number, let hi = item.hi.number else { return nil }
-                return .init(habitId: item.id, low: Int64(lo.rounded()), high: Int64(hi.rounded()))
+                guard let lo = item.lo.number, let mid = item.mid.number, let hi = item.hi.number else { return nil }
+                return .init(habitId: item.id, low: Int64(lo.rounded()), high: Int64(hi.rounded()), mid: Int64(mid.rounded()))
             }
             return guesses.isEmpty ? nil : .init(week: week.text, madeOn: made.text, guesses: guesses)
         }

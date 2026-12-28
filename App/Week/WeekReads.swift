@@ -13,6 +13,26 @@ import Store
         return days(await journal.entries(from: first), journal: journal)
     }
 
+    /// What the guesses are counted from: the entries, and the sessions done as a habit of their own.
+    static func callDays(from first: DayKey, journal: JournalModel) async -> JournalDays {
+        withSessions(days(await journal.entries(from: first), journal: journal), await journal.everySessionLog())
+    }
+
+    static func withSessions(_ days: JournalDays, _ logs: [SessionLog]) -> JournalDays {
+        let done = sessionsDone(logs)
+        let model = days.dayModel
+        return JournalDays(
+            dayModel: model,
+            habits: days.habits + [HabitInfo(id: CallGuess.sessions, createdAt: done.min().map(model.start(of:)) ?? .distantPast, archived: false)],
+            uses: days.uses + done.map { HabitUse(habitID: CallGuess.sessions, at: model.instant($0, minute: 12 * 60), measure: 1) },
+            counting: days.counting)
+    }
+
+    /// The day each session done was planned for; a movement snack is none.
+    static func sessionsDone(_ logs: [SessionLog]) -> [DayKey] {
+        logs.filter { $0.outcome == .done && !$0.isSnack }.compactMap { DayKey(parsing: $0.plannedFor) }
+    }
+
     static func card(_ week: DayKey, days: JournalDays, journal: JournalModel, skipped: Bool) async -> WeeklyCard {
         let urges = await journal.allRecords(.urges).compactMap(\.urge)
         let moods = moodWords(week, records: await journal.allRecords(.moods), journal: journal)

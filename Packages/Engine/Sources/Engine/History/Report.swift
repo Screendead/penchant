@@ -85,15 +85,30 @@ public struct ReportData: Hashable, Sendable {
         public let day: DayKey
         /// 0 reads "none".
         public let count: Double
+        /// How far the day sits from the mean of the period's days with any, in standard deviations; nil on a day with
+        /// none, and 0 while there are too few days to say.
+        public let score: Double?
 
-        public init(day: DayKey, count: Double) {
+        public init(day: DayKey, count: Double, score: Double? = nil) {
             self.day = day
             self.count = count
+            self.score = score
         }
 
         /// "none", never "0".
         public var text: String { count == 0 ? "none" : Comparison.number(count) }
     }
+
+    /// A tag and the entries it is on.
+    public struct Tag: Hashable, Sendable {
+        public let label: String
+        public let entries: Int
+    }
+
+    public static let mostTags = 6
+    /// Scores at or past this take the strongest shade.
+    public static let fullScore = 2.0
+    static let scoreFromDays = 5
 
     /// One calendar month of the day grid, Monday first, without the weeks the period does not reach.
     public struct Month: Hashable, Sendable {
@@ -153,6 +168,10 @@ public struct ReportData: Hashable, Sendable {
         public let busiest: String?
         public let days: [Day]
         public let months: [Month]
+        /// The most common tags, most first; the person's own words only with notes in.
+        public let tags: [Tag]
+        /// "12 of 40 entries tagged."
+        public let tagged: String
         /// Each note with its day, only when `ReportOptions.notes` is on.
         public let notes: [Note]
     }
@@ -226,7 +245,10 @@ public struct ReportData: Hashable, Sendable {
         let unitsTotal = strength == nil ? nil : amount(.unitsTotal)
 
         let dayTotals = book.figures.bucketTotals(daily, book.uses(series))
-        let days = dayTotals.indices.map { Day(day: daily.bucketStart($0), count: dayTotals[$0]) }
+        let scores = scores(dayTotals)
+        let days = dayTotals.indices.map { Day(day: daily.bucketStart($0), count: dayTotals[$0], score: scores[$0]) }
+        let logged = book.uses(series).filter { daily.bucket(of: book.days.dayModel.day(of: $0, counting: book.days.counting)) != nil }
+        let (tags, tagged) = tags(logged, ownWords: options.notes)
 
         let weekly = book.range(n, [series], bucket: .week)
         let weekCounts = book.figures.bucketTotals(weekly, book.uses(series))
@@ -286,7 +308,30 @@ public struct ReportData: Hashable, Sendable {
             unitsHead: strength.map { ReportWords.strengthHead($0.unit) }, weeks: weeks, hours: hours,
             hoursTitle: n > UsageRange.hourProfileMaxDays
                 ? "Time of day, last \(UsageRange.hourProfileMaxDays) days" : "Time of day",
-            busiest: busiest, days: days, months: months(days), notes: notes)
+            busiest: busiest, days: days, months: months(days), tags: tags,
+            tagged: logged.isEmpty ? "Nothing logged." : "\(tagged) of \(logged.count) \(logged.count == 1 ? "entry" : "entries") tagged.", notes: notes)
+    }
+
+    /// The older app's `dayScores`.
+    static func scores(_ days: [Double]) -> [Double?] {
+        let used = days.filter { $0 > 0 }
+        let mean = used.isEmpty ? 0 : used.reduce(0, +) / Double(used.count)
+        let deviation = used.count < 2 ? 0 : (used.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(used.count - 1)).squareRoot()
+        let flat = used.count < scoreFromDays || deviation < 1e-9
+        return days.map { $0 > 0 ? (flat ? 0 : ($0 - mean) / deviation) : nil }
+    }
+
+    /// The most common tags, and how many entries carry any. The person's own words are notes, and stay out with them.
+    static func tags(_ uses: [HabitUse], ownWords: Bool) -> ([Tag], tagged: Int) {
+        var counts: [String: Int] = [:]
+        var tagged = 0
+        for use in uses {
+            let mine = Set(use.triggers).filter { ownWords || !TriggerTree.isFreeText($0) }
+            if !mine.isEmpty { tagged += 1 }
+            for tag in mine { counts[TriggerTree.display(tag), default: 0] += 1 }
+        }
+        let ranked = counts.sorted { $0.value != $1.value ? $0.value > $1.value : utf16Less($0.key, $1.key) }
+        return (ranked.prefix(mostTags).map { Tag(label: $0.key, entries: $0.value) }, tagged)
     }
 
     /// The calendar months the days touch, each laid out Monday first.

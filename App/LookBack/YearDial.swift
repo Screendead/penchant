@@ -15,6 +15,29 @@ struct YearRing {
     var wash = true
 }
 
+extension EnvironmentValues {
+    /// How much of a year's dial is drawn, round from January.
+    @Entry var yearDrawn: Double = 1
+}
+
+/// A share of the circle, round from the top, past the frame's corners.
+private struct Turn: Shape {
+    var share: Double
+    var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        if share >= 1 { return Path(rect) }
+        return Path { path in
+            let centre = CGPoint(x: rect.midX, y: rect.midY)
+            path.move(to: centre)
+            path.addArc(center: centre, radius: rect.width, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * share), clockwise: false)
+        }
+    }
+}
+
 /// The year as one turn of a dial, read like the Day Dial: January at the top, months as spokes, each day a stroke in
 /// from the rim as long as that day was heavy against the ring's own heavy days. Rings nest, the oldest habit outside.
 struct YearDial<Centre: View>: View {
@@ -28,6 +51,7 @@ struct YearDial<Centre: View>: View {
     let label: String
     @ViewBuilder let centre: () -> Centre
     @Environment(\.look) private var look
+    @Environment(\.yearDrawn) private var drawn
     @Environment(JournalModel.self) private var journal
 
     static var labelGap: CGFloat { 18 }
@@ -40,6 +64,7 @@ struct YearDial<Centre: View>: View {
             let letters = (1...12).map { YearWords.monthLetter($0, journal: journal) }
             ZStack {
                 Canvas { context, size in draw(&context, size: size, letters: letters) }
+                    .mask { Turn(share: drawn).fill(.black) }
                     .accessibilityHidden(true)
                 centre()
                     .frame(width: hub * 1.7, height: hub * 1.7)

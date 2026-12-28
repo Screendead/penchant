@@ -7,10 +7,12 @@ public struct Segments<Value: Hashable>: View {
     public struct Option {
         let value: Value
         let title: String
+        let spoken: String
 
-        public init(_ value: Value, _ title: String) {
+        public init(_ value: Value, _ title: String, spoken: String? = nil) {
             self.value = value
             self.title = title
+            self.spoken = spoken ?? title
         }
     }
 
@@ -68,6 +70,7 @@ public struct Segments<Value: Hashable>: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(SkinPress(.segment))
+            .accessibilityLabel(option.spoken)
             .accessibilityAddTraits(on ? .isSelected : [])
         }
     }

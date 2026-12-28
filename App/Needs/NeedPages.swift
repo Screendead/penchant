@@ -5,7 +5,6 @@ import Store
 import SwiftUI
 #if canImport(UIKit)
     import UIKit
-    import UniformTypeIdentifiers
 #endif
 
 // The Need pages this owner draws. Each ends by calling `done`; check-in and "Still there?" pages are their own
@@ -161,7 +160,7 @@ struct VerifyEmailPage: View {
     }
 }
 
-/// The recovery key, typed back to check it was kept, then marked saved on the key record. `need` is nil when
+/// The recovery key, its last group typed back to check it was kept, then marked saved on the key record. `need` is nil when
 /// Settings opens it, which offers no "Later": nothing is put away.
 struct SaveRecoveryKeyPage: View {
     let need: Need?
@@ -175,7 +174,6 @@ struct SaveRecoveryKeyPage: View {
     @State private var stage = Stage.show
     @State private var typed = ""
     @State private var problem: String?
-    @State private var copied = false
 
     /// "Save your recovery key", the engine's first sentence; the rest is the lead.
     private var sentences: (title: String, lead: String?) {
@@ -209,17 +207,7 @@ struct SaveRecoveryKeyPage: View {
                 leave: WalkThroughStep.leave(step, done: done),
                 primary: FlowAction("I've written it down") { move(to: .typeBack) }, secondary: later
             ) {
-                VStack(spacing: Space.s) {
-                    Text(text)
-                        .type(TypeScale.monoL)
-                        .multilineTextAlignment(.center)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity)
-                        .padding(Space.xl)
-                        .card(.pane)
-                        .accessibilityLabel(text.map { String($0) }.joined(separator: " "))
-                    QuietButton(copied ? "Copied" : "Copy") { copy(text) }
-                }
+                RecoveryKeyCard(text: text)
             }
         } else {
             FlowPage(
@@ -231,7 +219,7 @@ struct SaveRecoveryKeyPage: View {
 
     private var typeBack: some View {
         FlowPage(
-            "Type it back", page: step?.page ?? 0, of: step?.pages ?? 1, back: { move(to: .show) },
+            "Type its last four characters", page: step?.page ?? 0, of: step?.pages ?? 1, back: { move(to: .show) },
             leave: WalkThroughStep.leave(step, done: done),
             primary: FlowAction("Check", enabled: !typed.isEmpty) { Task { await check() } }
         ) {
@@ -244,8 +232,8 @@ struct SaveRecoveryKeyPage: View {
 
     private func check() async {
         guard let text = account?.key.text else { return }
-        guard RecoveryKeyText.normalise(typed) == RecoveryKeyText.normalise(text) else {
-            problem = "That doesn't match the key on the page before."
+        guard RecoveryKeyText.normalise(typed) == Array(RecoveryKeyText.normalise(text).suffix(RecoveryKeyText.groupSize)) else {
+            problem = "That doesn't match the last group of the key on the page before."
             return
         }
         guard await account?.markRecoveryKeySaved() == true else {
@@ -259,28 +247,22 @@ struct SaveRecoveryKeyPage: View {
         problem = nil
         stage = next
     }
-
-    private func copy(_ text: String) {
-        #if canImport(UIKit)
-            // Local only, and gone after five minutes: a recovery key must not reach other devices' clipboards.
-            UIPasteboard.general.setItems(
-                [[UTType.plainText.identifier: text]],
-                options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
-        #endif
-        copied = true
-    }
 }
 
-/// Settings › Your data › Recovery key: the same page on its own, back to Settings when it ends. Blank until the
+/// Settings › Your data › Recovery key: the same page on its own, or the key again once saved, back to Settings when it ends. Blank until the
 /// account has answered, which would otherwise read as "This phone doesn't hold it".
 struct RecoveryKeyFlow: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.accountFeed) private var account
     @Environment(\.look) private var look
+    /// The key is being saved for the first time, and stays on those pages once it has been.
+    @State private var saving = false
 
     var body: some View {
-        if account?.keyKnown == true {
-            SaveRecoveryKeyPage(need: nil) { navigator.endFlow() }
+        if account?.keyKnown == true, account?.key.savedAt != nil, !saving {
+            SavedRecoveryKeyPage { navigator.endFlow() }
+        } else if account?.keyKnown == true {
+            SaveRecoveryKeyPage(need: nil) { navigator.endFlow() }.onAppear { saving = true }
         } else {
             look.palette.bg.color.ignoresSafeArea()
         }
@@ -302,7 +284,7 @@ struct GuessThisWeekPage: View {
             leave: WalkThroughStep.leave(step, done: done),
             primary: FlowAction("Guess") {
                 done()
-                navigator.start(.week(journal.today.monday, at: .guess))
+                navigator.start(.week(journal.today.monday.adding(days: -7), at: .guess))
             },
             secondary: FlowAction("Not this week") {
                 journal.putAway(need, until: need.expires)

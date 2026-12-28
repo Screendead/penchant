@@ -98,7 +98,11 @@ enum Appearance: String, CaseIterable, Sendable {
     }
 }
 
-enum CheckInPace: String, CaseIterable, Sendable { case off, once, twice, three }
+enum CheckInPace: String, CaseIterable, Sendable {
+    case off, once, twice, three
+    /// Once in every waking hour.
+    case hourly
+}
 enum MoodPromptPace: String, CaseIterable, Sendable { case never, oneInThree, always }
 
 enum SettingValue: Equatable, Sendable, Codable {
@@ -187,7 +191,8 @@ struct SettingChange: Equatable, Sendable {
     @discardableResult
     func set(_ changes: [SettingKey: SettingValue]) -> SettingChange { apply(changes) }
 
-    /// A change made on a settings page or by talk, offered in the Undo bar as `words`.
+    /// A change made away from a settings page, offered in the Undo bar as `words`. On the page the control is still there
+    /// to turn back.
     @discardableResult
     func set(_ changes: [SettingKey: SettingValue], words: String, offerIn journal: JournalModel) -> SettingChange {
         let change = apply(changes)

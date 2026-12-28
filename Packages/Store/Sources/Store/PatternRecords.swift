@@ -38,17 +38,24 @@ public struct DateMarker: Hashable, Sendable, Identifiable {
     public var dayKey: DayKey? { DayKey(parsing: day) }
 }
 
-/// One habit's guess for a week: a range in whole units, and the day it was made or last changed.
+/// One habit's guess for a week, or the training sessions': a range in whole units with the best guess in it, and the day
+/// it was made or last changed.
 public struct CallGuess: Hashable, Sendable {
+    /// Stands where a habit's id does for the training sessions done.
+    public static let sessions = "sessions"
+
     public var habitID: String
     public var low: Int
     public var high: Int
+    /// Nil on a guess made before there was one to make.
+    public var mid: Int?
     public var madeOn: String
 
-    public init(habitID: String, low: Int, high: Int, madeOn: DayKey) {
+    public init(habitID: String, low: Int, high: Int, mid: Int? = nil, madeOn: DayKey) {
         self.habitID = habitID
         self.low = low
         self.high = high
+        self.mid = mid
         self.madeOn = madeOn.text
     }
 
@@ -59,12 +66,18 @@ public struct CallGuess: Hashable, Sendable {
         habitID = habit
         self.low = Int(low)
         self.high = Int(high)
+        if case .int(let mid)? = o["mid"], mid >= low, mid <= high { self.mid = Int(mid) }
         madeOn = made
     }
 
     var json: JSONValue {
-        .object(JSONObject(["habit": .string(habitID), "low": .int(Int64(low)), "high": .int(Int64(high)), "madeOn": .string(madeOn)]))
+        var o = JSONObject(["habit": .string(habitID), "low": .int(Int64(low)), "high": .int(Int64(high)), "madeOn": .string(madeOn)])
+        if let mid { o["mid"] = .int(Int64(mid)) }
+        return .object(o)
     }
+
+    /// The best guess, or the range's middle where none was made.
+    public var best: Double { mid.map(Double.init) ?? Double(low + high) / 2 }
 }
 
 /// A week's calls (`calls/{uid}_{the week's Monday}`): one document a week, a guess a habit.

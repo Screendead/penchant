@@ -11,10 +11,13 @@ struct TrendsDrawing: Sendable {
     private let locale: Locale
     let figures: TrendsFigures
     let chart: ChartFigures
-    /// The subject's amount in each hour and on each weekday, Monday first.
+    /// The subject's amount in each hour, and an average week by day and hour.
     let hours: [Double]
-    let weekdays: [Double]
+    let week: WeekdayHours
     let triggers: TriggerBreakdown
+    /// The tagged entries of each of the chart's buckets, by area.
+    let causes: TriggerShares
+    let stats: TrendsStats?
 
     /// What the chart says of the bucket under a finger.
     func readout(_ bucket: Int) -> BucketReadout? {
@@ -22,13 +25,14 @@ struct TrendsDrawing: Sendable {
     }
 
     static func make(_ selection: TrendsSelection, book: FigureBook, locale: Locale) -> TrendsDrawing {
-        let chart = ChartFigures(selection.spec, book: book, locale: locale)
+        let chart = ChartFigures(selection.spec, book: book, locale: locale, window: selection.window)
         let range = book.range(selection.range.days, [selection.subject]), uses = book.uses(selection.subject)
         return TrendsDrawing(
             selection: selection, book: book, locale: locale,
             figures: TrendsFigures.make(selection, book: book, chart: chart, locale: locale), chart: chart,
             hours: book.figures.hourProfile(range, uses, capped: false).hours,
-            weekdays: book.figures.weekdayHours(range, uses, capped: false).days, triggers: TriggerBreakdown.make(selection, book: book))
+            week: book.figures.weekdayHours(range, uses, capped: false), triggers: TriggerBreakdown.make(selection, book: book),
+            causes: TriggerBreakdown.shares(selection, book: book), stats: TrendsStats.make(selection, book: book, locale: locale))
     }
 }
 

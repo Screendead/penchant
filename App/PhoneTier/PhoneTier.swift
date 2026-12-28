@@ -509,6 +509,7 @@ enum SettingWords {
             case CheckInPace.once.rawValue: return "once a day"
             case CheckInPace.twice.rawValue: return "twice a day"
             case CheckInPace.three.rawValue: return "3 times a day"
+            case CheckInPace.hourly.rawValue: return "every waking hour"
             case MoodPromptPace.oneInThree.rawValue: return "1 in 3 logs"
             case MoodPromptPace.always.rawValue: return "every log"
             case Appearance.system.rawValue: return Appearance.system.title.lowercased()

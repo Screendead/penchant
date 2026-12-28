@@ -37,7 +37,7 @@ import SwiftUI
                 results.append(.object(["id": .string(id), "refused": .string(run.refused ?? "syntax")]))
                 continue
             }
-            session.keep(table, as: id)
+            session.keep(table, sql: sql, as: id)
             results.append(
                 .object([
                     "id": .string(id), "rows": .number(Double(table.rows.count)),
@@ -77,6 +77,7 @@ import SwiftUI
         for block in reply.blocks {
             let fields = block.fields.fields ?? [:]
             let table = fields["query"]?.string.flatMap(session.kept)
+            let sql = fields["query"]?.string.flatMap(session.sql)
             switch block.type {
             case "table", "chart" where fields["spec"] == nil:
                 guard let table else {
@@ -86,8 +87,12 @@ import SwiftUI
                 shown.append(table)
                 let limit = min(max(Int(fields["maxRows"]?.number ?? 20), 1), 20)
                 let names = fields["columns"]?.array?.compactMap(\.string)
-                blocks.append(CoachBlock(.table(cells.table(table, limit: limit, names: names)), id: block.id))
-                if table.rows.count > limit {
+                var answer = cells.table(table, limit: limit, names: names)
+                answer.chart = AnswerChart.of(table, named: block.type == "chart")
+                blocks.append(CoachBlock(.table(answer), id: block.id, query: sql))
+                if answer.chart != nil {
+                    if table.more { blocks.append(CoachBlock(.text("Showing the first \(table.rows.count) rows."))) }
+                } else if table.rows.count > limit {
                     let of = table.more ? "over \(table.rows.count)" : "\(table.rows.count)"
                     blocks.append(CoachBlock(.text("Showing \(limit) of \(of).")))
                 }
@@ -113,7 +118,7 @@ import SwiftUI
                 let when = if case .text(let text) = first { DayKey(parsing: String(text.prefix(10))) != nil } else { false }
                 let words = label.isEmpty ? value
                     : when ? "\(label.capitalizedFirst): \(value)" : "\(value) \(value == "1" ? Self.one(label) : label)"
-                blocks.append(CoachBlock(.stat(words), id: block.id))
+                blocks.append(CoachBlock(.stat(words), id: block.id, query: sql))
             default:
                 if !block.alt.isEmpty { blocks.append(CoachBlock(.text(block.alt), id: block.id)) }
             }
@@ -180,7 +185,7 @@ extension WireValue {
     static let keptFor: TimeInterval = 5 * 60
 
     private var built: (journal: ObjectIdentifier, signature: [Int], db: JournalQueryDB)?
-    private var results: [String: (table: QueryTable, at: Date)] = [:]
+    private var results: [String: (table: QueryTable, sql: String, at: Date)] = [:]
 
     /// The journal's database, rebuilt off the main thread when the journal has changed since the last build.
     func database(_ journal: JournalModel) async -> JournalQueryDB? {
@@ -192,12 +197,13 @@ extension WireValue {
         return db
     }
 
-    func keep(_ table: QueryTable, as id: String) { results[id] = (table, Date()) }
+    func keep(_ table: QueryTable, sql: String = "", as id: String) { results[id] = (table, sql, Date()) }
     func forget(_ id: String) { results[id] = nil }
     func kept(_ id: String) -> QueryTable? {
         guard let result = results[id], Date().timeIntervalSince(result.at) < Self.keptFor else { return nil }
         return result.table
     }
+    func sql(_ id: String) -> String? { kept(id) == nil ? nil : results[id].flatMap { $0.sql.isEmpty ? nil : $0.sql } }
     func clear() { results = [:] }
 
     private static func signature(_ journal: JournalModel) -> [Int] {
@@ -347,7 +353,7 @@ extension WireValue {
         return day.year == journal.today.year ? words : "\(words) \(day.year)"
     }
 
-    private static func heading(_ column: String) -> String {
+    nonisolated static func heading(_ column: String) -> String {
         let words = column.replacingOccurrences(of: "_", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
     }
