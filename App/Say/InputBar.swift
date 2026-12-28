@@ -27,7 +27,7 @@ struct InputBar: View {
             if let trouble {
                 Text(trouble).type(TypeScale.bodyS, .muted).transition(look.transition(.opacity))
             }
-            HStack(spacing: Space.s) {
+            HStack(alignment: .bottom, spacing: Space.s) {
                 if look.skin.session { Text("$").type(TypeScale.monoM.weighing(700), .accent).accessibilityHidden(true) }
                 field
                 if !words.isEmpty && !listening {
@@ -65,12 +65,14 @@ struct InputBar: View {
     }
 
     private var field: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(Radius.input))
-        return TextField("Ask or tell your coach", text: $text, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color))
+        let shape = FieldShape(look)
+        return TextField(
+            "Ask or tell your coach", text: typed, prompt: Text(listening ? "Listening" : "Ask or tell your coach").foregroundStyle(look.palette.muted.color), axis: .vertical
+        )
+            .lineLimit(1...5)
             .font(look.font(TypeScale.bodyL))
             .focused($typing)
             .submitLabel(.send)
-            .onSubmit(submit)
             .padding(.horizontal, look.skin.session ? 0 : Space.l)
             .padding(.vertical, Space.xs)
             .frame(minHeight: Sizes.pillHeight)
@@ -97,6 +99,14 @@ struct InputBar: View {
         }
         .buttonStyle(SkinPress(.roundButton))
         .accessibilityLabel(says)
+    }
+
+    /// A field that grows takes Return as a new line, where here it sends.
+    private var typed: Binding<String> {
+        Binding(get: { text }, set: { new in
+            guard new.count == text.count + 1, new.last == "\n", new.dropLast() == text else { return text = new }
+            submit()
+        })
     }
 
     private func submit() {

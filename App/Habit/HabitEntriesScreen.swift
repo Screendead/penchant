@@ -73,8 +73,8 @@ struct HabitEntriesScreen: View {
                     ForEach(groups[d] ?? [], id: \.id) { entry in
                         SwipeToDelete { Task { await remove(entry) } } content: {
                             LinkRow(
-                                journal.amountWords(journal.amount(of: entry), of: habit), lead: journal.timeWords(entry.createdAt.date),
-                                value: said(entry)
+                                journal.amountWords(journal.amount(of: entry), of: habit), detail: journal.saidWords(entry),
+                                lead: journal.timeWords(entry.createdAt.date)
                             ) {
                                 opened = entry.id
                                 navigator.start(.entryEdit(id: entry.id))
@@ -84,12 +84,6 @@ struct HabitEntriesScreen: View {
                 }
             }
         }
-    }
-
-    /// Its tags, and whether it still waits for a connection.
-    private func said(_ entry: Entry) -> String? {
-        let words = entry.content.triggers.map(TriggerTree.short) + (journal.pending.contains(entry.id) && journal.offline ? ["Not yet synced"] : [])
-        return words.isEmpty ? nil : words.joined(separator: ", ")
     }
 
     private func day(_ entry: Entry) -> DayKey { journal.days.day(containing: entry.createdAt.date) }
@@ -132,5 +126,13 @@ struct HabitEntriesScreen: View {
         } else {
             entries.removeAll { $0.id == id }
         }
+    }
+}
+
+extension JournalModel {
+    /// An entry's tags, and whether it still waits for a connection.
+    func saidWords(_ entry: Entry) -> String? {
+        let words = entry.content.triggers.map(TriggerTree.short) + (pending.contains(entry.id) && offline ? ["Not yet synced"] : [])
+        return words.isEmpty ? nil : words.joined(separator: " · ")
     }
 }

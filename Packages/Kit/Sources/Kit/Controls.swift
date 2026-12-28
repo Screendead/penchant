@@ -372,9 +372,33 @@ public struct KitField: View {
     }
 }
 
-private struct FieldGround: ViewModifier {
+/// A field's box: a pill round one line, a card's corners round several.
+public struct FieldShape: InsettableShape {
+    private let one: CGFloat
+    private let several: CGFloat
+    private var inset: CGFloat = 0
+
+    public init(_ look: Look) {
+        one = look.corner(Radius.input)
+        several = look.corner(Radius.card)
+    }
+
+    public func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        let corner = rect.height > 1.3 * Sizes.pillHeight ? several - inset : min(one, r.height / 2)
+        return Path(roundedRect: r, cornerRadius: max(0, corner), style: .continuous)
+    }
+
+    public func inset(by amount: CGFloat) -> FieldShape {
+        var next = self
+        next.inset += amount
+        return next
+    }
+}
+
+private struct FieldGround<S: Shape>: ViewModifier {
     let fill: Color
-    let shape: RoundedRectangle
+    let shape: S
     @FocusState private var typing: Bool
 
     func body(content: Content) -> some View {
@@ -389,7 +413,7 @@ private struct FieldGround: ViewModifier {
 extension View {
     /// The filled box behind a padded text field. A tap anywhere in it starts the typing: the system's field answers
     /// only on its own line of text.
-    public func fieldGround(_ fill: Color, in shape: RoundedRectangle) -> some View { modifier(FieldGround(fill: fill, shape: shape)) }
+    public func fieldGround(_ fill: Color, in shape: some Shape) -> some View { modifier(FieldGround(fill: fill, shape: shape)) }
 }
 
 /// A short figure or fact in an outlined capsule.
@@ -461,6 +485,7 @@ public struct ChoiceChip: View {
 /// title in the mono face, as an entry's time.
 public struct LinkRow: View {
     let title: String
+    let detail: String?
     let lead: String?
     let value: String?
     let ink: Ink
@@ -469,10 +494,11 @@ public struct LinkRow: View {
     @Environment(\.look) private var look
 
     public init(
-        _ title: String, lead: String? = nil, value: String? = nil, ink: Ink = .text, chevron: Bool = true,
+        _ title: String, detail: String? = nil, lead: String? = nil, value: String? = nil, ink: Ink = .text, chevron: Bool = true,
         action: @escaping () -> Void
     ) {
         self.title = title
+        self.detail = detail
         self.lead = lead
         self.value = value
         self.ink = ink
@@ -485,7 +511,11 @@ public struct LinkRow: View {
             HStack(spacing: Space.s) {
                 AdaptiveRow(spacing: Space.s) {
                     if let lead { Text(lead).type(TypeScale.monoM, .muted) }
-                    Text(title).type(TypeScale.cardRow, ink).multilineTextAlignment(.leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).type(TypeScale.cardRow, ink)
+                        if let detail { Text(detail).type(TypeScale.bodyS, .muted) }
+                    }
+                    .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if let value {
                         Text(Self.breakable(value)).type(TypeScale.body, .muted).multilineTextAlignment(.leading)
