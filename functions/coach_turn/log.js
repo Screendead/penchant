@@ -9,15 +9,12 @@ const LONG_TRIGGERS = ['escalate', 'weekReady'];
 // boolean. Anything else is dropped here, so no content can reach the log.
 const CODES = {
   ability: [...ABILITIES, ...LONG_ABILITIES, 'none'],
-  routedTo: [...ABILITIES, 'none'],
   handOffTo: [...ABILITIES],
   trigger: [...TRIGGERS, ...LONG_TRIGGERS],
   reason: REASONS,
   model: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
   variant: ['general', 'food', 'train', 'breach', 'plan', 'review'],
   effort: ['low', 'medium'],
-  sure: ['yes', 'fairly', 'no'],
-  domain: ['train', 'food', 'habits', 'mood', 'general'],
   band: ['plenty', 'low', 'spent'],
   stop: ['end_turn', 'tool_use', 'max_tokens', 'refusal', 'pause_turn', 'stop_sequence'],
   apiError: [
@@ -36,7 +33,7 @@ const COUNTS = [
   'tokensOut', 'cacheRead', 'cacheWrite', 'apiStatus', 'parts', 'toolResults',
   'queriesRun', 'queriesRefused', 'withheld', 'photos', 'photosSeen',
 ];
-const FLAGS = ['routed', 'charged', 'shortened', 'trimmed', 'streamed', 'repeat'];
+const FLAGS = ['charged', 'streamed', 'repeat'];
 
 function logFields(fields) {
   const out = {};

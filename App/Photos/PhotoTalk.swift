@@ -4,6 +4,9 @@ import Engine
 import Foundation
 import Store
 
+/// What a photo is of: something eaten or bought, or their body or kit.
+enum PhotoFor: Sendable { case food, train }
+
 /// What the words say about a photo: whether they are about one, and which of the coach's desks it is for.
 @MainActor enum PhotoWords {
     static let named: Set<String> = ["photo", "photos", "picture", "pictures", "pic", "pics", "image", "images", "selfie", "snap", "label", "labels"]
@@ -23,16 +26,24 @@ import Store
 
     /// Training's, for their body and their kit; else food's, unless only training may be read. What the coach last said
     /// ("send me one from the front") counts for a photo with nothing plainer.
-    static func domain(_ text: String, after last: String?, ticked: Set<CoachArea>) -> TalkDomain {
+    static func domain(_ text: String, after last: String?, ticked: Set<CoachArea>) -> PhotoFor {
         desk(text) ?? last.flatMap(desk) ?? (ticked.contains(.food) || !ticked.contains(.training) ? .food : .train)
     }
 
-    /// The desk plain words about a photo name.
-    static func desk(_ text: String) -> TalkDomain? {
+    static let training: Set<String> = [
+        "train", "training", "session", "sessions", "workout", "workouts", "exercise", "gym", "dumbbell", "dumbbells", "kettlebell", "kettlebells",
+    ]
+    static let food: Set<String> = [
+        "meal", "meals", "dinner", "lunch", "breakfast", "protein", "recipe", "cook", "fridge", "freezer", "kitchen", "shopping", "shop", "groceries",
+    ]
+
+    /// What plain words about a photo say it is of.
+    static func desk(_ text: String) -> PhotoFor? {
         let said = PhoneTier.plain(text), words = Set(PhoneTier.words(said))
         if said.range(of: body, options: .regularExpression) != nil || !words.isDisjoint(with: kit) { return .train }
         if words.contains("label") || words.contains("labels") || said.range(of: eaten, options: .regularExpression) != nil { return .food }
-        return CoachRouter.domain(said) == .general ? nil : CoachRouter.domain(said)
+        let trains = !words.isDisjoint(with: training), eats = !words.isDisjoint(with: food)
+        return trains == eats ? nil : trains ? .train : .food
     }
 }
 
@@ -69,7 +80,7 @@ import Store
     }
 
     /// A message's own photos, for one desk. Nil when none is left to send.
-    static func new(_ photos: [(doc: String, jpeg: Data)], for domain: TalkDomain, _ journal: JournalModel) async -> (name: String, part: AttachedPart)? {
+    static func new(_ photos: [(doc: String, jpeg: Data)], for domain: PhotoFor, _ journal: JournalModel) async -> (name: String, part: AttachedPart)? {
         let album = await album(journal)
         var spare = 999_999
         let rows = photos.map { photo -> WireValue in

@@ -30,6 +30,8 @@ extension ReviewItem {
     /// A habit named with no amount.
     static let howMany = "how many?"
     var asksHowMany: Bool { line.hasSuffix(Self.howMany) }
+    /// A row that saves something when ticked.
+    var savable: Bool { if case .unread = kind { false } else { true } }
 }
 
 extension JournalModel {

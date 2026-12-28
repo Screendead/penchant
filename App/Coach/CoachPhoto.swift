@@ -58,20 +58,22 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
 struct AttachButton: View {
     @Environment(ConversationModel.self) private var conversation
     @Environment(\.look) private var look
+    @State private var asking = false
     @State private var choosing = false
     @State private var taking = false
     @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         let room = CoachPhoto.most - conversation.attached.count
-        Menu {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo") { taking = true } }
-            Button("Choose photos") { choosing = true }
+        Button {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) { asking = true } else { choosing = true }
         } label: {
             AppIcon(.camera).foregroundStyle(look.palette.text.color).opacity(room > 0 ? 1 : 0.4)
                 .frame(width: Sizes.hitTarget, height: Sizes.pillHeight).contentShape(Rectangle())
         }
+        .buttonStyle(SkinPress(.glyph))
         .disabled(room <= 0)
+        .asks("Add photos", isPresented: $asking, AskAnswer("Take a photo") { taking = true }, AskAnswer("Choose photos") { choosing = true })
         .accessibilityLabel("Add photos")
         .accessibilityIdentifier("coach.photo")
         .photosPicker(isPresented: $choosing, selection: $picked, maxSelectionCount: max(room, 1), selectionBehavior: .ordered, matching: .images)

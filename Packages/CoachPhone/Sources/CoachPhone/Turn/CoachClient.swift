@@ -78,12 +78,10 @@ public struct TurnInput: Sendable {
     public var parts: [String: AttachedPart]
     /// Set to send a turn again without a second charge.
     public var turnId: String
-    public var domain: TalkDomain?
 
     public init(
         callable: CoachCallable = .coachTurn, ability: Ability? = nil, trigger: Trigger = .message, text: String?,
-        card: ContextCard, parts: [String: AttachedPart] = [:], turnId: String = UUID().uuidString,
-        domain: TalkDomain? = nil
+        card: ContextCard, parts: [String: AttachedPart] = [:], turnId: String = UUID().uuidString
     ) {
         self.callable = callable
         self.ability = ability
@@ -92,7 +90,6 @@ public struct TurnInput: Sendable {
         self.card = card
         self.parts = parts
         self.turnId = turnId
-        self.domain = domain
     }
 }
 
@@ -100,7 +97,6 @@ public struct TurnOutcome: Sendable, Equatable {
     public var reason: Reason
     public var reply: Reply?
     public var ability: Ability?
-    public var clarify: Clarify?
     public var read: ReadLine
     public var band: AllowanceBand
     /// A failed letter's withheld passages (`TurnDone.withheld`), whatever the reason.
@@ -159,7 +155,7 @@ public actor CoachClient {
         var request = TurnRequest(
             v: CoachCaps.version, caps: CoachCaps.all, turnId: input.turnId, round: 0, ability: input.ability,
             trigger: input.trigger, text: input.text.map { String($0.prefix(2000)) }, card: card,
-            parts: parts.mapValues(\.value), carry: nil, toolResults: [], domain: input.domain)
+            parts: parts.mapValues(\.value), carry: nil, toolResults: [])
         var ability = input.ability
         var prose = ""
         var retried = false
@@ -171,7 +167,7 @@ public actor CoachClient {
                 .finished(
                     TurnOutcome(
                         reason: reason, reply: reason == .ok ? done?.reply : nil, ability: done?.ability ?? ability,
-                        clarify: done?.clarify, read: read, band: band, withheld: done?.withheld)))
+                        read: read, band: band, withheld: done?.withheld)))
             continuation.finish()
         }
 

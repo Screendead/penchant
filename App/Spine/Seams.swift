@@ -186,6 +186,16 @@ struct LabelFields: Equatable, Hashable, Sendable {
     /// The serving the panel states, in grams or millilitres.
     var servingAmount: Double?
 
+    /// A can or bottle read whole: its figures per 100 ml over its volume, with the caffeine and alcohol it prints for all of
+    /// it. Nil without a volume, or for a volume nobody drinks at once.
+    var whole: (ml: Double, nutrients: [String: Double])? {
+        guard let ml = volumeMl, ml > 0, ml <= 600, !per100.isEmpty || caffeineMg != nil else { return nil }
+        var all = per100.mapValues { Nutrients.figure($0 * ml / 100) }
+        if let caffeineMg { all[Nutrient.caffeineMg.rawValue] = caffeineMg }
+        if let abv, abv > 0 { all[Nutrient.alcoholG.rawValue] = Nutrients.figure(abv / 100 * ml * 0.789) }
+        return (ml, all)
+    }
+
     var isEmpty: Bool {
         abv == nil && volumeMl == nil && caffeineMg == nil && nicotineMg == nil && per100.isEmpty && perServing.isEmpty
     }

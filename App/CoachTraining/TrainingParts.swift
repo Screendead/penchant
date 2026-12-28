@@ -75,10 +75,10 @@ import Store
         let table = upcoming(profile: profile, logs: logs, now: journal.clock(), count: planAheadDays + 1, days: journal.days)
         let train = trainState(profile: profile, logs: logs, now: journal.clock(), days: journal.days)
 
-        var days: [WireValue] = []
+        var days: [WireValue] = [], told: [(ref: String, spec: WireValue)] = []
         for i in 0...planAheadDays {
             let day = today.adding(days: i)
-            let sessions = served(day, state: state, table: table).prefix(sessionsPerDay)
+            let sessions = served(day, state: state, table: table).prefix(sessionsPerDay).map { once($0, "ref", &told) }
             days.append(
                 .object([
                     "date": .string(day.text), "weekday": .string(weekdayName(day, journal: journal)),
@@ -88,6 +88,8 @@ import Store
         var o: [String: WireValue] = [
             "lighterWeek": .bool(train.lighterWeek),
             "runsPlan": .bool(state.runsPlan),
+            // The level alone: what it was read from is Health's to share.
+            "readiness": .string(journal.readiness.level.rawValue),
             "weekStarts": .array([.string(monday.text), .string(next.text)]),
             "authored": .object([
                 "thisWeek": .bool(state.weeks.contains { $0.weekStart == monday.text }),
@@ -106,13 +108,38 @@ import Store
                 "phases": .array(b.phases.map {
                     .object(["weeks": .number(Double($0.weeks)), "name": .string($0.name), "focus": .string($0.focus)])
                 }),
-                "retests": .array(b.retests.map {
-                    .object(["id": .string($0.id), "day": .string($0.day), "title": .string($0.title), "measure": .string($0.measure.rawValue)])
+                "week": .number(Double(week(of: b, today: today))),
+                "retests": .array(b.retests.map { t in
+                    var r: [String: WireValue] = [
+                        "id": .string(t.id), "day": .string(t.day), "title": .string(t.title), "measure": .string(t.measure.rawValue),
+                        "placed": .bool(days.contains { d in
+                            d["date"]?.string == t.day && (d["sessions"]?.array ?? []).contains { same($0["title"]?.string, t.title) }
+                        }),
+                    ]
+                    if let result = state.retestResults.first(where: { $0.retest == t.id }) { r["result"] = .number(Double(result.value)) }
+                    return .object(r)
                 }),
             ])
         }
+        if !state.retestResults.isEmpty {
+            o["retestResults"] = .array(state.retestResults.suffix(30).map {
+                .object(["title": .string($0.title), "measure": .string($0.measure.rawValue), "day": .string($0.day), "value": .number(Double($0.value))])
+            })
+        }
         let planned = days.reduce(0) { n, d in n + (d["sessions"]?.arrayCount ?? 0) }
         return AttachedPart(.training, .object(o), count: planned == 1 ? "1 planned session" : "\(planned) planned sessions")
+    }
+
+    /// A session whose steps are those of one already told names that one in `sameAs` instead of saying them again.
+    static func once(_ session: WireValue, _ id: String, _ told: inout [(ref: String, spec: WireValue)]) -> WireValue {
+        guard case .object(var o) = session, let spec = o["spec"], let own = o[id]?.string else { return session }
+        guard let same = told.first(where: { $0.spec == spec }) else {
+            told.append((own, spec))
+            return session
+        }
+        o["spec"] = nil
+        o["sameAs"] = .string(same.ref)
+        return .object(o)
     }
 
     /// The loads a plan may set, by how the weight is held; a kind the person never set up takes any load.
@@ -139,7 +166,7 @@ import Store
                 "ref": .string(s.ref ?? ""), "key": .string(cut(s.plan.key, 60)), "title": .string(cut(s.plan.title, 60)),
                 "kind": .string(s.plan.kind.rawValue), "minutes": .number(Double(min(max(s.plan.minutes, 0), 600))),
             ]
-            if let snapshot { o["spec"] = WordsToEntries.wire(.object(snapshot.spec.json)) }
+            if let snapshot { o["spec"] = WireValue(.object(snapshot.spec.json)) }
             return .object(o)
         }
     }
@@ -148,7 +175,7 @@ import Store
         .object([
             "ref": .string(ref), "key": .string(cut(key, 60)), "title": .string(cut(spec.title, 60)),
             "kind": .string(spec.kind.rawValue), "minutes": .number(Double(min(max(minutes, 0), 600))),
-            "spec": WordsToEntries.wire(.object(spec.json)),
+            "spec": WireValue(.object(spec.json)),
         ])
     }
 
@@ -157,7 +184,7 @@ import Store
         var o: [String: WireValue] = ["ref": .string(ref), "step": .number(Double(step))]
         o["on"] = on.map(WireValue.string)
         o["next"] = next.map(WireValue.string)
-        if let spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
+        if let spec { o["spec"] = WireValue(.object(spec.json)) }
         return .object(o)
     }
 
@@ -165,11 +192,23 @@ import Store
 
     /// The last four weeks' sessions, newest sixty, without movement snacks. A heart-rate breach keeps its value
     /// only with the Health tick, which a turn carrying this part may not hold; the value is left out here.
+    /// The parts of a turn about one session, which its log says: it need not be the newest.
+    static func debriefing(_ logID: String, _ parts: [String: AttachedPart]) -> [String: AttachedPart] {
+        guard var logs = parts["logs"], case .array(let rows) = logs.value else { return parts }
+        logs.value = .array(rows.map { row in
+            guard case .object(var o) = row, o["id"]?.string == logID else { return row }
+            o["debrief"] = .bool(true)
+            return .object(o)
+        })
+        return parts.merging(["logs": logs]) { $1 }
+    }
+
     static func logs(_ journal: JournalModel) -> AttachedPart? {
         let from = journal.today.adding(days: -logDays).text
         let shown = journal.sessionLogs.filter { $0.plannedFor >= from && $0.sessionKey != "snack" }
             .sorted { $0.plannedFor > $1.plannedFor }.prefix(maxLogs)
         guard !shown.isEmpty else { return nil }
+        var told: [(ref: String, spec: WireValue)] = []
         let rows: [WireValue] = shown.map { l in
             var o: [String: WireValue] = [
                 "id": .string(l.id), "day": .string(l.plannedFor), "title": .string(cut(l.served?.spec.title ?? "Session", 60)),
@@ -185,20 +224,38 @@ import Store
             }
             if let m = l.served?.minutes { o["minutes"] = .number(Double(min(max(m, 0), 600))) }
             if let up = l.makesUp { o["makesUp"] = .string(up) }
-            if let spec = l.served?.spec { o["spec"] = WordsToEntries.wire(.object(spec.json)) }
+            if let spec = l.served?.spec { o["spec"] = WireValue(.object(spec.json)) }
             if !l.results.isEmpty {
-                o["results"] = .array(l.results.prefix(maxSetResults).map { WordsToEntries.wire(.object($0.json)) })
+                o["results"] = .array(l.results.prefix(maxSetResults).map { WireValue(.object($0.json)) })
             }
-            if let f = l.feedback, !f.isEmpty { o["feedback"] = WordsToEntries.wire(.object(f.stored)) }
+            if let f = l.feedback, !f.isEmpty { o["feedback"] = said(f, of: l.served?.spec) }
             if !l.breaches.isEmpty {
                 o["breaches"] = .array(
                     l.breaches.prefix(maxLogBreaches).map { b in
-                        WordsToEntries.wire(.object(b.json(withValue: !b.kind.isHeart)))
+                        WireValue(.object(b.json(withValue: !b.kind.isHeart)))
                     })
             }
-            return .object(o)
+            return once(.object(o), "id", &told)
         }
         return AttachedPart(.training, .array(rows), count: rows.count == 1 ? "1 session" : "\(rows.count) sessions")
+    }
+
+    /// What they said of a session, in words: each exercise by its name (`SessionFeedback.toRequest`).
+    static func said(_ f: SessionFeedback, of spec: SessionSpec?) -> WireValue {
+        var o: [String: WireValue] = [:]
+        if let enjoy = f.enjoy { o["enjoyedOf5"] = .number(Double(enjoy)) }
+        if let load = f.load { o["load"] = .string(load.rawValue) }
+        if !f.steps.isEmpty {
+            o["exercises"] = .array(f.steps.map { s in
+                var row: [String: WireValue] = ["step": .number(Double(s.step)), "felt": .string(s.feel.rawValue)]
+                if let steps = spec?.steps, steps.indices.contains(s.step) { row["name"] = .string(StepWords.name(steps[s.step])) }
+                return .object(row)
+            })
+        }
+        if !f.pain.isEmpty { o["painIn"] = .array(f.pain.map { .string($0.rawValue) }) }
+        if !f.blockers.isEmpty { o["gotInTheWay"] = .array(f.blockers.map { .string($0.rawValue) }) }
+        if let next = f.next { o["nextTimeWants"] = .string(next.rawValue) }
+        return .object(o)
     }
 
     // MARK: ledger, intake, medals
@@ -209,8 +266,10 @@ import Store
             e.ref.day >= from || (e.skip == .owed && e.writtenOffAtMs == nil)
         }.prefix(maxLedger)
         guard !shown.isEmpty else { return nil }
+        let statuses = journal.ledgerStatus
         let rows: [WireValue] = shown.map { e in
             var o: [String: WireValue] = ["ref": .string("\(e.ref)")]
+            if let status = statuses[e.ref] { o["status"] = .string(status.rawValue) }
             if let title = e.snapshot?.spec.title { o["title"] = .string(cut(title, 60)) }
             if let skip = e.skip { o["skip"] = .string(skip.rawValue) }
             if let why = e.skipWhy { o["why"] = .string(cut(why, 200)) }
@@ -275,6 +334,16 @@ import Store
     }
 
     // MARK: Helpers
+
+    /// The block's week today is in, 1 to its last.
+    static func week(of block: CoachState.TrainingBlock, today: DayKey) -> Int {
+        guard let start = DayKey(parsing: block.start) else { return 1 }
+        return min(max(start.days(to: today) / 7 + 1, 1), Int(block.weeks))
+    }
+
+    private static func same(_ a: String?, _ b: String) -> Bool {
+        a?.trimmingCharacters(in: .whitespaces).lowercased() == b.trimmingCharacters(in: .whitespaces).lowercased()
+    }
 
     static func section(of id: String) -> String { String(id.split(separator: ".").first ?? "") }
 

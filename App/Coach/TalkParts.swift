@@ -15,7 +15,8 @@ import Store
     static let areas: [String: CoachArea] = [
         "habits": .habits, "entries": .habits, "urges": .habits, "checkIns": .habits, "markers": .habits,
         "descriptions": .habits, "letters": .habits, "moments": .habits, "findings": .findings, "mood": .mood, "notes": .notes,
-        "body": .health, "meals": .food, "foods": .food, "aim": .food, "kitchen": .food, "household": .food, "shopping": .food,
+        "body": .health, "health": .health, "sessionHearts": .health, "calendar": .calendar, "moodDays": .mood, "mealGuide": .food,
+        "person": .training, "standing": .training, "meals": .food, "foods": .food, "aim": .food, "kitchen": .food, "household": .food, "shopping": .food,
         "foodToday": .food, "plan": .training, "logs": .training, "ledger": .training, "intake": .training, "medals": .training,
         "trainingNow": .training, "remembered": .training, "coachBook": .training, "album": .training, "outsideTraining": .health,
     ]
@@ -44,6 +45,13 @@ import Store
         case "coachBook": return CoachBookParts.book(journal)
         case "album": return await PhotoParts.listed(journal)
         case "outsideTraining": return CoachBookParts.outsideTraining(journal)
+        case "person": return KnownParts.person(journal)
+        case "standing": return KnownParts.standing(journal)
+        case "mealGuide": return KnownParts.mealGuide(journal)
+        case "health": return KnownParts.health(journal)
+        case "sessionHearts": return KnownParts.sessionHearts(journal)
+        case "moodDays": return KnownParts.moodDays(journal)
+        case "calendar": return await KnownParts.calendar(journal)
         case "markers", "findings", "descriptions", "letters", "moments": return await PatternParts.all(journal)[name]
         default: return nil
         }
@@ -118,7 +126,9 @@ import Store
     /// Newest first. Notes and tags stay out: they are under Notes.
     static func entries(days: Int, _ journal: JournalModel) -> AttachedPart? {
         let from = journal.days.start(of: journal.today.adding(days: -(days - 1)))
-        let rows = journal.entries.filter { $0.createdAt.date >= from }.sorted { $0.createdAt.date > $1.createdAt.date }.prefix(maxEntries)
+        // A habit whose taps they keep from the coach is told by its daily totals alone.
+        let kept = Set(journal.coachState.unshared)
+        let rows = journal.entries.filter { $0.createdAt.date >= from && !kept.contains($0.viceID) }.sorted { $0.createdAt.date > $1.createdAt.date }.prefix(maxEntries)
         guard !rows.isEmpty else { return nil }
         let value = rows.map { e in
             WireValue.object([
@@ -200,7 +210,15 @@ import Store
             return .object(o)
         }
         let unit = journal.sessionPerson.inPounds ? "lb" : "kg"
-        return AttachedPart(
-            .health, .object(["unit": .string(unit), "weighIns": .array(value)]), count: counted(rows.count, "weigh-in", "weigh-ins"))
+        var o: [String: WireValue] = ["unit": .string(unit), "weighIns": .array(value)]
+        let weeks = Dictionary(grouping: rows) { journal.days.day(containing: Date(timeIntervalSince1970: Double($0.atMs) / 1000)).monday.text }
+        o["weeklyMeanKg"] = .object(weeks.mapValues { FoodParts.number($0.reduce(0) { $0 + $1.kg } / Double($0.count)) })
+        if let fat = journal.bodyFat(newestFirst: Array(rows)) {
+            o["bodyFatEstimate"] = .object([
+                "pct": FoodParts.number(fat.pct), "from": .string("a tape measure, within 3 to 4 points"),
+                "day": .string(journal.days.day(containing: Date(timeIntervalSince1970: Double(fat.atMs) / 1000)).text),
+            ])
+        }
+        return AttachedPart(.health, .object(o), count: counted(rows.count, "weigh-in", "weigh-ins"))
     }
 }

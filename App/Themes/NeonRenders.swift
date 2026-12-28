@@ -74,14 +74,14 @@ enum NeonRenders {
             },
         ]
         let borrowed: [(String, String)] = [
-            ("neon-today-logged", "today-logged"), ("neon-coach-thread", "coach-saved"), ("neon-needs", "needs"),
+            ("neon-today-logged", "today-logged"), ("neon-coach-thread", "coach-saved"), ("neon-coach-counted", "coach-counted-once"), ("neon-needs", "needs"),
             ("neon-log", "log"), ("neon-log-habit", "log-habit-wine"), ("neon-habit", "habit-wine"),
             ("neon-settings", "settings"), ("neon-appearance", "settings-appearance"), ("neon-sign-in", "sign-in"),
             ("neon-review", "words-claude-review"),
         ]
         let sources =
             TodayRenders.cases + CoachRenders.cases + NeedsRenders.cases + LogRenders.cases + HabitRenders.cases
-            + SettingsRenders.cases + SignInRenders.cases + WordsRenders.cases
+            + SettingsRenders.cases + SignInRenders.cases
         for (name, source) in borrowed {
             guard let c = sources.first(where: { $0.name == source }) else { continue }
             let today = source.hasPrefix("today")

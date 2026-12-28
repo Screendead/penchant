@@ -51,7 +51,7 @@ import XCTest
     private func isReceipt(_ kind: CoachBlock.Kind) -> Bool { if case .receipt(_, .some, false) = kind { true } else { false } }
     private func isCard(_ kind: CoachBlock.Kind) -> Bool {
         switch kind {
-        case .review, .gate, .consent, .clarify: true
+        case .review, .gate, .consent: true
         default: false
         }
     }
@@ -72,17 +72,6 @@ import XCTest
             XCTAssertTrue(conversation.waiting.isEmpty)
         }
         XCTAssertTrue(idle.requests.isEmpty, "with Food not ticked the words stay on the phone")
-    }
-
-    /// The script reads two coffees whatever was said: saved at once when the phone read the same, a card when it did not.
-    func testWhatThePhoneAndClaudeBothReadIsNotAskedAbout() async throws {
-        let (_, conversation, _) = await open()
-        await conversation.send("2 coffees")
-        XCTAssertTrue(has(conversation, isReceipt))
-        XCTAssertFalse(has(conversation, isCard))
-        await conversation.send("3 coffees")
-        XCTAssertFalse(has(conversation, isReceipt))
-        XCTAssertTrue(has(conversation, isCard))
     }
 
     func testDiscardForgetsTheAllowanceTime() async throws {
@@ -158,14 +147,13 @@ import XCTest
             let chart = WireBlock(type: "chart", id: "b1", alt: "Coffee over 30 days", fields: .object(["spec": spec]))
             return [.done(TurnDone(reply: Reply(text: "", blocks: [chart]), ability: .ask))]
         }
-        // An unrouted request plays `talk`'s script, standing in for the server's router.
         let transport = ScriptedCoachTransport(scripts: [.talk: ask, .ask: ask])
         let (_, conversation, _) = await open(transport: transport)
         let asked = conversation.append(.person, [CoachBlock(.text("is my coffee creeping up?"))])
 
         await conversation.askClaude(asked)
 
-        XCTAssertEqual(transport.requests.map(\.ability), [nil, .ask])
+        XCTAssertEqual(transport.requests.map(\.ability), [.talk, .ask])
         let result = try XCTUnwrap(transport.requests.last?.toolResults.first)
         XCTAssertNil(result.refused)
         let reply = try XCTUnwrap(conversation.messages.first { $0.answers == asked && $0.from == .coach })
@@ -221,21 +209,4 @@ import XCTest
         XCTAssertEqual(conversation.messages.map(\.id), ["later"])
     }
 
-    /// The server's router is skipped only where the words are plain.
-    func testPlainWordsNameTheirCoach() async {
-        let journal = await PreviewJournal.model()
-        let context = PhoneTierContext(journal: journal, settings: SettingsModel(uid: "t", defaults: nil), navigator: Navigator())
-        let cases: [(String, Ability?, TalkDomain?)] = [
-            ("how many coffees this month?", .ask, nil), ("am I drinking more than last month?", .ask, nil),
-            ("how much coffee should I have?", nil, nil), ("move tomorrow's session to Friday", .talk, .train),
-            ("I want to start training again, 3 days a week with dumbbells", .talk, .train),
-            ("plan dinners for the week", .talk, .food), ("rename wine to red wine and delete the last thing I logged", .talk, .general),
-            ("did a workout this morning", nil, nil), ("had chicken for dinner", nil, nil), ("why am I so tired?", nil, nil),
-        ]
-        for (said, ability, domain) in cases {
-            let plan = CoachRouter().plan(CoachAsk(text: said), ability: nil, context: context)
-            XCTAssertEqual(plan.ability, ability, said)
-            XCTAssertEqual(plan.domain, domain, said)
-        }
-    }
 }

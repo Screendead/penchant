@@ -125,6 +125,7 @@ import SwiftUI
             switch key {
             case .units: allowed = [MassUnits.kilograms.rawValue, MassUnits.pounds.rawValue]
             case .theme: allowed = Theme.all.map(\.id)
+            case .appearance: allowed = Appearance.allCases.map(\.rawValue)
             case .checkInPace: allowed = CheckInPace.allCases.map(\.rawValue)
             case .reduceMotion: allowed = MotionChoice.allCases.map(\.rawValue)
             case .moodPrompts: allowed = MoodPromptPace.allCases.map(\.rawValue)
@@ -136,133 +137,36 @@ import SwiftUI
     }
 }
 
-// MARK: Clarify
-
-/// "Did you mean": each option sends the message again as that ability, uncharged. Once Claude has answered the
-/// message the options go quiet.
-struct ClarifyCard: View {
-    let question: String
-    let options: [Ability]
-    let messageID: String
-    @Environment(ConversationModel.self) private var conversation
-
-    /// The abilities this build runs from a message.
-    static let offered: [Ability] = [.log, .ask, .talk, .notes, .tags]
-
-    var body: some View {
-        let settled = conversation.answeredByClaude(messageID) || conversation.working != nil
-        CoachCard {
-            Text(question.isEmpty ? "Did you mean:" : question).type(TypeScale.rowTitle)
-            AdaptiveRow(spacing: Space.l) {
-                ForEach(Self.choices(options), id: \.self) { ability in
-                    Pill(Self.label(ability), filled: false) {
-                        Task { await conversation.askClaude(messageID, ability: ability, trigger: .retry) }
-                    }
-                }
-            }
-            .disabled(settled)
-            .opacity(settled ? 0.4 : 1)
-        }
-    }
-
-    /// The router's options this build can run, in its order; log and ask when it sent none.
-    static func choices(_ options: [Ability]) -> [Ability] {
-        var seen = Set<Ability>()
-        let kept = options.filter { offered.contains($0) && seen.insert($0).inserted }
-        return kept.isEmpty ? [.log, .ask] : kept
-    }
-
-    static func label(_ ability: Ability) -> String {
-        switch ability {
-        case .log: "Log it"
-        case .ask, .look: "Ask about it"
-        case .notes: "Tag the note"
-        case .tags: "Tidy my tags"
-        default: "Talk about it"
-        }
-    }
-}
-
 // MARK: Recovery
 
-/// Under a reply: "Ask Claude instead" on a phone reply, "Not what I meant" on Claude's. Only under the latest
-/// reply to a message, and never while a turn is running.
+/// Under a reply: "Ask Claude instead" on a phone reply, "Not what I meant" where the journal's counts answered something that
+/// was no count. Only under the latest reply to a message, and never while a turn is running.
 struct ReplyRecovery: View {
     let message: CoachMessage
     @Environment(ConversationModel.self) private var conversation
-    @Environment(\.recoveryOpen) private var openAtStart
-    @State private var choosing = false
-
-    /// The readings "Not what I meant" offers, less the one that answered.
-    static let readings: [Ability] = [.log, .ask, .talk]
 
     var body: some View {
-        switch offer {
-        case .askClaude(let asked)?:
-            QuietButton("Ask Claude instead") { Task { await conversation.askClaude(asked) } }
-        case .notWhatIMeant(let asked, let answered)?:
-            if choosing || openAtStart {
-                AdaptiveRow(spacing: Space.l) {
-                    ForEach(Self.readings.filter { $0 != answered }, id: \.self) { ability in
-                        Pill(ClarifyCard.label(ability), filled: false) {
-                            choosing = false
-                            Task { await conversation.askClaude(asked, ability: ability, trigger: .notWhatIMeant) }
-                        }
-                    }
-                }
-            } else {
-                QuietButton("Not what I meant") { choosing = true }
+        if let asked {
+            switch message.answeredBy {
+            case .phone: QuietButton("Ask Claude instead") { Task { await conversation.askClaude(asked) } }
+            case .claude(.ask):
+                QuietButton("Not what I meant") { Task { await conversation.askClaude(asked, ability: .talk, trigger: .notWhatIMeant) } }
+            case .claude: EmptyView()
             }
-        case nil:
-            EmptyView()
         }
     }
 
-    private enum Offer {
-        case askClaude(String)
-        case notWhatIMeant(String, answered: Ability)
-    }
-
-    private var offer: Offer? {
+    /// The person's message to answer again; nil where nothing would come of it.
+    private var asked: String? {
         guard conversation.coach != nil, conversation.working == nil, !conversation.answering else { return nil }
         let thread = conversation.messages
         guard let at = thread.firstIndex(where: { $0.id == message.id }), at > 0 else { return nil }
         // A phone reply does not record the message it answers; it always follows it.
         let asked = message.answers ?? (thread[at - 1].from == .person ? thread[at - 1].id : nil)
-        guard let asked, let person = thread.first(where: { $0.id == asked }), person.waitingSince == nil,
-            // Only talk looks at a photo, so there is no other reading to offer.
-            person.photos.isEmpty
-        else {
-            return nil
-        }
-        guard !thread[(at + 1)...].contains(where: { $0.answers == asked }) else { return nil }
-        switch message.answeredBy {
-        case .phone:
-            let card = message.blocks.contains {
-                switch $0.kind {
-                case .consent, .gate, .clarify: true
-                default: false
-                }
-            }
-            return card ? nil : .askClaude(asked)
-        case .claude(let ability):
-            let answered = ability.flatMap { Self.readings.contains($0) ? $0 : nil } ?? .talk
-            return .notWhatIMeant(asked, answered: answered)
-        }
+        guard let asked, let person = thread.first(where: { $0.id == asked }), person.waitingSince == nil, person.photos.isEmpty,
+            !thread[(at + 1)...].contains(where: { $0.answers == asked }),
+            message.answeredBy != .phone || !message.blocks.contains(where: { if case .consent = $0.kind { true } else if case .gate = $0.kind { true } else { false } })
+        else { return nil }
+        return asked
     }
-}
-
-extension ConversationModel {
-    /// Whether Claude has replied to the person's message.
-    func answeredByClaude(_ messageID: String) -> Bool {
-        messages.contains { message in
-            guard message.answers == messageID, case .claude = message.answeredBy else { return false }
-            return true
-        }
-    }
-}
-
-extension EnvironmentValues {
-    /// Renders only: "Not what I meant" drawn with its readings showing.
-    @Entry var recoveryOpen = false
 }

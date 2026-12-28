@@ -54,7 +54,7 @@ enum RenderCatalog {
             + BenchRenders.cases + TerminalRenders.cases + NeonRenders.cases + ControlRenders.cases + BackupRenders.cases
         let m3 =
             ClaudeRenders.cases + ConsentRenders.cases + AllowanceRenders.cases + WorkingRenders.cases + GeneralRenders.cases
-            + WordsRenders.cases + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
+            + QuestionsRenders.cases + NoteTagsRenders.cases + ChartRenders.cases
         let switchBuild =
             SwitchRenders.cases + MealRenders.cases + FoodsRenders.cases + NutritionRenders.cases
             + TrainingSetupRenders.cases + ProgrammeRenders.cases + PlanRenders.cases + ProgressRenders.cases

@@ -357,6 +357,11 @@ extension CoachState {
         public var habit: String
         public var amount: Double
 
+        public init(habit: String, amount: Double) {
+            self.habit = habit
+            self.amount = amount
+        }
+
         static func read(_ v: JSONValue) -> HabitAmount? {
             let m = CoachRead.map(v)
             guard let habit = CoachRead.text(m["habit"], 128), let amount = countIn(m["amount"]) else { return nil }
@@ -370,6 +375,11 @@ extension CoachState {
     public struct FoodCounts: Equatable, Sendable {
         public var size: Double
         public var habits: [HabitAmount]
+
+        public init(size: Double, habits: [HabitAmount]) {
+            self.size = size
+            self.habits = habits
+        }
 
         static func read(_ v: JSONValue?) -> FoodCounts? {
             let m = CoachRead.map(v)

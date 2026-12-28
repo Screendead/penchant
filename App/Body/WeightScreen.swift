@@ -38,7 +38,7 @@ struct WeightScreen: View {
                 EmptyPlace("No weigh-ins yet", art: .scale)
             }
             PrimaryButton("Weigh in") { navigator.start(.weight) }.padding(.top, Space.l)
-            if let fat = bodyFat(newestFirst: weighIns.reversed()) {
+            if let fat = journal.bodyFat(newestFirst: weighIns.reversed()) {
                 CardGroup("Body fat, estimated") {
                     Text("~\(Int(fat.pct.rounded()))%").type(TypeScale.displayL)
                         .accessibilityLabel("About \(Int(fat.pct.rounded())) percent, an estimate")
@@ -80,16 +80,6 @@ struct WeightScreen: View {
         if day == journal.today { return "today" }
         if day == journal.today.adding(days: -1) { return "yesterday" }
         return journal.dayWords(day)
-    }
-
-    /// The newest weigh-in the Navy formula can read, with the sex and height from the intake.
-    private func bodyFat(newestFirst: [WeighIn]) -> (pct: Double, atMs: Int64)? {
-        let intake = journal.appState.intake
-        guard let sex = NavySex.of(intake), let height = FoodAnswers.of(intake, weighIns: []).heightCm else { return nil }
-        for w in newestFirst {
-            if let pct = WeightTrend.bodyFat(w, sex: sex, heightCm: height) { return (pct, w.atMs) }
-        }
-        return nil
     }
 }
 
@@ -432,5 +422,17 @@ struct WeighInPage: View {
         defer { saving = false }
         let receipt = await journal.run(WeightLog.self, WeightLog.Input(value: shown, unit: units))
         if receipt?.outcome == .applied { done() }
+    }
+}
+
+extension JournalModel {
+    /// The newest weigh-in the Navy formula can read, with the sex and height from the intake.
+    func bodyFat(newestFirst: [WeighIn]) -> (pct: Double, atMs: Int64)? {
+        let intake = appState.intake
+        guard let sex = NavySex.of(intake), let height = FoodAnswers.of(intake, weighIns: []).heightCm else { return nil }
+        for w in newestFirst {
+            if let pct = WeightTrend.bodyFat(w, sex: sex, heightCm: height) { return (pct, w.atMs) }
+        }
+        return nil
     }
 }

@@ -42,25 +42,6 @@ import XCTest
         XCTAssertFalse(journal.entries.contains { $0.id == last.id })
     }
 
-    func testAMixedSentenceKeepsItsMealAndMoodBesideTheEntry() async throws {
-        let (journal, _, _) = await open(.switchBuild)
-        let yesterday = journal.today.adding(days: -1).text
-        let wine = try XCTUnwrap(journal.habits.firstIndex { $0.name == "Wine" }) + 1
-        let kebab = WireValue.object([
-            "name": .string("Kebab"), "amount": .number(1), "unit": .string("serving"), "nutrients": .object(["kcal": .number(700)]),
-        ])
-        let rows = WordsToEntries.review(
-            [
-                action("entry.log", ["habit": .number(Double(wine)), "amount": .number(2), "date": .string(yesterday), "time": .string("21:00")]),
-                action("meal.log", ["day": .string(yesterday), "text": .string("Kebab"), "items": .array([kebab])]),
-                action("mood.log", ["family": .string("fear"), "word": .string("anxious"), "strength": .number(4)]),
-            ], text: "a couple of glasses and a kebab last night, feeling anxious", journal: journal)
-        XCTAssertEqual(rows.filter(\.ticked).count, 3, "\(rows.map(\.line))")
-        XCTAssertEqual(rows.count, 3)
-        guard case .mood(let mood)? = rows.last?.kind else { return XCTFail("\(rows)") }
-        XCTAssertEqual(mood.strength, 4)
-    }
-
     func testRenamingAHabit() async throws {
         let (journal, conversation, context) = await open()
         let wine = try XCTUnwrap(journal.habits.first { $0.name == "Wine" })
@@ -71,22 +52,23 @@ import XCTest
     }
 
     func testFixingAMealAndSavingAFood() async throws {
-        let (journal, conversation, context) = await open(.switchBuild)
+        let (journal, _, context) = await open(.switchBuild)
         let item = WireValue.object([
             "name": .string("Porridge"), "amount": .number(2), "unit": .string("serving"),
             "nutrients": .object(["kcal": .number(420), "proteinG": .number(16)]),
         ])
-        try await tap(
-            action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]), "420\u{00A0}kcal, 16 g\u{00A0}protein", conversation, context)
+        func make(_ action: ProposedAction) async {
+            let blocks = await TalkReply.blocks(Reply(text: "", actions: [action]), heard: "", messageID: "m", context: context)
+            guard case .receipt(_, _?, false)? = blocks.first?.kind else { return XCTFail("\(blocks)") }
+        }
+        await make(action("meal.fix", ["mealId": .string("seed-meal"), "items": .array([item])]))
         await until { journal.meals.first { $0.id == "seed-meal" }?.meal.items.count == 1 }
         XCTAssertEqual(journal.meals.first { $0.id == "seed-meal" }?.meal.items.first?.amount, 2)
 
         let figures = WireValue.object([
             "unit": .string("g"), "basis": .number(100), "nutrients": .object(["kcal": .number(450), "proteinG": .number(10)]),
         ])
-        try await tap(
-            action("food.save", ["name": .string("Granola"), "figures": figures]), "Save Granola?\n450\u{00A0}kcal, 10 g\u{00A0}protein per 100 g",
-            conversation, context)
+        await make(action("food.save", ["name": .string("Granola"), "figures": figures]))
         await until { journal.coachState.foods.contains { $0.name == "Granola" } }
         XCTAssertTrue(journal.coachState.foods.contains { $0.name == "Granola" })
     }
@@ -101,8 +83,8 @@ import XCTest
                 action("entry.delete", ["entryId": .string("nope")]),
             ])
         let kinds = await TalkReply.blocks(reply, heard: "", messageID: "m", context: context).map(\.kind)
-        XCTAssertEqual(kinds.count, 2, "words written before the refusal are dropped")
-        guard case .receipt(_, _?, false)? = kinds.first, case .receipt(_, nil, true)? = kinds.last else { return XCTFail("\(kinds)") }
+        XCTAssertEqual(kinds.count, 3, "the answer stays beside what could not be done")
+        guard case .text? = kinds.first, case .receipt(_, _?, false) = kinds[1], case .receipt(_, nil, true)? = kinds.last else { return XCTFail("\(kinds)") }
         await until { journal.dayNote(on: journal.today)?.text == "Slept badly" }
         XCTAssertEqual(journal.dayNote(on: journal.today)?.text, "Slept badly")
     }
@@ -141,7 +123,7 @@ import XCTest
         let monday = journal.today.monday.adding(days: 7)
         let first = try XCTUnwrap(journal.scheduled(count: 14).first { ($0.ref ?? "") >= monday.text })
         let ref = try XCTUnwrap(first.ref)
-        let spec = WordsToEntries.wire(.object(try XCTUnwrap(snapshotOf(first.plan)).spec.json))
+        let spec = WireValue(.object(try XCTUnwrap(snapshotOf(first.plan)).spec.json))
         let reply = Reply(
             text: "",
             actions: [
@@ -247,37 +229,6 @@ extension TalkReplyTests {
         XCTAssertTrue(settings.isOn(.crashReports))
     }
 
-    /// "had a coffee at 9 after the gym": the note is what the entry does not already say, in the person's words.
-    func testANoteIsCutToWhatItAdds() async throws {
-        let journal = await PreviewJournal.model()
-        let coffee = try XCTUnwrap(journal.habits.first { $0.name == "Coffee" })
-        for (said, kept) in [
-            ("a coffee at 9", nil), ("two cups of coffee", nil), ("last night", nil), ("after the gym", "after the gym"),
-            ("coffee with Sam", "with Sam"), ("cup of decaf at 10 last night", "decaf"), ("a coffee at 9 after the gym", "after the gym"),
-        ] {
-            XCTAssertEqual(WordsToEntries.note(said, beyond: coffee, journal), kept, said)
-        }
-    }
-
-    /// "a coffee at 10 last night and two slices of pizza": the pizza was then too, and the card says so.
-    func testAMealSaidInTheSameBreathTakesTheSameTime() async throws {
-        let journal = await PreviewJournal.model()
-        let coffee = try XCTUnwrap(WordsToEntries.numbered(journal).first { journal.habit($0.habit.id)?.name == "Coffee" })
-        let yesterday = journal.today.adding(days: -1)
-        let said = "coffee at 10 last night and two slices of pizza"
-        let rows = WordsToEntries.review(
-            [
-                ProposedAction(tool: "entry.log", input: .object([
-                    "habit": .number(Double(coffee.number)), "amount": .number(1), "date": .string(yesterday.text), "time": .string("22:00"),
-                    "note": .string(""), "tags": .array([]),
-                ])),
-                ProposedAction(tool: "meal.log", input: .object([
-                    "day": .string(yesterday.text), "text": .string("two slices of pizza"), "items": .array([]),
-                ])),
-            ], text: said, journal: journal)
-        XCTAssertEqual(rows.map { journal.words($0).title }, ["Coffee, 1 cup", "Two slices of pizza"])
-        XCTAssertEqual(rows.map { journal.words($0).when }, Array(repeating: "22:00, \(journal.dayWords(yesterday))", count: 2))
-    }
 }
 
 extension TalkReplyTests {
