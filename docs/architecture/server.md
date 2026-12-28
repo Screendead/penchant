@@ -63,8 +63,8 @@ else).
     with `master`'s.
   - **One coach answers every message**, whatever its words: no model chooses who does, and none that has not been sent the
     journal logs anything. The phone sends the same parts every time (`TalkCoach.always`: what the older app's coach was
-    given). A small logging model used to take plain sentences from the words alone; it made up a saved can's size and
-    caffeine, and is gone (Jack, 2026-12-27). The tools a message needs most days (`DAILY` in `desks.js`) are in the prompt,
+    given). A small logging model used to take plain sentences
+    from the words alone; it guessed the size and strength of foods they had saved, and is gone. The tools a message needs most days (`DAILY` in `desks.js`) are in the prompt,
     from every area; the rest are `defer_loading` and join when `more_tools` names their area, so the cached prefix holds.
     `talk` may `hand_off` a question that needs the whole journal counted to `ask`. The other variants are turns with no
     words: `food` (a day of the meal plan), `plan`, `review` and `breach`; `session.decide` belongs to the last alone.
