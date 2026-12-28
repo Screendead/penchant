@@ -84,7 +84,7 @@ struct HabitEditFlow: View {
                     ? FlowAction("Bring it back", enabled: !saving) { Task { await archive(false, habit) } }
                     : FlowAction("Archive", enabled: !saving, ink: .danger) { Task { await archive(true, habit) } }
             ) {
-                VStack(spacing: 0) {
+                RowCard {
                     LinkRow("Name", value: habit.name) { step = .name }
                     LinkRow("Counted in", value: journal.unitWord(2, of: habit)) { step = .unit }
                     LinkRow("Your line", value: lineWords(habit)) { step = .line }

@@ -541,28 +541,23 @@ public struct UndoBar: View {
         let colours = look.skin.notice(look)
         let ink = colours.ink.color
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-        AdaptiveRow(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 0) {
-                // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
-                Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(asks.isEmpty || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
-                if let detail {
-                    Text(detail).font(look.font(TypeScale.bodyS)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                }
-                if !asks.isEmpty {
-                    AdaptiveRow(spacing: Space.l) {
-                        ForEach(asks, id: \.title) { ask in
-                            Button(action: ask.action) {
-                                Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
-                                    .contentShape(Rectangle().inset(by: -Space.s))
-                            }
-                            .buttonStyle(SkinPress(.glyph))
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            AdaptiveRow(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
+                    Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(asks.isEmpty || detail != nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                    if let detail {
+                        Text(detail).font(look.font(TypeScale.bodyS)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        steps(ink)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let undo { UndoButton(title: undoTitle, ink: ink, since: since, action: undo) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let undo { UndoButton(title: undoTitle, ink: ink, since: since, action: undo) }
+            // Under both, with room to press each.
+            if detail != nil { steps(ink).padding(.vertical, Space.s) }
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
@@ -574,6 +569,21 @@ public struct UndoBar: View {
         .contentShape(Rectangle())
         .onTapGesture {}
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private func steps(_ ink: Color) -> some View {
+        if !asks.isEmpty {
+            AdaptiveRow(spacing: Space.l) {
+                ForEach(asks, id: \.title) { ask in
+                    Button(action: ask.action) {
+                        Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                            .contentShape(Rectangle().inset(by: -Space.s))
+                    }
+                    .buttonStyle(SkinPress(.glyph))
+                }
+            }
+        }
     }
 }
 

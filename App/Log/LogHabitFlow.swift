@@ -136,7 +136,7 @@ struct EntryPages: View {
                 AmountStepper(
                     value: $amount, unit: journal.unitWord(amount, of: habit), in: min(counted(habit) ? 1 : 0.1, amount)...max(10_000, amount),
                     step: tens(habit) ? 5 : counted(habit) ? 1 : 0.5, text: { journal.number($0) })
-                VStack(spacing: 0) {
+                RowCard {
                     LinkRow("Time", value: timeLine) { openTime() }
                     if habit.strength != nil || ownStrength != nil || StrengthKind(habit.category) != nil {
                         LinkRow("Strength", value: strengthLine(habit)) { step = .strength }

@@ -33,6 +33,41 @@ struct BottomChrome: View {
     }
 }
 
+/// Where the coach's field stands; nil while it is not on screen.
+struct OfferSpot: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// The offer to undo over the coach's field, its foot on the field's own. One with more to say runs up over the page, whose
+/// height never changes: a bar that grew would shrink the dial on every log. Drawn over the whole shell, since a touch above
+/// the row's own frame would go to the page under it.
+struct FieldOffer: View {
+    let spot: Anchor<CGRect>?
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
+
+    var body: some View {
+        GeometryReader { shell in
+            if let spot {
+                let field = shell[spot]
+                ZStack(alignment: .bottom) {
+                    if let offer = journal.offer {
+                        UndoBar(offer: offer, navigator, journal)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
+                            .id(offer.id)
+                    }
+                }
+                .frame(width: field.width, height: max(field.maxY, 0), alignment: .bottom)
+                .offset(x: field.minX)
+                .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+            }
+        }
+    }
+}
+
 /// The offer to undo where no coach field holds it: on a pushed page, and above the keyboard. It lies over the foot of
 /// the page, whose height and ground would jump if it took a row. An overlay on the page, since a touch on something
 /// hung outside the bar's own frame goes to the page under it.
@@ -81,19 +116,13 @@ struct CoachRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            // What was just logged lies over the field, and where it needs two lines over the page above it: a bar that grew
-            // would shrink the dial on every log.
+            // What was just logged lies over the field (`FieldOffer`).
             CoachField()
                 .opacity(journal.offer == nil ? 1 : 0)
                 .allowsHitTesting(journal.offer == nil)
                 .accessibilityHidden(journal.offer != nil)
-                .overlay(alignment: .bottom) {
-                    if let offer = journal.offer {
-                        UndoBar(offer: offer, navigator, journal).fixedSize(horizontal: false, vertical: true).id(offer.id)
-                            .transition(look.transition(.move(edge: .bottom).combined(with: .opacity)))
-                    }
-                }
                 .changes(on: journal.offer, Curves.enter, milliseconds: Durations.bannerDrop)
+                .anchorPreference(key: OfferSpot.self, value: .bounds) { $0 }
             // Now, whichever day is showing: a past day is filled in from its own +1 held, the time page or Earlier days.
             LogButton { navigator.start(.log(day: journal.today)) }
                 .onGeometryChange(for: CGPoint.self, of: { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) }) {

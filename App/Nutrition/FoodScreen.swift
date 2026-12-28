@@ -119,16 +119,20 @@ struct FoodDayScreen: View {
         let food = held ? journal.foodDay(day) : FoodDay.of(logged.map(\.meal), day: day)
         let ids = Dictionary(logged.filter { $0.meal.day == day.text }.map { ($0.meal.atMs, $0.id) }, uniquingKeysWith: { a, _ in a })
         Page("Food", back: { navigator.back() }) {
-            HStack(spacing: 0) {
-                DayArrow(forward: false) { day = day.adding(days: -1) }.disabled(day <= first).opacity(day <= first ? 0 : 1)
+            HStack(spacing: Space.xs) {
                 Button { picking = true } label: {
-                    Text(day == journal.today ? "Today" : journal.dayWords(day)).type(TypeScale.displayL)
-                        .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget).contentShape(Rectangle())
+                    HStack(spacing: Space.xs) {
+                        Text(day == journal.today ? "Today" : journal.dayWords(day)).type(TypeScale.displayXL).lineLimit(1).minimumScaleFactor(0.6)
+                        AppIcon(.back, size: Space.m).rotationEffect(.degrees(-90))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(SkinPress(.linkRow))
+                .buttonStyle(SkinPress(.glyph))
+                .accessibilityLabel(day == journal.today ? "Today" : journal.longDayWords(day))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint("Pick a day")
-                DayArrow(forward: true) { day = day.adding(days: 1) }.disabled(day >= journal.today).opacity(day >= journal.today ? 0 : 1)
+                DayArrow(forward: false) { day = day.adding(days: -1) }.disabled(day <= first).opacity(day <= first ? 0.3 : 1)
+                DayArrow(forward: true) { day = day.adding(days: 1) }.disabled(day >= journal.today).opacity(day >= journal.today ? 0.3 : 1)
             }
             Button { navigator.open(.nutritionGoals) } label: {
                 FoodToday(food: food, guide: journal.mealGuide, day: day, caffeine: held ? nil : olderFigures?.figures[day]?[.caffeineMg])
@@ -210,6 +214,8 @@ private struct MealRow: View {
     var body: some View {
         let items = meal.items.map(MealItemInput.init)
         let given = meal.items.compactMap { $0.nutrients.values[.proteinG] }
+        // Nobody has said so: only what the habit goes with.
+        let usual = !meal.items.isEmpty && meal.items.allSatisfy(\.guess)
         Button { if let id { navigator.start(.mealEdit(id: id)) } } label: {
             VStack(alignment: .leading, spacing: Space.xs) {
                 AdaptiveRow(spacing: Space.s) {
@@ -218,7 +224,7 @@ private struct MealRow: View {
                     Spacer(minLength: 0)
                     if id != nil { Chevron() }
                 }
-                Text([journal.countWords(items), MealWords.figures(items, journal: journal)].compactMap { $0 }.joined(separator: " · "))
+                Text([journal.countWords(items), MealWords.figures(items, journal: journal), usual ? "your usual" : nil].compactMap { $0 }.joined(separator: " · "))
                     .type(TypeScale.bodyS, .muted)
                 if given.reduce(0, +) >= 0.5 { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
             }

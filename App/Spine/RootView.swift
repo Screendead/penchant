@@ -358,7 +358,7 @@ extension FlowRoute {
         case .entryFoodChange(let id): EntryFoodFlow(changing: id)
         case .foodCounts(let food, let mealID): FoodCountsFlow(food: food, mealID: mealID)
         case .earlierDays: EarlierDaysFlow()
-        case .foodEdit(let id): FoodEditFlow(foodID: id)
+        case .foodEdit(let id): FoodEditFlow(foodID: id).environment(\.bareWords, true)
         case .foodAnswers: FoodAnswersFlow()
         case .coachQuestions: CoachQuestionsFlow()
         case .trainingSetup: TrainingSetupFlow()
