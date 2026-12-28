@@ -13,9 +13,8 @@
 const { fork } = require('node:child_process');
 const http = require('node:http');
 
-// coachTurn's largest photo is 200,000 characters of base64.
 const FUNCTION = process.argv[3] ?? 'coachTalk';
-const PHOTO_BYTES = FUNCTION === 'coachTurn' ? 149997 : 520000;
+const PHOTO_BYTES = 520000;
 const ROUNDS = 4;
 // A call takes the model seconds, in which other turns arrive.
 const CALL_MS = 400;

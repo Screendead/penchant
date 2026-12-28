@@ -475,13 +475,15 @@ const LABEL_SCHEMA = {
   additionalProperties: false,
 };
 const LABEL_SYSTEM = [
-  'Read the figures off this photo of a food, drink or nicotine label. Give a row only for what the label prints; leave out',
-  'anything it does not print or you cannot make out, and never a guess or a usual value. readable false when it is no',
-  'label or nothing on it can be read.',
-  'of per100: the per 100 g or 100 ml column, following it down every row; perServing: the serving or pack column beside',
-  'it. of whole, for the container: volumeMl, abv in %, caffeineMg and nicotineMg (worked out from the volume when the label',
-  'gives them per 100 ml), and servingAmount, one serving\'s size in g or ml. kcal, never kJ. salt from sodium x 2.5 when',
-  'only sodium is printed. name: the product as a person would say it, brand first, or "" when it does not show.',
+  'Read the figures off this photo of a food, drink or nicotine label. Give a row only for what the label prints, as it prints',
+  'it; leave out anything it does not print or you cannot make out, and never work one out, guess one or give a usual value.',
+  'readable false when it is no label or nothing on it can be read.',
+  'of per100: the per 100 g or 100 ml column, following it down every row, and caffeineMg or nicotineMg printed for 100 ml',
+  'anywhere ("30 mg/100 ml" in a warning). perServing: the serving or pack column beside it. of whole, for the container:',
+  'volumeMl, its size, a column "per 500 ml" of a single can or bottle included; abv in %; caffeineMg and nicotineMg only where',
+  'printed for all of it or for each one; and servingAmount, one serving\'s size in g or ml. kcal, never kJ. salt from sodium x',
+  '2.5 when only sodium is printed. name: the product as a person would say it, brand first, from anything the label shows, its',
+  'maker\'s line included; "" when nothing does, never what kind of thing it is.',
   DATA_RULE,
 ].join('\n');
 
