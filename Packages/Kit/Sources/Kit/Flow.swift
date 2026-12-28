@@ -84,7 +84,7 @@ public struct FlowPage<Content: View>: View {
                                     .multilineTextAlignment(centered ? .center : .leading)
                                     .padding(.top, Space.s)
                             }
-                            if Content.self != EmptyView.self { content.padding(.top, Self.slotGap) }
+                            if Content.self != EmptyView.self { content.padding(.top, titleStyle == TypeScale.displayXL ? Self.slotGap : Space.xl) }
                             if centered { Spacer(minLength: Space.xxxl) }
                             if footScrolls && hasFoot { buttons(sideBySide: false).padding(.top, Self.slotGap) }
                         }

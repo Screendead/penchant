@@ -244,7 +244,7 @@ public enum NeonParts {
         case .roundButton:
             return AnyView(NeonTube(Circle().inset(by: 1), ink: .cyan, width: 2, power: held, glow: glow))
         case .field:
-            return AnyView(NeonTube(Capsule().inset(by: 0.5), ink: .cyan, width: 2, power: 1, glow: glow))
+            return AnyView(NeonTube(FieldEdge(tall: look.corner(Radius.card)), ink: .cyan, width: 2, power: 1, glow: glow))
         case .choiceRow:
             let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
             return AnyView(NeonTube(shape, ink: .dusk, width: 1.5, power: pressed ? held : 0.62, glow: glow))
@@ -451,5 +451,15 @@ public struct NeonComet: View {
                     startRadius: 0, endRadius: sprite))
         }
         .frame(width: diameter, height: diameter)
+    }
+}
+
+/// A pill for a field of one line, a card's corners for one of several, as the box behind it is cut.
+private struct FieldEdge: Shape {
+    let tall: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: 0.5, dy: 0.5)
+        return Path(roundedRect: r, cornerRadius: rect.height > 1.3 * Sizes.pillHeight ? tall : r.height / 2, style: .continuous)
     }
 }

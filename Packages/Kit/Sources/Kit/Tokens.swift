@@ -245,7 +245,7 @@ public enum TypeScale {
     public static let dialNumeral = TypeStyle(
         face: .display, weight: 700, size: 12, line: 12,
         tracking: 0.6, relativeTo: .caption2, grows: false)
-    /// Habit names on Today, choice and link row titles
+    /// Choice and link row titles
     public static let rowTitle = TypeStyle(
         face: .text, weight: 700, size: 17, line: 22,
         tracking: 0, relativeTo: .body, grows: true)

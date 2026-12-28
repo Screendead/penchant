@@ -206,12 +206,12 @@ struct NotePages: View {
     @ViewBuilder private var questionPage: some View {
         if let question = reader.question {
             FlowPage(
-                question.question, titleStyle: TypeScale.displayL, eyebrow: "One more, if you like", page: 2, of: pages, back: { step = .tags }, leave: close,
+                question.question, titleStyle: TypeScale.displayL.scaled(question.question.count > 60 ? 0.77 : 1), eyebrow: "One more, if you like", page: 2, of: pages, back: { step = .tags }, leave: close,
                 primary: typedAnswer.isEmpty && asksUrge ? FlowAction("Skip") { step = .urge } : next(asksUrge ? .urge : nil),
                 secondary: asksUrge ? saveNow : nil
             ) {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    NoteEcho(text: reader.note ?? words, lit: question.quote, sweeping: false, places: nil)
+                VStack(alignment: .leading, spacing: Space.m) {
+                    NoteEcho(text: NoteEcho.near(question.quote, in: reader.note ?? words), lit: question.quote, sweeping: false, places: nil)
                         .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
@@ -292,11 +292,12 @@ struct WordsField: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.card))
-        TextField(prompt, text: $text, axis: .vertical)
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(look.palette.muted.color), axis: .vertical)
             .font(look.font(TypeScale.bodyL))
             .lineLimit(lines...max(lines, 8))
             .modifier(TypesAtOnce(on: types))
-            .padding(Space.l)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
             .fieldGround(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
             .skinned(.field)

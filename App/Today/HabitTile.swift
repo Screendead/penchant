@@ -70,7 +70,9 @@ private struct TileFace: View, Equatable {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: Space.xs) {
                         HabitDot(slot: slot, diameter: 10).opacity(none ? 0.4 : 1)
-                        TileName(name: habit.name, ink: none ? .muted : .text)
+                        // One size for every tile; a long name takes a second line, and one long word shrinks.
+                        Text(habit.name).type(TypeScale.label, none ? .muted : .text)
+                            .lineLimit(habit.name.contains(" ") ? 2 : 1).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs - 2) {
                         Text(journal.number((count * 100).rounded() / 100))
@@ -160,23 +162,6 @@ extension JournalModel {
     /// "3 of 4 a day", "9 of 14 in 7 days".
     func lineWords(_ line: HabitLine, total: Double) -> String {
         "\(number(total)) of \(number(line.amount)) \(line.period == .week ? "in 7 days" : "a day")"
-    }
-}
-
-/// One line at the row size while it fits, else smaller: two lines for several words, one for one. Its own view: trying
-/// the sizes costs more than the rest of the tile, and a new count changes none of them.
-private struct TileName: View {
-    let name: String
-    let ink: Ink
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text(name).type(TypeScale.rowTitle, ink).lineLimit(1).fixedSize()
-            Text(name).type(TypeScale.label, ink).lineLimit(1).fixedSize()
-            Text(name).type(TypeScale.bodyS, ink).fontWeight(.semibold).lineLimit(name.contains(" ") ? 2 : 1)
-                .minimumScaleFactor(0.7).multilineTextAlignment(.leading)
-        }
-        .measuredOnce()
     }
 }
 

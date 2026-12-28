@@ -161,6 +161,18 @@ struct NoteEcho: View {
         .accessibilityLabel(text)
     }
 
+    /// All of a short note; of a long one the words around the lit ones, so an answer typed under it stays in view.
+    static func near(_ lit: String?, in text: String, most: Int = 110) -> String {
+        guard text.count > most else { return text }
+        let at = lit.flatMap { text.range(of: $0) } ?? text.startIndex..<text.startIndex
+        let room = max(0, most - text[at].count) / 2
+        var from = text.index(at.lowerBound, offsetBy: -room, limitedBy: text.startIndex) ?? text.startIndex
+        var to = text.index(at.upperBound, offsetBy: room, limitedBy: text.endIndex) ?? text.endIndex
+        if from > text.startIndex { from = text[from..<at.lowerBound].firstIndex(of: " ").map(text.index(after:)) ?? at.lowerBound }
+        if to < text.endIndex { to = text[at.upperBound..<to].lastIndex(of: " ") ?? at.upperBound }
+        return (from > text.startIndex ? "…" : "") + text[from..<to] + (to < text.endIndex ? "…" : "")
+    }
+
     static func split(_ text: String, _ lit: String?) -> (String, String, String) {
         guard let lit, let at = text.range(of: lit) else { return (text, "", "") }
         return (String(text[..<at.lowerBound]), lit, String(text[at.upperBound...]))
