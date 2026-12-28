@@ -65,8 +65,8 @@ struct EntryFoodFlow: View {
                     }
                     LinkRow("Another food") { step = .pick }
                     if let food, !food.weightless {
-                        let counts = (item.counts ?? []).compactMap { journal.habit($0.habit)?.name }
-                        LinkRow("What it counts as", value: counts.isEmpty ? "None of your habits" : counts.joined(separator: ", ")) { step = .counts(food: food.name) }
+                        let counts = journal.countedWords((item.counts ?? []).map { .init(habit: $0.habit, amount: $0.amount) })
+                        LinkRow("What it counts as", value: counts.isEmpty ? "None of your habits" : counts) { step = .counts(food: food.name) }
                     }
                 }
             }
