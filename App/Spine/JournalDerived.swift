@@ -74,7 +74,13 @@ struct EntryIndex {
     let weighIns: Derived<[(id: String, weighIn: WeighIn)]>
     let sessionLogs: Derived<[SessionLog]>
     let dayStates: Derived<[DayState]>
+    /// Every meal of the window, a tap said to have had no food among them.
+    let everyMeal: Derived<[(id: String, meal: Meal)]>
     let meals: Derived<[(id: String, meal: Meal)]>
+    /// What each entry was, by the item that names it.
+    let entryFood: Derived<[String: EntryItem]>
+    /// When each saved food was last had, by `CoachState.Food.key`.
+    let lastHad: Derived<[String: LastHad]>
     let foodDays: Derived<Memo<DayKey, FoodDay>>
     let trainingProfile: Derived<TrainingProfile?>
     let coachState: Derived<CoachState>
@@ -144,8 +150,25 @@ struct EntryIndex {
         }
         sessionLogs = Derived { (j.records[.trainingSessions] ?? []).compactMap(\.sessionLog) }
         dayStates = Derived { (j.records[.dayStates] ?? []).compactMap(\.dayState) }
-        meals = Derived {
+        everyMeal = Derived {
             (j.records[.meals] ?? []).compactMap { r in r.opened.flatMap { Meal.read(.object($0)) }.map { (r.id, $0) } }
+        }
+        meals = Derived { j.derived.everyMeal.value.filter { !$0.meal.settled } }
+        entryFood = Derived {
+            var out: [String: EntryItem] = [:]
+            for (id, meal) in j.derived.everyMeal.value {
+                for (n, item) in meal.items.enumerated() {
+                    for c in item.counts ?? [] where out[c.entry] == nil { out[c.entry] = EntryItem(mealID: id, index: n, item: item) }
+                }
+            }
+            return out
+        }
+        lastHad = Derived {
+            var out: [String: LastHad] = [:]
+            for (_, meal) in j.meals {
+                for item in meal.items where item.saved { out[CoachState.Food.key(item.name)] = LastHad(at: meal.atMs, amount: item.amount, unit: item.unit) }
+            }
+            return out
         }
         foodDays = Derived {
             let meals = j.meals.map(\.meal)

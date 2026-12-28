@@ -87,7 +87,8 @@ public struct KeyRecord: Equatable, Sendable {
 
 extension Timestamp {
     public init(date: Date) {
-        let ms = (date.timeIntervalSince1970 * 1000).rounded(.down)
+        // A stored millisecond read as a `Date` can fall a hair short of itself.
+        let ms = (date.timeIntervalSince1970 * 1000 + 0.001).rounded(.down)
         let seconds = Int64((ms / 1000).rounded(.down))
         self.init(seconds: seconds, nanoseconds: (Int64(ms) - seconds * 1000) * 1_000_000)
     }
@@ -147,10 +148,16 @@ package enum Writes {
         id: String, ownerID: String, viceID: String, measure: StoredMeasure, createdAt: Date, content: EntryContent,
         sealer: Sealer
     ) throws(WriteRefusal) -> DocumentWrite {
+        try createEntry(
+            id: id, ownerID: ownerID, viceID: viceID, measure: measure, at: Timestamp(date: createdAt), content: content, sealer: sealer)
+    }
+
+    package static func createEntry(
+        id: String, ownerID: String, viceID: String, measure: StoredMeasure, at: Timestamp, content: EntryContent, sealer: Sealer
+    ) throws(WriteRefusal) -> DocumentWrite {
         guard measure.quantity > 0 else { throw .badQuantity }
         var fields: [(name: String, value: WriteValue)] = []
         if let amount = measure.amount { fields.append(("amount", .value(.double(amount)))) }
-        let at = Timestamp(date: createdAt)
         fields += [
             ("createdAt", .value(.timestamp(seconds: at.seconds, nanoseconds: at.nanoseconds))),
             ("ownerID", .value(.string(ownerID))),
@@ -214,7 +221,14 @@ package enum Writes {
         _ c: StoreCollection, id: String, ownerID: String, createdAt: Date, content: JSONObject,
         plain: [(name: String, value: WriteValue)] = [], sealer: Sealer
     ) throws(WriteRefusal) -> DocumentWrite {
-        let at = Timestamp(date: createdAt)
+        try createRecord(c, id: id, ownerID: ownerID, at: Timestamp(date: createdAt), content: content, plain: plain, sealer: sealer)
+    }
+
+    /// The rules never let `createdAt` change, so two devices writing one document must give it the same to the nanosecond.
+    package static func createRecord(
+        _ c: StoreCollection, id: String, ownerID: String, at: Timestamp, content: JSONObject,
+        plain: [(name: String, value: WriteValue)] = [], sealer: Sealer
+    ) throws(WriteRefusal) -> DocumentWrite {
         return DocumentWrite(
             collection: c, id: id, op: .create,
             fields: [("sealed", try sealedRecord(content, c, id, sealer)), ("ownerID", .value(.string(ownerID)))] + plain
@@ -235,7 +249,7 @@ package enum Writes {
             r.document[name].map { (name, .value($0)) }
         }
         return try createRecord(
-            r.collection, id: r.id, ownerID: r.ownerID, createdAt: r.createdAt.date, content: content, plain: plain,
+            r.collection, id: r.id, ownerID: r.ownerID, at: r.createdAt, content: content, plain: plain,
             sealer: sealer)
     }
 

@@ -23,8 +23,9 @@ public enum UndoStep: Equatable, Sendable {
     case restoreAreas([String]?)
     /// One intake answer as it was (nil: not answered), while it is still the one the action left.
     case restoreAnswer(id: String, was: JSONValue?, left: JSONValue)
-    /// The coach state's saved foods and usuals as they were, written over the `rev` read.
-    case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual])
+    /// The coach state's saved foods and usuals as they were, written over the `rev` read. `unshared`: the habits whose taps
+    /// the coach may not see, when the change set them.
+    case restoreFoods([CoachState.Food], usuals: [CoachState.HabitUsual], unshared: [String]? = nil)
     /// The coach state's plan parts as a plan or session action found them.
     case restorePlan(PlanUndo)
     /// The records of the coach's lists an action changed, back as it found them.
@@ -277,7 +278,7 @@ public enum UndoAction: Action {
                     try Writes.createEntry(
                         id: e.id, ownerID: e.ownerID, viceID: e.viceID,
                         measure: Measure(quantity: Int(e.quantity), amount: e.amount).stored(),
-                        createdAt: e.createdAt.date, content: e.content, sealer: sealer))
+                        at: e.createdAt, content: e.content, sealer: sealer))
             case .deleteDayNote(let id):
                 writes.append(Writes.delete(.dayNotes, id: id))
             case .deleteRecord(let ref):
@@ -292,10 +293,11 @@ public enum UndoAction: Action {
                 try await AreasSet.restore(areas, in: journal, ctx: ctx, sealer: sealer)
             case .restoreAnswer(let id, let was, _):
                 try await IntakeAnswerSave.restore(id, was, in: journal, ctx: ctx, sealer: sealer)
-            case .restoreFoods(let foods, let usuals):
+            case .restoreFoods(let foods, let usuals, let unshared):
                 try await FoodRules.commit(UndoAction.id, in: journal, ctx: ctx, sealer: sealer) { s in
                     s.foods = foods
                     s.usuals = usuals
+                    if let unshared { s.unshared = unshared }
                 }
             case .restorePlan(let u):
                 try await u.restore(in: journal, ctx: ctx, sealer: sealer)

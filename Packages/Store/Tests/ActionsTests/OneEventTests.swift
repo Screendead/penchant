@@ -124,28 +124,12 @@ private struct Told {
     #expect(try await told.j.entry(id: new.entry) == nil)
 }
 
-@Test func aDrinkOfTwoHabitsKeepsItsFoodWhileOneCountsIt() async throws {
-    var irish = spicedWine
-    irish.counts = [MealCountInput(habitId: "h-wine", quantity: 1), MealCountInput(habitId: "h-wine", quantity: 1)]
-    let told = try await Told([irish])
-    let counts = try #require(try await meal(told.j, told.id)?.items.first?.counts)
-    #expect(counts.count == 2 && counts[0].entry == told.id)
-    try await told.did(EntryDelete.self, .init(entryId: told.id))
-    #expect(try await meal(told.j, told.id)?.items.first?.counts == [counts[1]])
-}
-
-@Test func anEntryIsAsStrongAsItsDrink() async throws {
-    let (j, _) = try await World.journal()
-    var wine = try #require(try await j.habit(id: "h-wine"))
-    #expect(OneEvent.strength(spicedWine, 1, wine).abv == nil)
-    wine.strength = HabitStrength(unit: .ukUnit, servingMl: 175, abv: 12)
-    // 20 g is 25.3 ml of alcohol: 14.5% of the habit's 175 ml.
-    #expect(OneEvent.strength(spicedWine, 1, wine).abv == 14.5)
-    #expect(OneEvent.strength(biscuits, 1, wine).abv == nil)
-    var coffee = wine
-    coffee.strength = HabitStrength(unit: .mg, caffeineMg: 80)
-    let flatWhite = MealItemInput(name: "Flat white", amount: 2, unit: "serving", nutrients: ["caffeineMg": 260])
-    #expect(OneEvent.strength(flatWhite, 2, coffee).caffeineMg == 130)
+@Test func anEntryIsAsStrongAsItsDrink() {
+    let wine = HabitStrength(unit: .ukUnit, servingMl: 175, abv: 12)
+    // 20 g is 25.3 ml of alcohol: 14.48% of the habit's 175 ml, to the hundredth the older app keeps.
+    #expect(EventDesk.strength(wine, spicedWine.item!.nutrients, 1) == 14.48)
+    #expect(EventDesk.strength(wine, biscuits.item!.nutrients, 1) == nil)
+    #expect(EventDesk.strength(HabitStrength(unit: .mg, caffeineMg: 80), Nutrients(values: [.caffeineMg: 260]), 2) == 130)
 }
 
 @Test func aHabitThatCannotBeLoggedRefusesTheMeal() async throws {

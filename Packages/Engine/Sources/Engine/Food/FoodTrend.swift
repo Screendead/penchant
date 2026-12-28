@@ -7,11 +7,14 @@ public struct FoodTrend: Equatable, Sendable {
     /// Oldest first, today last.
     public let starts: [DayKey]
     public let values: [Double?]
+    /// The days whose figure only some of the food gave.
+    public let part: [Bool]
 
-    public init(_ nutrient: Nutrient, days: Int, today: DayKey, value: (DayKey) -> Double?) {
+    public init(_ nutrient: Nutrient, days: Int, today: DayKey, part: (DayKey) -> Bool = { _ in false }, value: (DayKey) -> Double?) {
         self.nutrient = nutrient
         starts = (0..<max(days, 1)).map { today.adding(days: $0 + 1 - max(days, 1)) }
         values = starts.map(value)
+        self.part = starts.map(part)
     }
 
     /// The days before today with a figure: today is still being eaten.

@@ -258,7 +258,8 @@ struct ChartMarks: View {
                     out.lines.append(.init(points: smoothed(mine), ink: ink(0), width: chart.lineWidth, filled: true))
                 } else {
                     let average = mine.filter(\.settled).compactMap { m in m.average.map { ChartDrawing.Bar(x: m.x, y: $0) } }
-                    out.bars = mine.map { .init(x: $0.x, y: $0.value) }
+                    let pale = figures.series[0].pale
+                    out.bars = mine.map { .init(x: $0.x, y: $0.value, pale: pale.indices.contains($0.x) && pale[$0.x]) }
                     out.barInk = ink(0).opacity(average.isEmpty ? 1 : 0.35)
                     if !average.isEmpty { out.lines.append(.init(points: average, ink: ink(0), width: chart.lineWidth)) }
                 }

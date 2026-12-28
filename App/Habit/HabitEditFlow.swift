@@ -6,7 +6,7 @@ import SwiftUI
 /// A new habit's name and unit, one after the other; or everything an existing habit is set up with on one page, each
 /// changed and saved on a page of its own.
 struct HabitEditFlow: View {
-    enum Step: Hashable { case all, name, unit, strength, line, names, takeOut, price, kind }
+    enum Step: Hashable { case all, name, unit, strength, line, names, takeOut, price, kind, usual }
 
     let habitID: String?
     @Environment(JournalModel.self) private var journal
@@ -24,6 +24,7 @@ struct HabitEditFlow: View {
     @State private var saving = false
     @State private var price = ""
     @State private var currency = ""
+    @State private var foodSearch = ""
     /// Health's sheet is up: the switch stays where it was put until it is answered.
     @State private var asking = false
     /// Health said no to the last try.
@@ -66,6 +67,7 @@ struct HabitEditFlow: View {
             case .names: namesPage
             case .price: pricePage
             case .kind: kindPage
+            case .usual: usualPage
             case .takeOut: takeOutPage
             }
         }
@@ -89,6 +91,9 @@ struct HabitEditFlow: View {
                     LinkRow("Strength", value: strengthWords) { step = .strength }
                     LinkRow("Price", value: priceWords(habit)) { openPrice(habit) }
                     LinkRow("Kind", value: habit.category.title) { step = .kind }
+                    if !habit.locked, journal.isEaten(habit.id) || journal.usual(of: habit.id) != nil {
+                        LinkRow("Usual food or drink", value: journal.usual(of: habit.id).map(journal.title) ?? "None") { step = .usual }
+                    }
                     if let names = habit.aliases, !names.isEmpty {
                         LinkRow("Other names", value: names.joined(separator: ", ")) { step = .names }
                     }
@@ -98,6 +103,34 @@ struct HabitEditFlow: View {
         } else {
             FlowPage("That habit isn't there any more.", leave: leave)
         }
+    }
+
+    // MARK: What goes with it
+
+    /// The food that goes in with every tap.
+    @ViewBuilder private var usualPage: some View {
+        if let habit {
+            let now = journal.usual(of: habit.id)
+            let choices = journal.savedChoices(picked: now?.food.name) { a in Task { await setUsual(a) } }
+            FlowPage(
+                "Usual food or drink", eyebrow: habit.name, back: { step = .all }, leave: leave,
+                primary: choices.isEmpty ? FlowAction("Add a food") { navigator.start(.foodEdit(id: nil)) } : nil,
+                secondary: now == nil ? nil : FlowAction("Clear the usual", enabled: !saving) { Task { await setUsual(nil) } }
+            ) {
+                VStack(spacing: Space.l) {
+                    if choices.count > 8 { KitField("Search your foods", text: $foodSearch) }
+                    FoodRows(choices: choices, search: foodSearch).disabled(saving)
+                }
+            }
+        }
+    }
+
+    private func setUsual(_ a: FoodAmount?) async {
+        guard let habitID else { return }
+        saving = true
+        defer { saving = false }
+        let input = FoodUsual.Input(habitId: habitID, food: a?.food.name, amount: a?.amount, unit: a?.unit)
+        if await journal.run(FoodUsual.self, input)?.outcome == .applied { step = .all }
     }
 
     // MARK: Price and kind

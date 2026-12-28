@@ -25,6 +25,8 @@ struct FoodMatcher {
         var amount: Double
         var nutrients: [String: Double]
         var saved: Bool
+        /// Its figures are an estimate, not a label's.
+        var est = true
         /// The saved food itself, whose amounts come from its own figures.
         var food: CoachState.Food? = nil
 
@@ -32,7 +34,7 @@ struct FoodMatcher {
         func item(_ count: Double) -> MealItemInput {
             if let food { return SavedFoods.item(food, amount: amount * count) }
             return MealItemInput(
-                name: name, amount: Nutrients.figure(amount * count), unit: unit, nutrients: nutrients.mapValues { Nutrients.figure($0 * count) },
+                name: name, amount: Nutrients.figure(amount * count), unit: unit, est: est, nutrients: nutrients.mapValues { Nutrients.figure($0 * count) },
                 food: saved ? true : nil)
         }
     }
@@ -40,11 +42,11 @@ struct FoodMatcher {
     var known: [Known]
     private var saved = SavedFoods([])
 
-    init(foods: [CoachState.Food], meals: [Meal]) {
+    /// `had`: how much of a food with no size of its own goes in, in its unit.
+    init(foods: [CoachState.Food], meals: [Meal], had: (CoachState.Food) -> Double = { $0.pack ?? 100 }) {
         var out: [Known] = []
         for f in foods {
-            // A food with no size of its own has no "one" to count, so "two" of it cannot be matched without a guess.
-            guard let one = SavedFoods.one(f) else { continue }
+            let one = SavedFoods.one(f) ?? had(f)
             out.append(Known(
                 name: f.name, unit: f.unit.rawValue, amount: one,
                 nutrients: Dictionary(uniqueKeysWithValues: f.per100.scaled(one / 100).values.map { ($0.key.rawValue, $0.value) }), saved: true, food: f))
@@ -54,7 +56,7 @@ struct FoodMatcher {
                 out.append(Known(
                     name: i.name, unit: i.unit.rawValue, amount: i.amount,
                     nutrients: Dictionary(uniqueKeysWithValues: i.nutrients.values.map { ($0.key.rawValue, $0.value) }),
-                    saved: i.saved))
+                    saved: i.saved, est: i.est))
             }
         }
         known = out

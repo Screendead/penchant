@@ -39,6 +39,7 @@ struct NutritionGoalsScreen: View {
                 }
             }
             .padding(.top, Space.m)
+            RowCard { LinkRow(MealGuideScreen.title(guide.aim)) { navigator.open(.mealGuide) } }.padding(.top, Space.m)
             if guide.aim.rough {
                 QuietButton("Add your weight", ink: .text) { navigator.start(.weight) }.padding(.top, Space.s)
             }

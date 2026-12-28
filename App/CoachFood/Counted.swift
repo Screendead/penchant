@@ -39,10 +39,7 @@ extension MealItem {
 extension JournalModel {
     /// What an entry was, when it is food too.
     func food(of entryID: String) -> (mealID: String, item: MealItem)? {
-        for (id, meal) in meals {
-            if let item = meal.items.first(where: { ($0.counts ?? []).contains { $0.entry == entryID } }) { return (id, item) }
-        }
-        return nil
+        entryItem(entryID).map { ($0.mealID, $0.item) }
     }
 
     /// Whether the habit counts something eaten or drunk: its kind says so, its name does where it has none, or the food

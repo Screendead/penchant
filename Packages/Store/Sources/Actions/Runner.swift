@@ -30,7 +30,7 @@ public actor ActionRunner {
     public func run(tool: String, input: Data, ctx: ActionContext, confirmed: Bool = false) async throws
         -> ActionReceipt
     {
-        guard let a = Catalogue.action(ActionID(tool)), a.policy != .uiOnly else {
+        guard let a = Catalogue.action(ActionID(tool)), !a.policy.pageOnly else {
             return ActionReceipt(
                 id: ctx.newID(), action: ActionID(tool), outcome: .refused([.shape]),
                 words: "That isn't something Penchant can do.", undo: nil)
@@ -88,7 +88,7 @@ public actor ActionRunner {
         if !codes.isEmpty { return refused(a, codes) }
         let waits: Bool
         switch A.policy {
-        case .uiOnly: waits = false
+        case .uiOnly, .page: waits = false
         case .confirm: waits = !confirmed
         case .now:
             let far = try await A.needsConfirm(input, in: journal, ctx: ctx)

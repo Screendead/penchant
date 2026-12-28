@@ -115,6 +115,8 @@ struct FoodToday: View {
     let food: FoodDay
     let guide: MealGuide
     let day: DayKey
+    /// The day's caffeine where the journal no longer holds its entries.
+    var caffeine: Double? = nil
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -122,15 +124,17 @@ struct FoodToday: View {
         AdaptiveRow(spacing: Space.xl) {
             VStack(spacing: Space.s) {
                 ProteinRing(day: protein)
+                if let known = food.knownWords(.proteinG) { Text(known).type(TypeScale.bodyS, .muted) }
                 if size.isAccessibilitySize {
                     Text("\(protein.proteinWords) of \(protein.aimWords) protein").type(TypeScale.rowTitle)
                 }
             }
             VStack(alignment: .leading, spacing: Space.xl) {
                 FoodStat(
-                    name: "kcal", value: food.totals[.kcal] ?? 0, estimated: food.estimated.contains(.kcal),
-                    goal: guide.goals.first { $0.nutrient == .kcal })
-                CaffeineStat(day: day, goal: guide.goals.first { $0.nutrient == .caffeineMg })
+                    name: "kcal", value: food.meals.isEmpty ? 0 : food.totals[.kcal], estimated: food.estimated.contains(.kcal),
+                    known: food.knownWords(.kcal), goal: guide.goals.first { $0.nutrient == .kcal })
+                let limit = guide.goals.first { $0.nutrient == .caffeineMg }
+                if let caffeine { FoodStat(name: "mg caffeine", value: caffeine, estimated: false, goal: limit) } else { CaffeineStat(day: day, goal: limit) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -154,23 +158,30 @@ private struct CaffeineStat: View {
 /// One of the day's figures, with its share of the goal under it where there is one.
 private struct FoodStat: View {
     let name: String
-    let value: Double
+    /// Nil: food was logged, and none of it says.
+    let value: Double?
     let estimated: Bool
+    var known: String? = nil
     let goal: NutrientGoal?
     @Environment(JournalModel.self) private var journal
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xxs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xxs) {
-                Text((estimated ? "~" : "") + journal.number(value.rounded())).type(TrainType.numeralM, value == 0 ? .muted : .text)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                if let value {
+                    Text((estimated ? "~" : "") + journal.number(value.rounded())).type(TrainType.numeralM, value == 0 ? .muted : .text)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                } else {
+                    Text("Not known").type(TypeScale.rowTitle)
+                }
                 if goal == nil { Text(name).type(TypeScale.bodyS, .muted) }
             }
             if let goal, let full = goal.high ?? goal.low {
-                ShareBar(share: value / full)
+                ShareBar(share: (value ?? 0) / full)
                 Text("of \(GoalWords.range(goal, journal: journal)) \(name)").type(TypeScale.bodyS, .muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let known { Text(known).type(TypeScale.bodyS, .muted) }
         }
         .accessibilityElement(children: .combine)
     }

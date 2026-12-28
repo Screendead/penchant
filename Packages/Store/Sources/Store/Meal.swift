@@ -18,6 +18,8 @@ public enum Nutrient: String, CaseIterable, Sendable {
 public struct Nutrients: Equatable, Sendable {
     public var values: [Nutrient: Double]
 
+    public init(values: [Nutrient: Double] = [:]) { self.values = values }
+
     /// nutrients.dart `figure`, `double.parse(v.toStringAsPrecision(5))`: five significant figures, an exact tie
     /// rounded away from zero, where `%.5g` would round it to even (10.0625 is 10.063, not 10.062).
     public static func figure(_ v: Double) -> Double {
@@ -65,10 +67,10 @@ public struct Nutrients: Equatable, Sendable {
     }
 }
 
-/// counts.dart's `_count`: above 0 to 100000, kept to two places and at least 0.01.
+/// counts.dart's `_count`: above 0 to 100000, kept as `countOf`.
 func countIn(_ v: JSONValue?) -> Double? {
     guard let a = v?.number, a.isFinite, a > 0, a <= 100_000 else { return nil }
-    return min(max((a * 100).rounded() / 100, 0.01), 100_000)
+    return ItemCount.kept(a)
 }
 
 public enum AmountUnit: String, Sendable { case g, ml, serving, pack }
@@ -84,6 +86,9 @@ public struct ItemCount: Equatable, Sendable {
         self.amount = amount
         self.entry = entry
     }
+
+    /// counts.dart's `countOf`: a count as it is stored, to two places and at least 0.01.
+    public static func kept(_ v: Double) -> Double { min(max((v * 100).rounded() / 100, 0.01), 100_000) }
 
     static func read(_ v: JSONValue) -> ItemCount? {
         let m = CoachRead.map(v)
@@ -107,6 +112,20 @@ public struct MealItem: Equatable, Sendable {
     public var counts: [ItemCount]?
     public var guess: Bool
 
+    package init(
+        name: String, saved: Bool, amount: Double, unit: AmountUnit, est: Bool, nutrients: Nutrients, counts: [ItemCount]? = nil,
+        guess: Bool = false
+    ) {
+        self.name = name
+        self.saved = saved
+        self.amount = amount
+        self.unit = unit
+        self.est = est
+        self.nutrients = nutrients
+        self.counts = counts
+        self.guess = guess
+    }
+
     static func read(_ v: JSONValue) -> MealItem? {
         let m = CoachRead.map(v)
         guard let name = CoachRead.text(m["name"], 60), let amount = m["amount"]?.number, amount.isFinite, amount > 0,
@@ -119,7 +138,7 @@ public struct MealItem: Equatable, Sendable {
             guess: m["guess"] == .bool(true))
     }
 
-    var json: JSONObject {
+    package var json: JSONObject {
         var o = JSONObject(["name": .string(name)])
         if saved { o["food"] = .bool(true) }
         o["amount"] = numberOut(amount)
@@ -146,15 +165,29 @@ public struct Meal: Equatable, Sendable {
     public var via: MealVia?
     public var rest: JSONObject
 
+    package init(day: String, time: String?, text: String, items: [MealItem], atMs: Int64, via: MealVia?) {
+        self.day = day
+        self.time = time
+        self.text = text
+        self.items = items
+        self.atMs = atMs
+        self.via = via
+        rest = JSONObject()
+    }
+
+    /// A tap that is said to have had no food, which nothing shows.
+    public var settled: Bool { via == .tap && items.isEmpty }
+
     /// `MealEntry.fromJson`: nil without a real day, text and time written.
     public static func read(_ v: JSONValue) -> Meal? {
         let m = CoachRead.map(v)
         guard let day = CoachRead.day(m["day"]), let text = CoachRead.text(m["text"], 300), let at = CoachRead.instant(m["at"])
         else { return nil }
         let time = m["time"]?.string.flatMap { $0.wholeMatch(of: /([01][0-9]|2[0-3]):[0-5][0-9]/) != nil ? $0 : nil }
-        return Meal(
-            day: day, time: time, text: text, items: CoachRead.listOf(m["items"], max: 12, MealItem.read), atMs: at,
-            via: CoachRead.named(m["via"]), rest: unknownKeys(m, keys))
+        var meal = Meal(
+            day: day, time: time, text: text, items: CoachRead.listOf(m["items"], max: 12, MealItem.read), atMs: at, via: CoachRead.named(m["via"]))
+        meal.rest = unknownKeys(m, keys)
+        return meal
     }
 
     public var json: JSONObject {

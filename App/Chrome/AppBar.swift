@@ -163,11 +163,21 @@ private struct CoachField: View {
 }
 
 extension UndoBar {
-    /// What just changed: its words with Undo, and under them, where an entry was logged, "What was going on?".
+    /// What just changed: its words with Undo, and under them, where an entry was logged, what went with it, the way to change
+    /// or add that, and "What was going on?".
     init(offer: UndoOffer, _ navigator: Navigator, _ journal: JournalModel) {
+        let asks: [(title: String, action: () -> Void)] = offer.steps.map { step in
+            switch step {
+            case .wentOn(let id): (WhatWasGoingOn.title, { navigator.askAbout(id, journal) })
+            case .changeFood(let id): ("Change", { navigator.step(.entryFoodChange(id: id), journal) })
+            case .addFood(let id): ("Add food", { navigator.step(.entryFood(id: id), journal) })
+            case .countsAs(let food, let meal): ("What does it count as?", { navigator.step(.foodCounts(food: food, mealID: meal), journal) })
+            case .changeMeal(let id): ("Change", { navigator.step(.mealEdit(id: id), journal) })
+            }
+        }
         self.init(
-            offer.coachHas.map { "\(offer.words) Your coach has one at \(journal.timeWords($0))." } ?? offer.words,
-            undoTitle: offer.coachHas == nil ? "Undo" : "Same one", ask: offer.entryID.map { id in (WhatWasGoingOn.title, { navigator.askAbout(id, journal) }) },
+            offer.words, detail: offer.coachHas.map { "Your coach has one at \(journal.timeWords($0))." } ?? offer.detail,
+            undoTitle: offer.coachHas == nil ? "Undo" : "Same one", asks: asks,
             since: journal.offerSince, undo: offer.undoable ? { Task { await journal.takeBack() } } : nil)
     }
 }

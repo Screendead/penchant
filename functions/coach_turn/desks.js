@@ -134,6 +134,10 @@ const TRAINING = [
 const NOT_TALKED = {
   undo: 'needs the token its receipt holds',
   'note.followUp': 'answered on its own card',
+  'entry.food': 'picked from the saved foods, on the entry\'s page; what is told in words is meal.log',
+  'entry.finish': 'the phone\'s own, giving a tap from the widget or the Watch its usual food',
+  'food.countsAs': 'asked of the person after they log a food; told in words it is food.edit',
+  'food.usual': 'what goes with every tap of a habit is set on the habit\'s page',
   'coach.shareTaps': 'what the coach may see is the person\'s to set, on What leaves the device',
   'household.setShares': 'changes what another person sees, so only its page does it',
   'child.save': 'a child\'s allergies, milk and checked labels are the parent\'s alone, on the child\'s page; the rest is child.draft',

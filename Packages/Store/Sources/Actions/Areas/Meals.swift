@@ -51,7 +51,15 @@ public struct MealItemInput: Codable, Sendable, Equatable {
             counts: item.counts.map { $0.map { MealCountInput(habitId: $0.habit, quantity: $0.amount) } })
     }
 
-    /// As stored, without what it counts as: that names entries, which `OneEvent` makes.
+    /// As a meal holds it, not counted as anything yet.
+    var item: MealItem? {
+        guard let unit = AmountUnit(rawValue: unit) else { return nil }
+        var figures = Nutrients()
+        for k in Nutrient.allCases { if let v = nutrients?[k.rawValue] { figures.values[k] = v } }
+        return MealItem(name: name, saved: food == true, amount: amount, unit: unit, est: est != false, nutrients: figures)
+    }
+
+    /// As stored, without what it counts as: that names entries, which `EventDesk` makes.
     var json: JSONObject {
         var n = JSONObject()
         for k in Nutrient.allCases { if let v = nutrients?[k.rawValue] { n[k.rawValue] = MealRules.number(v) } }
@@ -156,19 +164,6 @@ enum MealRules {
         return String(format: "%02d:%02d", p.hour ?? 0, p.minute ?? 0)
     }
 
-    /// The stored meal with the entries its items name, by the item's place.
-    static func linked(_ content: JSONObject, _ links: [Int: [ItemCount]]) -> JSONObject {
-        guard !links.isEmpty else { return content }
-        var content = content
-        content["items"] = .array(
-            (content["items"]?.array ?? []).enumerated().map { n, v in
-                guard let counts = links[n], var item = v.object else { return v }
-                item["counts"] = .array(counts.map { .object($0.json) })
-                return .object(item)
-            })
-        return content
-    }
-
     /// Nil when the frozen reader would drop it or an item, or it would not fit its envelope: what this build
     /// writes, every build reads.
     static func readable(_ o: JSONObject) -> Bool {
@@ -260,25 +255,22 @@ public enum MealLog: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        var content = content(i, ctx: ctx)
-        guard let meal = Meal.read(.object(content)) else { throw WriteRefusal.badShape }
-        var made = OneEvent.Made()
+        guard let meal = Meal.read(.object(content(i, ctx: ctx))) else { throw WriteRefusal.badShape }
+        let wanted = EventDesk.wanted(i.items)
+        let told = ctx.via == .coach || ctx.via == .spoken
         if let entryId = i.entryId {
-            guard let entry = try await journal.entry(id: entryId), !i.items.isEmpty else { throw UndoGone() }
-            made.links = [0: [ItemCount(habit: entry.viceID, amount: OneEvent.value(entry), entry: entry.id)]]
-        } else {
-            made = try await OneEvent.entries(
-                Array(i.items.enumerated()), at: MealCountAs.at(meal, ctx: ctx), in: journal, ctx: ctx, sealer: sealer)
+            var desk = try await EventDesk(journal, ctx: ctx, entries: [entryId])
+            guard desk.entries[entryId] != nil, let first = meal.items.first else { throw UndoGone() }
+            desk.setFood(entryId, first)
+            let rest = Array(meal.items.dropFirst())
+            if !rest.isEmpty {
+                desk.add(rest, wanted: Dictionary(uniqueKeysWithValues: wanted.compactMap { $0.key > 0 ? ($0.key - 1, $0.value) : nil }), to: entryId, text: meal.text)
+            }
+            return try desk.change(sealer)
         }
-        content = MealRules.linked(content, made.links)
-        guard MealRules.readable(content) else { throw WriteRefusal.badShape }
-        let id = made.first ?? ctx.newID()
-        let write = try Writes.createRecord(
-            .meals, id: id, ownerID: ctx.person, createdAt: ctx.now, content: content, sealer: sealer)
-        let ref = RecordRef(.meals, id)
-        return Change(
-            writes: made.change.writes + [write], refs: [ref] + made.change.refs,
-            undo: (made.change.undo ?? []) + [.deleteRecord(ref)])
+        var desk = try await EventDesk(journal, ctx: ctx, entries: wanted.values.joined().compactMap(\.entry))
+        desk.log(meal, wanted: wanted, via: told ? ctx.via : .food)
+        return try desk.change(sealer)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -369,40 +361,15 @@ public enum MealFix: Action {
     public static func apply(_ i: Input, in journal: Journal, ctx: ActionContext, sealer: Sealer) async throws
         -> Change
     {
-        guard let (old, stored, meal) = try await MealRules.existing(i.mealId, in: journal) else { throw UndoGone() }
-        var changed = content(i, stored)
-        guard let next = Meal.read(.object(changed)) else { throw WriteRefusal.badShape }
-        var change = Change(writes: [], refs: [RecordRef(.meals, old.id)], undo: [.restoreRecord(old, exists: true)])
-        let at = MealCountAs.at(next, ctx: ctx)
-        let moved = i.day != nil || i.time != nil ? at : nil
-        let entries = try await OneEvent.entries(of: meal, in: journal)
-        var still: Set<String> = []
-        for (n, item) in next.items.enumerated() {
-            guard let counts = item.counts, !counts.isEmpty else { continue }
-            // Two servings where there was one is twice the count; 500 ml of it is still one glass.
-            let was = meal.items.first { $0.name == item.name && $0.unit == item.unit }?.amount
-            let counted = item.unit == .serving || item.unit == .pack
-            let k = was.flatMap { counted && $0 > 0 && $0 != item.amount ? item.amount / $0 : nil }
-            if let k {
-                changed = MealRules.linked(
-                    changed, [n: counts.map { ItemCount(habit: $0.habit, amount: ($0.amount * k * 100).rounded() / 100, entry: $0.entry) }])
-            }
-            for id in counts.map(\.entry) {
-                still.insert(id)
-                if let entry = entries.first(where: { $0.id == id }) {
-                    try OneEvent.follow(entry, by: k, at: moved, sealer: sealer, in: &change)
-                }
-            }
-        }
-        OneEvent.delete(entries.filter { !still.contains($0.id) }, from: &change)
-        let new = (i.items ?? []).enumerated().filter { !kept($0.element, in: meal) }
-        let made = try await OneEvent.entries(new.map { ($0.offset, $0.element) }, at: at, in: journal, ctx: ctx, sealer: sealer)
-        changed = MealRules.linked(changed, made.links)
-        guard MealRules.readable(changed) else { throw WriteRefusal.badShape }
-        change.writes += made.change.writes + [try Writes.updateRecord(.meals, id: old.id, content: changed, sealer: sealer)]
-        change.refs += made.change.refs
-        change.undo? += made.change.undo ?? []
-        return change
+        guard let (_, _, meal) = try await MealRules.existing(i.mealId, in: journal) else { throw UndoGone() }
+        var desk = try await EventDesk(journal, ctx: ctx, entries: [], meals: [i.mealId])
+        var next = meal
+        next.day = i.day ?? meal.day
+        next.time = i.time ?? meal.time
+        next.text = i.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? meal.text
+        if let items = i.items { next.items = items.compactMap(\.item) }
+        desk.fix(i.mealId, next, wanted: EventDesk.wanted(i.items ?? []))
+        return try desk.change(sealer)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {
@@ -433,13 +400,15 @@ public enum MealDelete: Action {
         -> Change
     {
         guard let old = try await journal.record(.meals, id: i.mealId) else { throw UndoGone() }
-        var change = Change(
-            writes: [Writes.delete(.meals, id: old.id)], refs: [RecordRef(.meals, old.id)],
-            undo: old.locked ? nil : [.restoreRecord(old, exists: false)])
-        if let (_, _, meal) = try await MealRules.existing(i.mealId, in: journal) {
-            OneEvent.delete(try await OneEvent.entries(of: meal, in: journal), from: &change)
+        var desk = try await EventDesk(journal, ctx: ctx, entries: [], meals: [old.id])
+        // Nothing is known of what a locked one names, and it cannot be made again.
+        guard desk.meals[old.id] != nil else {
+            return Change(
+                writes: [Writes.delete(.meals, id: old.id)], refs: [RecordRef(.meals, old.id)],
+                undo: old.locked ? nil : [.restoreRecord(old, exists: false)])
         }
-        return change
+        desk.removeMeal(old.id)
+        return try desk.change(sealer)
     }
 
     public static func summary(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> String {

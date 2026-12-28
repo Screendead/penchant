@@ -18,6 +18,10 @@ struct UndoOffer: Identifiable, Equatable {
     var setting: SettingChange? = nil
     /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// What the entry's habit usually goes with, when that was logged with it.
+    var detail: String? = nil
+    /// What the bar offers on it.
+    var steps: [OfferStep] = []
     /// When the coach logged one of the same habit shortly before: Undo is then "Same one".
     var coachHas: Date? = nil
     /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
@@ -167,7 +171,7 @@ struct Flash: Equatable {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var entriesTask: Task<Void, Never>?
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored private var habitsConfirmed = false
+    @ObservationIgnored private(set) var habitsConfirmed = false
     @ObservationIgnored private var otherNamesFilled = false
     @ObservationIgnored private var confirmWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var offerTask: Task<Void, Never>?
@@ -316,6 +320,7 @@ struct Flash: Equatable {
                         if collection == .appState { self.heardFoodSwitch() }
                         if collection == .weighIns, first { self.readWeighIns() }
                         if collection == .coachState, self.logsBeforeWindow == nil { self.readLedgerLogs() }
+                        if first, collection == .coachState || collection == .meals { self.finishTaps() }
                         self.recordWaiters.removeValue(forKey: collection)?.forEach { $0.resume() }
                         if !snapshot.fromCache {
                             self.heardFromServer.insert(collection)
@@ -639,6 +644,7 @@ struct Flash: Equatable {
         ctx.knownMoodID = knownMoodID
         ctx.moodVocabulary = moodVocabulary
         ctx.farAboveUsual = farAboveUsual
+        ctx.events = eventSource
         planContext(&ctx)
         foodContext(&ctx)
         return ctx
@@ -676,7 +682,10 @@ struct Flash: Equatable {
             let coachs = [.coach, .spoken, .food].contains(via) ? nil : (input as? EntryLog.Input).flatMap { coachHas($0.habitId, at: $0.at ?? ctx.now, tap: logged) }
             // As the older app says it, in place of what was logged: that it is safe here is the news.
             let words = offline && !receipt.refs.isEmpty ? "Saved on this device. It will sync when you are back online." : receipt.words
-            show(UndoOffer(id: receipt.id, words: words, token: receipt.undo, refused: false, entryID: logged, coachHas: coachs))
+            let entry = logged == nil ? nil : input as? EntryLog.Input
+            show(UndoOffer(
+                id: receipt.id, words: words, token: receipt.undo, refused: false, entryID: logged, detail: entry.flatMap { usualWords($0, receipt) },
+                steps: via == .coach ? [] : coachs == nil ? offerSteps(input, receipt) : logged.map { [.wentOn(entry: $0)] } ?? [], coachHas: coachs))
         case .refused: show(UndoOffer(id: receipt.id, words: receipt.words, token: nil, refused: true))
         case .needsConfirm: break
         }
@@ -728,6 +737,16 @@ struct Flash: Equatable {
 
     /// Counts meals, weigh-ins and workouts saved on their own pages: each has the theme's saved moment, as an entry has.
     private(set) var savedByHand = 0
+
+    /// Taps made outside the app are being given what they usually go with; `finishAgain` when asked meanwhile.
+    @ObservationIgnored var finishing: Task<Void, Never>?
+    @ObservationIgnored var finishAgain = false
+
+    /// The server's own word on the last days, for `finishTaps`; nil when it does not answer.
+    func lately(entriesFrom: Date, mealsFrom: Date) async -> Lately? { await source.lately(entriesFrom: entriesFrom, mealsFrom: mealsFrom) }
+
+    /// Whether the server says entry `id` is not there.
+    func isGone(_ id: String) async -> Bool { await source.isGone(entry: id) }
 
     /// Marks a row as just changed, for a flow that logged through `run`.
     func flashRow(_ habitID: String) { flash = Flash(habitID: habitID, tick: (flash?.tick ?? 0) + 1) }
@@ -789,7 +808,8 @@ struct Flash: Equatable {
     func reword(_ words: String) {
         guard let now = offer, !now.refused else { return }
         offer = UndoOffer(
-            id: now.id, words: words, token: now.token, refused: false, setting: now.setting, entryID: now.entryID, before: now.before)
+            id: now.id, words: words, token: now.token, refused: false, setting: now.setting, entryID: now.entryID, detail: now.detail,
+            steps: now.steps, before: now.before)
     }
 
     /// Words with nothing to undo, where the Undo bar shows.
@@ -834,6 +854,12 @@ struct Flash: Equatable {
             Task { [source] in
                 for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification).map({ _ in }) {
                     source.reopened()
+                }
+            })
+        tasks.append(
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map({ _ in }) {
+                    self?.finishTaps()
                 }
             })
         for name in [UIApplication.didBecomeActiveNotification, UIApplication.significantTimeChangeNotification] {
@@ -1245,6 +1271,7 @@ struct Flash: Equatable {
         habitsConfirmed = true
         confirmWaiters.forEach { $0.resume() }
         confirmWaiters = []
+        finishTaps()
     }
 
     private func settle() {
@@ -1252,6 +1279,7 @@ struct Flash: Equatable {
         loaded = true
         waiters.forEach { $0.resume() }
         waiters = []
+        finishTaps()
     }
 }
 

@@ -1,3 +1,4 @@
+import Actions
 import CoachPhone
 import Engine
 import Foundation
@@ -192,6 +193,29 @@ struct LabelFields: Equatable, Hashable, Sendable {
         if let caffeineMg { all[Nutrient.caffeineMg.rawValue] = caffeineMg }
         if let abv, abv > 0 { all[Nutrient.alcoholG.rawValue] = Nutrients.figure(abv / 100 * ml * 0.789) }
         return (ml, all)
+    }
+
+    /// The food it is, with every figure the label printed: per 100 where the panel gave that, the can whole as its serving, else
+    /// per serving. `figures.unit` is empty where the serving is not weighed, so nothing says how much 100 of it is.
+    func food(name: String) -> FoodSave.Input {
+        let name = String(name.prefix(60)), ml = volumeMl != nil
+        if let whole {
+            let per100 = whole.nutrients.mapValues { Nutrients.figure($0 * 100 / whole.ml) }
+            return FoodSave.Input(name: name, figures: FoodFigures(unit: "ml", basis: 100, nutrients: per100), serving: whole.ml, source: "label")
+        }
+        if !per100.isEmpty {
+            var figures = per100
+            // Printed for the whole of it, else for a serving.
+            if figures[Nutrient.caffeineMg.rawValue] == nil, let mg = caffeineMg, let of = volumeMl ?? servingAmount, of > 0 {
+                figures[Nutrient.caffeineMg.rawValue] = Nutrients.figure(mg * 100 / of)
+            }
+            return FoodSave.Input(name: name, figures: FoodFigures(unit: ml ? "ml" : "g", basis: 100, nutrients: figures), serving: servingAmount, source: "label")
+        }
+        var figures = perServing
+        if let caffeineMg { figures[Nutrient.caffeineMg.rawValue] = figures[Nutrient.caffeineMg.rawValue] ?? caffeineMg }
+        return FoodSave.Input(
+            name: name, figures: FoodFigures(unit: servingAmount == nil ? "" : ml ? "ml" : "g", basis: servingAmount ?? 1, nutrients: figures),
+            serving: servingAmount, source: "label")
     }
 
     var isEmpty: Bool {

@@ -4,25 +4,6 @@ import Kit
 import Store
 import SwiftUI
 
-/// The answers flow's one write: each answer through `intake.answer` into `appState`, under the frozen app's ids; a
-/// choice question's answer as `choices`, "None of these" as skipped, height as `number`.
-enum FoodAnswersSaving {
-    static let none = "None of these"
-
-    @MainActor static func save(choices: [String: String], heightCm: Double?, journal: JournalModel) async {
-        for (id, choice) in choices.sorted(by: { $0.key < $1.key }) {
-            let input =
-                choice == none ? IntakeAnswerSave.Input(id: id, skipped: true) : IntakeAnswerSave.Input(id: id, choices: [choice])
-            _ = try? await journal.runner.run(IntakeAnswerSave.self, input, ctx: journal.context(via: .sheet), confirmed: true)
-        }
-        if let heightCm {
-            _ = try? await journal.runner.run(
-                IntakeAnswerSave.self, .init(id: FoodAnswers.Intake.height, number: heightCm),
-                ctx: journal.context(via: .sheet), confirmed: true)
-        }
-    }
-}
-
 extension JournalModel {
     var foodAnswers: FoodAnswers {
         let profile = trainingProfile
@@ -117,23 +98,46 @@ extension JournalModel {
 /// A day's food: its protein and energy, its meals on the line and as rows, then every other figure someone gave, each
 /// against its goal.
 struct FoodDayScreen: View {
-    let day: DayKey
+    @State private var day: DayKey
+    @State private var picking = false
+    /// The meals before the window the phone holds open, read once a day before it is shown.
+    @State private var older: [(id: String, meal: Meal)]?
+    @State private var olderFigures: FoodPast?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
 
+    /// How far back the day goes, as the older app's log does.
+    static let days = 100
+
+    init(day: DayKey) { _day = State(initialValue: day) }
+
+    private var first: DayKey { journal.today.adding(days: 1 - Self.days) }
+    private var held: Bool { journal.windowHolds(day) }
+
     var body: some View {
-        let food = journal.foodDay(day)
-        let today = day == journal.today
-        let ids = Dictionary(journal.meals.filter { $0.meal.day == day.text }.map { ($0.meal.atMs, $0.id) }, uniquingKeysWith: { a, _ in a })
+        let logged = held ? journal.meals : older ?? []
+        let food = held ? journal.foodDay(day) : FoodDay.of(logged.map(\.meal), day: day)
+        let ids = Dictionary(logged.filter { $0.meal.day == day.text }.map { ($0.meal.atMs, $0.id) }, uniquingKeysWith: { a, _ in a })
         Page("Food", back: { navigator.back() }) {
-            Text(today ? "Today" : journal.dayWords(day)).type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) {
+                DayArrow(forward: false) { day = day.adding(days: -1) }.disabled(day <= first).opacity(day <= first ? 0 : 1)
+                Button { picking = true } label: {
+                    Text(day == journal.today ? "Today" : journal.dayWords(day)).type(TypeScale.displayL)
+                        .frame(maxWidth: .infinity, minHeight: Sizes.hitTarget).contentShape(Rectangle())
+                }
+                .buttonStyle(SkinPress(.linkRow))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint("Pick a day")
+                DayArrow(forward: true) { day = day.adding(days: 1) }.disabled(day >= journal.today).opacity(day >= journal.today ? 0 : 1)
+            }
             Button { navigator.open(.nutritionGoals) } label: {
-                FoodToday(food: food, guide: journal.mealGuide, day: day).padding(Space.l).frame(maxWidth: .infinity, alignment: .leading).card(.pane)
+                FoodToday(food: food, guide: journal.mealGuide, day: day, caffeine: held ? nil : olderFigures?.figures[day]?[.caffeineMg])
+                    .padding(Space.l).frame(maxWidth: .infinity, alignment: .leading).card(.pane)
             }
             .buttonStyle(SkinPress(.card))
             .accessibilityHint("Goals")
             .padding(.top, Space.m)
-            FoodDayStrip(meals: food.meals, now: today ? journal.days.clockMinutes(of: journal.clock()) : nil)
+            FoodDayStrip(meals: food.meals, now: day == journal.today ? journal.days.clockMinutes(of: journal.clock()) : nil)
                 .padding(.horizontal, Space.l).padding(.vertical, Space.s).card(.pane).padding(.top, Space.s)
             VStack(spacing: Space.xs) {
                 ForEach(food.meals, id: \.atMs) { meal in MealRow(meal: meal, id: ids[meal.atMs], most: most(food)) }
@@ -142,6 +146,24 @@ struct FoodDayScreen: View {
             AddButton("Add a meal") { navigator.start(.meal(day: day)) }
             others(food)
         }
+        .task(id: Read(day: held ? nil : day, revision: journal.wholeRevision)) {
+            guard !held else { return }
+            older = await journal.allRecords(.meals).compactMap { r in r.opened.flatMap { Meal.read(.object($0)) }.map { (r.id, $0) } }.filter { !$0.1.settled }
+            olderFigures = await FoodPast.read(journal, days: Self.days)
+        }
+        .popup(isPresented: $picking) {
+            DayPicker(day: day, meals: first) { picked in
+                picking = false
+                day = picked
+            }
+            .frame(height: 480)
+            .padding(.horizontal, -Space.gutter)
+        }
+    }
+
+    private struct Read: Hashable {
+        let day: DayKey?
+        let revision: Int
     }
 
     /// The day's largest meal, by protein, which every meal's bar is drawn against.
@@ -149,19 +171,30 @@ struct FoodDayScreen: View {
         ProteinDay(food: food, aim: journal.mealGuide.aim).perMeal.compactMap { $0 }.max() ?? 0
     }
 
+    /// Every other figure someone gave, group by group, and under each the names of those nobody did.
     @ViewBuilder private func others(_ food: FoodDay) -> some View {
-        let shown = NutrientNames.order.filter { ![.kcal, .proteinG, .caffeineMg].contains($0) && food.totals[$0] != nil }
-        if !shown.isEmpty {
-            let goals = journal.nutrientGoals(shown)
-            VStack(spacing: Space.m) {
-                ForEach(shown, id: \.self) { n in
-                    Button { navigator.open(.foodTrends(n.rawValue)) } label: { NutrientLine(food: food, nutrient: n, goal: goals[n]) }
-                        .buttonStyle(SkinPress(.linkRow))
+        if !food.meals.isEmpty {
+            ForEach(NutrientNames.Group.allCases, id: \.self) { group in
+                let all = NutrientNames.order.filter { NutrientNames.group($0) == group && ![.kcal, .proteinG, .caffeineMg].contains($0) }
+                let known = all.filter { food.totals[$0] != nil }
+                // No label has to give these, so their absence says nothing.
+                let not = group == .more ? [] : all.filter { food.totals[$0] == nil }
+                if !known.isEmpty || !not.isEmpty {
+                    let goals = journal.nutrientGoals(known)
+                    CardGroup(group.rawValue) {
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            ForEach(known, id: \.self) { n in
+                                Button { navigator.open(.foodTrends(n.rawValue)) } label: { NutrientLine(food: food, nutrient: n, goal: goals[n]) }
+                                    .buttonStyle(SkinPress(.linkRow))
+                            }
+                            if !not.isEmpty {
+                                Text("Not known: \(not.map { NutrientNames.name($0).lowercasedFirst }.joined(separator: ", "))")
+                                    .type(TypeScale.bodyS, .muted).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
                 }
             }
-            .padding(Space.m)
-            .card(.pane)
-            .padding(.top, Space.xl)
         }
     }
 }
@@ -213,22 +246,46 @@ private struct NutrientLine: View {
                 Text(amount).type(TypeScale.monoM)
             }
             if let goal, let value = food.totals[nutrient] { GoalBar(value: value, goal: goal, small: true) }
+            if let known = food.knownWords(nutrient) { Text(known).type(TypeScale.bodyS, .muted) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
 
-    /// "52 g"; "~" marks an estimate, and "+" a figure only some of the day's food gave.
+    /// "52 g"; "~" marks an estimate.
     private var amount: String {
         guard let v = food.totals[nutrient] else { return "" }
         let figure = v >= 10 ? String(Int(v.rounded())) : String(format: "%.1f", v)
-        let part = (food.known[nutrient] ?? 1) < 1 ? "+" : ""
-        return "\(food.estimated.contains(nutrient) ? "~" : "")\(figure)\(part) \(NutrientNames.unit(nutrient))"
+        return "\(food.estimated.contains(nutrient) ? "~" : "")\(figure) \(NutrientNames.unit(nutrient))"
     }
 }
 
+extension FoodDay {
+    /// "82% known" where only some of the day's food, by its energy, gave the figure.
+    func knownWords(_ n: Nutrient) -> String? {
+        // A supplement's share of the day's energy says nothing of how much was taken.
+        guard totals[n] != nil, n != .creatineG, let share = known[n], share < 1 else { return nil }
+        return "\(max(1, min(99, Int((share * 100).rounded()))))% known"
+    }
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
 enum NutrientNames {
+    enum Group: String, CaseIterable { case label = "On the label", vitamin = "Vitamins", mineral = "Minerals", more = "Also" }
+
+    static func group(_ n: Nutrient) -> Group {
+        switch n {
+        case .kcal, .proteinG, .carbG, .sugarG, .fatG, .satFatG, .fibreG, .saltG: .label
+        case .monoFatG, .polyFatG, .transFatG, .omega3G, .alcoholG, .cholesterolMg, .caffeineMg, .creatineG: .more
+        case .vitAUg, .vitCMg, .vitDUg, .vitEMg, .vitKUg, .b1Mg, .b2Mg, .b3Mg, .b5Mg, .b6Mg, .b7Ug, .folateUg, .b12Ug, .cholineMg: .vitamin
+        default: .mineral
+        }
+    }
+
     /// The order the Day lists them in.
     static let order: [Nutrient] = Nutrient.allCases
 
@@ -287,73 +344,43 @@ enum NutrientNames {
     }
 }
 
-/// Six questions under the frozen app's intake ids: goal, sex, pregnancy, feeding, height, way of eating.
+/// What the goals are worked out from, a question a page with the answer it has: the goals, sex, height, a baby and how it is
+/// fed, the menopause, meals a day and the way of eating.
 struct FoodAnswersFlow: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
-    @State private var page = 0
-    @State private var answers: [String: String] = [:]
-    @State private var height = ""
+    @State private var asking = I.look
 
     private typealias I = FoodAnswers.Intake
+    private static let ids = [I.look, I.sex, I.pregnancy, I.feeding, I.babyMonths, I.dairyFree, I.menopause, I.height, I.meals, I.way]
 
-    private var pages: [(id: String, title: String, choices: [String])] {
-        var out: [(String, String, [String])] = [
-            (I.look, "What do you want from your food?", [I.loseFat, I.buildMuscle, I.stronger, FoodAnswersSaving.none]),
-            (I.sex, "Your sex", [I.male, "Female", "Neither of these fits me"]),
-        ]
-        if choice(I.sex) != I.male {
-            out.append((I.pregnancy, "Pregnant, or a baby this year?",
-                        ["No", I.pregnantFirst, I.pregnantSecond, I.pregnantThird, I.hadBaby]))
-        }
-        if choice(I.pregnancy) == I.hadBaby {
-            out.append((I.feeding, "Feeding your baby breast milk?", [I.feedingOnly, I.feedingPartly, I.feedingNo]))
-        }
-        out.append((I.height, "How tall are you?", []))
-        out.append((I.way, "Do you eat a particular way?",
-                    ["Anything", "Vegetarian", "Vegan", "Pescatarian", "Halal", "Kosher", "Low-carb", "Something else"]))
-        return out
+    private func pages() -> [IntakeItem] {
+        let answers = answers, age = journal.trainingProfile.map { journal.today.year - Int($0.birthYear) }
+        return Self.ids.compactMap { id in IntakeItem.all.first { $0.id == id } }.filter { $0.applies(answers, age: age) }
+    }
+
+    private var answers: [String: CoachState.IntakeAnswer] {
+        Dictionary(journal.appState.intake.answers.map { ($0.id, $0.answer) }, uniquingKeysWith: { a, _ in a })
     }
 
     var body: some View {
-        let all = pages
-        let p = all[min(page, all.count - 1)]
-        FlowPage(
-            p.title, page: page, of: all.count, back: page > 0 ? { page -= 1 } : nil,
-            leave: FlowAction("Close") { navigator.endFlow() },
-            primary: p.choices.isEmpty
-                ? FlowAction("Next", enabled: Double(height).map { (120...230).contains($0) } ?? false) {
-                    advance(all.count)
-                } : nil
-        ) {
-            if p.choices.isEmpty {
-                KitField("Centimetres", text: $height).startsTyping().keyboardType(.decimalPad)
-            } else {
-                VStack(spacing: ChoiceRow.gap) {
-                    ForEach(p.choices, id: \.self) { c in
-                        ChoiceRow(c) {
-                            answers[p.id] = c
-                            advance(all.count)
-                        }
-                    }
-                }
+        let all = pages(), page = all.firstIndex { $0.id == asking } ?? 0
+        FlowSteps(asking) { id in
+            if let question = IntakeItem.all.first(where: { $0.id == id }) {
+                IntakePage(
+                    question: question, given: answers[id], page: page, of: all.count,
+                    back: { if page > 0 { asking = all[page - 1].id } else { navigator.endFlow() } }, done: next)
             }
         }
     }
 
-    private func choice(_ id: String) -> String? { answers[id] }
-
-    private func advance(_ count: Int) {
-        if page + 1 < count {
-            page += 1
-        } else {
-            // An answer whose question a later answer took away, such as pregnancy after "Male", is not saved.
-            let asked = Set(pages.map(\.id))
-            let given = answers.filter { asked.contains($0.key) }
-            let cm = Double(height)
-            // Offline each answer waits for its write to be kept, so the flow does not wait with them.
-            Task { await FoodAnswersSaving.save(choices: given, heightCm: cm, journal: journal) }
-            navigator.endFlow()
+    /// The answer just given decides what is asked after it, so the next page waits for it to be kept here.
+    private func next() {
+        let from = asking
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            let place = Self.ids.firstIndex(of: from) ?? 0, left = Set(Self.ids[(place + 1)...])
+            if let after = pages().first(where: { left.contains($0.id) }) { asking = after.id } else { navigator.endFlow() }
         }
     }
 }

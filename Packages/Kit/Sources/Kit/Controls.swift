@@ -514,23 +514,26 @@ public struct AdaptiveRow<Content: View>: View {
 /// theme's own way: ink in Paper, a lit block in Terminal, a cyan tube in Neon.
 public struct UndoBar: View {
     let message: String
+    let detail: String?
     let undoTitle: String
-    let ask: (title: String, action: () -> Void)?
+    let asks: [(title: String, action: () -> Void)]
     let undo: (() -> Void)?
     let since: Date?
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
+    /// `undo` nil shows the message alone, as for a refusal. `detail` is what came with the change, and `asks` the steps on
+    /// from it, under its words.
     /// `since` is when the time to undo began, for a bar that has moved.
     public init(
-        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, since: Date? = nil,
-        undo: (() -> Void)?
+        _ message: String, detail: String? = nil, undoTitle: String = "Undo", asks: [(title: String, action: () -> Void)] = [],
+        since: Date? = nil, undo: (() -> Void)?
     ) {
+        self.detail = detail
         self.undoTitle = undoTitle
         self.since = since
         self.message = message
-        self.ask = ask
+        self.asks = asks
         self.undo = undo
     }
 
@@ -542,13 +545,20 @@ public struct UndoBar: View {
             VStack(alignment: .leading, spacing: 0) {
                 // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
                 Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(ask == nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
-                if let ask {
-                    Button(action: ask.action) {
-                        Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
-                            .contentShape(Rectangle().inset(by: -Space.s))
+                    .lineLimit(asks.isEmpty || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                if let detail {
+                    Text(detail).font(look.font(TypeScale.bodyS)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                }
+                if !asks.isEmpty {
+                    AdaptiveRow(spacing: Space.l) {
+                        ForEach(asks, id: \.title) { ask in
+                            Button(action: ask.action) {
+                                Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
+                                    .contentShape(Rectangle().inset(by: -Space.s))
+                            }
+                            .buttonStyle(SkinPress(.glyph))
+                        }
                     }
-                    .buttonStyle(SkinPress(.glyph))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

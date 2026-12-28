@@ -17,7 +17,7 @@ struct FoodTrendsScreen: View {
     init(nutrient: String) { _nutrient = State(initialValue: Nutrient(rawValue: nutrient) ?? .proteinG) }
 
     var body: some View {
-        let trend = FoodTrend(nutrient, days: days, today: journal.today) { held?.figures[$0]?[nutrient] }
+        let trend = FoodTrend(nutrient, days: days, today: journal.today, part: { held?.part[$0]?.contains(nutrient) == true }) { held?.figures[$0]?[nutrient] }
         let goal = journal.nutrientGoal(nutrient)
         let unit = GoalWords.unit(nutrient)
         let figures = ChartFigures(trend, name: NutrientNames.name(nutrient), unit: unit)
@@ -34,6 +34,7 @@ struct FoodTrendsScreen: View {
                         Text("\(unit) a day").type(TypeScale.bodyL, .muted)
                     }
                     .accessibilityElement(children: .combine)
+                    if let basis = basis(trend) { Text(basis).type(TypeScale.body, .muted).padding(.top, Space.xxs) }
                     if let goal, whole > 0 {
                         Text("\(GoalWords.aim(goal, journal: journal).capitalizedFirst) on \(trend.met(goal)) of \(whole) days.")
                             .type(TypeScale.bodyL).padding(.top, Space.xs)
@@ -64,6 +65,16 @@ struct FoodTrendsScreen: View {
         }
     }
 
+    /// What the average rests on: "Over 12 of the 14 days with a meal logged. Paler bars are part known."
+    private func basis(_ trend: FoodTrend) -> String? {
+        guard let held else { return nil }
+        let logged = trend.starts.filter { held.logged.contains($0) }.count, known = trend.values.compactMap(\.self).count
+        guard logged > 0 else { return "No meals logged in these days." }
+        let days = "\(logged) day\(logged == 1 ? "" : "s") with a meal logged"
+        let pale = trend.part.contains(true) ? " Paler bars are part known." : ""
+        return (known == 0 ? "None of the \(days) gives this." : known >= logged ? "Over \(days)." : "Over \(known) of the \(days).") + pale
+    }
+
     private struct Key: Hashable {
         let whole: Int
         let meals: Int
@@ -83,6 +94,9 @@ struct FoodTrendsScreen: View {
 /// journal and off the main thread.
 struct FoodPast: Sendable {
     let figures: [DayKey: [Nutrient: Double]]
+    /// The days with a meal, and what only some of a day's food gave.
+    var logged: Set<DayKey> = []
+    var part: [DayKey: Set<Nutrient>] = [:]
 
     @MainActor static func read(_ journal: JournalModel, days: Int) async -> FoodPast {
         let start = journal.today.adding(days: 1 - days), model = journal.days, today = journal.today
@@ -90,13 +104,16 @@ struct FoodPast: Sendable {
         let strengths = Dictionary(
             journal.habits.compactMap { h in h.strength.map { (h.id, FigureStrength($0)) } }, uniquingKeysWith: { a, _ in a })
         return await Task.detached(priority: .userInitiated) {
-            let meals = records.compactMap { r in r.opened.flatMap { Meal.read(.object($0)) } }.filter { $0.day >= start.text }
+            let meals = records.compactMap { r in r.opened.flatMap { Meal.read(.object($0)) } }.filter { $0.day >= start.text && !$0.settled }
             let byDay = Dictionary(grouping: meals, by: \.day)
-            var out: [DayKey: [Nutrient: Double]] = [:]
+            var out: [DayKey: [Nutrient: Double]] = [:], logged: Set<DayKey> = [], part: [DayKey: Set<Nutrient>] = [:]
             var day = start
             while day <= today {
                 if let mine = byDay[day.text] {
-                    var totals = FoodDay.of(mine, day: day).totals
+                    let food = FoodDay.of(mine, day: day)
+                    logged.insert(day)
+                    part[day] = Set(food.known.filter { $0.value < 1 && $0.key != .creatineG }.keys)
+                    var totals = food.totals
                     totals[.alcoholG] = totals[.alcoholG].map { $0 / FigureStrength.gramsPerUkUnit }
                     out[day] = totals
                 }
@@ -114,7 +131,7 @@ struct FoodPast: Sendable {
                 let n: Nutrient? = strength.unit == .mg ? .caffeineMg : strength.unit == .ukUnit ? .alcoholG : nil
                 if let n, asFood[n]?.contains(entry.id) != true { out[model.day(containing: entry.createdAt.date), default: [:]][n, default: 0] += amount }
             }
-            return FoodPast(figures: out)
+            return FoodPast(figures: out, logged: logged, part: part)
         }.value
     }
 }

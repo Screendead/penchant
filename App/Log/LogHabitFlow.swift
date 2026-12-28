@@ -141,8 +141,8 @@ struct EntryPages: View {
                     if habit.strength != nil || ownStrength != nil || StrengthKind(habit.category) != nil {
                         LinkRow("Strength", value: strengthLine(habit)) { step = .strength }
                     }
-                    if let editing, let (mealID, item) = journal.food(of: editing.id) {
-                        LinkRow(item.name, value: MealWords.figures([MealItemInput(item)], journal: journal)) { navigator.start(.mealEdit(id: mealID)) }
+                    if let editing, let held = journal.entryItem(editing.id) {
+                        LinkRow(journal.title(held.item), value: journal.figures([held.item])) { navigator.start(.entryFoodChange(id: editing.id)) }
                     }
                     if let entry, journal.food(of: entry.id) == nil, journal.chosen.contains(.food), journal.isEaten(habitID) {
                         LinkRow("Add food") { navigator.start(.entryFood(id: entry.id)) }

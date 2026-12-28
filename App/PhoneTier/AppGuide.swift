@@ -33,7 +33,7 @@ enum AppGuide {
     static func entry(_ route: Route) -> GuideEntry? {
         switch route {
         case .settingsScreenTime, .trainingPlan, .trainingProgress, .lifts, .lift, .medals, .trainingSettings, .trainingAbout, .sessionLog,
-            .foodDay, .foods, .nutritionGoals, .foodTrends:
+            .foodDay, .foods, .food, .nutritionGoals, .mealGuide, .foodTrends:
             SwitchGuide.entry(route)
         case .trendsCompare, .trendsWhen, .trendsTriggers, .historyDay, .habitEntries, .journal,
             .moodHistory, .stillInYou:
@@ -48,7 +48,7 @@ enum AppGuide {
             // A habit's page needs a habit; the guide points at Today, where each one opens.
             GuideEntry(
                 title: "A habit's page", asks: ["habit page", "a habit", "habit history"],
-                body: "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit.",
+                body: "Tap a habit's row on Today. Its page has today's count, its last 30 days, every entry, its line and Edit, where the food or drink that goes in with each tap is set.",
                 target: .place(.today))
         case .settings:
             GuideEntry(
@@ -112,7 +112,7 @@ enum AppGuide {
             GuideEntry(
                 title: "Log something", asks: ["log", "log something", "add an entry", "the log button"],
                 body: "Tap Log at the bottom, then a habit. Or type it here: “2 coffees”.", target: .flow(flow))
-        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays:
+        case .logHabit, .entryEdit, .entryNote, .habitEdit, .habitLine, .moodEdit, .stillThere, .urgeEdit, .checkIn, .checkInMood, .entryFood, .entryFoodChange, .foodCounts, .earlierDays:
             // Each opens from the thing it changes: a habit row, an entry, a mood, a reminder.
             nil
         case .habitNew:
@@ -325,8 +325,8 @@ enum AppGuide {
         case .trainingAbout: "training.about"
         case .sessionLog: "session.log"
         case .foodDay: "food.day"
-        case .foods: "foods"
-        case .nutritionGoals: "food.goals"
+        case .foods, .food: "foods"
+        case .nutritionGoals, .mealGuide: "food.goals"
         case .foodTrends: "food.trends"
         case .trendsCompare: "history.compare"
         case .trendsWhen: "history.when"
@@ -385,7 +385,7 @@ enum AppGuide {
             .addSession, .planDay, .coachQuestions, .photo:
             nil
         case .logHabit, .entryEdit, .entryNote, .habitNew, .habitEdit, .habitLine, .needs, .mood, .moodEdit, .urge, .stillThere,
-            .urgeEdit, .checkIn, .checkInMood, .entryFood, .earlierDays, .dayNote, .weight, .workout, .label, .backup, .restore:
+            .urgeEdit, .checkIn, .checkInMood, .entryFood, .entryFoodChange, .foodCounts, .earlierDays, .dayNote, .weight, .workout, .label, .backup, .restore:
             nil
         }
     }
