@@ -50,7 +50,7 @@ struct ConversationScreen: View {
             .changes(on: conversation.draft.isEmpty)
             .overlay(alignment: .top) { LineRule() }
         }
-        .ground()
+        .ground(under: .words)
         .offset(y: pulled)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { navigator.closeCoach() }
