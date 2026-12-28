@@ -29,13 +29,12 @@ struct MealWeekScreen: View {
             Text("Meals").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             if weeks.count > 1 { WeekChoice(weeks: weeks, shown: monday) { picked = $0 }.padding(.top, Space.l) }
             if plan == nil, !open.isEmpty { PrimaryButton("Plan with the coach", action: planWithCoach).padding(.top, Space.xl) }
-            let days = days(monday, plan?.value)
-            if let plan {
-                ForEach(days.filter { plan.value.day($0) != nil }, id: \.self) { day in PlannedDay(day: day, plan: plan) }
-            }
-            let empty = days.filter { plan?.value.day($0) == nil }
-            if !empty.isEmpty {
-                RowGroup { ForEach(empty, id: \.self) { day in DinnerRow(day: day, lead: MealWeekWords.weekdays[day.weekdayIndex]) } }
+            ForEach(runs(days(monday, plan?.value), of: plan?.value), id: \.self) { run in
+                if let plan, plan.value.day(run[0]) != nil {
+                    PlannedDay(day: run[0], plan: plan)
+                } else {
+                    RowGroup { ForEach(run, id: \.self) { day in DinnerRow(day: day, lead: MealWeekWords.weekdays[day.weekdayIndex]) } }
+                }
             }
             RowGroup {
                 if plan != nil, !open.isEmpty { LinkRow("Plan with the coach", action: planWithCoach) }
@@ -64,6 +63,13 @@ struct MealWeekScreen: View {
         let today = journal.today
         let all = (0..<7).map { monday.adding(days: $0) }.filter { $0 >= today || plan?.day($0) != nil }
         return all.filter { $0 == today } + all.filter { $0 != today }
+    }
+
+    /// The days as their cards: a planned one alone, those in a row with nothing planned together.
+    private func runs(_ days: [DayKey], of plan: MealPlan?) -> [[DayKey]] {
+        days.reduce(into: []) { runs, day in
+            if plan?.day(day) == nil, let last = runs.last, plan?.day(last[0]) == nil { runs[runs.count - 1].append(day) } else { runs.append([day]) }
+        }
     }
 
     private func toBuy(_ monday: DayKey) -> String? {
