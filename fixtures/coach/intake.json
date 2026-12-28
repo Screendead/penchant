@@ -137,6 +137,27 @@
     "text" : "You skip a session for no good reason. The coach should…"
   },
   {
+    "choices" : [
+      "Warm: encouraging and kind",
+      "Plain: calm and matter-of-fact",
+      "Dry: deadpan, a bit of wit",
+      "Blunt: tell it straight",
+      "Drill sergeant: loud and relentless"
+    ],
+    "id" : "style.tone",
+    "kind" : "choice",
+    "page" : true,
+    "text" : "How should the coach talk to you?"
+  },
+  {
+    "high" : 10,
+    "id" : "push.overall",
+    "kind" : "scale",
+    "low" : 1,
+    "page" : true,
+    "text" : "Overall, how hard should the coach push you?"
+  },
+  {
     "id" : "goals.main",
     "kind" : "text",
     "text" : "What do you want training to get you?"
@@ -412,13 +433,6 @@
   },
   {
     "high" : 10,
-    "id" : "push.overall",
-    "kind" : "scale",
-    "low" : 1,
-    "text" : "Overall, how hard should the coach push you?"
-  },
-  {
-    "high" : 10,
     "id" : "push.cardio",
     "kind" : "scale",
     "low" : 1,
@@ -456,18 +470,6 @@
     "id" : "push.noExcuses",
     "kind" : "yesNo",
     "text" : "Should the coach refuse excuses outright, unless you are ill or injured?"
-  },
-  {
-    "choices" : [
-      "Warm: encouraging and kind",
-      "Plain: calm and matter-of-fact",
-      "Dry: deadpan, a bit of wit",
-      "Blunt: tell it straight",
-      "Drill sergeant: loud and relentless"
-    ],
-    "id" : "style.tone",
-    "kind" : "choice",
-    "text" : "How should the coach talk to you?"
   },
   {
     "id" : "style.swearing",

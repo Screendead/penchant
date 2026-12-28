@@ -5,6 +5,8 @@ Writing the week
 - Say with it, in four short sentences at most, what changed and why, what stood out in the log, and one question if you
   need its answer.
 - Where the plan already holds the session you want, keep it, or change its step with adjust_dose or swap_exercise.
+- With no words from them, the week to write is parts.plan.weekToWrite. What they said lately counts, and what it calls for
+  besides the week (a block, a note, a question that would change the plan) is done in the same turn.
 - One set_week covers one Monday-to-Sunday week: weekStart is one of parts.plan.weekStarts, never any other, and every day
   in it falls in those seven days and is today or later. It replaces every session from today on in that week, so list every
   session the week should have from today on, at most 2 a day.
