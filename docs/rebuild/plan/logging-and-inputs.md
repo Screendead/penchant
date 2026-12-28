@@ -157,14 +157,17 @@ there (inferred from its reseal; the Mac keeps the frozen app until it switches)
 fills it again.
 
 **Strength and the label reader** (logging 32, Merge; kept by Jack, 2026-12-18). One
-reader on the phone, for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
+reader for drink labels and food labels. At M2 it opens from the Log chooser's "Read a label" row,
 the strength page of a habit and of an entry; the meal flow and Food › Foods join with meal logging
-(`build-order.md` section 7). The coach can open it too. It is one full-window flow, streamlined to three steps: the camera (reads on its own once the label is steady,
-with a shutter as backup), the read result as one confirm page (strength or nutrients, Save as the one primary), and
+(`build-order.md` section 7). The coach can open it too. It is one full-window flow, streamlined to three steps: the camera (a shutter, or a photo chosen), the read result as one confirm page (strength or nutrients, Save as the one primary), and
 done, back on the page it came from with the figure filled in and an Undo. No sheet, no extra buttons on the pages it
-opens from: one "Read a label" line on each (`food-and-household.md` section 2 has the food side). It reads with Vision on the device; nothing is kept or sent; it
-never guesses a figure it did not read. When the reader fails it offers **Ask the coach to read it**; the photo is
-sent only on that tap, with the attach sheet's words ("This photo is sent to Claude to read"), never automatically. A
+opens from: one "Read a label" line on each (`food-and-household.md` section 2 has the food side). **The coach's model reads the photo** (Jack, 2026-12-28; `cut-list.md`, "Read a label stays"), sent on the tap that takes or
+chooses it, with "The photo is sent to Claude to read" under the viewfinder; it is not kept. Where the coach can't be asked (no
+connection, no consent, Food not ticked) the page says so, keeps the photo and offers to try again: the phone's own reading, which
+was the first build's, is gone. It never guesses a figure the label does not print: caffeine printed for 100 ml with the size out
+of sight asks "How big is it?", and a name out of sight asks for one. A photo of something
+else can be sent on to the coach's conversation. What is logged is the drink by its name, with its figures, counted as the habit's,
+and the drink is kept as a saved food. A
 meal photo goes only when the person attaches it (`coach-brain.md` section 9). An entry's own strength wins over the habit's (contract §5).
 The strength page sets it by hand: a drink's percent and size, or milligrams of caffeine. A habit keeps the unit it is counted
 in (UK units, grams or a standard drink of so many grams), and a new drink takes the unit the person's others use.
@@ -443,7 +446,7 @@ write shows a banner naming the reason in its own words (rule 6).
 | Speech | Nothing; transcribed on the device | — |
 | A sentence the phone tier parses | Nothing until saved; then the entries above | Firestore |
 | A sentence that needs Claude | The sentence and what the endpoint needs (at least habit names and units), under the one consent | The coach callables (`coach-brain.md`) |
-| Photos | Nothing from the on-phone label reader; a photo only on the person's tap of "Ask the coach to read it", or one they attach, which is then kept sealed and sent again when the coach asks to look back | The coach; Firestore, sealed |
+| Photos | A label's, on the tap that takes or chooses it, not kept; or one they attach for the coach, which is then kept sealed and sent again when the coach asks to look back | The coach; Firestore, sealed |
 | Health writes (workouts, and the drinks or caffeine of a habit whose switch is on; State of Mind is cut) | Written to HealthKit on the phone; the coach is told how a habit's switch stands, nothing else | Apple Health, per its own sync |
 | Notifications | No habit, amount or feeling in any title, body or payload | Apple's notification service carries nothing of the journal: all are scheduled locally |
 

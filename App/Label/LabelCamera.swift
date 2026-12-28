@@ -1,16 +1,11 @@
 import AVFoundation
 import SwiftUI
 import UIKit
-import Vision
 
-/// The back camera for the label page. While it runs, each frame goes to the reader on this phone, and `steady` is
-/// called once two readings agree; the shutter takes a photo instead. A frame or a photo is held in memory only
-/// until the reader has it.
+/// The back camera for a label or a receipt: a live view and a shutter. A photo is held in memory only until it is read.
 @MainActor @Observable final class LabelCamera {
     @ObservationIgnored let session = AVCaptureSession()
     @ObservationIgnored private let output = AVCapturePhotoOutput()
-    @ObservationIgnored private let frames = AVCaptureVideoDataOutput()
-    @ObservationIgnored private let reader = FrameReader()
     @ObservationIgnored private var configured = false
     @ObservationIgnored private var pending: PhotoTaker?
     private(set) var denied = false
@@ -19,15 +14,7 @@ import Vision
     /// False on the Simulator, where there is no camera, and while access is refused.
     var usable: Bool { running && !denied }
 
-    /// With no `steady` the frames go unread: only the shutter takes a picture.
-    func start(steady: (@MainActor (LabelFields) -> Void)? = nil) {
-        if let steady {
-            reader.begin { [weak self] fields in
-                // One already on its way when the page moved on.
-                guard self?.running == true else { return }
-                steady(fields)
-            }
-        }
+    func start() {
         guard Self.device != nil else { return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: run()
@@ -40,7 +27,6 @@ import Vision
     }
 
     func stop() {
-        reader.end()
         guard running else { return }
         running = false
         // AVCaptureSession is thread-safe to start and stop; Apple asks for it off the main thread.
@@ -50,7 +36,6 @@ import Vision
 
     func capture() async -> Data? {
         guard running else { return nil }
-        reader.end()
         return await withCheckedContinuation { done in
             let taker = PhotoTaker { [weak self] data in
                 self?.pending = nil
@@ -76,11 +61,8 @@ import Vision
             else { return }
             session.beginConfiguration()
             session.addInput(input)
-            session.sessionPreset = session.canSetSessionPreset(.hd4K3840x2160) ? .hd4K3840x2160 : .photo
+            session.sessionPreset = .photo
             session.addOutput(output)
-            frames.alwaysDiscardsLateVideoFrames = true
-            frames.setSampleBufferDelegate(reader, queue: reader.queue)
-            if session.canAddOutput(frames) { session.addOutput(frames) }
             session.commitConfiguration()
             Self.focus(device)
             configured = true
@@ -97,32 +79,6 @@ import Vision
         if let main = device.virtualDeviceSwitchOverVideoZoomFactors.first { device.videoZoomFactor = CGFloat(truncating: main) }
         if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
         if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .near }
-    }
-}
-
-/// Reads the frames one at a time on its own queue; those that arrive while one is being read are dropped.
-private final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    let queue = DispatchQueue(label: "label.frames", qos: .userInitiated)
-    // Both only on `queue`.
-    private var read = SteadyRead()
-    private var steady: (@MainActor @Sendable (LabelFields) -> Void)?
-
-    func begin(_ steady: @escaping @MainActor @Sendable (LabelFields) -> Void) {
-        queue.async {
-            self.read = SteadyRead()
-            self.steady = steady
-        }
-    }
-
-    func end() { queue.async { self.steady = nil } }
-
-    func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let steady, let image = CMSampleBufferGetImageBuffer(buffer) else { return }
-        // The back camera's frames lie on their side while the phone is upright.
-        let seen = VisionLabelReader.recognise(VNImageRequestHandler(cvPixelBuffer: image, orientation: .right))
-        guard let fields = read.take(seen) else { return }
-        self.steady = nil
-        Task { @MainActor in steady(fields) }
     }
 }
 

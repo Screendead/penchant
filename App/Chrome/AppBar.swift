@@ -106,7 +106,7 @@ private struct ReadTroubleLine: View {
     }
 }
 
-/// "Ask or tell your coach" above the bar, with the label reader's camera and the microphone in it and the Log button
+/// "Ask or tell your coach" above the bar, with a camera for the coach and the microphone in it and the Log button
 /// beside it. It is a way into the conversation, not a field: a tap opens the conversation with the keyboard up, the
 /// microphone opens it listening.
 struct CoachRow: View {
@@ -167,7 +167,7 @@ private struct CoachField: View {
             .accessibilityLabel(Self.prompt)
             .accessibilityValue(conversation.unseenReply ? conversation.unseenWords ?? "New reply" : "")
             .accessibilityIdentifier("coach.open")
-            glyph(.camera, says: "Read a label", id: "coach.label") { navigator.start(.label(.log(day: journal.day))) }
+            glyph(.camera, says: "Send your coach a photo", id: "coach.photo.open") { navigator.openCoach(.photo) }
             if dictation.available(for: .current) {
                 glyph(.mic, says: "Say it", id: "coach.say") { navigator.openCoach(.listening) }
             }

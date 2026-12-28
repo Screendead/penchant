@@ -310,7 +310,7 @@ private struct QuickReplies: View {
     }
 
     private func chip(_ label: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(SkinPress(.chip))
+        Button(action: act) { Chip(label).frame(minHeight: Sizes.hitTarget).contentShape(Rectangle()) }.buttonStyle(SkinPress(.linkRow))
     }
 }
 

@@ -112,8 +112,7 @@ enum PhotoFor: Sendable { case food, train }
             guard areas.isSubset(of: ticked) else { continue }
             switch await journal.photos.read(photo.doc) {
             case .jpeg(let bytes):
-                guard let jpeg = await CoachPhoto.sendable(bytes) else { continue }
-                shown.append(row(id, day(photo.at, journal), jpeg))
+                shown.append(row(id, day(photo.at, journal), bytes))
                 held.formUnion(areas)
             case .gone: gone.append(.string(id))
             case .locked, .unreached: continue

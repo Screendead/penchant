@@ -6,7 +6,7 @@ extension Services {
     /// The services a running app uses. Speech, Vision and crash reporting are their owners' types.
     @MainActor static var live: Services {
         Services(
-            notifier: SystemNotifier.shared, dictation: AppleSpeech(), labelReader: VisionLabelReader(),
+            notifier: SystemNotifier.shared, dictation: AppleSpeech(),
             crash: CrashReports(), health: HealthSource(), healthWriter: HealthWriter(), watch: PhoneWatchLink.shared,
             coach: LiveCoachCalls.forThisBuild,
             reach: reaching, workouts: WorkoutSource(), watchWorkouts: PhoneWorkoutLink(),

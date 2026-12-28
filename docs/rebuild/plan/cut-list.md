@@ -103,7 +103,12 @@ Two testers (Pat and Tom) found "Ask about heavy days" confusing; no tester used
 widgets, though the rig could not run the last two. Each costs a system surface: a Live Activity, HealthKit write
 types, a widget.
 
-**Read a label stays, streamlined** (logging 32; kept by Jack, 2026-12-18). It is one full-window flow with three steps:
+**Read a label stays, streamlined** (logging 32; kept by Jack, 2026-12-18). **The coach's model reads it** (Jack, 2026-12-28: "in
+the old app i'd just send the image to the coach ... and it was pretty accurate"), from one photo, taken or chosen. The first build read live video on the phone and moved on at the first figure two frames
+agreed on, which made a name of an energy drink's ingredients and a drink's caffeine of what 100 ml held. Unwrapping the curve of a
+can (his idea) was tried on a made-up one: with five frames flattened into one the phone read 131 of 137 words against 56, and still
+could not say what the drink was, how big or how strong; the coach's model could from one ordinary photo, 18 readings of 18, for
+about a cent. It is one full-window flow with three steps:
 the camera, then the read result as one confirm page (name, strength or nutrients per 100 g and per serving, and
 **Save** as the one primary), then done, back where it started. No separate sheet, no stacked buttons. Jack uses it several times a day, so it ships at M2 from the Log chooser's
 "Read a label" row, the habit form's strength line and the amount flow's More; the meal flow's first page and

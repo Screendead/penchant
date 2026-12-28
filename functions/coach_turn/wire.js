@@ -65,8 +65,8 @@ const MAX_TOOL_RESULTS = 8;
 // Parts and tool outputs together, as JSON characters, photos apart.
 const MAX_PAYLOAD_CHARS = 400000;
 const MAX_CARRY_CHARS = 300000;
-// One photo as base64 JPEG; the carry holds it as words.
-const MAX_PHOTO_CHARS = 200000;
+// One photo as base64 JPEG, 520,000 bytes as the older app's; the carry holds it as words.
+const MAX_PHOTO_CHARS = 693336;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const BREACH_KINDS = ['hr_high', 'hr_low', 'hr_stop', 'kg_high', 'kg_low', 'reps_high', 'reps_low'];

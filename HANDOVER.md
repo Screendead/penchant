@@ -52,14 +52,16 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
     Log as a full page, one question a page, three themes, the approved cuts but for a habit's usual food or drink, which comes
     back ("keep the habit's usual drink", 2026-12-27): one tap logs its calories and caffeine too. The workout figures and the question pages are what
     he likes best in the new app: keep them.
-- **The Swift app is on Jack's iPhone again, 0.3.0 (4570), since 02:59 on 2026-12-28** ("Put it on"), over the Flutter one, which
-  can go back the same day if he asks. Every area had been built and used beside the old app first, a day's logging in both on one
-  journal with every figure the same (#862; server half #864, #865). What he found in its first quarter of an hour, and what is
-  being done:
+- **The Swift app is on Jack's iPhone again, 0.3.0 (4576), since 08:29 on 2026-12-28** ("Put it on"; 4570 from 02:59 before it), over
+  the Flutter one, which can go back the same day if he asks. Every area had been built and used beside the old app first, a day's
+  logging in both on one journal with every figure the same (#862; server half #864, #865). What he found in its first quarter of an
+  hour, all fixed in 4576:
   - *Read a label* made nonsense of a can: it read live video on the phone and moved on at the first figure two frames agreed on.
-    The old app's way was a photo to the coach. The page does that now, and reads on the phone only when the coach can't be reached.
-  - A label photo sent to the coach with no words was saved and not logged. Fixed on the server.
-  - The quick replies over the coach's field drew their Terminal brackets twice.
+    The old app's way was a photo to the coach. The page does that now, and says so when the coach can't be reached (#867).
+  - A label photo sent to the coach with no words was saved and not logged, and a drink the coach logged counted for its habit only
+    if the coach thought to say so. Both fixed on the server (#866).
+  - The quick replies over the coach's field drew their Terminal brackets twice (#867).
+  - Not seen yet: the real camera on a real can.
 - The Flutter app stays frozen. While he was back on it (27 Dec) it learned to clear the Swift app's waiting notifications at launch
   (#861) and to draw the workout figures as this app does ("yes please put the new app's workout figurines in the old app too",
   #863, `Skin.paintFigure`). Each new Swift build goes on his iPhone only when he says so. His Mac keeps Flutter build 3155.

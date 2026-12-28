@@ -3,7 +3,7 @@ import SwiftUI
 
 enum LabelRenders {
     static let rioja = LabelFields(
-        abv: 13.5, volumeMl: 750, name: "Rioja Reserva", lines: ["RIOJA", "Reserva", "13.5% vol · 750 ml"])
+        abv: 13.5, volumeMl: 750, name: "Rioja Reserva")
 
     @MainActor static var cases: [RenderCase] {
         [
@@ -16,7 +16,7 @@ enum LabelRenders {
                 LabelFlow(target: .log(day: journal.day), start: .result, fields: rioja)
             },
             RenderCase("label-nothing") { journal in
-                LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields(lines: ["RIOJA"]))
+                LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields())
             },
             RenderCase("label-ask") { journal in
                 LabelFlow(target: .meal(day: journal.day), start: .result, fields: LabelFields(), unread: TalkRenders.samplePhoto)
@@ -25,7 +25,10 @@ enum LabelRenders {
             RenderCase("label-which", prepare: { await TodayRenders.keep(9, $0) }) { journal in
                 LabelFlow(
                     target: .log(day: journal.day), start: .result,
-                    fields: LabelFields(caffeineMg: 160, name: "Monster Ultra", lines: ["160 mg caffeine"]))
+                    fields: LabelFields(caffeineMg: 160, name: "Howler Energy Zero"))
+            },
+            RenderCase("label-size", prepare: { await TodayRenders.keep(9, $0) }) { journal in
+                LabelFlow(target: .log(day: journal.day), start: .result, fields: LabelFields(per100: ["kcal": 3, "caffeineMg": 30]))
             },
             RenderCase("label-habit-strength") { journal in HabitEditFlow(habitID: id("Wine", journal)) },
             RenderCase("label-habit-strength-set", prepare: wineStrength) { journal in

@@ -147,7 +147,7 @@ enum AppGuide {
         case .label:
             GuideEntry(
                 title: "Read a label", asks: ["label", "read a label", "scan a label", "scan a can"],
-                body: "Point the camera at a drink's label for its size and strength. Nothing is kept or sent.",
+                body: "Take a photo of a drink's or a food's label, or choose one. Claude reads its name, its size and its figures, and you log it from there. The photo isn't kept.",
                 target: .flow(flow))
         case .backup:
             GuideEntry(

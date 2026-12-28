@@ -6,7 +6,7 @@ import Store
 import SwiftUI
 
 // The system services M2's screens reach, each behind a protocol with a fake for previews and renders. Screens read
-// them from the environment (`\.notifier`, `\.dictation`, `\.labelReader`) and never import the framework behind.
+// them from the environment (`\.notifier`, `\.dictation`) and never import the framework behind.
 
 // MARK: Notifications
 
@@ -178,8 +178,6 @@ struct LabelFields: Equatable, Hashable, Sendable {
     var nicotineMg: Double?
     /// The product's name as printed, when one line stood out.
     var name: String?
-    /// Every line read, for the page that shows what was seen.
-    var lines: [String] = []
 
     /// A nutrition panel's figures by `Nutrient` raw value, per 100 g or ml and per serving; only what was read.
     var per100: [String: Double] = [:]
@@ -187,13 +185,33 @@ struct LabelFields: Equatable, Hashable, Sendable {
     /// The serving the panel states, in grams or millilitres.
     var servingAmount: Double?
 
+    private static let caffeine = Nutrient.caffeineMg.rawValue
+
+    /// Caffeine printed for 100 ml, "30 mg/100 ml", with the size that says how much is in all of it out of sight.
+    var unsized: Bool { caffeineMg == nil && volumeMl == nil && per100[Self.caffeine] != nil }
+    var hasCaffeine: Bool { caffeineMg != nil || per100[Self.caffeine] != nil }
+
+    /// Holding `ml`: a figure printed for 100 ml comes to this much in all of it.
+    func holding(_ ml: Double?) -> LabelFields {
+        var out = self
+        out.volumeMl = ml ?? volumeMl
+        if let of = out.volumeMl, caffeineMg == nil, let mg = per100[Self.caffeine] { out.caffeineMg = Nutrients.figure(mg * of / 100) }
+        return out
+    }
+
+    /// What `ml` of it holds: its panel's figures, and its alcohol by its strength.
+    func nutrients(in ml: Double) -> [String: Double] {
+        var all = per100.mapValues { Nutrients.figure($0 * ml / 100) }
+        if let abv, abv > 0 { all[Nutrient.alcoholG.rawValue] = Nutrients.figure(abv / 100 * ml * 0.789) }
+        return all
+    }
+
     /// A can or bottle read whole: its figures per 100 ml over its volume, with the caffeine and alcohol it prints for all of
     /// it. Nil without a volume, or for a volume nobody drinks at once.
     var whole: (ml: Double, nutrients: [String: Double])? {
         guard let ml = volumeMl, ml > 0, ml <= 600, !per100.isEmpty || caffeineMg != nil else { return nil }
-        var all = per100.mapValues { Nutrients.figure($0 * ml / 100) }
-        if let caffeineMg { all[Nutrient.caffeineMg.rawValue] = caffeineMg }
-        if let abv, abv > 0 { all[Nutrient.alcoholG.rawValue] = Nutrients.figure(abv / 100 * ml * 0.789) }
+        var all = nutrients(in: ml)
+        if let caffeineMg { all[Self.caffeine] = caffeineMg }
         return (ml, all)
     }
 
@@ -204,6 +222,11 @@ struct LabelFields: Equatable, Hashable, Sendable {
         if let whole {
             let per100 = whole.nutrients.mapValues { Nutrients.figure($0 * 100 / whole.ml) }
             return FoodSave.Input(name: name, figures: FoodFigures(unit: "ml", basis: 100, nutrients: per100), serving: whole.ml, source: "label")
+        }
+        // A bottle of wine: its strength, and its panel where it has one.
+        if let abv, abv > 0 {
+            return FoodSave.Input(
+                name: name, figures: FoodFigures(unit: "ml", basis: 100, nutrients: nutrients(in: 100)), serving: servingAmount, pack: volumeMl, source: "label")
         }
         if !per100.isEmpty {
             var figures = per100
@@ -225,30 +248,17 @@ struct LabelFields: Equatable, Hashable, Sendable {
     }
 }
 
-/// Reads a label photo on the phone. The image is never kept or sent.
-protocol LabelReading: Sendable {
-    /// `image`: JPEG or PNG bytes from the camera or the photo picker.
-    func read(image: Data) async -> LabelFields
-}
-
-struct PreviewLabelReader: LabelReading {
-    var fields = LabelFields(abv: 13.5, volumeMl: 750, name: "Rioja Crianza", lines: ["RIOJA CRIANZA", "13.5% vol", "75 cl"])
-    func read(image: Data) async -> LabelFields { fields }
-}
-
 // MARK: Environment
 
 extension EnvironmentValues {
     @Entry var notifier: any Notifying = PreviewNotifier()
     @Entry var dictation: any Dictating = PreviewDictation()
-    @Entry var labelReader: any LabelReading = PreviewLabelReader()
 }
 
 /// The live services, made once in `PenchantApp`. Renders and previews keep the environment's fakes.
 struct Services: Sendable {
     var notifier: any Notifying
     var dictation: any Dictating
-    var labelReader: any LabelReading
     var crash: any CrashReporting
     var health: any HealthReading = PreviewHealth()
     var healthWriter: any HealthWriting = PreviewHealthWriter()
@@ -265,12 +275,12 @@ struct Services: Sendable {
     var appLockStore: any AppLockStoring = MemoryAppLockStore()
 
     static let preview = Services(
-        notifier: PreviewNotifier(), dictation: PreviewDictation(), labelReader: PreviewLabelReader(), crash: NoCrashReports())
+        notifier: PreviewNotifier(), dictation: PreviewDictation(), crash: NoCrashReports())
 }
 
 extension View {
     func services(_ s: Services) -> some View {
-        environment(\.notifier, s.notifier).environment(\.dictation, s.dictation).environment(\.labelReader, s.labelReader)
+        environment(\.notifier, s.notifier).environment(\.dictation, s.dictation)
             .environment(\.health, s.health).environment(\.watchLink, s.watch)
             .environment(\.workouts, s.workouts).environment(\.watchWorkouts, s.watchWorkouts)
             .environment(\.screenTime, s.screenTime).environment(\.diagnostics, s.diagnostics)

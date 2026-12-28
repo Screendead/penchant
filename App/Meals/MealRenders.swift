@@ -2,7 +2,7 @@ import SwiftUI
 
 enum MealRenders {
     static let panel = LabelFields(
-        name: "Oat So Simple", lines: [],
+        name: "Oat So Simple",
         per100: ["kcal": 368, "fatG": 7.6, "satFatG": 1.4, "carbG": 58, "sugarG": 1.1, "fibreG": 9.1, "proteinG": 11, "saltG": 0.02],
         perServing: ["kcal": 101, "fatG": 2.1, "satFatG": 0.4, "carbG": 16, "sugarG": 0.3, "fibreG": 2.5, "proteinG": 3, "saltG": 0.01],
         servingAmount: 27)
