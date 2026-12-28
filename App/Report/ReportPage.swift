@@ -149,11 +149,17 @@ private struct HabitSheet: View {
             if habit.weeks.count <= 13 {
                 HStack(alignment: .top, spacing: ReportLayout.gap * 2) {
                     WeekTable(habit: habit, columns: 1).frame(width: 190, alignment: .leading)
-                    HourChart(habit: habit)
+                    VStack(alignment: .leading, spacing: ReportLayout.gap) {
+                        HourChart(habit: habit)
+                        TagTable(habit: habit)
+                    }
                 }
             } else {
                 WeekTable(habit: habit, columns: (habit.weeks.count + 12) / 13)
-                HourChart(habit: habit)
+                HStack(alignment: .top, spacing: ReportLayout.gap * 2) {
+                    HourChart(habit: habit)
+                    TagTable(habit: habit)
+                }
             }
             if grid { DayGrid(habit: habit, perRow: 3, cell: 15) }
         }
@@ -251,6 +257,28 @@ private struct HourChart: View {
     }
 }
 
+/// The most common tags, each a bar against the most common of all.
+private struct TagTable: View {
+    let habit: ReportData.Habit
+
+    var body: some View {
+        let most = Double(max(habit.tags.first?.entries ?? 1, 1))
+        VStack(alignment: .leading, spacing: 3) {
+            SectionTitle("Most common tags")
+            Text(habit.tagged).font(ReportLayout.font(.text, 8.5)).padding(.bottom, 2)
+            ForEach(habit.tags, id: \.label) { tag in
+                HStack(spacing: 6) {
+                    Text(tag.label).font(ReportLayout.font(.text, 8.5)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    Color.clear.frame(width: 70, height: 5)
+                        .overlay(alignment: .leading) { Rectangle().fill(PrintInk.faint).frame(width: 70 * Double(tag.entries) / most) }
+                    Text("\(tag.entries)").font(ReportLayout.font(.mono, 8)).frame(width: 20, alignment: .trailing)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct GridSheet: View {
     let habit: ReportData.Habit
     let period: String
@@ -263,7 +291,8 @@ private struct GridSheet: View {
     }
 }
 
-/// Each day's total in its calendar month; a day with none reads "none" in the faint ink.
+/// Each day's total in its calendar month, shaded by how far it sits from the average of the days with any; a day with none
+/// reads "none" in the faint ink.
 private struct DayGrid: View {
     let habit: ReportData.Habit
     let perRow: Int
@@ -271,7 +300,13 @@ private struct DayGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Each day")
+            HStack(spacing: 4) {
+                SectionTitle("Each day")
+                Spacer(minLength: 0)
+                key(-ReportData.fullScore, "less than usual")
+                key(0, "usual")
+                key(ReportData.fullScore, "more than usual")
+            }
             Grid(alignment: .topLeading, horizontalSpacing: ReportLayout.gap, verticalSpacing: 14) {
                 ForEach(0..<(habit.months.count + perRow - 1) / perRow, id: \.self) { r in
                     GridRow {
@@ -283,6 +318,21 @@ private struct DayGrid: View {
                 }
             }
         }
+    }
+
+    private func key(_ score: Double, _ words: String) -> some View {
+        HStack(spacing: 3) {
+            Rectangle().fill(Self.shade(score)).overlay { Rectangle().stroke(PrintInk.faint.opacity(0.5), lineWidth: 0.4) }.frame(width: 9, height: 7)
+            Text(words).font(ReportLayout.font(.text, 7)).foregroundStyle(PrintInk.faint)
+        }
+        .padding(.leading, 4)
+    }
+
+    /// White on the average, to green under it and red over it.
+    static func shade(_ score: Double) -> Color {
+        let t = min(abs(score) / ReportData.fullScore, 1)
+        let (r, g, b) = score < 0 ? (0.47, 0.78, 0.5) : (0.94, 0.45, 0.4)
+        return Color(red: 1 + (r - 1) * t, green: 1 + (g - 1) * t, blue: 1 + (b - 1) * t)
     }
 
     private func month(_ month: ReportData.Month) -> some View {
@@ -312,6 +362,7 @@ private struct DayGrid: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: cell)
+                        .background { if let score = month.cells[w * 7 + d]?.score { Self.shade(score).padding(0.5) } }
                     }
                 }
             }

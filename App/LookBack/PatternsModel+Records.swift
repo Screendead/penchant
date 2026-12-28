@@ -27,7 +27,12 @@ extension PatternsModel {
     func guess(_ guess: CallGuess, week: DayKey) async -> Bool {
         let held = calls.first { $0.week == week.text } ?? WeekCalls(week: week, guesses: [])
         let landed = await records.save(held.setting(guess))
+        // The journal's own list takes the write in a moment later.
         calls = await records.calls()
+        if landed {
+            let now = (calls.first { $0.week == week.text } ?? held).setting(guess)
+            calls = ([now] + calls.filter { $0.week != week.text }).sorted { $0.week > $1.week }
+        }
         return landed
     }
 }

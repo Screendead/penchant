@@ -27,7 +27,7 @@ struct AppearanceSettingsScreen: View {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach(MotionChoice.allCases, id: \.self) { choice in
                     ChoiceRow(Self.motion(choice), selected: settings.motion == choice) {
-                        settings.set([.reduceMotion: .name(choice.rawValue)], words: "Motion: \(Self.motion(choice).lowercased()).", offerIn: journal)
+                        settings.set([.reduceMotion: .name(choice.rawValue)])
                         choosingMotion = false
                     }
                 }
@@ -41,7 +41,7 @@ struct AppearanceSettingsScreen: View {
                 ForEach(Theme.all) { theme in
                     ThemeWindow(theme: theme, chosen: settings.theme.id == theme.id) {
                         if theme.id != settings.theme.id { Leaving.shared.takeTheme() }
-                        settings.set([.theme: .name(theme.id)], words: "\(theme.name) theme.", offerIn: journal)
+                        settings.set([.theme: .name(theme.id)])
                     }
                 }
             }
@@ -50,7 +50,7 @@ struct AppearanceSettingsScreen: View {
                 VStack(spacing: 0) {
                     GroupLabel("Light or dark")
                     Segments("Light or dark", Appearance.allCases.map { .init($0, $0.title) }, selected: settings.appearance) { next in
-                        settings.set([.appearance: .name(next.rawValue)], words: "\(next.title).", offerIn: journal)
+                        settings.set([.appearance: .name(next.rawValue)])
                     }
                 }
                 .padding(.top, RowGroup<EmptyView>.gap)
@@ -127,13 +127,8 @@ struct PrivacySettingsScreen: View {
                     on: Binding(
                         get: { settings.isOn(.crashReports) },
                         set: { on in
-                            let crash = app.services.crash
-                            let change = settings.set([.crashReports: .on(on)])
-                            crash.setEnabled(on)
-                            journal.offer(change, words: on ? "Crash reports on." : "Crash reports off.") {
-                                settings.restore(change)
-                                crash.setEnabled(!on)
-                            }
+                            settings.set(.crashReports, .on(on))
+                            app.services.crash.setEnabled(on)
                         }))
             }
             RowGroup {
@@ -156,7 +151,7 @@ struct DataSettingsScreen: View {
         SettingsPage(title: "Your data") {
             RowGroup {
                 if let saved = journal.account.recoveryKeySavedAt {
-                    ValueRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))")
+                    LinkRow("Recovery key", value: "Saved \(journal.dayWords(journal.days.day(containing: saved)))") { navigator.start(.recoveryKey) }
                 } else {
                     LinkRow("Recovery key", value: "Not saved") { navigator.start(.recoveryKey) }
                 }
@@ -220,7 +215,7 @@ struct TrackingSettingsScreen: View {
                 RowGroup {
                     SwitchRow(
                         "What\u{2019}s still in you, on Today",
-                        on: settings.binding(.stillInYouOnToday, offerIn: journal) { $0 ? "Shown on Today." : "Not shown on Today." })
+                        on: settings.binding(.stillInYouOnToday))
                 }
             }
             RowGroup {
@@ -252,7 +247,7 @@ struct TrackingSettingsScreen: View {
     private func turnOnCheckIns() async {
         offersCheckIns = false
         if await notifier.permission() == .notAsked { _ = await notifier.ask() }
-        settings.set([.checkInPace: .name(CheckInPace.three.rawValue)], words: "Check-ins 3 times a day.", offerIn: journal)
+        settings.set([.checkInPace: .name(CheckInPace.three.rawValue)])
     }
 
     private var food: Binding<Bool> {
@@ -303,9 +298,9 @@ struct SwitchRow: View {
 }
 
 extension SettingsModel {
-    /// A switch's binding to an on-or-off key; each flip is offered in the Undo bar as `words(on)`.
-    func binding(_ key: SettingKey, offerIn journal: JournalModel, words: @escaping (Bool) -> String) -> Binding<Bool> {
-        Binding(get: { self.isOn(key) }, set: { self.set([key: .on($0)], words: words($0), offerIn: journal) })
+    /// A switch's binding to an on-or-off key.
+    func binding(_ key: SettingKey) -> Binding<Bool> {
+        Binding(get: { self.isOn(key) }, set: { self.set(key, .on($0)) })
     }
 }
 

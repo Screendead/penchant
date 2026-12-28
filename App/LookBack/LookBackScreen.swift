@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// History › Look back: each year as its days, the last weeks as small charts, letters, marked dates.
+/// History › Look back: each year as its days, the last weeks as small charts, the week's guess and how earlier ones went,
+/// letters, marked dates.
 struct LookBackScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -20,17 +21,19 @@ struct LookBackScreen: View {
     static let weeks = 6
 
     var body: some View {
-        let past = past ?? PastDays(journal.entries, days: journal.days)
+        // The weeks are all in what the phone holds; the year is counted only once all of it is read.
+        let year = past
+        let past = year ?? PastDays(journal.entries, days: journal.days)
         Page("History", back: { navigator.back() }) {
             Text("Look back").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
             VStack(spacing: Space.xs) {
-                ForEach(years, id: \.self) { year in
-                    let logged = past.daysLogged(year)
+                ForEach(years, id: \.self) { number in
+                    let logged = year?.daysLogged(number)
                     PlaceTile(
-                        "Your \(String(year))", says: "\(logged) \(logged == 1 ? "day" : "days") logged",
-                        action: { navigator.open(.year(year)) }
+                        "Your \(String(number))", says: logged.map { "\($0) \($0 == 1 ? "day" : "days") logged" } ?? "Reading\u{2026}",
+                        action: { navigator.open(.year(number)) }
                     ) {
-                        YearGrid(year: year, past: past, today: journal.today)
+                        YearGrid(year: number, past: past, today: journal.today)
                     }
                 }
             }
@@ -49,6 +52,9 @@ struct LookBackScreen: View {
                 }
                 .padding(.top, Space.xs)
             }
+
+            ThisWeeksGuess()
+            GuessHistory()
 
             PatternsHeading("Letters")
             RowCard {
