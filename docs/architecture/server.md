@@ -94,7 +94,9 @@ else).
   - **A drink is one event** (`docs/fitness/one-event.md`; Jack, 2026-12-24: "it's also a food, so it has nutrients and
     amounts and stuff. the previous app's coach did that"). What a habit counts that is eaten or drunk is one `meal.log` of
     that thing, with its size and figures (alcohol and caffeine among them), whose item carries `counts`; the phone makes
-    the habit's entry with it. It writes `counts` by `habitId`. An entry
+    the habit's entry with it. It writes `counts` by `habitId`; one it logs without them, and whose food says nothing, counts by
+    what it holds, 20 mg of caffeine or 1 g of alcohol in one of it, for the one habit of that kind (`withCounts` in `meals.js`, the
+    older app's rule in `docs/fitness/one-event.md`; the phone does the same). An entry
     alone is for what is neither food nor drink, or a person who has not ticked Food. A turn changes one of the two: how
     many or when by the entry, whose food follows on the phone, and what it was by the meal (`twins` in `desks.js` refuses
     the food's change beside its entry's).
