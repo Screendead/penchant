@@ -82,6 +82,37 @@ function comesTo(input, { parts, foods, actions, today }) {
   return said.join(' ');
 }
 
+// What an item counts as where neither the coach nor its food says: the habit of its kind, once one of it holds this much
+// (docs/fitness/one-event.md, "Counting before anyone is asked"; the phone's `FoodCounting.byContent`). Two of a kind that its
+// name does not tell apart are for the person to choose between, and nothing of it counts until then.
+const ENOUGH = [['caffeine', 'caffeineMg', 20], ['alcohol', 'alcoholG', 1]];
+const wordsOf = (name) => new Set(norm(name).split(/[^a-z0-9]+/).filter((w) => w.length > 2).map((w) => w.replace(/s$/, '')));
+function countsOf(item, foods, habits) {
+  const ones = item.unit === 'g' || item.unit === 'ml' ? 1 : item.amount;
+  const holds = figuresOf(item, foods);
+  const said = wordsOf(item.name);
+  const fits = [];
+  for (const [kind, key, least] of ENOUGH) {
+    const of = habits.filter((h) => h.category === kind);
+    if (of.length === 0 || !((holds[key] ?? 0) / ones >= least)) continue;
+    const byName = of.filter((h) => [...wordsOf(h.name)].some((w) => said.has(w)));
+    const one = byName.length === 1 ? byName[0] : of.length === 1 ? of[0] : null;
+    if (one == null) return [];
+    fits.push(one);
+  }
+  return fits.map((h) => ({ habitId: h.id, quantity: ones }));
+}
+function withCounts(input, foods, parts, card) {
+  const names = new Map((card.habits ?? []).filter((h) => !h.archived).map((h) => [h.n, h.name]));
+  const habits = (parts.habits?.habits ?? []).filter((h) => names.has(h.n)).map((h) => ({ ...h, name: names.get(h.n) }));
+  const items = (input.items ?? []).map((i) => {
+    if (i.counts != null || foods.some((f) => f.counts && norm(f.name) === norm(i.name))) return i;
+    const counts = countsOf(i, foods, habits);
+    return counts.length > 0 ? { ...i, counts } : i;
+  });
+  return { ...input, items };
+}
+
 // An entry a meal counts says so: one without is a bare tap, whose food the coach may still be told.
 function withTheirFood(entries, meals) {
   const fed = new Set(meals.flatMap((m) => m.items ?? []).flatMap((i) => i.counts ?? []).map((c) => c.entryId));
@@ -104,4 +135,4 @@ function takesATap(input, parts, req, now) {
 // A logged item's figures stand beside its name on the wire.
 const flat = ({ name: _n, amount: _a, unit: _u, est: _e, tap: _t, counts: _c, ...n }) => n;
 
-module.exports = { comesTo, savedFoods, sizeRefusal, takesATap, withTheirFood };
+module.exports = { comesTo, savedFoods, sizeRefusal, takesATap, withCounts, withTheirFood };

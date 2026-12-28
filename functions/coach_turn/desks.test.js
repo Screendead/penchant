@@ -336,6 +336,11 @@ test('a photo goes to the model once; a label\'s figures come back alone', async
   const label = (reply, parts = { labelPhoto: photo }, areas) => run([text(JSON.stringify(reply))], data({ ability: 'label', text: null, parts }), areas);
   const read = await label({ readable: true, name: 'Granola', figures });
   assert.deepEqual(read.reply.actions, [{ tool: 'label.read', input: { per100: { kcal: 443 }, perServing: {}, name: 'Granola', abv: 5 } }]);
+  // "30 mg/100 ml" is what the label prints; a can's worth is worked out from its size, and from nothing else.
+  const warned = [{ of: 'per100', what: 'caffeineMg', value: 30 }];
+  assert.deepEqual((await label({ readable: true, name: 'Howler', figures: [...warned, { of: 'whole', what: 'volumeMl', value: 500 }] })).reply.actions[0].input,
+    { per100: { caffeineMg: 30 }, perServing: {}, name: 'Howler', volumeMl: 500, caffeineMg: 150 });
+  assert.deepEqual((await label({ readable: true, name: '', figures: warned })).reply.actions[0].input, { per100: { caffeineMg: 30 }, perServing: {} });
   assert.equal((await label({ readable: false, name: '', figures: [] })).done.reason, 'unclear');
   assert.equal((await label({}, { ...PARTS, labelPhoto: photo })).done.reason, 'invalid');
   assert.equal((await label({}, undefined, ['habits'])).done.reason, 'areaMissing');
@@ -383,8 +388,48 @@ test('a photo only noted is still answered, its words stand beside the note, and
   assert.deepEqual(gone.reply.actions, [{ tool: 'photo.delete', input: { photo: 'f3' } }]);
 });
 
+test('a label sent with a photo is logged as well as kept, unless they only want it kept', async () => {
+  const parts = { ...PARTS, foodPhotos: added('f4') };
+  const figures = { unit: 'ml', basis: 100, nutrients: { kcal: 3, caffeineMg: 30 } };
+  const save = ['s', 'save_food', { name: 'Howler Energy Zero', figures, serving: 500 }];
+  const log = ['l', 'log_meal', { day: '2026-12-19', text: 'Howler', items: [{ name: 'Howler Energy Zero', amount: 1, unit: 'serving' }] }];
+  const tools = (r) => r.reply.actions.map((a) => a.tool);
+  const wordless = await run([uses(save), uses(log), text('150 mg of caffeine.')], data({ text: '', parts }));
+  assert.match(answers(wordless)[0].content, /Not logged yet/);
+  assert.deepEqual(tools(wordless), ['food.save', 'meal.log']);
+  assert.equal(wordless.reply.text, '150 mg of caffeine.');
+  const kept = await run([uses(save), text('')], data({ text: 'save this one', parts }));
+  assert.deepEqual([tools(kept), kept.reply.text], [['food.save'], '']);
+  const both = await run([uses(save, log), text('150 mg of caffeine.')], data({ text: '', parts }));
+  assert.doesNotMatch(answers(both)[0].content, /Not logged/);
+  // Told in words, with no photo, a food to keep is the whole of it.
+  assert.deepEqual(tools(await run([uses(save)], data({ text: 'howler is 30 mg per 100', parts: PARTS }))), ['food.save']);
+  const replies = ['r', 'show_replies', { options: [{ label: 'One serving', send: 'One serving' }, { label: 'All of it', send: 'All of it' }] }];
+  const pack = await run([uses(save, replies), text(''), text('How much did you have?')], data({ text: '', parts }));
+  assert.equal(pack.reply.text, 'How much did you have?');
+});
+
+test('a drink nobody counted goes to the one habit of its kind, by what it holds', async () => {
+  const habits = (...rows) => ({
+    parts: { ...PARTS, habits: { ...PARTS.habits, habits: rows.map(([, category], i) => ({ n: i + 1, id: `h-${i + 1}`, category, totals: [] })) } },
+    card: { ...data().card, habits: rows.map(([name], i) => ({ n: i + 1, name, unit: '1 drink', archived: false })) },
+  });
+  const counts = async (item, ...rows) => {
+    const log = ['l', 'log_meal', { day: '2026-12-19', text: 'a drink', items: [{ est: true, ...item }] }];
+    const r = await run([uses(log), text('Fine.')], data({ text: 'had it', ...habits(...rows) }));
+    return r.reply.actions[0].input.items[0].counts?.map((c) => [c.habitId, c.quantity]);
+  };
+  const can = { name: 'Howler Energy Zero', amount: 2, unit: 'serving', nutrients: { kcal: 30, caffeineMg: 300 } };
+  assert.deepEqual(await counts(can, ['Booze', 'alcohol'], ['Coffee', 'caffeine']), [['h-2', 2]]);
+  assert.deepEqual(await counts({ ...can, amount: 500, unit: 'ml' }, ['Coffee', 'caffeine']), [['h-1', 1]]);
+  assert.equal(await counts({ ...can, nutrients: { kcal: 5, caffeineMg: 6 } }, ['Coffee', 'caffeine']), undefined);
+  assert.equal(await counts(can, ['Coffee', 'caffeine'], ['Tea', 'caffeine']), undefined);
+  assert.deepEqual(await counts({ ...can, name: 'Green tea' }, ['Coffee', 'caffeine'], ['Teas', 'caffeine']), [['h-2', 2]]);
+  assert.deepEqual(await counts({ ...can, counts: [] }, ['Coffee', 'caffeine']), []);
+});
+
 test('photos outside the shape are refused, and one app\'s limit is not the parts\'', async () => {
-  const big = `/9j/${'A'.repeat(199996)}`;
+  const big = `/9j/${'A'.repeat(693332)}`;
   const six = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((id) => ({ id, day: '2026-12-19', data: big }));
   assert.equal((await run([text('Six.')], data({ parts: { ...PARTS, foodPhotos: six } }))).done.reason, 'ok');
   const bad = [[], [...six, { ...six[0], id: 'f7' }], [six[0], six[0]], [{ ...six[0], id: 'g1' }], [{ ...six[0], data: `${big}A` }], [{ ...six[0], day: 'today' }]];
