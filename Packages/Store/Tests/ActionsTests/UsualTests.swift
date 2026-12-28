@@ -299,3 +299,32 @@ private struct Phone {
     #expect(s.usuals.isEmpty && s.food(named: "Fizz")?.counts != nil)
     #expect(r.undo != nil)
 }
+
+/// The first answer counts the meals told in the last week. A tap they take gives up the guess that came with it, and one whose
+/// food was said is left alone.
+@Test func aFirstAnswerTakesATapsGuessWithIt() async throws {
+    let fizz = food("Fizz", .ml, ["kcal": 47, "caffeineMg": 32], pack: 500)
+    let p = try await Phone(foods: [zing, crisps, fizz])
+    let (guessed, _) = try await p.tap(at: noon.addingTimeInterval(-600))
+    let (said, _) = try await p.tap(at: noon.addingTimeInterval(-60))
+    try await p.did(EntryFood.self, .init(entryId: said, food: "Crisps", amount: 1, unit: .serving))
+    let told = { (amount: Double, unit: String) in
+        MealItemInput(name: "Fizz", amount: amount, unit: unit, est: false, nutrients: ["kcal": 1, "caffeineMg": 80], food: true)
+    }
+    for item in [told(1, "pack"), told(250, "ml")] {
+        try await p.did(MealLog.self, .init(day: "2026-12-18", time: "11:55", text: "a fizz", items: [item]), via: .coach)
+    }
+    var answer = CountsAnswer(try await p.state(), fizz)
+    answer.habits = [.init(habit: energy, amount: 1), .init(habit: junk, amount: 1)]
+    try await p.did(FoodCountsAs.self, .init(food: "Fizz", answer))
+    let meals = try await p.meals()
+    #expect(!meals.contains { $0.id == guessed })
+    #expect(meals.first { $0.id == said }?.meal.items.first?.name == "Crisps")
+    // The tap is one of the two told, and the other has an entry of its own; so has the junk of each.
+    let counted = meals.filter { $0.meal.via == nil }.flatMap { $0.meal.items.flatMap { $0.counts ?? [] } }
+    #expect(counted.filter { $0.habit == energy }.map(\.amount).sorted() == [0.5, 1])
+    #expect(counted.filter { $0.habit == junk }.map(\.amount).sorted() == [0.5, 1])
+    #expect(Set(counted.map(\.entry)).count == 4 && counted.contains { $0.entry == guessed })
+    #expect(await p.amounts(energy).sorted() == [0.5, 1, 1])
+    #expect(await p.amounts(junk).sorted() == [0.5, 1, 1])
+}

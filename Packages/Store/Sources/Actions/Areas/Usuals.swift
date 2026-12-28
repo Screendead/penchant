@@ -219,14 +219,13 @@ private enum Answering {
         let meals = Set((first ? ctx.events?.logged(name) ?? [] : []) + (meal.map { [$0] } ?? []))
         guard !meals.isEmpty else { return change }
         var desk = try await EventDesk(journal, ctx: ctx, entries: [], meals: meals, foods: after.foods)
-        for id in meals.sorted() {
-            guard let m = desk.meals[id]?.meal else { continue }
-            if m.via == nil, let events = ctx.events {
-                let span = EventDesk.span(m, ctx: ctx)
-                desk.beside(events.entries(span.from, span.to))
-            }
-            desk.countItems(id, called: name)
+        // The taps a meal told to the coach may already be, each with the food it has: only a guess gives way.
+        let near = desk.meals.values.filter { $0.meal.via == nil }.flatMap { held in
+            let span = EventDesk.span(held.meal, ctx: ctx)
+            return (ctx.events?.entries(span.from, span.to) ?? []).map(\.id)
         }
+        if !near.isEmpty { desk = try await EventDesk(journal, ctx: ctx, entries: Set(near), meals: meals, foods: after.foods) }
+        for id in meals.sorted() { desk.countItems(id, called: name) }
         change.add(try desk.change(sealer))
         return change
     }

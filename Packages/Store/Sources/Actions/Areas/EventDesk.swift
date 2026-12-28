@@ -97,9 +97,6 @@ struct EventDesk {
         for id in named { if let entry = try await journal.entry(id: id), !entry.locked { entries[id] = entry } }
     }
 
-    /// Entries it may match a meal against.
-    mutating func beside(_ near: [Entry]) { for e in near where !e.locked && entries[e.id] == nil { entries[e.id] = e } }
-
     // MARK: Documents
 
     private mutating func put(_ to: Entry) {
