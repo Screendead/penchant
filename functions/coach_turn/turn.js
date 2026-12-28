@@ -7,7 +7,7 @@ const allowance = require('./allowance.js');
 const { ACTS_CAP, DESKS, DESK_NAMES, MORE_TABLES, NEEDS_AREAS, PRICES, SPECIALISTS, VARIANTS, settingValue, variantOf } = require('./abilities.js');
 const { blockFields } = require('./blocks.js');
 const { addDays, checkView, readInput, refusal } = require('./desks.js');
-const { OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
+const { LIVE, OPENINGS, SEARCH_TOOL, openGuides, opensSearch } = require('./guides.js');
 const { comesTo, savedFoods, sizeRefusal, takesATap, withTheirFood } = require('./meals.js');
 const { localNow } = require('./clock.js');
 const {
@@ -275,6 +275,7 @@ function firstMessage(req) {
   const now = { today: `${named(day)}, ${time}`, coming: span(1, 13), past: span(-7, -1) };
   content.push({ type: 'text', text: JSON.stringify({ now, trigger: req.trigger, text: req.text, card: req.card, parts: moving }) });
   if (Object.hasOwn(OPENINGS, req.trigger)) content.push({ type: 'text', text: `${OPENINGS[req.trigger]}${owedAnswers(req)}` });
+  if (req.trigger === 'message' && req.parts.plan?.live != null) content.push({ type: 'text', text: LIVE });
   if (added.length > 0) content.push({ type: 'text', text: openGuides(['photos'], true) });
   if (Object.keys(steady).length > 0) content.unshift({ type: 'text', text: JSON.stringify({ parts: steady }), cache_control: { type: 'ephemeral' } });
   return [{ role: 'user', content }];

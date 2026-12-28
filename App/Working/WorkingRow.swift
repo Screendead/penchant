@@ -67,7 +67,7 @@ enum WorkingWords {
     }
 }
 
-/// A kept message's line, with "Send now" once a connection is back.
+/// A kept message's line, with "Try again" once a connection is back.
 struct WaitingLine: View {
     let message: CoachMessage
     @Environment(CoachCenter.self) private var coach
@@ -85,9 +85,9 @@ struct WaitingLine: View {
     }
 
     @ViewBuilder private func line(_ back: Bool) -> some View {
-        Text(back ? "Not sent" : "Waiting for a connection").type(TypeScale.bodyS, .muted)
+        Text(back ? "Your words are kept." : "You’re offline. Your words are kept.").type(TypeScale.bodyS, .muted)
         if back {
-            QuietButton("Send now") { Task { await conversation.sendWaiting(message.id) } }
+            QuietButton("Try again") { Task { await conversation.sendWaiting(message.id) } }
                 .accessibilityIdentifier("coach.sendNow")
         }
     }
@@ -103,7 +103,7 @@ struct FailureCard: View {
         CoachCard {
             Text(WorkingWords.failure(reason)).type(TypeScale.rowTitle)
             // They may have been logging: a question needs no telling.
-            if WorkingWords.retries(reason), let messageID, let words = conversation.words(of: messageID), !words.hasSuffix("?") {
+            if WorkingWords.retries(reason), let messageID, let words = conversation.words(of: messageID), !WordsParser.asks(words) {
                 Text("Nothing was logged.").type(TypeScale.bodyL, .muted)
             }
             if let messageID, WorkingWords.retries(reason) {

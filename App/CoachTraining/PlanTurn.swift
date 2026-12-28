@@ -17,13 +17,13 @@ import Store
             // Every tick of the consent and of the journal that could make a week due is read here.
             follow(settle: .seconds(1)) { [weak conversation, weak coach] in
                 guard let conversation, let coach else { return false }
-                _ = (due(conversation.journal), coach.consent.record)
+                _ = (due(conversation.journal), coach.consent.record, conversation.journal.inSession)
                 // Switched on again, it is asked again.
                 if !conversation.journal.coachState.runsPlan { defaults.removeObject(forKey: key) }
                 return true
             } then: { [weak conversation, weak coach] in
                 guard let conversation, let coach, let week = due(conversation.journal), defaults.string(forKey: key) != week.text,
-                    !asking, coach.consent.ticked(.training)
+                    !asking, conversation.journal.live?() == nil, coach.consent.ticked(.training)
                 else { return }
                 asking = true
                 Task {
@@ -92,6 +92,8 @@ import Store
         guard let outcome = await coach.own(first ? .intakeDone : .weekStart, parts: parts, thread: conversation.messages, context: context) else { return nil }
         guard outcome.reason == .ok, let reply = outcome.reply else { return failure(outcome.reason == .ok ? nil : outcome.reason) }
         guard reply.actions.contains(where: { $0.tool == "plan.setWeek" }) else { return failure(nil) }
+        // A session begun meanwhile is finished before the week that may replace it lands.
+        while journal.live?() != nil { try? await Task.sleep(for: .seconds(5)) }
         return await TalkReply.blocks(reply, heard: "", messageID: "", context: context)
     }
 }
