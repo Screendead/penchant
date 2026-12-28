@@ -18,6 +18,8 @@ struct UndoOffer: Identifiable, Equatable {
     var setting: SettingChange? = nil
     /// The entry just logged, which "What was going on?" opens.
     var entryID: String? = nil
+    /// The planned meal just logged, which "Change" opens.
+    var mealID: String? = nil
     /// When the coach logged one of the same habit shortly before: Undo is then "Same one".
     var coachHas: Date? = nil
     /// The changes `token`'s was made on top of, taken back after it, newest first: a note, then the answer about it.
@@ -1123,6 +1125,7 @@ struct Flash: Equatable {
             }
         }
         if patched { wholeRevision += 1 }
+        if refs.contains(where: { $0.collection == .weighIns }) { readWeighIns() }
     }
 
     private var floor: Date {

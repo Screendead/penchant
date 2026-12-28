@@ -174,6 +174,8 @@ extension ThreadCoding {
         case .checkIn(let id), .checkInMood(let id): ("checkIn", id, nil)
         case .dayNote(let d): ("dayNote", nil, d)
         case .weight: ("weight", nil, nil)
+        case .weighIn, .householdPair: nil
+        case .supermarket: ("supermarket", nil, nil)
         case .workout: ("workout", nil, nil)
         case .label: nil
         case .backup: ("backup", nil, nil)
@@ -268,6 +270,7 @@ extension ThreadCoding {
         case "dinners": return day.map { .dinners(week: $0) }
         case "dinnerTime": return .dinnerTime
         case "shop": return .shop(id: id)
+        case "supermarket": return .supermarket
         case "householdStart": return .householdStart
         case "householdJoin": return .householdJoin
         case "householdLeave": return .householdLeave

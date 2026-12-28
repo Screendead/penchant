@@ -59,21 +59,6 @@ public enum MealPlanRules {
         return out
     }
 
-    /// The servings of `meal` that `uid` eats: their portion in a household plan, else one; nil when only the
-    /// children eat it (`servingsFor` on master).
-    static func servings(_ meal: PlannedMeal, _ uid: String) -> Double? {
-        if meal.childOnly { return nil }
-        if meal.portions.isEmpty { return 1 }
-        let n = meal.portions.first { $0.uid == uid }?.servings ?? 0
-        return n > 0 ? n : nil
-    }
-
-    /// The cooked meal `meal` is, or is eaten from.
-    static func cookedOf(_ plan: MealPlan, _ meal: PlannedMeal) -> PlannedMeal? {
-        guard let from = meal.leftover else { return meal }
-        return plan.days.first { $0.day == from }?.meals.first { $0.leftover == nil && sameName($0.name) == sameName(meal.name) }
-    }
-
     static func put(_ doc: ShelfDoc, body: JSONObject, nowMs: Int64) -> ShelfChange {
         .put(.mealPlans, id: doc.id, body: body, basedOn: doc.rev, createdAtMs: doc.createdAtMs ?? nowMs)
     }
@@ -419,14 +404,12 @@ public enum MealPlanHad: Action {
     /// its source (`plannedEntry` on master). Nil when they eat none of it or the plan holds no figures.
     static func logInput(_ f: MealPlanRules.Found, ctx: ActionContext) -> MealLog.Input? {
         let meal = f.stored
-        guard let servings = MealPlanRules.servings(meal, ctx.person), let per = MealPlanRules.cookedOf(f.plan, meal)?.per else {
-            return nil
-        }
+        guard let servings = meal.servings(for: ctx.person), let per = f.plan.cookedOf(meal)?.per else { return nil }
         func r(_ v: Double) -> Double { (v * servings * 10).rounded() / 10 }
         let item = MealItemInput(
             name: meal.name, amount: servings, unit: "serving", est: true,
             nutrients: ["kcal": r(per.kcal), "proteinG": r(per.proteinG), "carbG": r(per.carbG), "fatG": r(per.fatG), "fibreG": r(per.fibreG)])
-        return MealLog.Input(day: ctx.today.text, text: meal.name, items: [item])
+        return MealLog.Input(day: ctx.today.text, time: MealRules.clock(ctx.now, ctx: ctx), text: meal.name, items: [item])
     }
 
     public static func check(_ i: Input, in journal: Journal, ctx: ActionContext) async throws -> [RefusalCode] {
@@ -476,10 +459,12 @@ public enum MealPlanHad: Action {
             do {
                 try await shelves.apply(cooked.changes, action: id.rawValue)
                 shelfUndo = [.restoreShelves(ShelfUndo(rows: cooked.undo))]
+                ctx.kitchenAnswered?(true)
                 break
             } catch ShelfError.conflict where attempt == 0 {
                 continue
             } catch ShelfError.notReached, ShelfError.locked {
+                ctx.kitchenAnswered?(false)
                 break
             }
         }

@@ -30,19 +30,19 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "The week's meals",
                 asks: ["meal plan", "the week", "this week's dinners", "what's for dinner", "plan dinners", "i had this"],
-                body: "Food, then Dinners this week: a dinner for each day. Tap a day to see the recipe or choose a dish; I had this logs it and takes it out of the kitchen. Ask me to plan dinners for any days.",
+                body: "Food, then Meals this week: every planned meal, each day against its energy and protein, this week or next. Tap a meal for its recipe; I had this logs your portion now and takes it out of the kitchen. Add a dinner chooses a dish. Ask me to plan meals for any days.",
                 target: .route(route))
         case .shopping:
             GuideEntry(
                 title: "Shopping list",
-                asks: ["shopping", "shopping list", "what to buy", "add to the shopping list", "the shop"],
-                body: "Food, then Shopping: what the week's dinners need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen.",
+                asks: ["shopping", "shopping list", "what to buy", "add to the shopping list", "the shop", "my supermarket", "next week's shopping"],
+                body: "Food, then Shopping: what this week's or next week's meals need that the kitchen doesn't hold, and anything you add. Ticking a line puts it in the kitchen. Choose Your supermarket there and each line gets a button that searches that shop for it.",
                 target: .route(route))
         case .weight:
             GuideEntry(
                 title: "Weight",
                 asks: ["weight", "my weight", "weigh-ins", "weight trend", "body fat"],
-                body: "Food, then Weight: your weigh-ins and the trend. Log one from Log, then Weight. Choose a weigh-in day in Settings, then Reminders.",
+                body: "Food, then Weight: your weigh-ins and the trend over 1 month, 3 months, 1 year or all. Tap a weigh-in to correct its weight, tape or date, or delete it. Log one from Log, then Weight. Choose a weigh-in day in Settings, then Reminders.",
                 target: .route(route))
         case .whenYouEat:
             GuideEntry(
@@ -54,7 +54,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Food settings",
                 asks: ["food settings", "dinner time", "food setup"],
-                body: "Settings, then What you track, then Food settings: about you, the dinner time, your household and children.",
+                body: "Settings, then What you track, then Food settings: about you, the dinner time, your supermarket, your household and children.",
                 target: .route(route))
         case .household:
             GuideEntry(
@@ -93,7 +93,7 @@ enum MealPlanGuide {
             GuideEntry(
                 title: "Who cooks and when",
                 asks: ["who cooks", "who's cooking", "add dinners to my calendar", "prep time", "save me a portion"],
-                body: "Food, then Dinners this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
+                body: "Food, then Meals this week, then Who cooks and when: each dinner with who cooks, when, and who eats, then Add to calendar.",
                 target: .flow(flow))
         case .householdStart:
             GuideEntry(

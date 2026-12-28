@@ -10,7 +10,7 @@ public enum Catalogue {
             DayNoteSet.self, DayMarkClean.self, NoteFollowUp.self,
             UrgeLog.self, UrgeResolve.self, UrgeEdit.self, UrgeDelete.self, CheckInAnswer.self,
             MoodNew.self, MoodEdit.self, MoodDelete.self, MoodMissed.self,
-            WeightLog.self, WorkoutLog.self,
+            WeightLog.self, WeightFix.self, WeightDelete.self, WorkoutLog.self,
             UndoAction.self,
         ] + areas.flatMap(\.actions)
     }
@@ -78,6 +78,8 @@ public enum Catalogue {
         MoodDelete.id: "Deleting a mood",
         MoodMissed.id: "A mood not given",
         WeightLog.id: "A weight",
+        WeightFix.id: "A change to a weigh-in",
+        WeightDelete.id: "Deleting a weigh-in",
         WorkoutLog.id: "A workout",
         UndoAction.id: "An undo",
     ]

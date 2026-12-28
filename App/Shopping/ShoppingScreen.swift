@@ -4,59 +4,110 @@ import Kit
 import Store
 import SwiftUI
 
-/// Food › Shopping: a field that adds a line, what the week still needs with a tick each, then the week's shops.
+/// Food › Shopping: a field that adds a line, what the week still needs with a tick each and a search of the chosen
+/// supermarket, this week or next, then the week's shops.
 struct ShoppingScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(ConversationModel.self) private var conversation
+    @Environment(\.openURL) private var openURL
     @State private var newLine = ""
+    /// The Monday picked; nil until one is.
+    @State private var picked: DayKey?
     private let shopsOpen: Bool
 
     /// `shopsOpen` lists the week's shops from the start, for renders.
     init(shopsOpen: Bool = false) { self.shopsOpen = shopsOpen }
 
     var body: some View {
-        let list = journal.shoppingList
-        let plan = journal.mealPlan(weekOf: journal.today)
-        let toCheck = list.check
+        let monday = journal.today.monday, next = monday.adding(days: 7)
+        let hasNext = journal.mealPlan(weekOf: next) != nil
+        let shown = picked.flatMap { $0 == next && !hasNext ? nil : $0 } ?? (hasNext && journal.mealPlan(weekOf: monday) == nil ? next : monday)
+        let list = journal.shoppingList(weekOf: shown)
+        let plan = journal.mealPlan(weekOf: shown)
+        let shop = journal.trainingProfile?.supermarket
         Page("Food", back: { navigator.back() }, trailing: { share(list) }) {
             Text("Shopping").type(TypeScale.displayXL).accessibilityAddTraits(.isHeader)
+            if hasNext { WeekChoice(weeks: [monday, next], shown: shown) { picked = $0 }.padding(.top, Space.l) }
+            if !list.isEmpty, let from = list.from, let to = list.to {
+                Text(covers(from, to, covered: list.covered)).type(TypeScale.bodyS, .muted).padding(.top, Space.m)
+            }
             HStack(spacing: Space.s) {
                 KitField("Add an item", text: $newLine).keepsTyping(add)
                 if !newLine.isEmpty { QuietButton("Add", ink: .text) { _ = add() } }
             }
             .padding(.top, Space.xl)
-            if list.isEmpty, plan != nil { Text("Everything's in.").type(TypeScale.bodyL, .muted).padding(.top, Space.l) }
+            if list.isEmpty {
+                if plan == nil {
+                    EmptyPlace("No meals planned", art: .basket, action: ("Ask your coach for a plan", askForPlan))
+                } else if list.covered == 0 {
+                    EmptyPlace("Nothing left to cook this week", art: .basket, action: ("Ask your coach for next week", askForPlan))
+                } else {
+                    EmptyPlace("Everything is in", art: .basket)
+                }
+            }
             if !list.buy.isEmpty {
                 VStack(spacing: ChoiceRow.gap) {
                     // What was just typed sits under the field it was typed in, newest first.
                     ForEach(list.buy.filter(\.byHand).reversed() + list.buy.filter { !$0.byHand }) { line in
-                        ShopLineRow(name: line.name, amount: line.buyWords(journal.locale), ticked: line.ticked) {
-                            Task { await toggle(line, planID: plan?.id) }
-                        }
-                        .contextMenu {
-                            if line.byHand { Button("Remove", role: .destructive) { Task { await remove(line) } } }
-                        }
+                        row(line, amount: line.buyWords(journal.locale), detail: Self.needs(line, journal.locale), planID: plan?.id, shop: shop)
+                            .contextMenu {
+                                if line.byHand { Button("Remove", role: .destructive) { Task { await remove(line) } } }
+                            }
                     }
                 }
                 .padding(.top, Space.xl)
             }
-            if !toCheck.isEmpty {
-                Text("Check there's enough").type(TypeScale.label, .muted).padding(.top, Space.xxl)
+            if !list.check.isEmpty {
+                SectionHeading("Check there is enough").padding(.top, Space.xxl)
                 VStack(spacing: ChoiceRow.gap) {
-                    ForEach(toCheck) { line in
-                        ShopLineRow(name: line.name, amount: line.held.map { "have \($0)" }, ticked: line.ticked) {
-                            Task { await toggle(line, planID: plan?.id) }
-                        }
+                    ForEach(list.check) { line in
+                        row(
+                            line, amount: line.needWords(journal.locale), detail: line.held.map { "Your kitchen has \($0)" } ?? "Not in your kitchen",
+                            planID: plan?.id, shop: shop)
                     }
                 }
                 .padding(.top, Space.s)
             }
             VStack(alignment: .leading, spacing: 0) {
+                if journal.trainingProfile != nil {
+                    RowCard { LinkRow("Your supermarket", value: shop?.label ?? "None") { navigator.start(.supermarket) } }.padding(.bottom, Space.l)
+                }
                 ShopsLine(open: shopsOpen)
-                if !journal.shelfHome.shared { QuietButton("Log a shop", ink: .text) { navigator.start(.shop(id: nil)) } }
+                QuietButton("Log a shop", ink: .text) { navigator.start(.shop(id: nil)) }
             }
             .padding(.top, Space.xxl)
         }
+    }
+
+    private func row(_ line: ShoppingLine, amount: String?, detail: String?, planID: String?, shop: Supermarket?) -> some View {
+        ShopLineRow(
+            name: line.name, amount: amount, detail: detail, ticked: line.ticked,
+            search: shop.map { shop in
+                ("Search \(shop.label) for \(line.name)", { if let url = shop.search(line.name) { openURL(url) } })
+            }
+        ) {
+            Task { await toggle(line, planID: planID) }
+        }
+    }
+
+    /// "needs 500 g, you have 200 g".
+    private static func needs(_ line: ShoppingLine, _ locale: Locale) -> String? {
+        guard !line.byHand, line.have > 0, let need = line.needWords(locale), let have = line.haveWords(locale) else { return nil }
+        return "needs \(need), you have \(have)"
+    }
+
+    /// "For the meals from Thursday to Sunday. 3 more things are in your kitchen already."
+    private func covers(_ from: DayKey, _ to: DayKey, covered: Int) -> String {
+        let days = from == to ? "For \(DinnerWords.weekday(from, journal))’s meals."
+            : "For the meals from \(DinnerWords.weekday(from, journal)) to \(DinnerWords.weekday(to, journal))."
+        guard covered > 0 else { return days }
+        return "\(days) \(covered) more \(covered == 1 ? "thing is" : "things are") in your kitchen already."
+    }
+
+    private func askForPlan() {
+        conversation.draft = "Make me a meal plan for next week."
+        navigator.openCoach(.typing)
     }
 
     @ViewBuilder private func share(_ list: ShoppingList) -> some View {
@@ -117,43 +168,88 @@ struct ShoppingScreen: View {
     }
 }
 
-/// One line of the list: its name, what to buy, and a tick.
+/// One line of the list: its name, what to buy, a tick, and beside it a search of the chosen supermarket.
 private struct ShopLineRow: View {
     let name: String
     let amount: String?
+    let detail: String?
     let ticked: Bool
+    let search: (says: String, run: () -> Void)?
     let action: () -> Void
     @Environment(\.look) private var look
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                AdaptiveRow(spacing: Space.xs) {
-                    Text(name.capitalizedFirst).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: Space.xs)
-                    if let amount { Text(amount).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
-                }
-                look.dot
-                    .fill(ticked ? look.palette.accent.color : .clear)
-                    .overlay(look.dot.strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
-                    .overlay {
-                        if ticked {
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(look.palette.onAccent.color)
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: Space.s) {
+                    look.dot
+                        .fill(ticked ? look.palette.accent.color : .clear)
+                        .overlay(look.dot.strokeBorder(ticked ? look.palette.accent.color : look.palette.line.color, lineWidth: 1.5))
+                        .overlay {
+                            if ticked {
+                                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(look.palette.onAccent.color)
+                            }
                         }
+                        .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
+                    AdaptiveRow(spacing: Space.xs) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(name.capitalizedFirst).type(TypeScale.rowTitle, ticked ? .muted : .text).strikethrough(ticked)
+                            if let detail { Text(detail).type(TypeScale.bodyS, .muted) }
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: Space.xs)
+                        if let amount { Text(amount).type(TypeScale.body, .muted).multilineTextAlignment(.leading) }
                     }
-                    .frame(width: 22, height: 22)
-                    .accessibilityHidden(true)
+                }
+                .padding(.leading, Space.l)
+                .padding(.trailing, search == nil ? Space.l : Space.xs)
+                .padding(.vertical, Space.xs)
+                .frame(maxWidth: .infinity, minHeight: ChoiceRow.height)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.xs)
-            .frame(maxWidth: .infinity, minHeight: ChoiceRow.height)
-            .card(.tile)
+            .buttonStyle(SkinPress(.linkRow))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(ticked ? .isSelected : [])
+            if let search {
+                Button(action: search.run) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(look.palette.text.color)
+                        .frame(width: Sizes.hitTarget).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(SkinPress(.glyph))
+                .padding(.trailing, Space.xxs)
+                .accessibilityLabel(search.says)
+            }
         }
-        .buttonStyle(SkinPress(.linkRow))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(ticked ? .isSelected : [])
+        .fixedSize(horizontal: false, vertical: true)
+        .card(.tile)
         .changes(on: ticked)
+    }
+}
+
+/// "Your supermarket": where each shopping line's search opens, in its app if it is on the phone.
+struct SupermarketFlow: View {
+    @Environment(JournalModel.self) private var journal
+    @Environment(Navigator.self) private var navigator
+    @State private var saving = false
+
+    var body: some View {
+        let now = journal.trainingProfile?.supermarket
+        FlowPage("Your supermarket", leave: FlowAction("Close") { navigator.endFlow() }) {
+            VStack(spacing: ChoiceRow.gap) {
+                ForEach(Supermarket.allCases, id: \.self) { shop in ChoiceRow(shop.label, selected: now == shop) { pick(shop) } }
+                ChoiceRow("None", selected: now == nil) { pick(nil) }
+            }
+            .disabled(saving)
+        }
+    }
+
+    private func pick(_ shop: Supermarket?) {
+        saving = true
+        Task {
+            defer { saving = false }
+            if await journal.run(ShoppingSetShop.self, .init(shop: shop))?.outcome == .applied { navigator.endFlow() }
+        }
     }
 }
 
@@ -240,15 +336,6 @@ struct ShopFlow: View {
     private var currency: String { shop?.entry.currency ?? journal.locale.currency?.identifier ?? "GBP" }
 
     var body: some View {
-        if journal.shelfHome.shared {
-            // A household's shelves keep no shops until the spine routes them to the person's own collection.
-            FlowPage("Shops can't be saved while you share a kitchen yet", leave: FlowAction("Close") { navigator.endFlow() })
-        } else {
-            flow
-        }
-    }
-
-    private var flow: some View {
         FlowSteps(step) { shown in
             switch shown {
             case .total: totalPage

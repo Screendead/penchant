@@ -317,10 +317,10 @@ public struct ChoiceRow: View {
     }
 }
 
-/// A text field in the theme. `.password` and `.newPassword` hide what is typed; `.code` is the mono face, wrapping
+/// A text field in the theme. `.long` grows with what is typed; `.password` and `.newPassword` hide it; `.code` is the mono face, wrapping
 /// to three lines so a recovery key's eight groups stay in view.
 public struct KitField: View {
-    public enum Kind: Sendable { case text, password, newPassword, code }
+    public enum Kind: Sendable { case text, long, password, newPassword, code }
 
     let prompt: String
     let kind: Kind
@@ -334,10 +334,10 @@ public struct KitField: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code ? Radius.card : Radius.input))
+        let shape = RoundedRectangle(cornerRadius: look.corner(kind == .code || kind == .long ? Radius.card : Radius.input))
         field
             .padding(.horizontal, Space.l)
-            .padding(.vertical, kind == .code ? Space.s : 0)
+            .padding(.vertical, kind == .code || kind == .long ? Space.s : 0)
             .frame(minHeight: Sizes.pillHeight)
             .background(look.palette.surface.color, in: shape)
             .overlay { if !look.skin.drawsEdge(.field) { shape.strokeBorder(look.palette.outline.color, lineWidth: 1) } }
@@ -350,6 +350,8 @@ public struct KitField: View {
         switch kind {
         case .text:
             TextField(prompt, text: $text, prompt: asked).font(look.font(TypeScale.bodyL))
+        case .long:
+            TextField(prompt, text: $text, prompt: asked, axis: .vertical).font(look.font(TypeScale.bodyL)).lineLimit(3...8)
         case .password, .newPassword:
             SecureField(prompt, text: $text, prompt: asked)
                 .font(look.font(TypeScale.bodyL))
@@ -518,15 +520,18 @@ public struct UndoBar: View {
     let ask: (title: String, action: () -> Void)?
     let undo: (() -> Void)?
     let since: Date?
+    let whole: Bool
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words.
+    /// `undo` nil shows the message alone, as for a refusal. `ask` is a question about the change, under its words, which
+    /// then keep to one line unless `whole`: they are the news themselves.
     /// `since` is when the time to undo began, for a bar that has moved.
     public init(
-        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, since: Date? = nil,
-        undo: (() -> Void)?
+        _ message: String, undoTitle: String = "Undo", ask: (title: String, action: () -> Void)? = nil, whole: Bool = false,
+        since: Date? = nil, undo: (() -> Void)?
     ) {
+        self.whole = whole
         self.undoTitle = undoTitle
         self.since = since
         self.message = message
@@ -542,7 +547,7 @@ public struct UndoBar: View {
             VStack(alignment: .leading, spacing: 0) {
                 // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
                 Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                    .lineLimit(ask == nil || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                    .lineLimit(ask == nil || whole || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                 if let ask {
                     Button(action: ask.action) {
                         Text(ask.title).font(look.font(TypeScale.label)).foregroundStyle(ink)
@@ -556,7 +561,7 @@ public struct UndoBar: View {
         }
         .padding(.leading, Space.l)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xxs)
+        .padding(.vertical, whole ? Space.s : Space.xxs)
         .frame(minHeight: Sizes.pillHeight)
         .background(colours.ground.color, in: shape)
         .skinned(.undoBar)

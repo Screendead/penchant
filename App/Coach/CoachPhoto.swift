@@ -56,6 +56,8 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
 
 /// The composer's camera: take a photo or choose some for the next message.
 struct AttachButton: View {
+    /// The conversation was opened for a photo.
+    var asks = false
     @Environment(ConversationModel.self) private var conversation
     @Environment(\.look) private var look
     @State private var asking = false
@@ -66,7 +68,7 @@ struct AttachButton: View {
     var body: some View {
         let room = CoachPhoto.most - conversation.attached.count
         Button {
-            if UIImagePickerController.isSourceTypeAvailable(.camera) { asking = true } else { choosing = true }
+            ask()
         } label: {
             AppIcon(.camera).foregroundStyle(look.palette.text.color).opacity(room > 0 ? 1 : 0.4)
                 .frame(width: Sizes.hitTarget, height: Sizes.pillHeight).contentShape(Rectangle())
@@ -82,6 +84,7 @@ struct AttachButton: View {
             picked = []
             conversation.attach(items.map { item in { try? await item.loadTransferable(type: Data.self) } })
         }
+        .task { if asks, room > 0 { ask() } }
         .fullScreenCover(isPresented: $taking) {
             Camera { data in
                 if let data { conversation.attach([{ data }]) }
@@ -89,6 +92,10 @@ struct AttachButton: View {
             }
             .ignoresSafeArea()
         }
+    }
+
+    private func ask() {
+        if UIImagePickerController.isSourceTypeAvailable(.camera) { asking = true } else { choosing = true }
     }
 
     private struct Camera: UIViewControllerRepresentable {

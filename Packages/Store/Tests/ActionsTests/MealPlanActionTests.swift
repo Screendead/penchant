@@ -66,6 +66,22 @@ private func ctx() -> ActionContext {
 private func plan(_ s: MemoryFoodShelves) async -> JSONObject? { await s.read(.mealPlans).first { $0.id == "p1" }?.body }
 private func meal(_ body: JSONObject?) -> JSONObject? { body?["days"]?.array?.first?.object?["meals"]?.array?.first?.object }
 
+private func logged(_ j: MemoryJournal) async -> [Meal] {
+    var out: [Meal] = []
+    let docs: [StoreCollection: [String: StoredFields]] = await j.docs
+    for id in (docs[.meals] ?? [:]).keys.sorted() {
+        if let o = try? await j.record(.meals, id: id)?.opened, let meal = Meal.read(.object(o)) { out.append(meal) }
+    }
+    return out
+}
+
+private final class Answers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [Bool] = []
+    var all: [Bool] { lock.withLock { held } }
+    func add(_ on: Bool) { lock.withLock { held.append(on) } }
+}
+
 @Suite struct MealPlanActionTests {
     @Test func iHadThisLogsTakesAndMarksKeepingEveryStoredKeyAndUndoPutsItAllBack() async throws {
         let (j, run, shelves) = try await world()
@@ -78,6 +94,8 @@ private func meal(_ body: JSONObject?) -> JSONObject? { body?["days"]?.array?.fi
         #expect(meal(after)?["per"]?.object?["kcal"] == .int(600))
         #expect(await shelves.read(.kitchenItems).first?.body["amount"]?.number == 600)
         #expect(await j.docs[.meals]?.count == 1)
+        let had = try #require(await logged(j).first)
+        #expect(had.time == MealRules.clock(World.now, ctx: ctx()) && had.text == "Chilli")
         #expect(try await run.undo(try #require(r.undo), ctx: ctx()).outcome == .applied)
         #expect(await plan(shelves) == planBody())
         #expect(await shelves.read(.kitchenItems).first?.body == milk)
@@ -94,10 +112,50 @@ private func meal(_ body: JSONObject?) -> JSONObject? { body?["days"]?.array?.fi
     @Test func offlineInAHouseholdTheMealIsLoggedAndTheKitchenLeft() async throws {
         let (_, run, shelves) = try await world(home: household, portions: true)
         await shelves.setReached(false)
-        let r = try await run.run(MealPlanHad.self, .init(planID: "p1", mealID: chilli), ctx: ctx())
+        let answers = Answers()
+        var c = ctx()
+        c.kitchenAnswered = { answers.add($0) }
+        let r = try await run.run(MealPlanHad.self, .init(planID: "p1", mealID: chilli), ctx: c)
         #expect(r.outcome == .applied)
+        #expect(answers.all == [false])
         #expect(meal(await plan(shelves))?["made"] == nil)
         #expect(await shelves.read(.kitchenItems).first?.body == milk)
+    }
+
+    @Test func thePartnersOwnPortionIsLoggedAfterTheOtherMarkedItCookedAndTheKitchenIsTakenFromOnce() async throws {
+        let (j, run, shelves) = try await world(home: household, portions: true)
+        _ = try await run.run(MealPlanHad.self, .init(planID: "p1", mealID: chilli), ctx: ctx())
+        var theirs = ctx()
+        theirs.person = partner
+        let second = try await run.run(MealPlanHad.self, .init(planID: "p1", mealID: chilli), ctx: theirs)
+        #expect(second.outcome == .applied)
+        let items = try await logged(j).map { try #require($0.items.first) }
+        #expect(Set(items.map(\.amount)) == [1, 0.75])
+        #expect(Set(items.compactMap { $0.nutrients.values[.kcal] }) == [600, 450])
+        #expect(await shelves.read(.kitchenItems).first?.body["amount"]?.number == 600)
+    }
+
+    @Test func aDayAddsUpToAServingOfEachMealWithLeftoversAtTheirSourcesFigures() throws {
+        func object(_ v: JSONValue, _ change: (inout JSONObject) -> Void) -> JSONValue {
+            var o = v.object!
+            change(&o)
+            return .object(o)
+        }
+        let leftover = JSONValue.object(
+            JSONObject(["slot": .string("lunch"), "name": .string("chilli"), "leftover": .string("2026-12-17")]))
+        let child = object(dinner("Fish fingers")) {
+            $0["childOnly"] = .bool(true)
+            $0["children"] = .object(JSONObject(["c1": .int(1)]))
+        }
+        var body = planBody()
+        body["days"] = .array([
+            .object(JSONObject(["day": .string("2026-12-17"), "kcal": .int(1800), "meals": .array([dinner("Chilli")])])),
+            .object(JSONObject(["day": .string(today), "meals": .array([leftover, dinner("Dal"), child])])),
+        ])
+        let plan = try #require(MealPlan.read(.object(body)))
+        let total = plan.total(of: plan.days[1])
+        #expect(total.kcal == 1200 && total.proteinG == 80)
+        #expect(plan.target(of: plan.days[0]) == 1800 && plan.target(of: plan.days[1]) == 2200)
     }
 
     @Test func withNoKitchenTakesTheMealIsLoggedAndNotMarked() async throws {

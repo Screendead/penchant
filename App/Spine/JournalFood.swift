@@ -181,8 +181,11 @@ extension JournalModel {
 
     var shoppingList: ShoppingList { derived.shoppingList.value }
 
-    func makeShoppingList() -> ShoppingList {
-        let plan = mealPlan(weekOf: today)
+    func makeShoppingList() -> ShoppingList { shoppingList(weekOf: today) }
+
+    /// The list for the plan of the week `day` is in, with the lines added by hand.
+    func shoppingList(weekOf day: DayKey) -> ShoppingList {
+        let plan = mealPlan(weekOf: day)
         return ShoppingList.of(
             plan: plan?.value, ticks: plan.flatMap(ticks), kitchen: kitchen, extras: shoppingExtras, today: today)
     }

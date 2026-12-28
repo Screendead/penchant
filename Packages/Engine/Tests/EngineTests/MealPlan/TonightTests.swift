@@ -12,7 +12,12 @@ import Testing
         #expect(tonight?.meal.name == "Salmon traybake")
         #expect(tonight?.ref.id.hasPrefix("2026-12-10.dinner.") == true)
         #expect(tonight?.useFirst.map(\.id) == ["a"])
-        #expect(tonight?.eaten == false)
+        #expect(tonight?.waits == true)
+        let log = Meal.read(.object(JSONObject([
+            "v": .int(1), "day": .string("2026-12-10"), "text": .string("Half the salmon  traybake"), "items": .array([]), "at": .int(5),
+        ])))!
+        let had = Tonight.of(plans: [("2026-12-07", plan)], kitchen: [], log: [("m", log)], today: DayKey(parsing: "2026-12-10")!)
+        #expect(had?.eaten == true && had?.waits == false)
         #expect(Tonight.of(plans: [("2026-12-07", plan)], kitchen: [], today: DayKey(parsing: "2026-12-12")!) == nil)
     }
 

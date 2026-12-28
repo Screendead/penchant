@@ -111,7 +111,7 @@ public actor ActionRunner {
         }
         try await write(change.writes, action: A.id.rawValue)
         var token: UndoToken?
-        if let steps = change.undo, let window = A.policy.undoWindow, window > 0 {
+        if let steps = change.undo, let window = A.policy.undoWindow ?? change.undoUntil?.timeIntervalSince(ctx.now), window > 0 {
             var expect: [RecordRef: String?] = [:]
             for ref in change.refs { expect.updateValue(try await Fingerprint.current(ref, in: journal), forKey: ref) }
             let t = UndoToken(

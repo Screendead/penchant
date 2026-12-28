@@ -154,6 +154,12 @@ struct MealFlow: View {
         ) {
             VStack(alignment: .leading, spacing: Space.xl) {
                 KitField("Porridge at 8, soup at 1", text: $typed).submitLabel(.next).onSubmit { if !line.isEmpty { next() } }
+                if line.isEmpty {
+                    QuietButton("Send your coach a photo", ink: .text) {
+                        navigator.endFlow()
+                        navigator.openCoach(.photo)
+                    }
+                }
                 if line.isEmpty, !recent.isEmpty {
                     VStack(spacing: ChoiceRow.gap) {
                         ForEach(recent) { r in
