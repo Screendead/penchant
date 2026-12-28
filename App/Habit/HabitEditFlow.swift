@@ -257,8 +257,11 @@ struct HabitEditFlow: View {
                         }
                         .padding(.horizontal, Space.m)
                         .frame(minHeight: Sizes.hitTarget)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1.5))
+                        .overlay {
+                            if !look.skin.drawsEdge(.chip) {
+                                RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.outline.color, lineWidth: 1.5)
+                            }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SkinPress(.chip))

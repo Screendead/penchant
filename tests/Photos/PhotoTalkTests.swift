@@ -87,7 +87,7 @@ import XCTest
         _ = conversation
     }
 
-    func testALargePhotoOfTheOlderAppIsMadeSmallEnoughToSend() async throws {
+    func testANoisyPhotoIsMadeSmallEnoughToSend() async throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let noisy = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 2000), format: format).image { c in
@@ -96,10 +96,10 @@ import XCTest
                 c.fill(CGRect(x: i * 37 % 1500, y: i * 91 % 2000, width: 14, height: 14))
             }
         }
-        let old = try XCTUnwrap(noisy.jpegData(compressionQuality: 0.7))
-        XCTAssertGreaterThan(old.count, CoachPhoto.mostBytes)
-        let now = await CoachPhoto.sendable(old)
-        XCTAssertLessThanOrEqual(try XCTUnwrap(now).count, CoachPhoto.mostBytes)
+        let taken = try XCTUnwrap(noisy.jpegData(compressionQuality: 1))
+        XCTAssertGreaterThan(taken.count, CoachPhoto.mostBytes)
+        let sent = await CoachPhoto.made(from: taken)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(sent).jpeg.count, CoachPhoto.mostBytes)
     }
 
     func testAMessageWithPhotosComesBackAfterARelaunchAndFromTheWait() throws {

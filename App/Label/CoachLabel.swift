@@ -1,12 +1,25 @@
 import CoachPhone
 import Foundation
 
-/// "Ask the coach to read it": one label photo, sent on that tap, back as the figures the page shows. Nothing else of
-/// the journal goes with it but the card every turn carries.
+/// One label photo, sent on the tap that took it, back as the figures the page shows: the model the conversation runs on
+/// reads it, as the older app's coach did. Nothing else of the journal goes with it but the card every turn carries.
 @MainActor enum CoachLabel {
     enum Failure: Error, Equatable { case gate(Gate), reason(Reason) }
 
+    /// A reading takes two or three seconds; past this the page reads it on the phone.
+    static let patience: Duration = .seconds(20)
+
     static func read(_ photo: CoachPhoto, coach: CoachCenter, context: PhoneTierContext) async -> Result<LabelFields, Failure> {
+        let turn = Task { await ask(photo, coach: coach, context: context) }
+        let limit = Task {
+            try await Task.sleep(for: patience)
+            turn.cancel()
+        }
+        defer { limit.cancel() }
+        return await withTaskCancellationHandler { await turn.value } onCancel: { turn.cancel() }
+    }
+
+    private static func ask(_ photo: CoachPhoto, coach: CoachCenter, context: PhoneTierContext) async -> Result<LabelFields, Failure> {
         let gate = await coach.gate(needs: [.food])
         guard gate == .open, let consent = coach.consent.record else { return .failure(.gate(gate)) }
         let input = TurnInput(
@@ -34,7 +47,7 @@ import Foundation
         out.per100 = table("per100")
         out.perServing = table("perServing")
         out.servingAmount = read["servingAmount"]?.number
-        return out
+        return out.holding(nil)
     }
 
     static func words(_ failure: Failure) -> String {

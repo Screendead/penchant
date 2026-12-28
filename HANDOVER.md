@@ -57,8 +57,10 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   journal with every figure the same (#862; server half #864, #865). What he found in its first quarter of an hour, and what is
   being done:
   - *Read a label* made nonsense of a can: it read live video on the phone and moved on at the first figure two frames agreed on.
-    The old app's way was a photo to the coach. The page does that now, and reads on the phone only when the coach can't be reached.
-  - A label photo sent to the coach with no words was saved and not logged. Fixed on the server.
+    The old app's way was a photo to the coach. The page does that now, and says so when the
+    coach can't be reached.
+  - A label photo sent to the coach with no words was saved and not logged, and a drink the coach logged counted for its habit only
+    if the coach thought to say so. Both fixed on the server, for the build he has too (#866).
   - The quick replies over the coach's field drew their Terminal brackets twice.
 - The Flutter app stays frozen. While he was back on it (27 Dec) it learned to clear the Swift app's waiting notifications at launch
   (#861) and to draw the workout figures as this app does ("yes please put the new app's workout figurines in the old app too",

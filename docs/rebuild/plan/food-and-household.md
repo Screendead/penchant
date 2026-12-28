@@ -65,24 +65,18 @@ grammar does is `coach-brain.md`'s call. Food supplies the matcher and the saved
 typed meal that matches nothing is saved as a meal with its words and no figures ("figures not known"), which Jo asked
 for. The Day view lists it under "Not known", never as zeros.
 
-**Label read on the phone** (Food 1's label door; logging 32, kept by Jack, 2026-12-18). It is one full-window flow of three steps, with no sheet and no stacked buttons:
+**Label read by the coach's model** (Food 1's label door; logging 32, kept by Jack, 2026-12-18; read by the coach since 2026-12-28,
+`logging-and-inputs.md` section 3). It is one full-window flow of three steps, with no sheet and no stacked buttons:
 
-1. **Camera.** The whole window is the viewfinder. It reads as soon as a panel is steady; a shutter is there for a
-   panel it does not catch. A quiet "Type it instead" is the only other control.
+1. **Camera.** A viewfinder, a shutter, and "Choose a photo".
 2. **Confirm.** One page: the name, the figures per 100 g and per serving, each marked read, and **Save** as the one
    primary. A figure the reader did not get shows as an empty field, never a guess.
 3. **Done.** Back where the flow started, with the bar and Undo, and the food filled in there.
 
 It opens from the Log chooser's "Read a label" row, the habit form's strength line and the amount flow's "More" at
 M2, and from the meal flow's first page and Food › Foods ("Add from a label") once meal logging ships. The same flow serves drink strength (`logging-and-inputs.md` section 3).
-Vision's `RecognizeDocumentsRequest` (iOS 26) reads a still frame as a document with
-tables. The phone looks for the nutrition table's per-100 g and per-serving columns, then shows a proposed saved food
-for the person to confirm. It runs the same nutrient checks as the server (`checkNutrients` today), so the figures
-are checked the same way whichever side read them (rule 1, rule 3). If no table parses, the person gets one
-button on the confirm page, "Ask the coach to read it", which sends the photo. This merges the label reader and the coach's label reading
-into one door (Food "One logging door" merge). It is checked against Apple's documentation for the request. How well
-it reads real UK and EU panels is **inferred**, so the build-order milestone includes a device run over a photo set
-(rule 10).
+The first build read on the phone, with Vision; it is gone since 2026-12-28 (`cut-list.md`, "Read a label stays"): it could read a
+can's letters and not say what they meant.
 
 **Photos to the coach** (Food 2) were cut (`cut-list.md`, approved 2026-12-18) and are back: "I want to keep … photos the coach
 can look back at" (Jack, 2026-12-25). Up to six a message, kept sealed in `coachPhotos` as the older app keeps them, with a page of

@@ -2,6 +2,7 @@ import Actions
 import CoachPhone
 import Kit
 import PhotosUI
+import Store
 import SwiftUI
 import UIKit
 
@@ -12,16 +13,16 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
     /// JPEG, inside what the server takes.
     let jpeg: Data
 
-    /// The server's `MAX_PHOTO_CHARS`, 200,000 characters of base64.
-    static let mostBytes = 148_000
-    static let longEdge: CGFloat = 1400
+    /// The server's `MAX_PHOTO_CHARS`, and the most a kept one may be.
+    static let mostBytes = CoachPhotoFile.maxBytes
+    static let longEdge: CGFloat = 2000
     /// The server's `MAX_NEW_PHOTOS`.
     static let most = 6
 
     /// Nil when the bytes are no picture.
     init?(_ data: Data) {
         // Words on a label survive a smaller picture better than a coarser one; only the noisiest goes past the third.
-        for edge in [Self.longEdge, 1000, 700, 500] {
+        for edge in [Self.longEdge, 1600, 1200, 800] {
             guard let image = Picture.sized(data, edge: edge) else { return nil }
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
@@ -33,7 +34,7 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
                 c.fill(CGRect(origin: .zero, size: size))
                 UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
             }
-            for quality in stride(from: 0.8, through: edge > 500 ? 0.4 : 0.1, by: -0.1) {
+            for quality in stride(from: 0.8, through: edge > 800 ? 0.4 : 0.1, by: -0.1) {
                 if let out = drawn.jpegData(compressionQuality: quality), out.count <= Self.mostBytes {
                     jpeg = out
                     return
@@ -46,12 +47,7 @@ struct CoachPhoto: Equatable, Identifiable, Sendable {
     /// Off the main actor: a camera's picture takes a moment to make smaller.
     static func made(from data: Data) async -> CoachPhoto? { await Task.detached { CoachPhoto(data) }.value }
 
-    /// A kept photo as it may be sent again: the older app kept larger ones.
-    static func sendable(_ kept: Data) async -> Data? {
-        kept.count <= mostBytes ? kept : await made(from: kept)?.jpeg
-    }
-
-    static let words = "This photo is sent to Claude to read."
+    static let words = "The photo is sent to Claude to read."
 }
 
 /// The composer's camera: take a photo or choose some for the next message.

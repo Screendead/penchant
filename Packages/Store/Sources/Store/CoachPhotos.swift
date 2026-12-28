@@ -4,7 +4,7 @@ import Foundation
 // `CoachState.album`.
 
 public enum CoachPhotoFile {
-    /// `maxPhotoBytes`: the rules' 512 KiB bucket less its length prefix. This app writes smaller ones.
+    /// `maxPhotoBytes`: the rules' 512 KiB bucket less its length prefix, and the most the coach may be sent.
     public static let maxBytes = 520_000
 
     public static func isJPEG(_ bytes: Data) -> Bool { bytes.starts(with: [0xFF, 0xD8, 0xFF]) }

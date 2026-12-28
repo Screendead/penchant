@@ -240,7 +240,7 @@ for a frozen-app guest (`history-and-settings.md` 9.1).
 **M2. Needs and the phone tier.** The Needs engine and the walk-through; Today as the opening place, the coach's
 text input at the bottom of the screen and no Coach tab (Jack, 2026-12-21, superseding option C), History absent
 until M5; urges and "Still there?"; mood (`logging-and-inputs.md` owns its input); the one check-in with its notification, window
-and budget; day notes; weight and a workout by hand; the label reader as one flow, read on the phone, from the Log chooser's "Read a label" row, the habit form's
+and budget; day notes; weight and a workout by hand; the label reader as one flow, from the Log chooser's "Read a label" row, the habit form's
 strength line and the amount flow's More (its meal and Foods doors join with meal logging); "type or say it" with speech on the phone and the fixed parser;
 the phone tier in the conversation (log by words, undo, open a page, counts, "what's next", settings by talk); the
 message kit's blocks those answers use; Settings, Reminders and "Turn off all reminders"; refused changes,

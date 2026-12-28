@@ -105,8 +105,8 @@ import Store
         return days
     }
 
-    /// The reply's meals with every saved food at its own figures and size, whatever the coach gave them; `moved` when that
-    /// changed any.
+    /// The reply's meals with every saved food at its own figures and size, whatever the coach gave them, and each thing
+    /// counted: by its food's word or the coach's, else by what it holds; `moved` when that changed a figure.
     static func settled(_ actions: [ProposedAction], heard: String, journal: JournalModel) -> (actions: [ProposedAction], moved: Bool) {
         let foods = journal.savedFoods(with: actions.filter { $0.tool == FoodSave.id.rawValue }.compactMap { FoodCoach.decode(FoodSave.Input.self, $0.input) })
         var out = actions, moved = false
@@ -118,7 +118,7 @@ import Store
             let now = journal.timeWords(journal.clock())
             if input.day == journal.today.text, let time = input.time, time > now { input.time = now }
             moved = moved || foods.moved(input.items, items)
-            input.items = items
+            input.items = items.map { $0.counts == nil ? journal.counted($0) : $0 }
             // One thing goes by its own name, not by how it was asked for ("same again").
             if items.count == 1 { input.text = items[0].name }
             out[logs[n]].input = FoodCoach.wire(input) ?? actions[logs[n]].input

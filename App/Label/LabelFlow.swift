@@ -25,6 +25,24 @@ struct LabelResult: Equatable {
         return nil
     }
 
+    /// `count` of it as food, counted as the habit's: a can whole, a glass of a bottle. Nil without its name or its size, which
+    /// leaves an entry with its strength alone.
+    func item(_ count: Double, countedAs habitID: String, _ strength: HabitStrength?) -> MealItemInput? {
+        guard let name = fields.name, !name.isEmpty else { return nil }
+        let one: (ml: Double, nutrients: [String: Double])
+        if fields.abv != nil, let servingMl {
+            one = (servingMl, fields.nutrients(in: servingMl))
+        } else if fields.abv == nil, let whole = fields.whole {
+            one = whole
+        } else {
+            return nil
+        }
+        return MealItemInput(
+            name: String(name.prefix(60)), amount: Nutrients.figure(one.ml * count), unit: "ml", est: false,
+            nutrients: one.nutrients.mapValues { Nutrients.figure($0 * count) }, food: true,
+            counts: [MealCountInput(habitId: habitID, quantity: quantity(count, of: strength))])
+    }
+
     /// How many of the habit's own servings `count` of this drink are, so the journal, which counts the habit's
     /// serving, holds the millilitres and units the page showed: one 250 ml glass is 250/175 of a 175 ml habit's. The
     /// count itself where either serving is unknown.
@@ -36,8 +54,8 @@ struct LabelResult: Equatable {
     }
 }
 
-/// The label reader: the camera, which moves on by itself once it has read the label, then one page with what was
-/// read and one button. As a flow of its own (`FlowRoute.label`) what it read decides where it goes: a nutrition
+/// The label reader: a photo, taken or chosen, which the coach's model reads, then one page with what was read and one
+/// button. As a flow of its own (`FlowRoute.label`) what it read decides where it goes: a nutrition
 /// panel to the meal's check page, a strength to the drink. Inside another flow (the habit's strength, an entry's, a
 /// meal, a saved food) the caller shows it as one of its pages and gets the result from `done`; `back` returns to the
 /// caller's page.
@@ -52,6 +70,11 @@ struct LabelFlow: View {
 
     @State private var step: Step
     @State private var fields: LabelFields?
+    /// The size given here, where the label's was not in the photo; `sizing` while it is not one of those offered.
+    @State private var holds: Double?
+    @State private var sizing = false
+    /// The name typed, where none could be read.
+    @State private var named = ""
     @State private var servingMl: Double?
     @State private var count: Double = 1
     /// The habit picked here; nil leaves the one the label is certainly for, if any.
@@ -64,15 +87,15 @@ struct LabelFlow: View {
     @State private var picking = false
     @State private var newName = ""
     @State private var camera = LabelCamera()
-    /// The photo last read here, for the coach to read when this phone could not; dropped with the page.
+    /// The photo nothing was read from, to send again or to the coach; dropped with the page. `trouble` says why it was not read.
     @State private var unread: CoachPhoto?
-    @State private var asking = false
     @State private var trouble: String?
+    @State private var asking: Task<Void, Never>?
     @Environment(CoachCenter.self) private var coach: CoachCenter?
+    @Environment(ConversationModel.self) private var conversation: ConversationModel?
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @Environment(AppModel.self) private var app
-    @Environment(\.labelReader) private var reader
     @Environment(\.look) private var look
 
     /// `start` and `fields` open on a later page, for renders.
@@ -100,14 +123,17 @@ struct LabelFlow: View {
         }
         .onAppear {
             if servingMl == nil { servingMl = defaultServing }
-            if step == .camera { camera.start(steady: took) }
+            if step == .camera { camera.start() }
         }
-        .onDisappear { camera.stop() }
+        .onDisappear {
+            asking?.cancel()
+            camera.stop()
+        }
         .photosPicker(isPresented: $picking, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self) { await read(data) }
+                if let data = try? await item.loadTransferable(type: Data.self) { read(data) }
                 photo = nil
             }
         }
@@ -123,11 +149,13 @@ struct LabelFlow: View {
             VStack(spacing: Space.xl) {
                 finder
                 if camera.usable {
-                    Shutter(enabled: !reading) { Task { if let data = await camera.capture() { await read(data) } } }
+                    Shutter(enabled: !reading) { Task { if let data = await camera.capture() { read(data) } } }
+                    QuietButton("Choose a photo", ink: .text) { picking = true }.disabled(reading)
                 } else {
                     // The Simulator, or access refused.
                     PrimaryButton("Choose a photo", enabled: !reading) { picking = true }
                 }
+                if coach?.consent.ticked(.food) == true { Text(CoachPhoto.words).type(TypeScale.bodyS, .muted) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -166,20 +194,40 @@ struct LabelFlow: View {
             .accessibilityLabel(camera.usable ? "Camera" : "No camera")
     }
 
-    private func read(_ data: Data) async {
-        reading = true
+    private func read(_ data: Data) {
         still = UIImage(data: data)
-        let got = await reader.read(image: data)
-        unread = CoachPhoto(data)
-        still = nil
-        reading = false
-        took(got)
+        read { await CoachPhoto.made(from: data) }
+    }
+
+    private func read(_ load: @escaping () async -> CoachPhoto?) {
+        asking?.cancel()
+        reading = true
+        asking = Task {
+            let photo = await load()
+            let (got, why) = await figures(photo)
+            guard !Task.isCancelled else { return }
+            (unread, trouble, still, reading) = (photo, why, nil, false)
+            took(got)
+        }
+    }
+
+    /// What the coach's model read, or why it could not be asked.
+    private func figures(_ photo: CoachPhoto?) async -> (LabelFields, String?) {
+        guard let photo else { return (LabelFields(), "That couldn't be read as a photo.") }
+        guard let coach, let settings = app.settings else { return (LabelFields(), WorkingWords.failure(.other)) }
+        let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
+        return switch await CoachLabel.read(photo, coach: coach, context: context) {
+        case .success(let got): (got, nil)
+        case .failure(.reason(.unclear)): (LabelFields(), nil)
+        case .failure(let failure): (LabelFields(), CoachLabel.words(failure))
+        }
     }
 
     /// Goes where the figures belong.
     private func took(_ got: LabelFields) {
         camera.stop()
         fields = got
+        (holds, sizing, named) = (nil, false, "")
         servingMl = defaultServing
         count = 1
         picked = nil
@@ -188,26 +236,17 @@ struct LabelFlow: View {
         case .meal, .food:
             if panel, let done { done(result) } else { step = .result }
         case .log:
-            let drink = got.abv != nil || got.nicotineMg != nil || (got.caffeineMg != nil && !candidates.isEmpty)
+            let drink = got.abv != nil || got.nicotineMg != nil || (got.hasCaffeine && !candidates.isEmpty)
             step = panel && !drink ? .meal : .result
         case .habitStrength, .amount: step = .result
         }
     }
 
-    /// Sends the photo on this tap; its figures land where the phone's own would have.
-    private func askCoach() {
-        guard let unread, let coach, let settings = app.settings else { return }
-        asking = true
-        trouble = nil
-        Task {
-            let context = PhoneTierContext(journal: journal, settings: settings, navigator: navigator)
-            let read = await CoachLabel.read(unread, coach: coach, context: context)
-            asking = false
-            switch read {
-            case .success(let fields): took(fields)
-            case .failure(let failure): trouble = CoachLabel.words(failure)
-            }
-        }
+    /// No label to log from: the photo waits in the conversation for the person's words.
+    private func tellCoach(_ photo: CoachPhoto) {
+        conversation?.attach([{ photo.jpeg }])
+        navigator.endFlow()
+        navigator.openCoach(.typing)
     }
 
     private func readAgain() {
@@ -215,26 +254,30 @@ struct LabelFlow: View {
         unread = nil
         trouble = nil
         step = .camera
-        camera.start(steady: took)
+        camera.start()
     }
 
     // MARK: Result
 
-    private var result: LabelResult { LabelResult(fields: fields ?? LabelFields(), servingMl: servingMl) }
+    /// What was read, with the size and the name given here where the label showed neither.
+    private var result: LabelResult {
+        var read = (fields ?? LabelFields()).holding(holds)
+        let typed = named.trimmingCharacters(in: .whitespacesAndNewlines)
+        if read.name == nil, !typed.isEmpty { read.name = typed }
+        return LabelResult(fields: read, servingMl: servingMl)
+    }
     private var strength: StrengthInput? { result.strength(like: journal.drinkCount(for: habit?.id)) }
-    private var hasStrength: Bool { fields.map { $0.abv != nil || $0.caffeineMg != nil || $0.nicotineMg != nil } ?? false }
+    private var hasStrength: Bool { fields.map { $0.abv != nil || $0.hasCaffeine || $0.nicotineMg != nil } ?? false }
 
     @ViewBuilder private var resultPage: some View {
         if let fields, !target.isFood, hasStrength {
-            FlowPage(
-                fields.name ?? unnamed, eyebrow: "Label", back: { readAgain() }, leave: leave, primary: primary,
-                secondary: target.isLog && !(fields.per100.isEmpty && fields.perServing.isEmpty)
-                    ? FlowAction("Log it as food") { step = .meal } : nil
-            ) {
+            FlowPage(fields.name ?? unnamed, eyebrow: "Label", back: { readAgain() }, leave: leave, primary: primary) {
                 VStack(alignment: .leading, spacing: Space.xxl) {
                     figures
+                    if fields.unsized { size }
                     if fields.abv != nil, !target.isAmount { servings }
                     if target.isLog {
+                        if fields.name == nil { KitField("What is it called?", text: $named) }
                         habitChoice
                         AmountStepper(
                             value: $count, unit: countWord, in: 0.25...20, step: 0.5, text: { journal.number($0) })
@@ -242,20 +285,16 @@ struct LabelFlow: View {
                 }
             }
         } else {
+            let unasked = trouble != nil && unread != nil
             FlowPage(
-                target.isFood ? "No figures on that label" : "Nothing to log on that label", back: { readAgain() }, leave: leave,
-                primary: FlowAction("Read it again", enabled: !asking) { readAgain() },
-                secondary: unread != nil && coach != nil ? FlowAction("Ask the coach to read it", enabled: !asking) { askCoach() } : nil
+                trouble != nil ? "That photo wasn't read" : target.isFood ? "No figures on that label" : "Nothing to log on that label",
+                back: { readAgain() }, leave: leave,
+                primary: FlowAction(unasked ? "Try again" : "Try another photo", enabled: !reading) { if unasked { read { unread } } else { readAgain() } },
+                secondary: unasked || conversation == nil ? nil : unread.map { photo in FlowAction("Send it to your coach") { tellCoach(photo) } }
             ) {
-                if let unread {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        PhotoThumb(photo: unread, side: 260, whole: true).frame(maxWidth: .infinity)
-                        if asking {
-                            LensWorking(word: "Reading")
-                        } else {
-                            Text(trouble ?? CoachPhoto.words).type(TypeScale.body, trouble == nil ? .muted : .text)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if let unread { PhotoThumb(photo: unread, side: 260, whole: true).frame(maxWidth: .infinity) }
+                    if reading { LensWorking(word: "Reading") } else if let trouble { Text(trouble).type(TypeScale.bodyL) }
                 }
             }
         }
@@ -263,7 +302,7 @@ struct LabelFlow: View {
 
     /// The title when the label carries no name.
     private var unnamed: String {
-        fields?.abv != nil ? "A drink" : fields?.caffeineMg != nil ? "Caffeine" : "Nicotine"
+        fields?.abv != nil ? "A drink" : fields?.hasCaffeine == true ? "Caffeine" : "Nicotine"
     }
 
     /// What was read, large, and for a drink what the amount chosen comes to.
@@ -274,8 +313,11 @@ struct LabelFlow: View {
                 if !target.isAmount, let (value, words) = strength?.comesTo(target.isLog ? count : 1) {
                     figure(journal.number(value), words)
                 }
-            } else if let mg = fields?.caffeineMg {
-                figure(journal.number((target.isLog ? count : 1) * mg), "mg caffeine")
+            } else if let mg = result.fields.caffeineMg ?? result.fields.per100[Nutrient.caffeineMg.rawValue] {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    figure(journal.number((target.isLog && !result.fields.unsized ? count : 1) * mg), "mg caffeine")
+                    if !holding.isEmpty { Text(holding).type(TypeScale.bodyL, .muted) }
+                }
             }
             if let mg = fields?.nicotineMg { figure(journal.number(mg), "mg nicotine") }
         }
@@ -288,6 +330,33 @@ struct LabelFlow: View {
         }
         .accessibilityElement(children: .combine)
         .changes(on: value)
+    }
+
+    /// "500 ml · 15 kcal": what the caffeine was worked out from, and what else goes in the log; "in 100 ml" until its size is known.
+    private var holding: String {
+        let read = result.fields, n = target.isLog ? count : 1
+        let kcal = { (v: Double?) in v.map { "\(journal.number($0.rounded())) kcal" } }
+        let words = read.unsized ? ["in 100 ml", kcal(read.per100[Nutrient.kcal.rawValue])]
+            : read.whole.map { ["\(journal.number($0.ml * n)) ml", kcal($0.nutrients[Nutrient.kcal.rawValue].map { $0 * n })] } ?? []
+        return words.compactMap(\.self).joined(separator: " · ")
+    }
+
+    private static let sizes: [Double] = [250, 330, 440, 500]
+
+    private var size: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("How big is it?").type(TypeScale.body, .muted)
+            WordFlow(spacing: Space.xs) {
+                ForEach(Self.sizes, id: \.self) { ml in
+                    WordChip("\(journal.number(ml)) ml", selected: !sizing && holds == ml) { (holds, sizing) = (ml, false) }
+                }
+                WordChip("Other", selected: sizing, says: "Another size") { (holds, sizing) = (holds ?? 500, true) }
+            }
+            if sizing {
+                AmountStepper(value: Binding { holds ?? 500 } set: { holds = $0 }, unit: "ml", in: 20...2000, step: 10, text: { journal.number($0) })
+            }
+        }
+        .changes(on: holds)
     }
 
     /// The size of one: the units count against it.
@@ -337,11 +406,11 @@ struct LabelFlow: View {
     private var primary: FlowAction {
         switch target {
         case .log:
-            return FlowAction(logWords, enabled: !saving && habit != nil) { if let habit { Task { await log(habit) } } }
+            return FlowAction(logWords, enabled: !saving && habit != nil && !result.fields.unsized) { if let habit { Task { await log(habit) } } }
         case .meal, .food:
-            return FlowAction("Read it again") { readAgain() }
+            return FlowAction("Try another photo") { readAgain() }
         case .habitStrength, .amount:
-            let figure = journal.strengthFigure(abv: fields?.abv, caffeineMg: fields?.caffeineMg)
+            let figure = journal.strengthFigure(abv: fields?.abv, caffeineMg: result.fields.caffeineMg)
             return FlowAction("Use \(figure ?? "it")", enabled: figure != nil) { done?(result) }
         }
     }
@@ -374,7 +443,7 @@ struct LabelFlow: View {
                     }
                 }
                 WordChip("+ New", selected: false, says: "A new habit") {
-                    newName = fields?.name ?? ""
+                    newName = result.fields.name ?? ""
                     step = .name
                 }
             }
@@ -402,7 +471,7 @@ struct LabelFlow: View {
         let kind: HabitCategory, words: [String]
         if fields.abv != nil {
             (kind, words) = (.alcohol, StrengthKind.alcohol.words)
-        } else if fields.caffeineMg != nil {
+        } else if fields.hasCaffeine {
             (kind, words) = (.caffeine, StrengthKind.caffeine.words)
         } else if fields.nicotineMg != nil {
             (kind, words) = (.nicotine, Self.nicotineWords)
@@ -439,11 +508,26 @@ struct LabelFlow: View {
         }
     }
 
-    /// Gives a habit with no strength the one read, then logs what the page shows.
+    /// Logs what the page shows: one event, the drink by its name with its figures, counted as the habit's, and the drink kept
+    /// so that next time its name is enough. With no name or no size, an entry with its strength alone, which a habit that
+    /// has none takes for its own.
     private func log(_ habit: Habit) async {
         saving = true
         defer { saving = false }
         let quantity = result.quantity(count, of: habit.strength)
+        if var item = result.item(count, countedAs: habit.id, habit.strength) {
+            var food = result.fields.food(name: item.name)
+            if result.fields.abv != nil { food.serving = servingMl }
+            let kept = await journal.quietly(FoodSave.self, food)
+            if kept?.outcome != .applied { item.food = nil }
+            let receipt = await journal.run(
+                MealLog.self, .init(day: day.text, time: journal.timeWords(journal.defaultTime(on: day) ?? journal.clock()), text: item.name, items: [item]),
+                confirmed: true)
+            guard let receipt, receipt.outcome == .applied else { return }
+            journal.alsoUndoes(kept?.undo)
+            journal.flashRow(habit.id)
+            return navigator.askMood(after: receipt, of: habit.id, in: journal, settings: app.settings)
+        }
         if habit.strength == nil, let strength {
             var input = HabitEdit.Input(habitId: habit.id)
             input.strength = .set(strength)
@@ -465,7 +549,7 @@ struct LabelFlow: View {
         saving = true
         let word = servingWord
         let category: HabitCategory? =
-            fields?.abv != nil ? .alcohol : fields?.caffeineMg != nil ? .caffeine : fields?.nicotineMg != nil ? .nicotine : nil
+            fields?.abv != nil ? .alcohol : fields?.hasCaffeine == true ? .caffeine : fields?.nicotineMg != nil ? .nicotine : nil
         var input = HabitCreate.Input(
             name: name, unit: word == nil ? "drink" : "item", unitLabel: word.map { $0 == "glass" ? "glasses" : "\($0)s" },
             unitSingular: word, strength: strength)

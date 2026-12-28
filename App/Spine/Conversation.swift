@@ -480,7 +480,7 @@ struct CoachMessage: Equatable, Identifiable, Sendable {
         var photos: [(doc: String, jpeg: Data)] = [], lost = 0
         for doc in docs {
             switch await journal.photos.read(doc) {
-            case .jpeg(let bytes): if let jpeg = await CoachPhoto.sendable(bytes) { photos.append((doc, jpeg)) }
+            case .jpeg(let bytes): photos.append((doc, bytes))
             case .unreached:
                 working = nil
                 return wait(messageID)
