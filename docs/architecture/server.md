@@ -54,7 +54,7 @@ carries at most 120 caps. Refusals end in a `done` event with a reason from `wir
 words for each; `busy` is Claude's own rate limit or overload and nothing else. One log line per invocation, only codes, counts and booleans (`log.js`'s `logFields` drops anything
 else).
 
-- `coachTurn` (270 s, 512 MiB; one turn with six of the largest photos peaks at 166 MiB, twelve at once at 307 and twenty at 405,
+- `coachTurn` (270 s, 1 GiB; one turn with six of the largest photos peaks at 200 MiB, six at once at 388 and twelve at 585,
   measured with `node functions/tools/coach-photo-memory.js <turns> coachTurn`): `talk`, `ask` and `label` (Sonnet), `notes`, `tags`, `names` (Haiku).
   - **The contract** is `fixtures/coach/`, written by the Swift build: every action's schema, the phone's capability list, the
     app guide, the exercise menu, the intake questions and the mood words. `functions/coach_turn/contract/` holds the copies
@@ -113,10 +113,14 @@ else).
     whose verdict is the message.
   - **The web** opens only with the `buying` guide, at most three searches a turn, and `suggest_purchase` takes only a page
     those searches returned. A search names the product and the country or currency, nothing about the person.
-  - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else. The model sees a photo once and `carry` never holds one.
+  - `label` reads one photo (`parts.labelPhoto`, Food) into figures and nothing else, each as printed: "30 mg/100 ml" is
+    `per100.caffeineMg`, and the server, not the model, works out the whole can's when its size shows (`labelFigures`). The model
+    sees a photo once and `carry` never holds one.
   - **Photos that are kept** (`photos1`, `docs/fitness/coach-food-photos.md`, "In the Swift app"). `parts.foodPhotos` or
-    `parts.trainPhotos` is the message's new photos, 1 to 6 of `{id: "f<n>", day, data}`, each at most 200,000 characters of
-    base64 and outside `MAX_PAYLOAD_CHARS`. The model gets each after a line with its id and
+    `parts.trainPhotos` is the message's new photos, 1 to 6 of `{id: "f<n>", day, data}`, each at most 693,336 characters of
+    base64 (520,000 bytes, as the older app sends) and outside `MAX_PAYLOAD_CHARS`. A label kept from one is logged too: a turn
+    ends on its first change, so one that saved a food from this message's photo and logged nothing goes on once more, told so
+    (`NOT_LOGGED`). The model gets each after a line with its id and
     day. The phone sends them again with every later round of the turn, and `photosBack` puts them where they stood, so the
     coach can set one beside an old one and the cached prefix still matches. `parts.album` is the newest 60 as words, sent
     when the message has a photo or speaks of one, else read with `look_up`. `see_photos` (1 to 4 ids, once a turn unless every one was gone, beside
