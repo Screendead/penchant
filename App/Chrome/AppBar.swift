@@ -240,14 +240,17 @@ private struct PlaceFace: View {
     var body: some View {
         Group {
             if let words = look.skin.placeWords(place.name, index: index, on: on) {
-                Text(words).type(Self.name, on ? .onAccent : .text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, Space.xs)
-                    .frame(minHeight: Space.xl)
-                    .background { if on { look.palette.accent.color.matchedGeometryEffect(id: "place", in: pill) } }
-                    .frame(maxWidth: .infinity)
-                    .background(look.palette.accent.color.opacity(0.13))
+                HStack(spacing: Space.xxs) {
+                    Text(words).type(Self.name, on ? .onAccent : .text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, Space.xs)
+                        .frame(minHeight: Space.xl)
+                        .background { if on { look.palette.accent.color.matchedGeometryEffect(id: "place", in: pill) } }
+                    badge
+                }
+                .frame(maxWidth: .infinity)
+                .background(look.palette.accent.color.opacity(0.13))
             } else {
                 VStack(spacing: 3) {
                     AppIcon(place.glyph, on: on, size: 22)
@@ -258,20 +261,10 @@ private struct PlaceFace: View {
                                     .matchedGeometryEffect(id: "place", in: pill)
                             }
                         }
+                        .overlay(alignment: .topTrailing) { badge.offset(x: 2, y: -4) }
                     Text(place.name).type(Self.name, on ? .text : .muted).fontWeight(on ? .bold : nil).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(look.color(on ? .text : .muted))
-            }
-        }
-        .overlay(alignment: .top) {
-            if waiting > 0 {
-                Text("\(waiting)").type(TypeScale.monoS, .onAccent)
-                    .padding(.horizontal, 5)
-                    .frame(minWidth: 18, minHeight: 18)
-                    .background(look.palette.accent.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
-                    .overlay(RoundedRectangle(cornerRadius: look.corner(Radius.pill)).strokeBorder(look.palette.bg.color, lineWidth: 1))
-                    .offset(x: 20, y: -4)
-                    .dynamicTypeSize(...DynamicTypeSize.large)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -281,6 +274,16 @@ private struct PlaceFace: View {
     }
 
     static let name = TypeScale.label.scaled(0.8)
+
+    @ViewBuilder private var badge: some View {
+        if waiting > 0 {
+            Text("\(waiting)").font(look.font(TypeScale.monoS)).foregroundStyle(look.palette.bg.color)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 18)
+                .background(look.palette.text.color, in: RoundedRectangle(cornerRadius: look.corner(Radius.pill)))
+                .dynamicTypeSize(...DynamicTypeSize.large)
+        }
+    }
 }
 
 struct LineRule: View {
