@@ -27,7 +27,8 @@ struct ConversationScreen: View {
     var body: some View {
         @Bindable var conversation = conversation
         VStack(spacing: 0) {
-            header
+            // Over the thread for VoiceOver, which would find a message scrolled up behind Close.
+            header.zIndex(1)
             thread
             UndoSlot(gap: Space.xs)
             AllowanceLine()

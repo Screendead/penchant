@@ -99,7 +99,7 @@ struct ChangeRow: Identifiable {
         guard Self.inPlan(blocks[0]) else { return nil }
         if blocks.count > 1 { return "\(blocks.count) sessions" }
         guard did?.tool == SessionSwapExercise.id.rawValue else { return nil }
-        return did?.input["session"]?.string.flatMap { DayKey(parsing: String($0.prefix(10))) }.map(journal.dayWords)
+        return did?.input["session"]?.string.flatMap { DayKey(parsing: String($0.prefix(10))) }.map { journal.dayWords($0) }
     }
 }
 

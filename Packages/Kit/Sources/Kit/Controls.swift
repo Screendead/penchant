@@ -27,6 +27,8 @@ public struct PrimaryButton: View {
         }
         .buttonStyle(SkinPress(.primaryButton))
         .opacity(enabled ? 1 : 0.4)
+        // Faded, it would let a skin's backdrop through its words.
+        .background { if !enabled { RoundedRectangle(cornerRadius: look.corner(Radius.pill)).fill(look.palette.bg.color) } }
         .disabled(!enabled)
     }
 }
@@ -562,15 +564,28 @@ public struct UndoBar: View {
     }
 
     public var body: some View {
+        if asks.isEmpty || tall || typeSize.isAccessibilitySize {
+            bar(line: nil)
+        } else {
+            // One line and its step fill the field's own height, so that nothing around the bar moves; words too long for
+            // one take the lines they need.
+            ViewThatFits(in: .horizontal) {
+                bar(line: TypeScale.body)
+                bar(line: TypeScale.bodyS)
+                bar(line: nil)
+            }
+        }
+    }
+
+    private func bar(line: TypeStyle?) -> some View {
         let colours = look.skin.notice(look)
         let ink = colours.ink.color
         let shape = RoundedRectangle(cornerRadius: look.corner(Radius.tile))
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             AdaptiveRow(spacing: Space.s) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // With a question under them the two lines fill the field's own height, so that nothing around the bar moves.
-                    Text(message).font(look.font(TypeScale.body)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                        .lineLimit(asks.isEmpty || tall || typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+                    Text(message).font(look.font(line ?? TypeScale.body)).foregroundStyle(ink)
+                        .lineLimit(line == nil ? nil : 1).fixedSize(horizontal: line != nil, vertical: true)
                     if let detail {
                         Text(detail).font(look.font(TypeScale.bodyS)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
                     }

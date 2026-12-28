@@ -146,18 +146,11 @@ struct SettingChange: Equatable, Sendable {
         return .name((on ? MotionChoice.reduce : .system).rawValue)
     }
 
-    /// Keeps `kept` as this person's settings where they have not chosen here already.
-    static func keep(_ kept: [SettingKey: SettingValue], for uid: String, in defaults: UserDefaults) {
-        for (key, value) in kept { keep(value, "setting.\(uid).\(key.rawValue)", in: defaults) }
-    }
-
-    static func keep(appearance: String, for uid: String, in defaults: UserDefaults) {
-        keep(.name(appearance), "setting.\(uid).appearance", in: defaults)
-    }
-
-    private static func keep(_ value: SettingValue, _ key: String, in defaults: UserDefaults) {
-        guard defaults.data(forKey: key) == nil, let data = try? JSONEncoder().encode(value) else { return }
-        defaults.set(data, forKey: key)
+    /// Sets `given`, under a `SettingKey`'s raw name or `appearance`, before this person's settings are read.
+    static func take(_ given: [String: SettingValue], for uid: String, in defaults: UserDefaults) {
+        for (key, value) in given {
+            if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: "setting.\(uid).\(key)") }
+        }
     }
 
     subscript(key: SettingKey) -> SettingValue { values[key] ?? key.initial }

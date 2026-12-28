@@ -283,7 +283,7 @@ struct WhenYouEatScreen: View {
                     .type(TypeScale.bodyL, .muted).padding(.top, Space.l)
             }
             if !clock.days.isEmpty {
-                CardGroup { EatingDays(clock: clock, today: journal.today, words: journal.dayWords) }
+                CardGroup { EatingDays(clock: clock, today: journal.today, words: { journal.dayWords($0) }) }
             }
         }
     }

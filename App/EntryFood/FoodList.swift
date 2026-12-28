@@ -14,8 +14,10 @@ struct FoodChoice: Identifiable {
     /// The habits it counts as.
     var counts: [String] = []
     var picked: Bool? = nil
+    /// A tap opens its page.
+    var opens = false
     let act: () -> Void
-    /// Opens how much, where a tap logs at once.
+    /// Where a tap logs at once, a hold opens how much.
     var amount: (() -> Void)? = nil
 }
 
@@ -63,59 +65,70 @@ private struct FoodRow: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: choice.act) {
-                HStack(spacing: Space.s) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(choice.name).type(TypeScale.rowTitle)
-                        Text(choice.detail).type(TypeScale.bodyS, .muted)
-                        CountMarks(habits: choice.counts)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Space.xs)
-                    if choice.picked == true { look.dot.fill(look.palette.accent.color).frame(width: 22, height: 22).accessibilityHidden(true) }
-                }
-                .padding(.leading, Space.l)
-                .padding(.trailing, choice.amount == nil ? Space.l : 0)
-                .padding(.vertical, Space.s)
-                .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(SkinPress(.linkRow))
-            .accessibilityAddTraits(choice.picked == true ? .isSelected : [])
-            .accessibilityHint(choice.amount == nil ? "" : "Logs it now")
-            if let amount = choice.amount {
-                Button(action: amount) {
-                    AppIcon(.back, size: Space.m).scaleEffect(x: -1).foregroundStyle(look.palette.muted.color)
-                        .frame(width: Sizes.hitTarget + Space.s).frame(minHeight: ChoiceRow.height).contentShape(Rectangle())
-                }
-                .buttonStyle(SkinPress(.linkRow))
-                .accessibilityLabel("\(choice.name), how much")
-            }
+        if let amount = choice.amount {
+            TapOrHold(tap: choice.act, hold: amount) { row($0).accessibilityHint("Logs it now") }
+        } else {
+            row(choice.act)
         }
+    }
+
+    private func row(_ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(choice.name).type(TypeScale.rowTitle)
+                    Text(choice.detail).type(TypeScale.bodyS, .muted)
+                    CountMarks(habits: choice.counts)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.xs)
+                if choice.picked == true { look.dot.fill(look.palette.accent.color).frame(width: 22, height: 22).accessibilityHidden(true) }
+                if choice.opens { Chevron() }
+                if choice.amount != nil {
+                    AppIcon(.add, size: Space.l).foregroundStyle(look.palette.text.color)
+                        .frame(width: Sizes.pillHeight - Space.s, height: Sizes.pillHeight - Space.s)
+                        .background(look.raised(look.palette.surface), in: look.dot)
+                        .overlay { if !look.skin.drawsEdge(.roundButton) { look.dot.strokeBorder(look.palette.line.color, lineWidth: 1) } }
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.leading, Space.l)
+            .padding(.trailing, choice.amount == nil ? Space.l : Space.m)
+            .padding(.vertical, Space.s)
+            .frame(maxWidth: .infinity, minHeight: ChoiceRow.height, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SkinPress(.linkRow))
+        .accessibilityAddTraits(choice.picked == true ? .isSelected : [])
         .card(.tile)
     }
 }
 
-/// What something counts as: each habit's dot and name. Takes no room with none.
+/// What something counts as: each habit's dot, how much of it where that is known, and its name in its own colour. Takes no
+/// room with none.
 struct CountMarks: View {
-    let habits: [String]
+    let counts: [(habit: String, amount: Double?)]
     @Environment(JournalModel.self) private var journal
+    @Environment(\.look) private var look
+
+    init(habits: [String]) { counts = habits.map { ($0, nil) } }
+    init(_ amounts: [CoachState.HabitAmount]) { counts = amounts.map { ($0.habit, $0.amount) } }
 
     var body: some View {
-        let shown = habits.compactMap(journal.habit)
+        let shown = counts.compactMap { c in journal.habit(c.habit).map { (habit: $0, words: c.amount.map { "\(journal.number($0)) " } ?? "") } }
         if !shown.isEmpty {
             WordFlow(spacing: Space.s) {
-                ForEach(shown, id: \.id) { habit in
+                ForEach(shown, id: \.habit.id) { habit, words in
+                    let slot = journal.slot(of: habit.id)
                     HStack(spacing: Space.xxs) {
-                        HabitDot(slot: journal.slot(of: habit.id), diameter: 9)
-                        Text(habit.name).type(TypeScale.bodyS, .muted)
+                        HabitDot(slot: slot, diameter: 9)
+                        Text(words + habit.name).foregroundStyle(look.habitInk(slot: slot)).type(TypeScale.bodyS.weighing(500))
                     }
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Counts as \(shown.map(\.name).joined(separator: ", "))")
+            .accessibilityLabel("Counts as \(shown.map { $0.words + $0.habit.name }.joined(separator: ", "))")
         }
     }
 }

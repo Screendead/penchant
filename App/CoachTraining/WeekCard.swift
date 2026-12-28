@@ -141,7 +141,7 @@ struct WeekCard: View {
     }
 
     private func when(_ s: Session, _ day: DayKey) -> some View {
-        let was = s.change?.wasDay.flatMap(DayKey.init(parsing:)).map(journal.dayWords)
+        let was = s.change?.wasDay.flatMap(DayKey.init(parsing:)).map { journal.dayWords($0) }
         let words = s.done ? "\(journal.dayWords(day)), done" : s.change?.gone == true ? journal.dayWords(day) : "\(journal.dayWords(day)), \(s.minutes) min"
         return VStack(alignment: .leading, spacing: 0) {
             if let was { Text(was).strikethrough().type(TypeScale.body, .muted).accessibilityLabel("Was \(was)") }
@@ -263,7 +263,7 @@ struct BlockPlanCard: View {
             VStack(spacing: Space.xs) {
                 ForEach(Array(input.phases.enumerated()), id: \.offset) { _, p in row(p.name, p.weeks == 1 ? "1 week" : "\(p.weeks) weeks") }
                 ForEach(Array((input.retests ?? []).enumerated()), id: \.offset) { _, t in
-                    row(t.title, DayKey(parsing: t.day).map(journal.dayWords) ?? t.day)
+                    row(t.title, DayKey(parsing: t.day).map { journal.dayWords($0) } ?? t.day)
                 }
             }
             PrimaryButton("Use this block", enabled: !busy, action: use)

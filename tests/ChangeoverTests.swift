@@ -5,7 +5,7 @@ import XCTest
 
 @testable import Penchant
 
-/// Installed over the older app, this one takes over what it kept on the phone, once, and changes none of it.
+/// Installed over the older app, this one takes over what it kept on the phone, and changes none of it.
 @MainActor final class ChangeoverTests: XCTestCase {
     private let suite = "changeover-tests"
     private var defaults: UserDefaults!
@@ -22,17 +22,18 @@ import XCTest
         try? FileManager.default.removeItem(at: folder)
     }
 
-    func testItsSettingsAreTakenOnceAndAChoiceMadeHereStays() {
+    func testItsSettingsAreTakenAndAgainOnlyWhereChangedThere() {
         for (key, value) in [
             "theme": "terminal", "reduceMotion": "full", "appearance": "dark", "checkIns.enabled": true, "checkIns.frequency": "hourly",
             "checkIns.start": 480, "checkIns.end": 1380, "moodPrompts.atEntries": "never", "preview.mood": true, "urge.checkIn": true,
             "weighInNotice.u": #"{"on":true,"weekday":3,"minute":450}"#,
         ] as [String: Any] { defaults.set(value, forKey: "flutter." + key) }
-        SettingsModel.keep([.theme: .name("paper")], for: "u", in: defaults)
+        SettingsModel.take(["theme": .name("paper")], for: "u", in: defaults)
+        defaults.set(false, forKey: JournalModel.moodKey("u"))
         OldApp(defaults: defaults).takeSettings("u")
 
         let settings = SettingsModel(uid: "u", defaults: defaults)
-        XCTAssertEqual(settings.name(.theme), "paper", "chosen here already")
+        XCTAssertEqual(settings.name(.theme), "terminal", "the app they come from, not one chosen here before it")
         XCTAssertEqual(settings.motion, .full)
         XCTAssertEqual(settings.checkInPace, .hourly)
         XCTAssertEqual(settings.number(.checkInWindowStart), 480)
@@ -43,9 +44,15 @@ import XCTest
         XCTAssertEqual(settings.number(.weighInTime), 450)
         XCTAssertEqual(defaults.object(forKey: JournalModel.moodKey("u")) as? Bool, true)
 
+        SettingsModel.take(["theme": .name("paper")], for: "u", in: defaults)
+        OldApp(defaults: defaults).takeSettings("u")
+        XCTAssertEqual(SettingsModel(uid: "u", defaults: defaults).name(.theme), "paper", "chosen here since")
+
         defaults.set("everyTime", forKey: "flutter.moodPrompts.atEntries")
         OldApp(defaults: defaults).takeSettings("u")
-        XCTAssertEqual(SettingsModel(uid: "u", defaults: defaults).moodPrompts, .never, "taken once")
+        let after = SettingsModel(uid: "u", defaults: defaults)
+        XCTAssertEqual(after.moodPrompts, .always, "changed there in a spell back on it")
+        XCTAssertEqual(after.name(.theme), "paper", "not touched there")
         XCTAssertEqual(defaults.string(forKey: "flutter.theme"), "terminal", "the older app's own are left")
     }
 

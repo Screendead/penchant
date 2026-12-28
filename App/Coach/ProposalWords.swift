@@ -92,7 +92,7 @@ import Store
         case SessionDeleteLog.id.rawValue:
             guard let log = journal.sessionLogs.first(where: { $0.id == id("logId") }) else { break }
             let title = log.served?.spec.title ?? "the session"
-            return ("Delete \([title, DayKey(parsing: log.plannedFor).map(journal.dayWords)].compactMap { $0 }.joined(separator: ", "))?", "Delete")
+            return ("Delete \([title, DayKey(parsing: log.plannedFor).map { journal.dayWords($0) }].compactMap { $0 }.joined(separator: ", "))?", "Delete")
         case TrainingSetStartWeek.id.rawValue:
             return ("Start afresh at programme week \(i["week"]?.number.map(journal.number) ?? "1")?", "Start afresh")
         case PlanSetWeek.id.rawValue: return (summary, "Use this week")

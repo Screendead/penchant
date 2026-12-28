@@ -154,10 +154,10 @@ struct MealFlow: View {
         return journal.byLast(meals + foods)
     }
 
-    /// "as this morning", "as yesterday", "as on Sat 5 Dec".
+    /// "as this morning", "as yesterday", "as on 5 Dec".
     private func asBefore(_ meal: Meal, _ day: DayKey) -> String {
         if day == journal.today.adding(days: -1) { return "as yesterday" }
-        guard day == journal.today else { return "as on \(journal.dayWords(day))" }
+        guard day == journal.today else { return "as on \(journal.dayWords(day, weekday: false))" }
         guard let hour = meal.time.flatMap({ Int($0.prefix(2)) }) else { return "as earlier today" }
         return hour < 12 ? "as this morning" : hour < 18 ? "as this afternoon" : "as this evening"
     }

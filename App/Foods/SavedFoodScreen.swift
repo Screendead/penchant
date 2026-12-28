@@ -48,7 +48,7 @@ struct SavedFoodScreen: View {
         RowCard {
             // Counts and figures are in g, which a batch kept by its portions has none of.
             if !food.weightless {
-                LinkRow("What it counts as", value: counts(food)) { navigator.start(.foodCounts(food: food.name)) }
+                CountsRow(food: food) { navigator.start(.foodCounts(food: food.name)) }
                 LinkRow("Correct the figures") { navigator.start(.foodEdit(id: food.name)) }
             }
             LinkRow("Delete this food", ink: .danger, chevron: false) { deleting = true }
@@ -72,17 +72,41 @@ struct SavedFoodScreen: View {
         "\(food.source == .estimate ? "~" : "")\(journal.number(v < 10 ? (v * 100).rounded() / 100 : (v * 10).rounded() / 10)) \(NutrientNames.unit(n))"
     }
 
-    /// "500 ml is 1 can of Energy drinks. Your usual for Energy drinks."
-    private func counts(_ food: CoachState.Food) -> String {
-        guard let counts = food.counts else { return "Not asked yet" }
-        guard !counts.habits.isEmpty else { return "None of your habits" }
-        let usual = journal.coachState.usuals.filter { CoachState.Food.key($0.usual.food) == food.key }.compactMap { journal.habit($0.habit)?.name }
-        return "\(journal.number(counts.size)) \(food.unit.rawValue) is \(journal.countedWords(counts.habits))"
-            + (usual.isEmpty ? "" : ". Your usual for \(usual.joined(separator: ", "))")
-    }
-
     private func delete(_ food: CoachState.Food) {
         Task { if await journal.run(FoodDelete.self, .init(food: food.name), confirmed: true)?.outcome == .applied { navigator.back() } }
+    }
+}
+
+/// "What it counts as", then "500 ml is" over each habit's mark, and which it is the usual for.
+private struct CountsRow: View {
+    let food: CoachState.Food
+    let action: () -> Void
+    @Environment(JournalModel.self) private var journal
+
+    var body: some View {
+        let usual = journal.coachState.usuals.filter { CoachState.Food.key($0.usual.food) == food.key }.compactMap { journal.habit($0.habit)?.name }
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text("What it counts as").type(TypeScale.cardRow)
+                    if let counts = food.counts, !counts.habits.isEmpty {
+                        Text("\(journal.number(counts.size)) \(food.unit.rawValue) is").type(TypeScale.bodyS, .muted)
+                        CountMarks(counts.habits)
+                    } else {
+                        Text(food.counts == nil ? "Not asked yet" : "None of your habits").type(TypeScale.bodyS, .muted)
+                    }
+                    if !usual.isEmpty { Text("Your usual for \(usual.joined(separator: ", "))").type(TypeScale.bodyS, .muted) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Chevron()
+            }
+            .padding(.vertical, Space.m)
+        }
+        .rowPress()
+        .rowRule()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 

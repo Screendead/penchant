@@ -144,7 +144,10 @@ struct FoodDayScreen: View {
             FoodDayStrip(meals: food.meals, now: day == journal.today ? journal.days.clockMinutes(of: journal.clock()) : nil)
                 .padding(.horizontal, Space.l).padding(.vertical, Space.s).card(.pane).padding(.top, Space.s)
             VStack(spacing: Space.xs) {
-                ForEach(food.meals, id: \.atMs) { meal in MealRow(meal: meal, id: ids[meal.atMs], most: most(food)) }
+                // The last had on top, and those with no time after.
+                ForEach(food.meals.reversed().filter { $0.time != nil } + food.meals.filter { $0.time == nil }, id: \.atMs) { meal in
+                    MealRow(meal: meal, id: ids[meal.atMs], most: most(food))
+                }
             }
             .padding(.top, Space.m)
             AddButton("Add a meal") { navigator.start(.meal(day: day)) }
@@ -224,8 +227,8 @@ private struct MealRow: View {
                     Spacer(minLength: 0)
                     if id != nil { Chevron() }
                 }
-                Text([journal.countWords(items), MealWords.figures(items, journal: journal), usual ? "your usual" : nil].compactMap { $0 }.joined(separator: " · "))
-                    .type(TypeScale.bodyS, .muted)
+                Text(MealWords.figures(items, journal: journal) + (usual ? " · your usual" : "")).type(TypeScale.bodyS, .muted)
+                CountMarks(counted(items))
                 if given.reduce(0, +) >= 0.5 { ShareBar(share: given.reduce(0, +) / max(most, 1)) }
             }
             .padding(Space.m)
@@ -235,6 +238,13 @@ private struct MealRow: View {
         .buttonStyle(SkinPress(.card))
         .disabled(id == nil)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Each habit once, with all of it the meal counts as.
+    private func counted(_ items: [MealItemInput]) -> [CoachState.HabitAmount] {
+        items.flatMap { $0.counts ?? [] }.reduce(into: []) { out, c in
+            if let i = out.firstIndex(where: { $0.habit == c.habitId }) { out[i].amount += c.quantity } else { out.append(.init(habit: c.habitId, amount: c.quantity)) }
+        }
     }
 }
 

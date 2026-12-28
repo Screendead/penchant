@@ -540,8 +540,9 @@ struct Flash: Equatable {
     }
 
     /// "Thu 10 Dec": a day.
-    func dayWords(_ day: DayKey) -> String {
-        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated)
+    func dayWords(_ day: DayKey, weekday: Bool = true) -> String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.abbreviated)
+        if weekday { style = style.weekday(.abbreviated) }
         style.calendar = Calendar(identifier: .gregorian)
         return days.start(of: day).addingTimeInterval(12 * 3600).formatted(style).replacingOccurrences(of: ",", with: "")
     }

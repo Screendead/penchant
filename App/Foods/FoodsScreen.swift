@@ -25,7 +25,8 @@ struct FoodsScreen: View {
                 FoodRows(
                     choices: foods.map { food in
                         FoodChoice(
-                            id: food.key, name: food.name, also: food.brand, detail: FoodWords.summary(food, journal), counts: food.counts?.habits.map(\.habit) ?? []
+                            id: food.key, name: food.name, also: food.brand, detail: FoodWords.summary(food, journal), counts: food.counts?.habits.map(\.habit) ?? [],
+                            opens: true
                         ) { navigator.open(.food(food.name)) }
                     }, search: search
                 )

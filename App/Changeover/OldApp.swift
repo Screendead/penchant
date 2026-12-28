@@ -61,19 +61,28 @@ import Wire
         return out
     }
 
-    /// Takes the settings over once for this person, before their journal opens. One already chosen here stays.
+    /// Takes over for this person, before their journal opens, each setting made over there since this app last looked:
+    /// all of them the first time, and after a spell back on the older app what was changed in it. The rest stay as
+    /// chosen here.
     func takeSettings(_ uid: String) {
-        guard wasHere, !defaults.bool(forKey: Self.takenKey(uid)) else { return }
-        defaults.set(true, forKey: Self.takenKey(uid))
-        SettingsModel.keep(settings(uid), for: uid, in: defaults)
-        if let look = text("appearance") { SettingsModel.keep(appearance: look, for: uid, in: defaults) }
-        if defaults.object(forKey: JournalModel.moodKey(uid)) == nil {
-            defaults.set(on("preview.mood") ?? false, forKey: JournalModel.moodKey(uid))
+        guard wasHere else { return }
+        var theirs = Dictionary(uniqueKeysWithValues: settings(uid).map { ($0.key.rawValue, $0.value) })
+        theirs["appearance"] = text("appearance").map(SettingValue.name)
+        let mood = "mood"
+        theirs[mood] = on("preview.mood").map(SettingValue.on)
+        let key = Self.takenKey(uid)
+        let seen = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([String: SettingValue].self, from: $0) } ?? [:]
+        if theirs != seen {
+            var new = theirs.filter { seen[$0.key] != $0.value }
+            if case .on(let on)? = new.removeValue(forKey: mood) { defaults.set(on, forKey: JournalModel.moodKey(uid)) }
+            SettingsModel.take(new, for: uid, in: defaults)
+            defaults.set(try? JSONEncoder().encode(theirs), forKey: key)
         }
-        if let saved = date("backup.savedAt.\(uid)"), BackupDates.saved(uid, defaults) == nil {
+        if defaults.object(forKey: JournalModel.moodKey(uid)) == nil { defaults.set(false, forKey: JournalModel.moodKey(uid)) }
+        if let saved = date("backup.savedAt.\(uid)"), saved > BackupDates.saved(uid, defaults) ?? .distantPast {
             BackupDates.setSaved(saved, uid, defaults)
         }
-        if let put = date("backup.offerDismissedAt.\(uid)"), BackupDates.dismissed(uid, defaults) == nil {
+        if let put = date("backup.offerDismissedAt.\(uid)"), put > BackupDates.dismissed(uid, defaults) ?? .distantPast {
             BackupDates.setDismissed(put, uid, defaults)
         }
     }

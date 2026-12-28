@@ -42,12 +42,22 @@ import Store
         return m.via != nil && !kept.isEmpty && m.items.contains { ($0.counts ?? []).contains { kept.contains($0.habit) } }
     }
 
-    /// A day's totals over what the coach is shown, and whether that leaves something out.
+    /// A day's totals over what the coach is shown, and whether that leaves something out. Its caffeine and alcohol are the
+    /// Food page's: with a drink logged as a habit alone, by the habit's strength.
     private static func shownDay(_ day: DayKey, keep: [Nutrient], _ journal: JournalModel) -> WireValue {
-        let all = journal.meals.map(\.meal).filter { $0.day == day.text }
-        let shown = all.filter { !keptBack($0, journal) }
-        guard shown.count < all.count, case .object(var o) = dayFigures(FoodDay.of(shown, day: day), keep: keep) else { return dayFigures(journal.foodDay(day), keep: keep) }
-        o["leavesSomethingOut"] = .bool(true)
+        let kept = journal.coachState.unshared
+        let all = journal.meals.map(\.meal).filter { $0.day == day.text }, shown = all.filter { !keptBack($0, journal) }
+        let food = shown.count < all.count ? FoodDay.of(shown, day: day) : journal.foodDay(day)
+        let logged = journal.entries(on: day), shared = logged.filter { !kept.contains($0.viceID) }
+        guard case .object(var o) = dayFigures(food, keep: keep), case .object(var totals)? = o["totals"] else { return .object([:]) }
+        var partial = shown.count < all.count
+        for n in [Nutrient.caffeineMg, .alcoholG] where keep.contains(n) {
+            let v = journal.withHabits(n, food: food.totals[n], entries: shared)
+            if journal.withHabits(n, food: food.totals[n], entries: logged) != v { partial = true }
+            if let v { totals[n.rawValue] = number(n == .alcoholG ? v * FigureStrength.gramsPerUkUnit : v) }
+        }
+        o["totals"] = .object(totals)
+        if partial { o["leavesSomethingOut"] = .bool(true) }
         return .object(o)
     }
 

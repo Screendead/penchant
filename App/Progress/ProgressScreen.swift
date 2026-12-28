@@ -191,7 +191,7 @@ struct ProgressScreen: View {
                     if report.longestStreak > report.streak { Text("Longest \(report.longestStreak)").type(TypeScale.bodyS, .muted) }
                 }
                 ForEach(report.owed, id: \.ref) { e in
-                    LinkRow("Make up \(e.snapshot?.spec.title ?? "a session")", value: DayKey(parsing: e.ref.day).map(journal.dayWords)) {
+                    LinkRow("Make up \(e.snapshot?.spec.title ?? "a session")", value: DayKey(parsing: e.ref.day).map { journal.dayWords($0) }) {
                         navigator.start(.plannedSession(ref: e.ref.description))
                     }
                 }

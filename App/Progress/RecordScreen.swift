@@ -92,7 +92,7 @@ struct RecordScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 GroupLabel("Re-tests")
                 ForEach(Array(results.enumerated()), id: \.offset) { _, r in
-                    ValueRow(r.title, value: "\(words(r)) \u{00B7} \(DayKey(parsing: r.day).map(journal.dayWords) ?? r.day)")
+                    ValueRow(r.title, value: "\(words(r)) \u{00B7} \(DayKey(parsing: r.day).map { journal.dayWords($0) } ?? r.day)")
                 }
             }
         }
@@ -135,7 +135,7 @@ struct RecordScreen: View {
                     HStack(alignment: .top, spacing: Space.m) {
                         Text(v.grade.rawValue).type(TrainType.numeralL).frame(width: 52)
                         VStack(alignment: .leading, spacing: Space.xxs) {
-                            Text("Week of \(DayKey(parsing: v.week).map(journal.dayWords) ?? v.week)").type(TypeScale.label, .muted)
+                            Text("Week of \(DayKey(parsing: v.week).map { journal.dayWords($0) } ?? v.week)").type(TypeScale.label, .muted)
                             if let why = why(v) { Text(why).type(TypeScale.bodyL).fixedSize(horizontal: false, vertical: true) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
