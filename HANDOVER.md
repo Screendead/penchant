@@ -52,12 +52,11 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
     Log as a full page, one question a page, three themes, the approved cuts but for a habit's usual food or drink, which comes
     back ("keep the habit's usual drink", 2026-12-27): one tap logs its calories and caffeine too. The workout figures and the question pages are what
     he likes best in the new app: keep them.
-- **Under way**, on branch `like-the-old-app` (draft PR #862 into `rebuild`). Merged into it and used beside the old app on one
-  journal: the look, Today with logging and mood, changing over from the Flutter app, training, looking back with the rest of
-  Settings, and the coach (its server half is #864 to `master`). Still out, each on a branch cut from it: `parity-kitchen` (the
-  week's meals, kitchen, shopping, household, children, weight) and `parity-food` (a habit's usual food or drink, logging food,
-  saved foods, the Food day). Then a whole day in both apps side by side, and only then the question of putting it on his
-  phone. The cloud lead leaves all of it alone.
+- **Built and used beside the old app; waiting on one question**, on branch `like-the-old-app` (draft PR #862 into `rebuild`).
+  Every area is merged into it, its server half is live (#864, #865 to `master`). On 2026-12-28 a day's worth was logged in both
+  apps on one journal (meals, drinks, a workout, moods, a weigh-in, a planned dinner, an edit in one, a delete in the other)
+  and every figure agreed: tallies, food, caffeine, Trends, the year. The question of his phone is under Waiting on Jack. When
+  he says yes: install, watch one opening, mark #862 ready and merge it into `rebuild`. The cloud lead leaves all of it alone.
 - Jack's iPhone has the Flutter app since 00:28 on 2026-12-27, 0.2.0 (3394) since 20:44: the Swift app's waiting notifications
   had stopped it setting its own training, check-in and weigh-in reminders, so it now clears them at launch (#861 on `master`).
   That holds for every phone that goes back. The Flutter app stays frozen but for one thing he asked for meanwhile ("yes please
@@ -357,7 +356,11 @@ work. The cloud lead takes none of them. The items stay as input to the rebuild.
 
 ## Waiting on Jack
 
-Nothing open.
+- **Put the Swift app on his iPhone, over the Flutter one?** Asked 2026-12-28 on
+  https://claude.ai/artifact/7JHF3hKWmeKHSKKqJqUxvt, with films, what has not been seen working and the coach's cost.
+  Recommended: yes. With no answer the Flutter app stays. The page also tells him what `intake-import-1` (**copy them once**)
+  means now that he has gone back to the old app: answers changed there since do not come across. A tested patch that takes the
+  later answer waits outside the repo; it goes in only if he asks.
 
 **Answered on the fifteen-call page** (https://claude.ai/artifact/RSSBMTj5rxKG6jPZsqQgsH, 2026-12-20, answers in its
 `answers` collection): `switch-install-3`, **install it now** (the new app over the old on his iPhone and Watch);
