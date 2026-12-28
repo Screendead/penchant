@@ -17,7 +17,7 @@ struct TrendsCompareScreen: View {
     }
 }
 
-/// History › When it happens: the hour ring and the average week, on the clock, over Trends' range.
+/// History › When it happens: the hour ring and the average week by day and hour, on the clock, over Trends' range.
 struct TrendsWhenScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
@@ -31,34 +31,30 @@ struct TrendsWhenScreen: View {
                 TrendsReading(selection: selection) { data in
                     CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
                     if let drawing = data.drawn {
-                        let hours = drawing.hours, week = drawing.weekdays
-                        Text("Hours of the day").type(TypeScale.label, .muted).padding(.top, Space.xl)
-                        HourRing(values: hours, ink: ink(selection))
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(HistoryTiles.hourWords(hours) ?? "")
-                            .vouched(data.coverage)
-                            .padding(.top, Space.m)
-                        Text("Days of the week").type(TypeScale.label, .muted).padding(.top, Space.xxl)
-                        MiniBars(
-                            values: week, ink: ink(selection), lit: week.indices.max { week[$0] < week[$1] }.map { [$0] }, height: 120,
-                            letters: MiniBars.weekdays
-                        )
-                        .accessibilityHidden(false)
-                        .accessibilityLabel(
-                            zip(MealWeekWords.weekdays, week).map { "\($0) \(journal.number($1))" }.joined(separator: ", "))
-                        .vouched(data.coverage)
-                        .padding(.top, Space.s)
+                        let hours = drawing.hours, week = drawing.week
+                        CardGroup("Hours of the day") {
+                            HourRing(values: hours, ink: ink(selection))
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(HistoryTiles.hourWords(hours) ?? "")
+                                .vouched(data.coverage)
+                        }
+                        if week.total > 0 {
+                            CardGroup("An average week") {
+                                Text("Most on \(TrendsWords.weekdays[week.busiestDay])s").type(TypeScale.rowTitle)
+                                WeekGrid(week: week, ink: ink(selection), number: Comparison.number)
+                                    .accessibilityLabel(
+                                        zip(TrendsWords.weekdays, week.days).map { "\($0) \(Comparison.number($1))" }.joined(separator: ", "))
+                                    .vouched(data.coverage)
+                                    .padding(.top, Space.m)
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    private func ink(_ selection: TrendsSelection) -> Color {
-        let id = selection.subject.kind == .habit
-            ? selection.subject.id : journal.activeHabits.first { $0.category.rawValue == selection.subject.id }?.id
-        return id.map { look.habitInk(slot: journal.slot(of: $0)) } ?? look.chartLook.line
-    }
+    private func ink(_ selection: TrendsSelection) -> Color { TrendsWords.ink(selection, journal, look) }
 }
 
 /// The 24 hours as a ring, 00 at the top as on Today's dial: each hour's share of the busiest hour as a bar out from
@@ -105,10 +101,12 @@ struct HourRing: View {
     }
 }
 
-/// History › What set it off: tagged entries by area over Trends' range, counted in entries.
+/// History › What set it off: tagged entries by area, along Trends' range and over the whole of it. One tagged in
+/// several areas counts a part to each.
 struct TrendsTriggersScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
+    @Environment(\.look) private var look
 
     var body: some View {
         Page("History", back: { navigator.back() }) {
@@ -117,27 +115,36 @@ struct TrendsTriggersScreen: View {
                 Text(TrendsWords.range(selection.range)).type(TypeScale.label, .muted).padding(.top, Space.xs)
                 TrendsReading(selection: selection) { data in
                     CoverageLine(coverage: data.coverage, range: TrendsWords.loading(selection.range)).padding(.top, Space.s)
-                    if let breakdown = data.drawn?.triggers {
-                        if breakdown.areas.isEmpty {
+                    if let drawing = data.drawn {
+                        let causes = drawing.causes, chart = drawing.chart, ink = TrendsWords.ink(selection, journal, look)
+                        if causes.areas.isEmpty {
                             Text("No tagged entries in \(TrendsWords.loading(selection.range)).").type(TypeScale.bodyL, .muted)
                                 .padding(.top, Space.xl)
                         } else {
-                            Text("Of \(breakdown.tagged) tagged entries").type(TypeScale.bodyL, .muted).padding(.top, Space.xl)
-                            VStack(spacing: Space.l) {
-                                ForEach(breakdown.areas, id: \.self) { area in
-                                    VStack(alignment: .leading, spacing: Space.xs) {
-                                        HStack(alignment: .firstTextBaseline) {
-                                            Text(area.label).type(TypeScale.rowTitle)
-                                            Spacer(minLength: Space.s)
-                                            Text("\(area.entries)").type(TypeScale.monoM, .muted)
+                            CardGroup("\(drawing.triggers.tagged) tagged \(drawing.triggers.tagged == 1 ? "entry" : "entries")") {
+                                CausesOverTime(
+                                    causes: causes, chart: chart, ink: ink,
+                                    when: { TrendsFigures.when(chart.starts[$0], stepDays: chart.stepDays, today: journal.today) }
+                                )
+                                .vouched(data.coverage)
+                                VStack(spacing: Space.l) {
+                                    ForEach(causes.areas.indices, id: \.self) { i in
+                                        let ink = ink.opacity(CausesOverTime.shade(i, of: causes.areas.count))
+                                        VStack(alignment: .leading, spacing: Space.xs) {
+                                            HStack(spacing: Space.xs) {
+                                                RoundedRectangle(cornerRadius: look.corner(2)).fill(ink).frame(width: 12, height: 12)
+                                                Text(TriggerShares.areaLabel(causes.areas[i])).type(TypeScale.rowTitle)
+                                                Spacer(minLength: Space.s)
+                                                Text(CausesOverTime.percent(causes.overall[i])).type(TypeScale.monoM, .muted)
+                                            }
+                                            ShareBar(share: causes.overall[i], ink: ink, height: Space.s)
                                         }
-                                        ShareBar(share: Double(area.entries) / Double(max(breakdown.tagged, 1)), height: Space.s)
+                                        .accessibilityElement(children: .combine)
                                     }
-                                    .accessibilityElement(children: .combine)
                                 }
+                                .vouched(data.coverage)
+                                .padding(.top, Space.xl)
                             }
-                            .vouched(data.coverage)
-                            .padding(.top, Space.l)
                         }
                     }
                 }
@@ -155,6 +162,7 @@ struct HistoryDayScreen: View {
     @Environment(JournalModel.self) private var journal
     @Environment(Navigator.self) private var navigator
     @State private var entries: [Entry]?
+    @State private var urges: [Urge] = []
 
     var body: some View {
         Page("History", back: { navigator.back() }) {
@@ -192,7 +200,6 @@ struct HistoryDayScreen: View {
                     }
                 }
                 .padding(.top, Space.l)
-                let urges = journal.urges.filter { model.lateDay(of: $0.createdAt.date) == day && (habitID == nil || $0.viceID == habitID) }
                 if !urges.isEmpty {
                     RowGroup("Urges") {
                         ForEach(urges, id: \.id) { urge in
@@ -204,10 +211,9 @@ struct HistoryDayScreen: View {
                     }
                 }
                 let listed = entries.filter { habitID == nil || $0.viceID == habitID }
-                VStack(spacing: 0) {
-                    if entries.isEmpty {
-                        Text("Nothing logged.").type(TypeScale.bodyL, .muted).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, Space.m)
+                RowGroup(habitID.flatMap(journal.habit)?.name) {
+                    if listed.isEmpty {
+                        Text("Nothing logged.").type(TypeScale.cardRow, .muted).frame(maxWidth: .infinity, minHeight: Sizes.cardRow, alignment: .leading)
                     }
                     ForEach(listed, id: \.id) { entry in
                         if let habit = journal.habit(entry.viceID) {
@@ -223,12 +229,13 @@ struct HistoryDayScreen: View {
                         navigator.show(.today)
                     }
                 }
-                .padding(.top, Space.xl)
             }
         }
-        .task(id: [day.text, String(journal.wholeRevision)]) {
+        .task(id: [day.text, String(journal.wholeRevision), String(journal.urges.count)]) {
             let read = await journal.rangeRead(from: day)
             let model = journal.days
+            urges = await journal.allRecords(.urges).compactMap(\.urge)
+                .filter { model.lateDay(of: $0.createdAt.date) == day && journal.habit($0.viceID) != nil }.sorted { $0.createdAt.date < $1.createdAt.date }
             entries = read.history.entries
                 .filter { model.lateDay(of: $0.createdAt.date) == day }
                 .sorted { $0.createdAt.date < $1.createdAt.date }

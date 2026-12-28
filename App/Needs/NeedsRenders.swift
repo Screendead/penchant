@@ -39,6 +39,9 @@ enum NeedsRenders {
             RenderCase("settings-recovery-key") { _ in
                 PreviewAccountHost(account: PreviewAccount()) { RecoveryKeyFlow() }
             },
+            RenderCase("settings-recovery-key-saved") { journal in
+                PreviewAccountHost(account: PreviewAccount(key: RecoveryKeyFacts(savedAt: journal.clock(), text: PreviewAccount.keyText))) { RecoveryKeyFlow() }
+            },
             RenderCase("needs-card", seed: .needsDue, prepare: refused) { cards($0) },
             RenderCase("needs-card-neon", seed: .needsDue, theme: .neon, prepare: refused) { cards($0) },
             RenderCase("needs-card-terminal", seed: .needsDue, theme: .terminal, prepare: refused) { cards($0) },

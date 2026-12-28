@@ -143,3 +143,56 @@ private let book = FigureBook(
     let year = ChartFigures(ChartSpec(series: [.init(.habit, id: "wine")], rangeDays: 365, view: .hours), book: book)
     #expect(year.series[0].values[21] == 60 && year.series[0].values[1] == 60)
 }
+
+// The figures over the chart, against the frozen app's own arithmetic (`usage_series.dart`, `trends_sheet.dart`).
+
+@Test func theFiguresOverTheChartAreTheOlderApps() throws {
+    var selection = TrendsSelection(habit: "wine")
+    let daily = try #require(TrendsStats.make(selection, book: book))
+    // 29 evenings of two glasses, and none yet today.
+    #expect(daily.total.value == "58" && daily.total.unit == "glasses" && daily.total.detail == "last 30 days")
+    #expect(daily.average.value == "1.9" && daily.average.detail == "a day")
+    #expect(daily.peak.value == "2" && daily.peak.detail == "Sat 21 Nov")
+    #expect(daily.over(HabitLine(amount: 1, period: .day))?.value == "29")
+    // On the line is not over it, and a week's line says nothing of days.
+    #expect(daily.over(HabitLine(amount: 2, period: .day))?.value == "0")
+    #expect(daily.over(HabitLine(amount: 10, period: .week)) == nil)
+    #expect(daily.spend.map(\.value) == ["£72.00", "£348.00"])
+    // A glass is 250 ml at 12%: 3 units.
+    #expect(daily.units.map(\.value) == ["36.0", "174.0"] && daily.withoutStrength == 0)
+
+    selection.bucket = .week
+    let weekly = try #require(TrendsStats.make(selection, book: book))
+    #expect(weekly.total.value == "54" && weekly.total.detail == "last 28 days")
+    #expect(weekly.average.value == "13.5" && weekly.average.detail == "a week")
+    #expect(weekly.over(HabitLine(amount: 13, period: .week))?.value == "3")
+    #expect(weekly.spend.first?.value == "£72.00")
+
+    selection.bucket = nil
+    selection.range = .days7
+    let week = try #require(TrendsStats.make(selection, book: book))
+    #expect(week.total.value == "12" && week.spend.count == 1 && week.units.count == 1)
+
+    let cider = try #require(TrendsStats.make(TrendsSelection(habit: "cider"), book: book))
+    #expect(cider.spend.isEmpty && cider.units.isEmpty && cider.peak.detail == "Fri 11 Dec")
+}
+
+@Test func thePickedAverageIsTheOneDrawn() {
+    var selection = TrendsSelection(habit: "wine")
+    let own = drawnChart(selection)
+    #expect(own.window == 7 && own.series[0].average.last == 12.0 / 7)
+    selection.window = 3
+    #expect(drawnChart(selection).series[0].average.last == 4.0 / 3)
+    selection.window = 1
+    #expect(drawnChart(selection).series[0].average.isEmpty)
+}
+
+private func drawnChart(_ selection: TrendsSelection) -> ChartFigures {
+    ChartFigures(selection.spec, book: book, window: selection.window)
+}
+
+@Test func causesCountTheEveningAsTheChartDoes() {
+    let shares = TriggerBreakdown.shares(TrendsSelection(habit: "wine"), book: book)
+    // Yesterday's 01:00 glass is the evening before's: two tagged that evening, none on today.
+    #expect(shares.tagged.suffix(2) == [2, 0])
+}

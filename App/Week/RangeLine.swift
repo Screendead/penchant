@@ -3,8 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// Call it's guess: one number line from zero to `range.top`, two handles for the low and high ends, the band
-/// between them dragging both. Whole units, a light tick at each, last week's total as a quiet mark. No buttons.
+/// Call it's guess: one number line from zero to `range.top`, two handles for the low and high ends and the best
+/// guess as a dot between them; the band drags all three. Whole units, a light tick at each, last week's total as a quiet mark. No buttons.
 struct RangeLine: View {
     @Binding var range: CallRange
     /// Last week's total, drawn as a quiet mark; nil draws none.
@@ -28,6 +28,7 @@ struct RangeLine: View {
     private static let handle: CGFloat = Sizes.hitTarget
     /// Drawn smaller than its 44-point reach so two handles a few units apart still show the band between them.
     private static let knob: CGFloat = 26
+    private static let dot: CGFloat = 16
     private static let inset: CGFloat = handle / 2
     private static let trackY: CGFloat = 46
     private static let height: CGFloat = 96
@@ -43,6 +44,7 @@ struct RangeLine: View {
                 if let mark { markLine(at: x(mark, width), width: width) }
                 handleView(.low, width: width)
                 handleView(.high, width: width)
+                if range.high > range.low { handleView(.mid, width: width) }
                 if held != nil { figures(width: width) }
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
@@ -127,18 +129,19 @@ struct RangeLine: View {
     }
 
     private func handleView(_ end: CallRange.End, width: CGFloat) -> some View {
-        let n = end == .low ? range.low : range.high
-        let fill = look.palette.bg.color
+        let n = end == .low ? range.low : end == .mid ? range.mid : range.high
+        let best = end == .mid
+        let fill = best ? look.palette.accent.color : look.palette.bg.color
         let ink = look.palette.text.color
         let shape = look.dot
         let left: CGFloat = x(n, width) - Self.inset
         return shape.fill(fill)
-            .overlay(shape.stroke(ink, lineWidth: 3).padding(1.5))
-            .frame(width: Self.knob, height: Self.knob)
+            .overlay(shape.stroke(ink, lineWidth: 3).padding(1.5).opacity(best ? 0 : 1))
+            .frame(width: best ? Self.dot : Self.knob, height: best ? Self.dot : Self.knob)
             .frame(width: Self.handle, height: Self.handle)
             .offset(x: left, y: Self.trackY - Self.inset)
             .accessibilityElement()
-            .accessibilityLabel(end == .low ? "At least" : "At most")
+            .accessibilityLabel(end == .low ? "At least" : best ? "Best guess" : "At most")
             .accessibilityValue(words(n))
             .accessibilityAdjustableAction { direction in
                 let step: Int = direction == .increment ? 1 : direction == .decrement ? -1 : 0
@@ -197,15 +200,17 @@ struct RangeLine: View {
             .onEnded { _ in drag = nil }
     }
 
-    /// A press between the handles holds the band; on or near a handle, that handle; elsewhere on the line, the nearer end jumps
+    /// A press on the dot holds the best guess and elsewhere between the handles the band; on or near a handle, that handle; elsewhere on the line, the nearer end jumps
     /// there. With both ends on one number the end is chosen by the way the finger first moves.
     private func begin(at px: CGFloat, width: CGFloat) -> Drag {
         let lowX = x(range.low, width)
-        let highX = x(range.high, width)
+        let highX = x(range.high, width), midX = x(range.mid, width)
         let reach = Self.handle / 2
         let held: Held?
         if range.low == range.high {
             held = nil
+        } else if abs(px - midX) <= reach, abs(px - midX) < min(abs(px - lowX), abs(px - highX)) {
+            held = .end(.mid)
         } else if px > lowX + Self.knob / 2 && px < highX - Self.knob / 2 {
             held = .band
         } else if abs(px - lowX) <= reach || abs(px - highX) <= reach {
@@ -217,11 +222,11 @@ struct RangeLine: View {
     }
 }
 
-/// The guess as it reads, "8 to 10" over "glasses", and the line under it.
+/// The guess as it reads, "8 to 10" over "glasses, best guess 9", and the line under it.
 struct GuessField: View {
     @Binding var range: CallRange
     let mark: Double?
-    let habit: Habit
+    let subject: CallSubject
     var shownHeld: RangeLine.Held?
     @Environment(JournalModel.self) private var journal
 
@@ -236,12 +241,13 @@ struct GuessField: View {
                     }
                 }
                 .minimumScaleFactor(0.5)
-                Text(CallItWords.unit(range.high, of: habit)).type(TypeScale.bodyL, .muted)
+                Text(subject.unit(Double(range.high)) + (range.high > range.low ? ", best guess \(range.mid)" : ""))
+                    .type(TypeScale.bodyL, .muted).monospacedDigit()
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
-            RangeLine(range: $range, mark: mark, words: { journal.amountWords(Double($0), of: habit) }, shownHeld: shownHeld)
+            RangeLine(range: $range, mark: mark, words: { subject.amount(Double($0), journal) }, shownHeld: shownHeld)
         }
     }
 

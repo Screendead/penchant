@@ -127,8 +127,7 @@ struct YouSettingsScreen: View {
             VStack(spacing: ChoiceRow.gap) {
                 ForEach([MassUnits.kilograms, .pounds], id: \.self) { unit in
                     ChoiceRow(unit == .pounds ? "Pounds" : "Kilograms", selected: settings.units == unit) {
-                        let words = unit == .pounds ? "Weights in pounds." : "Weights in kilograms."
-                        settings.set([.units: .name(unit.rawValue)], words: words, offerIn: journal)
+                        settings.set(.units, .name(unit.rawValue))
                         stage = .page
                     }
                 }

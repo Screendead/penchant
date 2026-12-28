@@ -3,7 +3,8 @@ import Kit
 import Store
 import SwiftUI
 
-/// History › Look back: each year as its days, the last weeks as small charts, letters, marked dates.
+/// History › Look back: each year as its days, the last weeks as small charts, the week's guess and how earlier ones went,
+/// letters, marked dates.
 struct LookBackScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(JournalModel.self) private var journal
@@ -49,6 +50,9 @@ struct LookBackScreen: View {
                 }
                 .padding(.top, Space.xs)
             }
+
+            ThisWeeksGuess()
+            GuessHistory()
 
             PatternsHeading("Letters")
             RowCard {

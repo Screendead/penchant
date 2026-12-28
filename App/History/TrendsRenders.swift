@@ -19,6 +19,11 @@ enum TrendsRenders {
             RenderCase("history-trends-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
                 Choosing(wine(journal)) { Placed(.history) { Shell() } }
             },
+            RenderCase("history-trends-week", seed: .longHistory) { journal in
+                var selection = wine(journal)
+                selection.range = .days7
+                return Choosing(selection) { Placed(.history) { Shell() } }
+            },
             RenderCase("history-trends-empty", seed: .firstRun) { _ in Placed(.history) { Shell() } },
             RenderCase("history-trends-year", seed: .longHistory) { journal in
                 Choosing(year(journal)) { Placed(.history) { Shell() } }
@@ -51,7 +56,17 @@ enum TrendsRenders {
                 return Choosing(selection) { TrendsCompareScreen() }
             },
             RenderCase("history-when", seed: .longHistory) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in Choosing(wine(journal)) { TrendsWhenScreen() } },
+            RenderCase("history-when-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsWhenScreen() }
+            },
             RenderCase("history-triggers", seed: .longHistory) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-neon", seed: .longHistory, theme: .neon, time: 2.3) { journal in
+                Choosing(wine(journal)) { TrendsTriggersScreen() }
+            },
+            RenderCase("history-triggers-terminal", seed: .longHistory, theme: .terminal, time: 2.3) { journal in
                 Choosing(wine(journal)) { TrendsTriggersScreen() }
             },
             RenderCase("history-day", seed: .longHistory) { journal in
