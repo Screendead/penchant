@@ -13,9 +13,70 @@ concurrency:
   group: swift-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  build_and_test:
+  app:
     runs-on: macos-26
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Deletes the build it replaces.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The last build on rebuild, so Xcode compiles only what changed since. Only a push saves one: a PR's would serve
+      # that PR alone, and GitHub throws out the least used beyond 10 GB for the repository.
+      - id: before
+        name: Prepare for the last build
+        run: |
+          tools/ci-content-mtimes.py
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          echo "key=app-$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dd
+            build/SourcePackages
+          key: ${{ steps.before.outputs.key }}-${{ github.sha }}
+          restore-keys: ${{ steps.before.outputs.key }}-
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Screens import no Firebase
+        run: |
+          ! grep -rlE '^(@preconcurrency )?import (Firebase|StoreFirebase|ActionsFirebase)' App Renders --include='*.swift' | grep -v '^App/Live/'
+      # One architecture: a generic destination builds arm64 and x86_64, and the runner's simulators run arm64.
+      - name: Build the app and the render tests for the iOS Simulator, unsigned
+        run: |
+          xcodebuild build-for-testing -project Penchant.xcodeproj -scheme Penchant \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Keep the build
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/dd
+            build/SourcePackages
+          key: ${{ steps.build.outputs.cache-primary-key }}
+      - name: Delete the build it replaces
+        if: github.event_name != 'pull_request' && steps.build.outputs.cache-matched-key && steps.build.outputs.cache-matched-key != steps.build.outputs.cache-primary-key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OLD: ${{ steps.build.outputs.cache-matched-key }}
+        run: gh cache delete "$OLD" --ref "$GITHUB_REF" || true
+      - name: App tests
+        run: |
+          device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \
+            -destination "platform=iOS Simulator,arch=arm64,id=$device" \
+            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
+            -only-testing:PenchantTests CODE_SIGNING_ALLOWED=NO -quiet
+  packages:
+    runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,41 +86,26 @@ jobs:
           git fetch --no-tags --depth=1 origin master:refs/remotes/origin/master
           git show origin/master:firestore.indexes.json > "$RUNNER_TEMP/master-indexes.json"
           echo "MASTER_INDEXES=$RUNNER_TEMP/master-indexes.json" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Firebase packages, fetched and compiled; our own are quick to compile.
+      - id: build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            Packages/*/.build
-            build/SourcePackages
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('Packages/*/Package.swift', 'Packages/*/Package.resolved', 'project.yml') }}
-          restore-keys: swiftpm-${{ runner.os }}-
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - name: Screens import no Firebase
-        run: |
-          ! grep -rlE '^(@preconcurrency )?import (Firebase|StoreFirebase|ActionsFirebase)' App Renders --include='*.swift' | grep -v '^App/Live/'
-      - name: Build the app and the render tests for the iOS Simulator, unsigned
-        run: |
-          xcodebuild build-for-testing -project Penchant.xcodeproj -scheme Penchant \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
-            CODE_SIGNING_ALLOWED=NO -quiet
-      - name: App tests
-        run: |
-          device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \
-            -destination "platform=iOS Simulator,id=$device" \
-            -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
-            -only-testing:PenchantTests CODE_SIGNING_ALLOWED=NO -quiet
+          path: build/packages
+          key: packages-${{ runner.os }}-${{ hashFiles('Packages/*/Package.swift', 'Packages/*/Package.resolved') }}
+          restore-keys: packages-${{ runner.os }}-
+      # Built in one place, so a package the others depend on is compiled once.
       - name: Package tests
-        if: ${{ !cancelled() }}
         run: |
-          # A restored cache can bring back the .build of a package that no longer exists.
           for p in Packages/*/; do
-            [ -f "$p/Package.swift" ] || continue
             echo "::group::$p"
-            swift test --package-path "$p"
+            swift test --package-path "$p" --scratch-path build/packages
             echo "::endgroup::"
           done
+      - if: github.event_name != 'pull_request' && steps.build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/packages
+          key: ${{ steps.build.outputs.cache-primary-key }}
       - name: The coach's contract is the one its server on master is built from
         if: ${{ !cancelled() }}
         run: git diff --exit-code --stat origin/master -- fixtures/coach

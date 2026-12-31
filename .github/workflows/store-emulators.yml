@@ -33,24 +33,21 @@ jobs:
   store_emulators:
     runs-on: macos-26
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Deletes the build it replaces.
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Pick an iPhone Simulator
+      # The last build on rebuild, so Xcode compiles only what changed since (swift.yml keeps the app's the same way).
+      - id: before
+        name: Prepare for the last build
         run: |
-          udid="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
-              if "iOS" in runtime:
-                  for d in devices:
-                      if d["name"].startswith("iPhone"):
-                          print(d["udid"]); sys.exit()
-          ')"
-          [ -n "$udid" ] || { echo "No iPhone Simulator available" >&2; exit 1; }
-          echo "STORE_DEST=$udid" >> "$GITHUB_ENV"
-          # Boots while the steps below run, so its start-up work is over before the tests (the script waits for it).
-          xcrun simctl boot "$udid"
+          tools/ci-content-mtimes.py
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+          echo "key=store-tests-$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.13.1'
@@ -64,13 +61,29 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ hashFiles('tests/firestore-rules/package-lock.json') }}
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('tests/firestore-rules/package-lock.json') }}
       # DerivedData holds the cloned Swift packages (SourcePackages) and the built products.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/store-tests
-          key: store-tests-${{ runner.os }}-${{ hashFiles('Packages/*/Package.swift', 'Packages/*/Package.resolved', 'tools/store-emulator-host/project.yml') }}
-          restore-keys: store-tests-${{ runner.os }}-
+          key: ${{ steps.before.outputs.key }}-${{ github.sha }}
+          restore-keys: ${{ steps.before.outputs.key }}-
+      - name: Pick an iPhone Simulator
+        run: |
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items()):
+              if "iOS" in runtime:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          print(d["udid"]); sys.exit()
+          ')"
+          [ -n "$udid" ] || { echo "No iPhone Simulator available" >&2; exit 1; }
+          echo "STORE_DEST=$udid" >> "$GITHUB_ENV"
+          # Boots while the steps below run (the script waits for it), but after the downloads above: started before
+          # them it held setup-node up for 2.5 minutes.
+          xcrun simctl boot "$udid"
       - run: brew install xcodegen
       # The firebase-tools version pinned for the rules tests.
       - run: npm ci
@@ -80,6 +93,19 @@ jobs:
           export PATH="$PWD/tests/firestore-rules/node_modules/.bin:$PATH"
           firebase --version
           tools/store-emulator-tests.sh
+      - name: Keep the build
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/store-tests
+          key: ${{ steps.build.outputs.cache-primary-key }}
+      - name: Delete the build it replaces
+        if: github.event_name != 'pull_request' && steps.build.outputs.cache-matched-key && steps.build.outputs.cache-matched-key != steps.build.outputs.cache-primary-key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OLD: ${{ steps.build.outputs.cache-matched-key }}
+        run: gh cache delete "$OLD" --ref "$GITHUB_REF" || true
       # xcodebuild runs -quiet, so the log names a failing test but not what it saw.
       - name: Failure details
         if: failure()

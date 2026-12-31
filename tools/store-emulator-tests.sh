@@ -61,13 +61,13 @@ xcrun simctl boot "$DEST" 2>/dev/null || true
 xcrun simctl bootstatus "$DEST" -b >/dev/null
 
 HOST="$ROOT/build/store-emulator-host"
-rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
+rm -rf "$HOST" && mkdir -p "$HOST" && cp -Rp "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
 (cd "$HOST" && xcodegen generate --quiet)
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
 TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
 -project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
--derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -jobs 4 ${STORE_ONLY:+-only-testing:StoreEmulatorTests/$STORE_ONLY} -quiet"
+-derivedDataPath '$ROOT/build/store-tests' COMPILER_INDEX_STORE_ENABLE=NO -resultBundlePath '$ROOT/build/store-tests.xcresult' -jobs 4 ${STORE_ONLY:+-only-testing:StoreEmulatorTests/$STORE_ONLY} -quiet"
 rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"
