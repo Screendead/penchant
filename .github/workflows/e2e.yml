@@ -10,6 +10,9 @@ on:
       - "docs/**"
       - "ideas/**"
       - "tech-debt/**"
+      # The emulators run no functions.
+      - "functions/**"
+      - "admin/**"
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,7 +69,6 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('tests/firestore-rules/package-lock.json') }}
-      # The pub cache is subosito's (setup-flutter, cache: true), keyed on pubspec.lock.
       # Firebase's Swift packages, resolved by Package.resolved.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -183,8 +185,7 @@ jobs:
       # unsigned app can use. Flutter builds from the packages resolved here (build/macos/SourcePackages).
       # flutter_secure_storage (the journal key) defaults to the data-protection keychain on macOS for the same reason,
       # so its option is forced off in the pub cache (with synchronizable queries, which need the entitlement too: a
-      # delete of the synced item returns -34018), and flipped back in the last step so the cache post-step does not
-      # save the edit for the iOS job.
+      # delete of the synced item returns -34018). setup-flutter has saved that cache by now, so the edit stays here.
       - name: Use the file keychain for Firebase Auth and the journal key
         run: |
           flutter pub get
@@ -197,7 +198,6 @@ jobs:
           fi
           if grep -q kSecUseDataProtectionKeychain "$file"; then exit 1; fi
           plugin=$(realpath macos/Flutter/ephemeral/Packages/.packages/flutter_secure_storage_darwin-*/Sources/flutter_secure_storage_darwin/FlutterSecureStorage.swift)
-          echo "$plugin" > "$RUNNER_TEMP/secure-storage-plugin"
           sed -i '' 's/, params.usesDataProtectionKeychain {/, false {/' "$plugin"
           grep -q 'macOS 10.15, \*), false {' "$plugin"
           sed -i '' 's/query\[kSecAttrSynchronizable\] = isSynchronizable/_ = isSynchronizable/' "$plugin"
@@ -209,12 +209,6 @@ jobs:
         run: |
           set -o pipefail
           tools/e2e.sh integration_test/smoke_test.dart 2>&1 | tee "$RUNNER_TEMP/e2e-macos.log"
-      - name: Restore the pub cache
-        if: always()
-        run: |
-          plugin=$(cat "$RUNNER_TEMP/secure-storage-plugin" 2>/dev/null) || exit 0
-          sed -i '' 's/macOS 10.15, \*), false {/macOS 10.15, *), params.usesDataProtectionKeychain {/' "$plugin"
-          sed -i '' 's/_ = isSynchronizable/query[kSecAttrSynchronizable] = isSynchronizable/' "$plugin"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
