@@ -64,7 +64,11 @@ server changes (rules, indexes, functions) to `master` first, and `rebuild` merg
   - Not seen yet: the real camera on a real can.
 - The Flutter app stays frozen. While he was back on it (27 Dec) it learned to clear the Swift app's waiting notifications at launch
   (#861) and to draw the workout figures as this app does ("yes please put the new app's workout figurines in the old app too",
-  #863, `Skin.paintFigure`). Each new Swift build goes on his iPhone only when he says so. His Mac keeps Flutter build 3155.
+  #863, `Skin.paintFigure`). His Mac keeps Flutter build 3155.
+- **Each merge here goes on his iPhone by itself** (Jack, 2026-12-31, choosing "Build it" for builds that land by themselves; it
+  replaces "only when he says so"). A job on his Mac films the merge being used, builds it and installs it while his phone is locked;
+  one that changes his data asks him first, and he can put any of the last five back. How a merge gets its film: `CLAUDE.md`, "Builds
+  on his iPhone". Do not install by hand while the job is on.
 - **A rest day has its own figure** (Jack, 2026-12-25: "why is there a still person squatting representing a rest day?"). It was
   the next session's first exercise, held still. With no session left today, Training now shows someone rocking in a hammock
   (`App/Figure/FigureHammock.swift`).
