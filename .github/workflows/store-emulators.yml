@@ -69,6 +69,11 @@ jobs:
           path: build/store-tests
           key: ${{ steps.before.outputs.key }}-${{ github.sha }}
           restore-keys: ${{ steps.before.outputs.key }}-
+      - run: brew install xcodegen
+      # The firebase-tools version pinned for the rules tests.
+      - run: npm ci
+        working-directory: tests/firestore-rules
+      # tools/store-emulator-tests.sh boots it. Booted any earlier, it slows whatever step runs beside it several-fold.
       - name: Pick an iPhone Simulator
         run: |
           udid="$(xcrun simctl list devices available -j | python3 -c '
@@ -81,13 +86,6 @@ jobs:
           ')"
           [ -n "$udid" ] || { echo "No iPhone Simulator available" >&2; exit 1; }
           echo "STORE_DEST=$udid" >> "$GITHUB_ENV"
-          # Boots while the steps below run (the script waits for it), but after the downloads above: started before
-          # them it held setup-node up for 2.5 minutes.
-          xcrun simctl boot "$udid"
-      - run: brew install xcodegen
-      # The firebase-tools version pinned for the rules tests.
-      - run: npm ci
-        working-directory: tests/firestore-rules
       - name: Store emulator tests
         run: |
           export PATH="$PWD/tests/firestore-rules/node_modules/.bin:$PATH"
