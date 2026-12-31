@@ -8,7 +8,7 @@ set -euo pipefail
 
 # HEAD is the merge GitHub makes of the PR into its base, whose first parent is the base.
 changed=$(git diff --name-only "${1:-HEAD^1}" HEAD)
-outside='^(functions|admin|tests|fixtures|docs|ideas|tech-debt)/|^firestore\.(rules|indexes\.json)$|^firebase\.json$|^[^/]+\.md$'
+outside='^'
 if [ -z "$changed" ] || grep -qvE "$outside" <<<"$changed"; then exit 0; fi
 
 # Outside a comment. A test may read them through a helper, so whoever imports a helper that names one counts too.
