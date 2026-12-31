@@ -73,7 +73,7 @@ Hosted runners are free while the repository is public; Jack's Mac is not free, 
 
 | Where | When | What runs |
 | --- | --- | --- |
-| `swift.yml`, `macos-26`, on `rebuild` | PR into and push to `rebuild` | `swift test` for each package on the macOS host (it checks `Tokens.swift` and the actions schema against their sources); an unsigned build of the app, widgets and Watch app for the iOS Simulator, and the app's tests; screens import no Firebase. Not built: the rules field-set check and the generic watchOS device build (`arm64_32`) |
+| `swift.yml`, `macos-26`, on `rebuild` | PR into and push to `rebuild` | `swift test` for each package on the macOS host (it checks `Tokens.swift` and the actions schema against their sources); an unsigned build of the app, widgets and Watch app for the iOS Simulator, with the app's tests run only after a merge; screens import no Firebase. Not built: the rules field-set check and the generic watchOS device build (`arm64_32`) |
 | `store-emulators.yml`, `macos-26`, on `rebuild` | PR touching the Store or the rules | The Store's tests against the emulators, in a Simulator |
 | `checks.yml`, Linux, on `master` (exists) | PR to `master` touching Dart or `fixtures/**` | As today, plus: the Dart tests that open Swift-made envelopes and re-open the committed vectors |
 | `rules-tests.yml`, on `master` (exists) | PR touching rules | As today; each new collection's block arrives with its tests |

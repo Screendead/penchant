@@ -67,8 +67,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OLD: ${{ steps.build.outputs.cache-matched-key }}
         run: gh cache delete "$OLD" --ref "$GITHUB_REF" || true
-      # The simulator starts only now: started beside the build it made that three times as long.
+      # Not on a PR, which only compiles them: starting a simulator takes a runner 4 to 14 minutes and the tests seconds.
+      # It starts only now, since starting beside the build made that three times as long.
       - name: App tests
+        if: github.event_name != 'pull_request'
         run: |
           device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \

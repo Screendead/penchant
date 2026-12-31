@@ -74,6 +74,8 @@ npm --prefix functions test
 
 `xcodebuild` and `swift test` run their own sandbox, so they fail inside the Bash sandbox; run them outside it.
 
-CI: `swift.yml` (macOS 26) builds the app unsigned for the iOS Simulator and runs its and every package's tests on PRs
-to and pushes to `rebuild`; each push to `rebuild` keeps its build, and the next run compiles only
-what changed since. `store-emulators.yml` runs the Store's emulator tests. The deploys act only on `master`.
+CI: `swift.yml` (macOS 26) builds the app and its tests unsigned for the iOS Simulator and runs every package's tests on
+PRs to and pushes to `rebuild`. The app's own tests (`PenchantTests`) need a Simulator, so they run only after a merge
+(Jack, 2026-12-31): fix a red run on `rebuild` forward before anything else merges. Each push to `rebuild` keeps its
+build, and the next run compiles only what changed since. `store-emulators.yml` runs the Store's emulator tests. The
+deploys act only on `master`.
