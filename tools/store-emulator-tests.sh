@@ -61,7 +61,7 @@ xcrun simctl boot "$DEST" 2>/dev/null || true
 xcrun simctl bootstatus "$DEST" -b >/dev/null
 
 HOST="$ROOT/build/store-emulator-host"
-rm -rf "$HOST" && mkdir -p "$HOST" && cp -Rp "$ROOT/tools/store-emulator-host/." "$HOST/"
+rm -rf "$HOST" && mkdir -p "$HOST" && cp -R "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
 (cd "$HOST" && xcodegen generate --quiet)
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
