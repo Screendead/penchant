@@ -5,6 +5,7 @@
 #   tools/record-clip.sh <out.mp4>            the walkthrough (UITests/WalkthroughTests.swift); Auth and Firestore
 #   tools/record-clip.sh <out.mp4> coach      the M3 coach question (UITests/CoachClipTests.swift); Functions too
 #   tools/record-clip.sh <out.mp4> day        a day in the switch build (UITests/SwitchDayClipTests.swift); Functions too
+#   tools/record-clip.sh <out.mp4> <What>Film a film (UITests/Films/<What>Film.swift), cut to start at its cold start
 #
 # The coach and day scenarios reach Claude only when CLIP_ANTHROPIC_ENV names a file that exports ANTHROPIC_API_KEY: it is
 # sourced into the emulator's environment alone, never printed, and the Functions emulator meters every call
@@ -15,7 +16,7 @@
 # production. CLIP_DEVICE names another simulator (UDID).
 set -euo pipefail
 
-[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/record-clip.sh <out.mp4> [walkthrough|coach|day]" >&2; exit 2; }
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/record-clip.sh <out.mp4> [walkthrough|coach|day|<What>Film]" >&2; exit 2; }
 scenario=${2:-walkthrough}
 functions=false
 case "$scenario" in
@@ -24,6 +25,9 @@ case "$scenario" in
     test=PenchantUITests/CoachClipTests/testCoachAnswersWithChart ;;
   day) only=auth,firestore,functions; ports="8080 9099 5001"; functions=true
     test=PenchantUITests/SwitchDayClipTests/testSwitchDay ;;
+  *Film) only=auth,firestore; ports="8080 9099"
+    [ -f "$(dirname "$0")/../UITests/Films/$scenario.swift" ] || { echo "record-clip: no film $scenario" >&2; exit 2; }
+    test=PenchantUITests/$scenario/testFilm ;;
   *) echo "record-clip: unknown scenario $scenario" >&2; exit 2 ;;
 esac
 mkdir -p "$(dirname "$1")"
@@ -118,6 +122,7 @@ rm -f "$out"
 xcrun simctl io "$device" recordVideo --codec=h264 --force "$out" > "$work/recorder.log" 2>&1 &
 recorder=$!
 for _ in $(seq 1 50); do grep -q "Recording started" "$work/recorder.log" && break; sleep 0.2; done
+started=$(python3 -c 'import time; print(time.time())')
 
 echo "record-clip: running $scenario" >&2
 status=0
@@ -129,6 +134,30 @@ xcodebuild test-without-building "${build[@]}" -only-testing:"$test" \
 kill -INT "$recorder" && wait "$recorder" || true
 recorder=""
 xcrun simctl status_bar "$device" clear
+# Signing up and first run come before a film's cold start; a film that failed before it keeps them.
+if [[ $scenario == *Film ]]; then
+  xcrun xcresulttool get test-results activities --path "$results" --test-id "$scenario/testFilm()" > "$work/steps.json" || true
+  cut=$(python3 - "$work/steps.json" "$started" <<'PY'
+import json, sys
+def steps(found):
+    for step in found:
+        yield step
+        yield from steps(step.get("childActivities", []))
+try:
+    runs = json.load(open(sys.argv[1]))["testRuns"]
+except (OSError, ValueError, KeyError):
+    runs = []
+named = {s["title"]: s["startTime"] for run in runs for s in steps(run["activities"]) if s.get("startTime")}
+if "Film starts" in named:
+    begin = max(0, named["Film starts"] - float(sys.argv[2]))
+    print(f"-ss {begin:.2f}", f"-t {named['Film ends'] - named['Film starts']:.2f}" if "Film ends" in named else "")
+PY
+)
+  if [ -n "$cut" ]; then
+    # shellcheck disable=SC2086
+    ffmpeg -v error -y $cut -i "$out" -c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p "$work/cut.mp4" && mv "$work/cut.mp4" "$out"
+  fi
+fi
 [ "$status" -eq 0 ] && echo "record-clip: wrote $out" >&2 ||
   echo "record-clip: $scenario failed ($status); partial clip at $out, results in $results" >&2
 exit "$status"
