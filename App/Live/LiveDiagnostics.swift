@@ -20,6 +20,7 @@ final class LiveDiagnostics: DiagnosticsLogging, @unchecked Sendable {
     /// Advanced by `forget` and by another journal's attach: a write scheduled before either is dropped.
     private var generation = 0
     private var observer: NSObjectProtocol?
+    private let launch: LaunchCheck
 
     let run: String
     let build: String
@@ -34,6 +35,7 @@ final class LiveDiagnostics: DiagnosticsLogging, @unchecked Sendable {
         let info = Bundle.main.infoDictionary
         build = info?["CFBundleVersion"] as? String ?? "0"
         version = info?["CFBundleShortVersionString"] as? String ?? "0"
+        launch = LaunchCheck(build: build, now: now)
         run = Self.runID()
         runs = [run: DiagRun(build: build, startedAt: now)]
         self.folder = folder
@@ -46,6 +48,7 @@ final class LiveDiagnostics: DiagnosticsLogging, @unchecked Sendable {
     }
 
     func start() {
+        launch.start()
         Diag.setSink { [weak self] event in self?.record(event) }
         observer = NotificationCenter.default.addObserver(
             forName: UIApplication.willResignActiveNotification, object: nil, queue: nil
@@ -61,6 +64,7 @@ final class LiveDiagnostics: DiagnosticsLogging, @unchecked Sendable {
             dirty = true
         }
         scheduleFlush()
+        launch.record(event)
     }
 
     /// The signed-in journal's file: what it holds joins memory, and memory is written back. Another journal's file
