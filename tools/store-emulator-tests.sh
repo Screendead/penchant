@@ -55,22 +55,20 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
 fi
 [ -n "$DEST" ] || { echo "No simulator named ${STORE_DEVICE_NAME:-iPhone 18 Pro}; set STORE_DEST." >&2; exit 1; }
 
-HOST="$ROOT/build/store-emulator-host"
-rm -rf "$HOST" && mkdir -p "$HOST" && cp -Rp "$ROOT/tools/store-emulator-host/." "$HOST/"
-sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
-cd "$HOST"
-xcodegen generate --quiet
-XCODE=(-project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination "id=$DEST"
-  -derivedDataPath "$ROOT/build/store-tests" -quiet)
-xcodebuild build-for-testing "${XCODE[@]}" COMPILER_INDEX_STORE_ENABLE=NO -jobs 4
-# Not before the build: a starting Simulator takes most of a CI runner, and slows whatever runs beside it several-fold.
+# A Simulator's first minutes after boot are busy with its own start-up work, which on a 3-core CI runner left a
+# test idle for over a minute. Booting here (CI boots it earlier, before the build) keeps that out of the tests.
 xcrun simctl boot "$DEST" 2>/dev/null || true
 xcrun simctl bootstatus "$DEST" -b >/dev/null
 
-rm -rf "$ROOT/build/store-tests.xcresult"
+HOST="$ROOT/build/store-emulator-host"
+rm -rf "$HOST" && mkdir -p "$HOST" && cp -Rp "$ROOT/tools/store-emulator-host/." "$HOST/"
+sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
+(cd "$HOST" && xcodegen generate --quiet)
 RUN="cd '$HOST' && TEST_RUNNER_STORE_EMULATORS=1 TEST_RUNNER_STORE_FIRESTORE_PORT=$FIRESTORE_PORT \
-TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test-without-building \
-$(printf "'%s' " "${XCODE[@]}") -resultBundlePath '$ROOT/build/store-tests.xcresult' ${STORE_ONLY:+-only-testing:StoreEmulatorTests/$STORE_ONLY}"
+TEST_RUNNER_STORE_AUTH_PORT=$AUTH_PORT TEST_RUNNER_STORE_PROJECT=$PROJECT xcodebuild test \
+-project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination 'id=$DEST' \
+-derivedDataPath '$ROOT/build/store-tests' -resultBundlePath '$ROOT/build/store-tests.xcresult' -jobs 4 ${STORE_ONLY:+-only-testing:StoreEmulatorTests/$STORE_ONLY} -quiet"
+rm -rf "$ROOT/build/store-tests.xcresult"
 
 cd "$CONFIG_DIR"
 firebase emulators:exec --project "$PROJECT" --config "$CONFIG_DIR/firebase.json" --only auth,firestore "$RUN"
