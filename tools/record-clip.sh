@@ -122,7 +122,6 @@ rm -f "$out"
 xcrun simctl io "$device" recordVideo --codec=h264 --force "$out" > "$work/recorder.log" 2>&1 &
 recorder=$!
 for _ in $(seq 1 50); do grep -q "Recording started" "$work/recorder.log" && break; sleep 0.2; done
-started=$(python3 -c 'import time; print(time.time())')
 
 echo "record-clip: running $scenario" >&2
 status=0
@@ -131,13 +130,16 @@ rm -rf "$results"
 xcodebuild test-without-building "${build[@]}" -only-testing:"$test" \
   -resultBundlePath "$results" -quiet || status=$?
 
+stopped=$(python3 -c 'import time; print(time.time())')
 kill -INT "$recorder" && wait "$recorder" || true
 recorder=""
 xcrun simctl status_bar "$device" clear
 # Signing up and first run come before a film's cold start; a film that failed before it keeps them.
 if [[ $scenario == *Film ]]; then
   xcrun xcresulttool get test-results activities --path "$results" --test-id "$scenario/testFilm()" > "$work/steps.json" || true
-  cut=$(python3 - "$work/steps.json" "$started" <<'PY'
+  length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$out")
+  # The recording began its own length before it was stopped; on a busy Mac its first frame says otherwise.
+  cut=$(python3 - "$work/steps.json" "$stopped" "$length" <<'PY'
 import json, sys
 def steps(found):
     for step in found:
@@ -149,7 +151,7 @@ except (OSError, ValueError, KeyError):
     runs = []
 named = {s["title"]: s["startTime"] for run in runs for s in steps(run["activities"]) if s.get("startTime")}
 if "Film starts" in named:
-    begin = max(0, named["Film starts"] - float(sys.argv[2]))
+    begin = max(0, named["Film starts"] - float(sys.argv[2]) + float(sys.argv[3]))
     print(f"-ss {begin:.2f}", f"-t {named['Film ends'] - named['Film starts']:.2f}" if "Film ends" in named else "")
 PY
 )
