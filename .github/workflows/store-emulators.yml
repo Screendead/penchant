@@ -73,7 +73,6 @@ jobs:
       # The firebase-tools version pinned for the rules tests.
       - run: npm ci
         working-directory: tests/firestore-rules
-      # tools/store-emulator-tests.sh boots it. Booted any earlier, it slows whatever step runs beside it several-fold.
       - name: Pick an iPhone Simulator
         run: |
           udid="$(xcrun simctl list devices available -j | python3 -c '

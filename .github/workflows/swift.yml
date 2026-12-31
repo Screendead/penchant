@@ -45,12 +45,6 @@ jobs:
       - name: Screens import no Firebase
         run: |
           ! grep -rlE '^(@preconcurrency )?import (Firebase|StoreFirebase|ActionsFirebase)' App Renders --include='*.swift' | grep -v '^App/Live/'
-      # A cold simulator takes four minutes to run its first test, whatever the test: it starts up beside the build.
-      - name: Boot a simulator
-        run: |
-          device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
       # One architecture: a generic destination builds arm64 and x86_64, and the runner's simulators run arm64.
       - name: Build the app and the render tests for the iOS Simulator, unsigned
         run: |
@@ -73,11 +67,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           OLD: ${{ steps.build.outputs.cache-matched-key }}
         run: gh cache delete "$OLD" --ref "$GITHUB_REF" || true
+      # The simulator starts only now: started beside the build it made that three times as long.
       - name: App tests
         run: |
-          xcrun simctl bootstatus "$DEVICE" -b
+          device=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \
-            -destination "platform=iOS Simulator,arch=arm64,id=$DEVICE" \
+            -destination "platform=iOS Simulator,arch=arm64,id=$device" \
             -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
             -only-testing:PenchantTests CODE_SIGNING_ALLOWED=NO -quiet
   packages:

@@ -55,10 +55,6 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
 fi
 [ -n "$DEST" ] || { echo "No simulator named ${STORE_DEVICE_NAME:-iPhone 18 Pro}; set STORE_DEST." >&2; exit 1; }
 
-# A Simulator's first minutes are busy with its own start-up work, so it starts beside the build and is waited for
-# before the tests, which a busy one leaves idle for over a minute.
-xcrun simctl boot "$DEST" 2>/dev/null || true
-
 HOST="$ROOT/build/store-emulator-host"
 rm -rf "$HOST" && mkdir -p "$HOST" && cp -Rp "$ROOT/tools/store-emulator-host/." "$HOST/"
 sed -i '' "s#\.\./\.\./Packages#$ROOT/Packages#g" "$HOST/project.yml"
@@ -67,6 +63,8 @@ xcodegen generate --quiet
 XCODE=(-project StoreEmulatorHost.xcodeproj -scheme StoreEmulatorTests -destination "id=$DEST"
   -derivedDataPath "$ROOT/build/store-tests" -quiet)
 xcodebuild build-for-testing "${XCODE[@]}" COMPILER_INDEX_STORE_ENABLE=NO -jobs 4
+# Not before the build: a starting Simulator takes most of a CI runner, and slows whatever runs beside it several-fold.
+xcrun simctl boot "$DEST" 2>/dev/null || true
 xcrun simctl bootstatus "$DEST" -b >/dev/null
 
 rm -rf "$ROOT/build/store-tests.xcresult"
