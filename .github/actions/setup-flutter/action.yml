@@ -3,12 +3,38 @@ description: Install the pinned Flutter SDK and fetch the app's packages.
 runs:
   using: composite
   steps:
+    # GitHub keeps 10 GB of caches for the repository and throws out the least used beyond that. The SDK is 1.7 GB on
+    # Linux and 2 GB on macOS, and a cache saved by a PR is of use to that PR alone: copies of it filled half the room,
+    # and the compiled apps e2e.yml keeps were gone by the next run. So only master saves, and on macOS, where fetching
+    # the SDK afresh costs about 45 s, it is not kept at all.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: sdk
+      if: runner.os == 'Linux'
+      with:
+        path: ${{ runner.tool_cache }}/flutter
+        key: flutter-sdk-${{ runner.os }}-${{ hashFiles('.github/actions/setup-flutter/action.yml') }}
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: pub
+      with:
+        path: ~/.pub-cache
+        key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+    # Installs the SDK only where the cache did not bring it back.
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         # Keep equal to the local `flutter --version`.
         flutter-version: "3.50.1"
         channel: stable
-        cache: true
+        cache: false
     - name: Install dependencies
       shell: bash
       run: flutter pub get
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.ref == 'refs/heads/master' && runner.os == 'Linux' && steps.sdk.outputs.cache-hit != 'true'
+      with:
+        path: ${{ runner.tool_cache }}/flutter
+        key: ${{ steps.sdk.outputs.cache-primary-key }}
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.ref == 'refs/heads/master' && steps.pub.outputs.cache-hit != 'true'
+      with:
+        path: ~/.pub-cache
+        key: ${{ steps.pub.outputs.cache-primary-key }}
