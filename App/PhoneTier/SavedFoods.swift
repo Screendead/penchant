@@ -13,43 +13,58 @@ struct SavedFoods {
     // MARK: Which
 
     /// The food `name` names: exactly, else by its words, its brand said or not. Nil when none does, or more than one.
-    func named(_ name: String) -> CoachState.Food? {
-        if let exact = foods.last(where: { FoodMatcher.same($0.name, name) || FoodMatcher.same("\($0.brand ?? "") \($0.name)", name) }) { return exact }
-        let said = Self.tokens(name)
-        let hits = foods.filter { Self.names(said, $0) }
-        return hits.count == 1 ? hits[0] : nil
+    func named(_ name: String) -> CoachState.Food? { Self.named(name, foods.map(Own.init)) }
+
+    private static func named(_ name: String, _ own: [Own]) -> CoachState.Food? {
+        let key = FoodMatcher.key(name)
+        if !key.isEmpty, let exact = own.last(where: { $0.keys.contains(key) }) { return exact.food }
+        let said = Set(tokens(name))
+        let hits = said.isEmpty ? [] : own.filter { $0.isNamed(by: said) }
+        return hits.count == 1 ? hits[0].food : nil
     }
 
-    /// `said` holds every word that tells this food from others, and none that is not its own. The brand may be left out,
-    /// and so may the first word of a name kept with no brand ("Zorba Quill Mango" is a quill mango).
-    private static func names(_ said: [String], _ food: CoachState.Food) -> Bool {
-        guard !said.isEmpty else { return false }
-        let name = tokens(food.name), brand = Set(tokens(food.brand ?? ""))
-        guard Set(said).isSubset(of: brand.union(name)) else { return false }
-        let needed = name.filter { !brand.contains($0) }
-        if Set(needed.isEmpty ? name : needed).isSubset(of: said) { return true }
-        return food.brand == nil && name.count >= 3 && Set(name.dropFirst()).isSubset(of: said)
+    /// A food with its name read. Reading one takes long enough that doing it for every run of words heard froze the app.
+    private struct Own {
+        let food: CoachState.Food
+        let keys: Set<String>
+        /// The most words it is looked for in.
+        let most: Int
+        private let all: Set<String>, enough: [Set<String>]
+
+        /// Enough to name it: every word that tells it from others. The brand may be left out, and so may the first word of a
+        /// name kept with no brand ("Zorba Quill Mango" is a quill mango).
+        init(_ food: CoachState.Food) {
+            self.food = food
+            keys = [FoodMatcher.key(food.name), FoodMatcher.key("\(food.brand ?? "") \(food.name)")]
+            let name = tokens(food.name), brand = tokens(food.brand ?? ""), apart = Set(name).subtracting(brand)
+            most = name.count + brand.count + 3
+            all = Set(name + brand)
+            enough = [apart.isEmpty ? Set(name) : apart] + (food.brand == nil && name.count >= 3 ? [Set(name.dropFirst())] : [])
+        }
+
+        func isNamed(by said: Set<String>) -> Bool { said.isSubset(of: all) && enough.contains { $0.isSubset(of: said) } }
     }
 
-    /// Where in the words a food is named: the longest run of them that names it.
-    private func place(of food: CoachState.Food, in heard: [String]) -> Range<Int>? {
-        let most = Self.tokens(food.name).count + Self.tokens(food.brand ?? "").count + 3
-        for length in stride(from: min(most, heard.count), through: 1, by: -1) {
+    /// Where in the words each saved food is named, in the order kept: the longest run of them that names it.
+    private func places(in heard: [String]) -> [Range<Int>?] {
+        let own = foods.map(Own.init), names = heard.map { !Self.tokens($0).isEmpty }
+        var out = [Range<Int>?](repeating: nil, count: own.count)
+        for length in stride(from: min(own.map(\.most).max() ?? 0, heard.count), through: 1, by: -1) {
             for start in 0...(heard.count - length) {
                 let run = start..<(start + length)
                 // "ml of a quill mango": what sizes it stays outside its name.
-                guard !Self.tokens(heard[run.lowerBound]).isEmpty, !Self.tokens(heard[run.upperBound - 1]).isEmpty, Self.quantity(heard[run.lowerBound]) == nil
+                guard names[run.lowerBound], names[run.upperBound - 1], Self.quantity(heard[run.lowerBound]) == nil,
+                    let food = Self.named(heard[run].joined(separator: " "), own)
                 else { continue }
-                if named(heard[run].joined(separator: " "))?.name == food.name { return run }
+                for i in own.indices where out[i] == nil && length <= own[i].most && foods[i].name == food.name { out[i] = run }
             }
         }
-        return nil
+        return out
     }
 
     /// The saved foods the words name, each once.
     func said(in heard: String) -> [CoachState.Food] {
-        let words = Self.words(heard)
-        return words.isEmpty ? [] : foods.filter { place(of: $0, in: words) != nil }
+        zip(foods, places(in: Self.words(heard))).compactMap { $1 == nil ? nil : $0 }
     }
 
     // MARK: How much
@@ -65,7 +80,7 @@ struct SavedFoods {
     func amount(of food: CoachState.Food, heard: String, guess: (amount: Double, unit: String)?) -> Double? {
         let given = guess.flatMap { g in AmountUnit(rawValue: g.unit).flatMap { food.amountOf(g.amount, $0) } }
         let words = Self.words(heard), one = Self.one(food)
-        guard let at = place(of: food, in: words) else {
+        guard let i = foods.lastIndex(of: food), let at = places(in: words)[i] else {
             let vague = words.contains { Self.vague.contains($0) || Self.little.contains($0) }
             return given.map { vague || one == nil || Self.could($0, food, words) ? $0 : one! } ?? one
         }
@@ -113,15 +128,18 @@ struct SavedFoods {
 
     // MARK: Words
 
+    /// Built once: a pattern takes far longer to build than to use.
+    private static let rewrites: [(NSRegularExpression, String)] = [
+        (#"\band an? half\b"#, " half "), (#"\bthree[ -]quarters?\b|\b3/4\b"#, " 0.75 "), (#"\btwo[ -]thirds?\b|\b2/3\b"#, " 0.667 "),
+        (#"\b1/2\b"#, " half "), (#"\b1/4\b"#, " quarter "), (#"\b1/3\b"#, " third "), (#"(\d),(\d{3})\b"#, "$1$2"),
+        (#"(\d),(\d)"#, "$1.$2"), (#"(\d)\s*(ml|cl|l|g|kg|am|pm|x)\b"#, "$1 $2"), (#"\b(\d{1,2}):(\d\d)\b"#, " at $1 "), (#"[;,\n]|\.(?!\d)"#, " , "),
+    ].map { (try! NSRegularExpression(pattern: $0), $1) }
+
     /// Lower case, each number apart from its unit ("330ml" is two words), "and a half" as one half more.
     static func words(_ text: String) -> [String] {
         var s = text.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "en"))
         for (from, to) in [("½", " half "), ("¼", " quarter "), ("¾", " 0.75 "), ("⅓", " third "), ("⅔", " 0.667 ")] { s = s.replacingOccurrences(of: from, with: to) }
-        for (pattern, to) in [
-            (#"\band an? half\b"#, " half "), (#"\bthree[ -]quarters?\b|\b3/4\b"#, " 0.75 "), (#"\btwo[ -]thirds?\b|\b2/3\b"#, " 0.667 "),
-            (#"\b1/2\b"#, " half "), (#"\b1/4\b"#, " quarter "), (#"\b1/3\b"#, " third "), (#"(\d),(\d{3})\b"#, "$1$2"),
-            (#"(\d),(\d)"#, "$1.$2"), (#"(\d)\s*(ml|cl|l|g|kg|am|pm|x)\b"#, "$1 $2"), (#"\b(\d{1,2}):(\d\d)\b"#, " at $1 "), (#"[;,\n]|\.(?!\d)"#, " , "),
-        ] { s = s.replacingOccurrences(of: pattern, with: to, options: .regularExpression) }
+        for (pattern, to) in rewrites { s = pattern.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: to) }
         return s.split { !$0.isLetter && !$0.isNumber && $0 != "." && $0 != "," }.map(String.init)
     }
 
