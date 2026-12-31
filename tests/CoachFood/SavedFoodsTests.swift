@@ -141,4 +141,27 @@ import XCTest
         _ = await journal.logOne(journal.habit(habit)!)
         XCTAssertNotNil(journal.offer?.coachHas, "a tap now is offered as the coach's")
     }
+
+    private static func kept(_ name: String, brand: String?) -> CoachState.Food {
+        var o = JSONObject([
+            "name": .string(name), "unit": .string("g"), "source": .string("label"), "at": .int(0), "serving": .int(50), "per100": .object(JSONObject(["kcal": .int(73)])),
+        ])
+        if let brand { o["brand"] = .string(brand) }
+        return CoachState.read(.object(JSONObject(["foods": .array([.object(o)])]))).foods[0]
+    }
+
+    /// iOS stops an app that holds its main thread for ten seconds, which a long message over a full list of foods once did.
+    func testALongMessageIsReadAgainstManyFoodsAtOnce() {
+        let makers = ["Zorba", "Harlow", "Pell and Co", nil], kinds = ["Mango", "Oat Bar", "Tomato Soup", "Rye Loaf", "Greek Yoghurt"]
+        let foods = (0..<80).map { n in
+            Self.kept("\(["Quill", "Amber", "Fenwick", "Marsh"][n / 20]) \(kinds[n % 5]) \(n)", brand: makers[n / 5 % 4])
+        }
+        let heard = String(repeating: "I had some toast with butter, a big glass of milk and then half an apple at 10:30, ", count: 5) + "and a Harlow Quill Oat Bar 6"
+        let took = ContinuousClock().measure {
+            let settled = SavedFoods(foods).settle([[MealItemInput(name: "Oat bar", amount: 1, unit: "serving")]], heard: heard)
+            XCTAssertEqual(settled[0][0].name, "Quill Oat Bar 6")
+        }
+        print("SPEED \(heard.split(separator: " ").count) words against \(foods.count) foods: \(took)")
+        XCTAssertLessThan(took, .seconds(1))
+    }
 }
