@@ -1,3 +1,4 @@
+@preconcurrency import FirebaseAppCheck
 @preconcurrency import FirebaseAuth
 @preconcurrency import FirebaseCore
 @preconcurrency import FirebaseFirestore
@@ -28,7 +29,10 @@ enum Emulators {
 
     /// A fresh Firebase app per call, so each test has its own cache and sign-in.
     static func app(_ label: String = "t", persistent: Bool = false) throws -> FirebaseHandles {
-        try FirebaseSetup.configure(
+        // Firebase's default would ask Google for a token before each connection, and a slow runner's network would fail
+        // tests that only talk to the emulators.
+        AppCheck.setAppCheckProviderFactory(nil)
+        return try FirebaseSetup.configure(
             target, options: options(), name: "\(label)-\(UUID().uuidString.prefix(8))", persistent: persistent)
     }
 
