@@ -69,7 +69,14 @@ enum Emulators {
             Habit(id: "warm-\(uid)", ownerID: uid, name: "Warm-up", unit: .item, category: .other), sealer: sealer)
         let doc = h.firestore.collection(write.collection.rawValue).document(write.id)
         try await doc.setData(FirestoreCoding.data(write))
-        _ = try await doc.getDocument(source: .server)
+        // After ten seconds without an answer the client counts itself offline, and a server read then fails at once,
+        // though the write went through: that one failure would be every test's.
+        for triesLeft in (0..<30).reversed() {
+            do {
+                _ = try await doc.getDocument(source: .server)
+                break
+            } catch where triesLeft > 0 { try await Task.sleep(for: .seconds(1)) }
+        }
         let store = try FirestoreStore(
             handles: h, uid: uid, sealer: sealer,
             outboxDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("warm-\(UUID().uuidString)"))
