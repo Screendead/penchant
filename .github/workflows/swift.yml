@@ -76,7 +76,22 @@ jobs:
           xcodebuild test-without-building -project Penchant.xcodeproj -scheme Penchant \
             -destination "platform=iOS Simulator,arch=arm64,id=$device" \
             -derivedDataPath build/dd -clonedSourcePackagesDirPath build/SourcePackages \
-            -only-testing:PenchantTests CODE_SIGNING_ALLOWED=NO -quiet
+            -only-testing:PenchantTests -resultBundlePath build/app-tests.xcresult CODE_SIGNING_ALLOWED=NO -quiet
+      # xcodebuild runs -quiet, so the log names a failing test but not what it saw.
+      - name: Failure details
+        if: failure()
+        run: |
+          [ -d build/app-tests.xcresult ] || exit 0
+          xcrun xcresulttool get test-results tests --path build/app-tests.xcresult | python3 -c '
+          import json, sys
+          def walk(n, path):
+              if n.get("nodeType") == "Failure Message":
+                  print(" / ".join(path) + ": " + n.get("name", ""))
+              for c in n.get("children", []):
+                  walk(c, path + [n.get("name", "")] if n.get("nodeType") in ("Test Suite", "Test Case") else path)
+          for t in json.load(sys.stdin)["testNodes"]:
+              walk(t, [])
+          '
   packages:
     runs-on: macos-26
     timeout-minutes: 20
