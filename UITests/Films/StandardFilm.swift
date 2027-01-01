@@ -9,6 +9,7 @@ final class StandardFilm: FilmCase {
             tap("Log one Coffee")
             see(app.buttons["Undo"])
             XCTAssertTrue(coffee.label.hasPrefix("Coffee, 1"), "the +1 counted: \(coffee.label)")
+            leaveFeelings()
             tap("Undo")
             pause()
             XCTAssertTrue(coffee.label.hasPrefix("Coffee, 0"), "Undo took it back: \(coffee.label)")
