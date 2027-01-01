@@ -40,6 +40,8 @@ targets:
       - package: Store
         product: ActionsFirebase
       - package: Firebase
+        product: FirebaseAppCheck
+      - package: Firebase
         product: FirebaseAuth
       - package: Firebase
         product: FirebaseFirestore
