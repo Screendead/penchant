@@ -62,6 +62,7 @@ public enum FirebaseSetup {
         // Production enforces App Check on Firestore, Auth and every callable, and the factory is read only when an
         // app is configured. The emulators check no token.
         if target == .production { AppCheck.setAppCheckProviderFactory(AttestOrDeviceCheck()) }
+        let isNew = (name.map { FirebaseApp.app(name: $0) } ?? FirebaseApp.app()) == nil
         if let name {
             if FirebaseApp.app(name: name) == nil { FirebaseApp.configure(name: name, options: options) }
         } else if FirebaseApp.app() == nil {
@@ -70,6 +71,7 @@ public enum FirebaseSetup {
         let app = name.flatMap { FirebaseApp.app(name: $0) } ?? FirebaseApp.app()!
         let auth = Auth.auth(app: app)
         let firestore = Firestore.firestore(app: app)
+        if isNew { EndedFirestores.began(firestore) }
         if case .emulators(let host, _, let authPort) = target { auth.useEmulator(withHost: host, port: authPort) }
         firestore.settings = settings(target, persistent: persistent)
         return FirebaseHandles(app: app, auth: auth, firestore: firestore, target: target, persistent: persistent)
