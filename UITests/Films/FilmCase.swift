@@ -58,6 +58,14 @@ import XCTest
         if !element.waitForNonExistence(timeout: patience) { XCTFail("never left: \(name(element))", file: file, line: line) }
     }
 
+    /// The app asks how he feels after about one tapped log in three, drawn at random, on a page over everything else.
+    func leaveFeelings() {
+        let question = app.staticTexts["How do you feel?"]
+        guard question.waitForExistence(timeout: 2) else { return }
+        tap("Close")
+        gone(question)
+    }
+
     func pause(_ times: Double = 1) { RunLoop.current.run(until: Date().addingTimeInterval(times * readable)) }
 
     /// `"Log" Button` as XCTest writes an element, which is what Jack is told when a film stops a build.
